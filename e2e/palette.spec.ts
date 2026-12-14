@@ -36,8 +36,8 @@ test('⌘K runs viewer commands by typing them', async ({ page }) => {
   await expect(page.locator('.pane')).toHaveCount(3);
 
   // Errors keep the palette open and explain.
-  await run('set-col 99');
-  await expect(palette(page).getByRole('status')).toHaveText('Columns are 1–8, auto, or stacked');
+  await run('set-col 16');
+  await expect(palette(page).getByRole('status')).toHaveText('Columns are 1–15, auto, or stacked');
   await page.keyboard.press('Escape');
   await expect(palette(page)).toBeHidden();
 

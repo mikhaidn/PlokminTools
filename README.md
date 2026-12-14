@@ -15,7 +15,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | Where | Commands |
 | --- | --- |
 | Everywhere | `home`, `design`, `theme <light\|dark\|auto>`, `<tool-slug>` to open a tool |
-| PDF Viewer | `open`, `set-col <1-8\|auto\|stacked>`, `page-cols <n>`, `pop [range]`, `popout`, `close`, `close-all`, `zoom <in\|out\|fit\|150%>`, `goto <page>`, `select <range\|all\|none>`, `doc <name>` |
+| PDF Viewer | `open`, `set-col <1-15\|auto\|stacked>`, `page-cols <1-15>`, `pop [range]`, `popout`, `close`, `close-all`, `zoom <in\|out\|fit\|150%>`, `goto <page>`, `select <range\|all\|none>`, `doc <name>` |
 
 Tools register theirs with `installPalette([...])`. See `src/shared/commands.ts`.
 
