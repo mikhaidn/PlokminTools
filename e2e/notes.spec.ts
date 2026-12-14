@@ -123,3 +123,22 @@ test.describe('beside the viewer', () => {
     await expect(notes.locator('#pair-banner')).toContainText('Annotating book.pdf · p. 1');
   });
 });
+
+test('each paragraph shows its page; clicking the label re-pins it to the viewer’s page', async ({ page, context }) => {
+  await openViewer(page, 'labels.pdf', 10);
+  await page.evaluate(() => (window as any).__pdfViewer.palette.exec('goto 3'));
+  const notes = await context.newPage();
+  await notes.goto('./tools/notes/');
+  await expect(notes.locator('#viewer-status')).toContainText('p. 3');
+  await run(notes, 'pair');
+  await editor(notes).fill('About page three');
+  const label = notes.locator('.gutter-pin').first();
+  await expect(label).toHaveText('p. 3');
+
+  await page.evaluate(() => (window as any).__pdfViewer.palette.exec('goto 8'));
+  await expect(label).toHaveAttribute('title', 'Tied to p. 3 · click to move it to p. 8');
+  await label.click();
+  await expect(label).toHaveText('p. 8');
+  await notes.reload();
+  await expect(notes.locator('.gutter-pin').first()).toHaveText('p. 8');
+});

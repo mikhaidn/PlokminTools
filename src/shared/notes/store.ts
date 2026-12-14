@@ -95,6 +95,12 @@ export async function deleteBuffer(id: string): Promise<void> {
   announce(id);
 }
 
+/** Writes one note (e.g. after re-pinning it to a page). */
+export async function putNote(n: Note): Promise<void> {
+  await notes.set(n.id, n);
+  announce(n.buffer?.id ?? '');
+}
+
 export async function renameBuffer(buffer: NoteBuffer, name: string): Promise<NoteBuffer> {
   const next = { ...buffer, name, updatedAt: Date.now() };
   await buffers.set(buffer.id, next);

@@ -64,6 +64,23 @@ export function similarity(a: string, b: string): number {
 }
 const SIMILAR = 0.3;
 
+/** Line numbers where each block from splitBlocks starts (for labels beside paragraphs). */
+export function blockStartLines(text: string): number[] {
+  const out: number[] = [];
+  let prevBlank = true;
+  text.split('\n').forEach((line, i) => {
+    const blank = line.trim() === '';
+    if (!blank && prevBlank) out.push(i);
+    prevBlank = blank;
+  });
+  return out;
+}
+
+/** Ties a note to a page (re-pinning keeps when it was written, updates where). */
+export function pinTo(n: Note, at: { file: string; name: string; page: number }, now: number): Note {
+  return { ...n, anchor: { level: 'page', file: at.file, page: at.page }, stamp: { file: at.file, name: at.name, page: at.page, at: n.stamp?.at ?? now }, updatedAt: now };
+}
+
 export interface SyncResult {
   /** Every note of the buffer, in order, with new and changed ones updated. */
   notes: Note[];
