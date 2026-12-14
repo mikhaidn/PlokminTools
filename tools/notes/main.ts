@@ -226,10 +226,8 @@ async function pair(viewerId: string | undefined): Promise<string> {
   const ctx = peer.context;
   if (!ctx) throw new Error('Open a PDF in the viewer first');
   state.pairedWith = peer.ref.id;
-  // Annotate into a buffer named after the file (reused if it exists).
-  const name = ctx.name.replace(/\.pdf$/i, '');
-  const b = (await store.findBuffer(name).then((x) => (x?.name?.toLowerCase() === name.toLowerCase() ? x : null))) ?? (await store.newBuffer(name));
-  await openBuffer({ ...b, pairedFile: ctx.file });
+  // One buffer per PDF (named after the file): the viewer's margin cards edit the same one.
+  await openBuffer(await store.pdfBuffer(ctx.file, ctx.name));
   renderViewer();
   return `Annotating ${ctx.name}`;
 }
@@ -463,8 +461,25 @@ const palette = installPalette(commands, {
 
 store.onNotesChanged((id) => {
   if (state.view === 'all') void renderAll();
-  if (id !== state.buffer?.id) void renderBuffers();
+  if (id === state.buffer?.id) void reloadBuffer();
+  else void renderBuffers();
 });
+
+/** Another window (e.g. a margin card in the viewer) changed this buffer: take its text, unless you're mid-edit. */
+async function reloadBuffer(): Promise<void> {
+  const current = state.buffer;
+  if (!current || ui.editor.value !== current.text) return;
+  const b = await store.getBuffer(current.id);
+  if (!b || state.buffer !== current || ui.editor.value !== current.text) return;
+  state.buffer = b;
+  if (b.text !== ui.editor.value) {
+    const { selectionStart, selectionEnd } = ui.editor;
+    ui.editor.value = b.text;
+    ui.editor.setSelectionRange(Math.min(selectionStart, b.text.length), Math.min(selectionEnd, b.text.length));
+    render();
+  }
+  await loadNotes();
+}
 
 async function start(): Promise<void> {
   const params = new URLSearchParams(location.search);

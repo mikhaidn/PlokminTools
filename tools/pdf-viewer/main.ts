@@ -15,9 +15,13 @@ import { loadPdf, type LoadedDoc } from './pdf.ts';
 import { formatBytes, timeAgo, type PaneSnapshot, type Session } from './session.ts';
 import { describeSession, findView, listNames, pushHistory, putView, removeView } from './views.ts';
 import * as store from './store.ts';
+import * as notesStore from '../../src/shared/notes/store.ts';
+import { notesByPage, type Note } from '../../src/shared/notes/model.ts';
+import { addDraft, renderMargin, type SaveCard } from './margin.ts';
 import { click, emptySelection, selectAll, sortedSelection, type Selection } from './selection.ts';
 
 const MAX_PANES = 8;
+const OVERLAY_KEY = 'plokmin:viewer-overlay';
 
 const ui = {
   sidebar: $('.sidebar'),
@@ -51,6 +55,10 @@ const state = {
   panes: [] as Pane[],
   activePane: null as Pane | null,
   thumbRenderer: null as LazyRenderer | null,
+  /** Overlay mode: notes in a margin beside each page (all panes). */
+  overlay: localStorage.getItem(OVERLAY_KEY) === '1',
+  /** Notes per page, per open file (from the notes database). */
+  notes: new Map<string, Map<number, Note[]>>(),
   /** Name of the saved view this session came from, if any. */
   viewName: undefined as string | undefined,
 };
@@ -101,6 +109,7 @@ async function addDoc(name: string, bytes: ArrayBuffer, knownHash?: string): Pro
   ui.docSelect.append(h('option', { value: doc.id }, name));
   ui.docSelect.hidden = state.docs.length < 2;
   setActiveDoc(doc);
+  void refreshNotes();
   return doc;
 }
 
@@ -151,6 +160,7 @@ function renderThumbs(): void {
     state.thumbRenderer.observe(view);
   }
   updateSelectionUI();
+  renderNoteDots();
 }
 
 function setSelection(sel: Selection): void {
@@ -196,6 +206,8 @@ function openPane(doc: LoadedDoc, pages: number[]): Pane | undefined {
   const pane = new Pane(doc, pages, state.aspects.get(doc.id) ?? 0.77, { onFocus: focusPane, onChange: scheduleSave }, { popout: isPopout });
   state.panes.push(pane);
   ui.panes.append(pane.el);
+  pane.setOverlay(state.overlay);
+  renderMargins(pane);
   applyGrid();
   focusPane(pane);
   ui.empty.hidden = true;
@@ -487,6 +499,51 @@ async function reopen(hash: string): Promise<void> {
 }
 
 
+// ---------- Notes on the PDF: dots on thumbnails, margin cards in Overlay mode ----------
+// The notes database is the notes app's; a PDF's notes live in its buffer (one per PDF), so a
+// card edited here is a paragraph edited there, and the other way round.
+
+async function refreshNotes(): Promise<void> {
+  const all = await notesStore.allNotes();
+  state.notes = new Map(state.docs.map((d) => [d.hash, notesByPage(all, d.hash)]));
+  renderNoteDots();
+  state.panes.forEach(renderMargins);
+}
+notesStore.onNotesChanged(() => void refreshNotes());
+
+function renderNoteDots(): void {
+  const byPage = state.activeDoc ? state.notes.get(state.activeDoc.hash) : undefined;
+  for (const el of ui.thumbs.children) {
+    const n = byPage?.get(Number((el as HTMLElement).dataset.page))?.length ?? 0;
+    el.toggleAttribute('data-notes', n > 0);
+    el.setAttribute('aria-label', `Page ${(el as HTMLElement).dataset.page}${n ? ` · ${n} note${n === 1 ? '' : 's'}` : ''}`);
+  }
+}
+
+function saveCard(doc: LoadedDoc): SaveCard {
+  return async (page, id, text) => {
+    const saved = id ? await notesStore.editNote(id, text) : await notesStore.addNote({ file: doc.hash, name: doc.name, page }, text);
+    void refreshNotes();
+    return saved?.id ?? null;
+  };
+}
+
+function renderMargins(pane: Pane): void {
+  if (!pane.isOverlay) return;
+  const byPage = state.notes.get(pane.doc.hash);
+  const save = saveCard(pane.doc);
+  for (const p of pane.pages) renderMargin(pane.margin(p)!, p, byPage?.get(p) ?? [], save);
+}
+
+function setOverlay(on: boolean): void {
+  state.overlay = on;
+  localStorage.setItem(OVERLAY_KEY, on ? '1' : '0');
+  for (const pane of state.panes) {
+    pane.setOverlay(on);
+    renderMargins(pane);
+  }
+}
+
 // ---------- Commands (⌘K palette; also runnable from notes) ----------
 // The commands themselves live in viewer-commands.ts; this is the viewer they drive.
 
@@ -561,6 +618,20 @@ const api: ViewerApi = {
     const win = window.open(url, annotate ? `notes-${bus?.self.id}` : 'plokmin-notes', `popup,width=${w},height=${screen.availHeight},left=${screen.availWidth - w},top=0`);
     if (!win) throw new Error('Pop-up blocked by the browser');
   },
+  overlay: () => state.overlay,
+  setOverlay,
+  addNote: async (p, page, text) => {
+    const pane = p as Pane;
+    const note = await notesStore.addNote({ file: pane.doc.hash, name: pane.doc.name, page }, text);
+    const buffer = await notesStore.getBuffer(note.buffer!.id);
+    await refreshNotes();
+    return `Added a note on p. ${page} to “${buffer?.name ?? 'notes'}”`;
+  },
+  draftNote: (p, page) => {
+    const pane = p as Pane;
+    if (!state.overlay) setOverlay(true);
+    addDraft(pane.margin(page)!, page, saveCard(pane.doc));
+  },
 };
 
 const commands = viewerCommands(api);
@@ -619,4 +690,4 @@ let knownPeers = 0;
 window.addEventListener('focus', shareContext);
 
 // Exposed for e2e tests and console debugging.
-Object.assign(window, { __pdfViewer: { state, openFiles, setGridCols, palette, bus } });
+Object.assign(window, { __pdfViewer: { state, openFiles, setGridCols, palette, bus, refreshNotes } });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asWritten, blockStartLines, byLocation, cleanBufferName, pinTo, describePlace, locate, sanitizeBuffer, splitBlocks, syncBlocks, type Note, type Stamp } from './model.ts';
+import { asWritten, blockStartLines, byLocation, cardText, cleanBufferName, insertBlock, insertionIndex, notesByPage, pinTo, describePlace, locate, replaceBlock, sanitizeBuffer, splitBlocks, syncBlocks, type Note, type Stamp } from './model.ts';
 
 const F = (c: string) => c.repeat(64);
 
@@ -56,11 +56,13 @@ describe('syncBlocks', () => {
     expect(r2.removed.sort()).toEqual(['id2', 'id4']);
   });
 
-  it('treats a rewrite as a new note', () => {
+  it('a rewrite in place keeps its note (and page); one next to a new paragraph is new', () => {
     const notes = first();
     const r = syncBlocks(notes, ['alpha', 'completely different', 'gamma'], opts());
-    expect(r.notes.map((x) => x.id)).toEqual(['id1', 'id4', 'id3']);
-    expect(r.removed).toEqual(['id2']);
+    expect(r.notes.map((x) => x.id)).toEqual(['id1', 'id2', 'id3']);
+    expect(r.removed).toEqual([]);
+    const grown = syncBlocks(notes, ['alpha', 'new one', 'another', 'gamma'], opts());
+    expect(grown.removed).toEqual(['id2']);
   });
 
   it('writes nothing when nothing changed', () => {
@@ -117,3 +119,50 @@ describe('validation', () => {
     expect(sanitizeBuffer({ v: 2, id: 'x', name: null, text: '' })).toBeNull();
   });
 });
+
+describe('replaceBlock / insertBlock', () => {
+  const text = 'intro\n\none\nstill one\n\n\ntwo\n';
+  it('replaces one paragraph and leaves the spacing around it alone', () => {
+    expect(replaceBlock(text, 1, 'ONE')).toBe('intro\n\nONE\n\n\ntwo\n');
+    expect(splitBlocks(replaceBlock(text, 2, 'b\nc'))).toEqual(['intro', 'one\nstill one', 'b\nc']);
+  });
+  it('deletes a paragraph with the blank lines after it (or before it, when last)', () => {
+    expect(replaceBlock(text, 0, '')).toBe('one\nstill one\n\n\ntwo\n');
+    expect(replaceBlock(text, 2, '')).toBe('intro\n\none\nstill one\n');
+    expect(replaceBlock('solo', 0, '')).toBe('');
+    expect(() => replaceBlock(text, 3, 'x')).toThrow();
+  });
+  it('inserts before a paragraph, or at the end', () => {
+    expect(splitBlocks(insertBlock(text, 1, 'new'))).toEqual(['intro', 'new', 'one\nstill one', 'two']);
+    expect(insertBlock(text, 3, 'last')).toBe('intro\n\none\nstill one\n\n\ntwo\n\nlast\n');
+    expect(insertBlock('', 0, 'first')).toBe('first\n');
+  });
+  it('keeps a card to one paragraph', () => {
+    expect(cardText('\n a\n\n  \nb  \n\n')).toBe(' a\nb');
+  });
+});
+
+describe('insertionIndex / notesByPage', () => {
+  const note = (id: string, page: number | null, file = F('a'), order = 0): Note => ({
+    v: 1, id, body: id, createdAt: order, updatedAt: order, buffer: { id: 'b', order },
+    ...(page === null ? {} : { anchor: { level: 'page' as const, file, page } }),
+  });
+  const ordered = [note('intro', null, F('a'), 0), note('p2', 2, F('a'), 1), note('p5', 5, F('a'), 2), note('other', 1, F('b'), 3), note('p9', 9, F('a'), 4)];
+  it('puts a new note after the last one for that page or an earlier page', () => {
+    expect(insertionIndex(ordered, F('a'), 5)).toBe(3);
+    expect(insertionIndex(ordered, F('a'), 7)).toBe(3);
+    expect(insertionIndex(ordered, F('a'), 12)).toBe(5);
+  });
+  it('before the first later page when nothing comes earlier; at the end in a fresh buffer', () => {
+    expect(insertionIndex(ordered, F('a'), 1)).toBe(1);
+    expect(insertionIndex([note('x', null)], F('a'), 3)).toBe(1);
+    expect(insertionIndex([], F('a'), 3)).toBe(0);
+  });
+  it('groups a file’s notes by page, Span before Page', () => {
+    const span: Note = { ...note('span', null, F('a'), 5), anchor: { level: 'span', file: F('a'), from: 5, to: 8 } };
+    const byPage = notesByPage([...ordered, span], F('a'));
+    expect([...byPage.keys()].sort((a, b) => a - b)).toEqual([2, 5, 9]);
+    expect(byPage.get(5)!.map((n) => n.id)).toEqual(['span', 'p5']);
+  });
+});
+

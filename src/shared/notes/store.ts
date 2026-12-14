@@ -4,7 +4,7 @@
  * channel 'plokmin:notes-changed'.
  */
 import { kv } from '../idb.ts';
-import { sanitizeBuffer, sanitizeNote, SCRATCH_ID, syncBlocks, splitBlocks, type Anchor, type Note, type NoteBuffer, type Stamp } from './model.ts';
+import { cardText, insertBlock, insertionIndex, locate, replaceBlock, sanitizeBuffer, sanitizeNote, SCRATCH_ID, syncBlocks, splitBlocks, type Anchor, type Note, type NoteBuffer, type Stamp } from './model.ts';
 
 const DB = 'plokmin-notes';
 const STORES = ['notes', 'buffers'] as const;
@@ -106,4 +106,83 @@ export async function renameBuffer(buffer: NoteBuffer, name: string): Promise<No
   await buffers.set(buffer.id, next);
   announce(buffer.id);
   return next;
+}
+
+// ---------- Notes on a PDF (the viewer's margin cards) ----------
+
+/** Every note about a file (any buffer). */
+export async function notesForFile(file: string): Promise<Note[]> {
+  return (await allNotes()).filter((n) => locate(n)?.file === file);
+}
+
+/** The buffer a PDF's notes go in: the one paired with it, else the one named after it (made if missing). */
+export async function pdfBuffer(file: string, fileName: string): Promise<NoteBuffer> {
+  const paired = (await listBuffers()).find((b) => b.pairedFile === file);
+  if (paired) return paired;
+  const name = fileName.replace(/\.pdf$/i, '') || 'PDF notes';
+  const named = await findBuffer(name).then((b) => (b?.name?.toLowerCase() === name.toLowerCase() ? b : null));
+  const b = named ?? (await newBuffer(name));
+  const next = { ...b, pairedFile: file };
+  await buffers.set(b.id, next);
+  return next;
+}
+
+/** A buffer's notes in paragraph order, re-synced first if the text and notes disagree. */
+async function orderedNotes(buffer: NoteBuffer): Promise<{ buffer: NoteBuffer; notes: Note[] }> {
+  const ordered = (await notesOf(buffer.id)).sort((a, b) => a.buffer!.order - b.buffer!.order);
+  const blocks = splitBlocks(buffer.text);
+  if (ordered.length === blocks.length && ordered.every((n, i) => n.body === blocks[i])) return { buffer, notes: ordered };
+  const synced = await saveText(buffer, buffer.text);
+  return { buffer: synced, notes: (await notesOf(buffer.id)).sort((a, b) => a.buffer!.order - b.buffer!.order) };
+}
+
+/**
+ * Adds a note on a page of a PDF to that PDF's buffer, as a paragraph in page order (after the
+ * last note for that page or an earlier one).
+ */
+export async function addNote(at: { file: string; name: string; page: number }, input: string): Promise<Note> {
+  const body = cardText(input);
+  if (!body) throw new Error('Write something first, e.g. note p.3 check this proof');
+  const { buffer, notes: ordered } = await orderedNotes(await pdfBuffer(at.file, at.name));
+  const i = insertionIndex(ordered, at.file, at.page);
+  const now = Date.now();
+  const note: Note = {
+    v: 1,
+    id: newId(),
+    body,
+    createdAt: now,
+    updatedAt: now,
+    anchor: { level: 'page', file: at.file, page: at.page },
+    stamp: { ...at, at: now },
+    buffer: { id: buffer.id, order: i },
+  };
+  const moved = ordered.slice(i).map((n) => ({ ...n, buffer: { id: buffer.id, order: n.buffer!.order + 1 } }));
+  await Promise.all([note, ...moved].map((n) => notes.set(n.id, n)));
+  await buffers.set(buffer.id, { ...buffer, text: insertBlock(buffer.text, i, body), updatedAt: now });
+  announce(buffer.id);
+  return note;
+}
+
+/** Rewrites one note's paragraph in its buffer (empty = delete it). Null if the note is gone. */
+export async function editNote(id: string, input: string): Promise<Note | null> {
+  const found = sanitizeNote(await notes.get(id));
+  const b = found?.buffer && (await getBuffer(found.buffer.id));
+  if (!found || !b) return null;
+  const { buffer, notes: ordered } = await orderedNotes(b);
+  const i = ordered.findIndex((n) => n.id === id);
+  if (i < 0) return null;
+  const body = cardText(input);
+  const now = Date.now();
+  let note: Note | null = null;
+  if (body) {
+    if (body === ordered[i]!.body) return ordered[i]!;
+    note = { ...ordered[i]!, body, updatedAt: now };
+    await notes.set(id, note);
+  } else {
+    await notes.delete(id);
+    await Promise.all(ordered.slice(i + 1).map((n) => notes.set(n.id, { ...n, buffer: { id: buffer.id, order: n.buffer!.order - 1 } })));
+  }
+  await buffers.set(buffer.id, { ...buffer, text: replaceBlock(buffer.text, i, body), updatedAt: now });
+  announce(buffer.id);
+  return note;
 }

@@ -44,12 +44,58 @@ export interface NoteBuffer {
 
 export const SCRATCH_ID = 'scratch';
 
+const isBlank = (line: string) => /^\s*$/.test(line);
+
+/** Line ranges [start, end) of each paragraph: runs of non-blank lines. */
+export function blockRanges(text: string): { start: number; end: number }[] {
+  const out: { start: number; end: number }[] = [];
+  text.split('\n').forEach((line, i) => {
+    const last = out.at(-1);
+    if (isBlank(line)) return;
+    if (last && last.end === i) last.end = i + 1;
+    else out.push({ start: i, end: i + 1 });
+  });
+  return out;
+}
+
 /** Paragraphs: runs of non-blank lines. Command (:) and result (→) lines belong to their paragraph. */
 export function splitBlocks(text: string): string[] {
-  return text
-    .split(/\n[ \t]*\n/)
-    .map((b) => b.replace(/^\n+|\s+$/g, ''))
-    .filter((b) => b.trim().length > 0);
+  const lines = text.split('\n');
+  return blockRanges(text).map((r) => lines.slice(r.start, r.end).join('\n').replace(/\s+$/, ''));
+}
+
+/** Replaces paragraph `i` with `body`; an empty body deletes it (and the blank lines after it). */
+export function replaceBlock(text: string, i: number, body: string): string {
+  const r = blockRanges(text)[i];
+  if (!r) throw new RangeError(`No paragraph ${i + 1}`);
+  const lines = text.split('\n');
+  if (body) {
+    lines.splice(r.start, r.end - r.start, ...body.split('\n'));
+    return lines.join('\n');
+  }
+  let [start, end] = [r.start, r.end];
+  while (end < lines.length && isBlank(lines[end]!)) end++;
+  if (end === lines.length) while (start > 0 && isBlank(lines[start - 1]!)) start--;
+  lines.splice(start, end - start);
+  const out = lines.join('\n');
+  return out && text.endsWith('\n') && !out.endsWith('\n') ? `${out}\n` : out;
+}
+
+/** Inserts `body` as a new paragraph before paragraph `i` (or at the end when there is none). */
+export function insertBlock(text: string, i: number, body: string): string {
+  const r = blockRanges(text)[i];
+  if (r) {
+    const lines = text.split('\n');
+    lines.splice(r.start, 0, ...body.split('\n'), '');
+    return lines.join('\n');
+  }
+  const head = text.replace(/\s+$/, '');
+  return head ? `${head}\n\n${body}\n` : `${body}\n`;
+}
+
+/** A margin card is one paragraph: blank lines inside it are dropped, trailing space trimmed. */
+export function cardText(input: string): string {
+  return input.replace(/\n\s*\n/g, '\n').replace(/^\s*\n/, '').replace(/\s+$/, '');
 }
 
 /** How alike two paragraphs are, 0–1: shared words over all words. */
@@ -66,14 +112,7 @@ const SIMILAR = 0.3;
 
 /** Line numbers where each block from splitBlocks starts (for labels beside paragraphs). */
 export function blockStartLines(text: string): number[] {
-  const out: number[] = [];
-  let prevBlank = true;
-  text.split('\n').forEach((line, i) => {
-    const blank = line.trim() === '';
-    if (!blank && prevBlank) out.push(i);
-    prevBlank = blank;
-  });
-  return out;
+  return blockRanges(text).map((r) => r.start);
 }
 
 /** Ties a note to a page (re-pinning keeps when it was written, updates where). */
@@ -126,6 +165,22 @@ export function syncBlocks(
       used.add(best);
     }
   });
+
+  // 3. Rewritten in place: between two matched paragraphs, as many new blocks as leftover notes
+  //    pair up in order (so a short note you reword keeps its page).
+  for (let i = 0; i < blocks.length; ) {
+    if (match[i] !== undefined) {
+      i++;
+      continue;
+    }
+    let end = i;
+    while (end < blocks.length && match[end] === undefined) end++;
+    const lo = i > 0 ? match[i - 1]! : -1;
+    const hi = end < blocks.length ? match[end]! : prev.length;
+    const free = prev.map((_, k) => k).filter((k) => k > lo && k < hi && !used.has(k));
+    if (free.length === end - i) free.forEach((k, j) => ((match[i + j] = k), used.add(k)));
+    i = end;
+  }
 
   const notes: Note[] = [];
   const dirty: Note[] = [];
@@ -201,4 +256,33 @@ export function cleanBufferName(input: string): string {
   if (name.length > 60) throw new Error('Names are up to 60 characters');
   if (name.toLowerCase() === 'scratch') throw new Error('“scratch” is the unnamed buffer — pick another name');
   return name;
+}
+
+/**
+ * Where a new note for `page` of `file` goes in a buffer's paragraphs (given in buffer order):
+ * after the last note for that page or an earlier one; else before the first note for a later
+ * page; else at the end.
+ */
+export function insertionIndex(ordered: readonly Note[], file: string, page: number): number {
+  let after = -1;
+  let before = -1;
+  ordered.forEach((n, i) => {
+    const at = locate(n);
+    if (!at || at.file !== file) return;
+    if (at.page <= page) after = i;
+    else if (before < 0) before = i;
+  });
+  return after >= 0 ? after + 1 : before >= 0 ? before : ordered.length;
+}
+
+/** A file's notes grouped by the page they're about: Span first, then Page, then Spot, in writing order. */
+export function notesByPage(notes: readonly Note[], file: string): Map<number, Note[]> {
+  const out = new Map<number, Note[]>();
+  for (const n of asWritten(notes)) {
+    const at = locate(n);
+    if (!at || at.file !== file) continue;
+    out.set(at.page, [...(out.get(at.page) ?? []), n]);
+  }
+  for (const list of out.values()) list.sort((a, b) => locate(a)!.level - locate(b)!.level);
+  return out;
 }
