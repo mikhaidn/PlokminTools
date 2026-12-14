@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CommandRegistry, type CommandContext } from '../../src/shared/commands.ts';
 import { parseInvocation } from '../../src/shared/commands.ts';
-import { parseNoteArgs, viewerCommands, viewerKeymap, type PaneApi, type ViewerApi } from './viewer-commands.ts';
+import { parseNoteArgs, viewerCommands, viewerKeymap, type PaneApi, type ViewerApi, type ViewMode } from './viewer-commands.ts';
 
 class FakePane implements PaneApi {
   zoom = 1;
@@ -41,7 +41,7 @@ function fake(opts: { doc?: { name: string; numPages: number } | null; panes?: n
   let active: FakePane | null = panes.at(-1) ?? null;
   let selection: number[] = [];
   let view: string | undefined;
-  let overlay = false;
+  let mode: ViewMode = 'pages';
   const doc = opts.doc === undefined ? { name: 'book.pdf', numPages: 10 } : opts.doc;
   const api: ViewerApi = {
     pickFiles: () => void log.push('pick'),
@@ -80,9 +80,9 @@ function fake(opts: { doc?: { name: string; numPages: number } | null; panes?: n
     },
     clearRecent: async () => void log.push('clear'),
     openNotes: (annotate) => void log.push(annotate ? 'annotate' : 'notes'),
-    overlay: () => overlay,
-    setOverlay: (on) => void (overlay = on),
-    addNote: async (p, page, text) => (log.push(`note ${panes.indexOf(p as FakePane) + 1} ${page} ${text}`), `Added a note on p. ${page}`),
+    mode: () => mode,
+    setMode: (m) => void (mode = m),
+    addNote: async (p, page, text, to) => (log.push(`note ${panes.indexOf(p as FakePane) + 1} ${page}${to ? `-${to}` : ''} ${text}`), `Added a note on p. ${page}`),
     draftNote: (p, page) => void log.push(`draft ${panes.indexOf(p as FakePane) + 1} ${page}`),
   };
   const registry = new CommandRegistry().register(...viewerCommands(api));
@@ -263,14 +263,29 @@ describe('session and view commands', () => {
 });
 
 describe('notes on the PDF', () => {
-  it('mode toggles Overlay, or sets it', async () => {
-    const { run, registry } = fake();
+  it('mode cycles Pages → Overlay → Skim, or sets one', async () => {
+    const { run } = fake();
     expect(await run('mode')).toMatchObject({ ok: true, message: expect.stringContaining('Overlay') });
-    expect(await run('overlay')).toMatchObject({ ok: true, message: 'Pages: just the PDF' });
-    expect(await run('mode overlay')).toMatchObject({ ok: true, message: expect.stringContaining('Overlay') });
-    expect(await run('mode overlay')).toMatchObject({ ok: true, message: expect.stringContaining('Overlay') });
-    expect(await run('mode skim')).toEqual({ ok: false, message: 'Modes are pages or overlay' });
-    expect(registry.find('mode')).toBeTruthy();
+    expect(await run('mode')).toMatchObject({ ok: true, message: expect.stringContaining('Skim') });
+    expect(await run('mode')).toMatchObject({ ok: true, message: 'Pages: just the PDF' });
+    expect(await run('mode skim')).toMatchObject({ ok: true, message: expect.stringContaining('Skim') });
+    expect(await run('mode nope')).toEqual({ ok: false, message: 'Modes are pages, overlay or skim' });
+  });
+
+  it('goto from Skim opens the page with its notes beside it', async () => {
+    const { run } = fake();
+    await run('mode skim');
+    await run('goto 3');
+    expect(await run('mode')).toMatchObject({ message: expect.stringContaining('Skim') }); // was overlay
+  });
+
+  it('note over a range makes a chapter, which needs a title', async () => {
+    const { run, log } = fake({ panes: [[1, 2, 3, 4, 5]] });
+    expect(await run('note pp.2-4 Methods')).toMatchObject({ ok: true });
+    expect(await run('note pp. 2–4')).toEqual({ ok: false, message: 'Give pp. 2–4 a title, e.g. note pp.2-4 Chapter 2: Methods' });
+    expect(await run('note pp.4-9 x')).toEqual({ ok: false, message: "Page 9 isn't in this pane" });
+    expect(await run('note pp.4-2 x')).toEqual({ ok: false, message: 'pp. 4–2 runs backwards' });
+    expect(log).toEqual(['note 1 2-4 Methods']);
   });
 
   it('note adds text on a page, or opens an empty card on the page you’re on', async () => {

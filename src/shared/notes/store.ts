@@ -140,7 +140,7 @@ async function orderedNotes(buffer: NoteBuffer): Promise<{ buffer: NoteBuffer; n
  * Adds a note on a page of a PDF to that PDF's buffer, as a paragraph in page order (after the
  * last note for that page or an earlier one).
  */
-export async function addNote(at: { file: string; name: string; page: number }, input: string): Promise<Note> {
+export async function addNote(at: { file: string; name: string; page: number; to?: number }, input: string): Promise<Note> {
   const body = cardText(input);
   if (!body) throw new Error('Write something first, e.g. note p.3 check this proof');
   const { buffer, notes: ordered } = await orderedNotes(await pdfBuffer(at.file, at.name));
@@ -152,8 +152,8 @@ export async function addNote(at: { file: string; name: string; page: number }, 
     body,
     createdAt: now,
     updatedAt: now,
-    anchor: { level: 'page', file: at.file, page: at.page },
-    stamp: { ...at, at: now },
+    anchor: at.to && at.to > at.page ? { level: 'span', file: at.file, from: at.page, to: at.to } : { level: 'page', file: at.file, page: at.page },
+    stamp: { file: at.file, name: at.name, page: at.page, at: now },
     buffer: { id: buffer.id, order: i },
   };
   const moved = ordered.slice(i).map((n) => ({ ...n, buffer: { id: buffer.id, order: n.buffer!.order + 1 } }));

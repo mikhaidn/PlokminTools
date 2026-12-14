@@ -6,7 +6,8 @@ import { registerServiceWorker } from '../../src/shared/pwa.ts';
 import { describeGrid, gridColumns, MAX_COLS, type GridSetting } from './layout.ts';
 import { LazyRenderer, PageView } from './page-view.ts';
 import { Pane } from './pane.ts';
-import { viewerCommands, viewerKeymap, type ViewerApi } from './viewer-commands.ts';
+import { VIEW_MODES, viewerCommands, viewerKeymap, type ViewerApi, type ViewMode } from './viewer-commands.ts';
+import { skimView } from './skim.ts';
 import { handedOff } from './handoff.ts';
 import { joinBus } from '../../src/shared/bus.ts';
 import { toolHref } from '../../src/tools.ts';
@@ -21,7 +22,7 @@ import { addDraft, renderMargin, type SaveCard } from './margin.ts';
 import { click, emptySelection, selectAll, sortedSelection, type Selection } from './selection.ts';
 
 const MAX_PANES = 8;
-const OVERLAY_KEY = 'plokmin:viewer-overlay';
+const MODE_KEY = 'plokmin:viewer-mode';
 
 const ui = {
   sidebar: $('.sidebar'),
@@ -55,8 +56,8 @@ const state = {
   panes: [] as Pane[],
   activePane: null as Pane | null,
   thumbRenderer: null as LazyRenderer | null,
-  /** Overlay mode: notes in a margin beside each page (all panes). */
-  overlay: localStorage.getItem(OVERLAY_KEY) === '1',
+  /** Pages, Overlay (notes beside each page) or Skim (the notes, pages collapsed); all panes. */
+  mode: (VIEW_MODES.find((m) => m === localStorage.getItem(MODE_KEY)) ?? 'pages') as ViewMode,
   /** Notes per page, per open file (from the notes database). */
   notes: new Map<string, Map<number, Note[]>>(),
   /** Name of the saved view this session came from, if any. */
@@ -206,9 +207,8 @@ function openPane(doc: LoadedDoc, pages: number[]): Pane | undefined {
   const pane = new Pane(doc, pages, state.aspects.get(doc.id) ?? 0.77, { onFocus: focusPane, onChange: scheduleSave }, { popout: isPopout });
   state.panes.push(pane);
   ui.panes.append(pane.el);
-  pane.setOverlay(state.overlay);
-  renderMargins(pane);
   applyGrid();
+  applyMode(pane);
   focusPane(pane);
   ui.empty.hidden = true;
   scheduleSave();
@@ -528,20 +528,27 @@ function saveCard(doc: LoadedDoc): SaveCard {
   };
 }
 
+/** Fills the pane's margins (Overlay) or outline (Skim) from the notes. */
 function renderMargins(pane: Pane): void {
-  if (!pane.isOverlay) return;
-  const byPage = state.notes.get(pane.doc.hash);
+  const byPage = state.notes.get(pane.doc.hash) ?? new Map<number, Note[]>();
   const save = saveCard(pane.doc);
-  for (const p of pane.pages) renderMargin(pane.margin(p)!, p, byPage?.get(p) ?? [], save);
+  if (pane.isOverlay) for (const p of pane.pages) renderMargin(pane.margin(p)!, p, byPage.get(p) ?? [], save);
+  // Rebuilding the outline would blur a card you're typing in: it catches up next time.
+  if (state.mode === 'skim' && !pane.el.querySelector('.pane-skim')?.contains(document.activeElement)) {
+    pane.setSkim(skimView(pane.doc, pane.pages, byPage, state.aspects.get(pane.doc.id) ?? 0.77, save));
+  }
 }
 
-function setOverlay(on: boolean): void {
-  state.overlay = on;
-  localStorage.setItem(OVERLAY_KEY, on ? '1' : '0');
-  for (const pane of state.panes) {
-    pane.setOverlay(on);
-    renderMargins(pane);
-  }
+function applyMode(pane: Pane): void {
+  pane.setOverlay(state.mode === 'overlay');
+  if (state.mode !== 'skim' && pane.isSkim) pane.setSkim(null);
+  renderMargins(pane);
+}
+
+function setMode(mode: ViewMode): void {
+  state.mode = mode;
+  localStorage.setItem(MODE_KEY, mode);
+  state.panes.forEach(applyMode);
 }
 
 // ---------- Commands (⌘K palette; also runnable from notes) ----------
@@ -618,18 +625,19 @@ const api: ViewerApi = {
     const win = window.open(url, annotate ? `notes-${bus?.self.id}` : 'plokmin-notes', `popup,width=${w},height=${screen.availHeight},left=${screen.availWidth - w},top=0`);
     if (!win) throw new Error('Pop-up blocked by the browser');
   },
-  overlay: () => state.overlay,
-  setOverlay,
-  addNote: async (p, page, text) => {
+  mode: () => state.mode,
+  setMode,
+  addNote: async (p, page, text, to) => {
     const pane = p as Pane;
-    const note = await notesStore.addNote({ file: pane.doc.hash, name: pane.doc.name, page }, text);
+    const note = await notesStore.addNote({ file: pane.doc.hash, name: pane.doc.name, page, to }, text);
     const buffer = await notesStore.getBuffer(note.buffer!.id);
     await refreshNotes();
-    return `Added a note on p. ${page} to “${buffer?.name ?? 'notes'}”`;
+    return `Added ${to ? `a chapter on pp. ${page}–${to}` : `a note on p. ${page}`} to “${buffer?.name ?? 'notes'}”`;
   },
   draftNote: (p, page) => {
     const pane = p as Pane;
-    if (!state.overlay) setOverlay(true);
+    if (state.mode !== 'overlay') setMode('overlay');
+    pane.scrollToPage(page);
     addDraft(pane.margin(page)!, page, saveCard(pane.doc));
   },
 };

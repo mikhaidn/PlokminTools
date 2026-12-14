@@ -75,3 +75,30 @@ test('mode survives a reload, and “+ Note” beside a page adds a card there',
   await exec(page, 'mode pages');
   await expect(margin(page, 2)).toBeHidden();
 });
+
+test('skim shows the notes by chapter with pages collapsed; a page takes you back to it', async ({ page }) => {
+  await openViewer(page, 'skim.pdf', 12);
+  await exec(page, 'note pp.3-8 Chapter 2: Methods');
+  await exec(page, 'note p.5 Sample size is small');
+  await exec(page, 'note p.10 Conclusion overreaches');
+  await page.locator('.pane-body').click();
+  await exec(page, 'mode skim');
+
+  const skim = page.getByLabel('Notes on skim.pdf');
+  await expect(skim).toBeVisible();
+  await expect(page.locator('.pane-body')).toBeHidden();
+  await expect(skim.locator('.skim-gap, .skim-range, .skim-thumb-btn')).toHaveText(['pp. 1–2 · no notes', 'pp. 3–8', 'p. 4 · no notes', '5', 'pp. 6–9 · no notes', '10', 'pp. 11–12 · no notes']);
+  await expect(skim.locator('.is-chapter textarea')).toHaveValue('Chapter 2: Methods');
+
+  // Cards stay editable in Skim.
+  const card = skim.getByRole('textbox', { name: 'Note on page 10' });
+  await card.fill('Conclusion overreaches (see p. 4)');
+  await settle(page);
+
+  // Clicking a page opens it, notes beside it.
+  await skim.getByRole('button', { name: 'Open page 10' }).click();
+  await expect(skim).toBeHidden();
+  await expect(page.locator('.pane')).toHaveClass(/is-overlay/);
+  await expect(page.locator('.pane-pos')).toContainText('p. 10');
+  await expect(margin(page, 10).getByRole('textbox')).toHaveValue('Conclusion overreaches (see p. 4)');
+});

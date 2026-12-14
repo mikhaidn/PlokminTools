@@ -286,3 +286,30 @@ export function notesByPage(notes: readonly Note[], file: string): Map<number, N
   for (const list of out.values()) list.sort((a, b) => locate(a)!.level - locate(b)!.level);
   return out;
 }
+
+export type SkimItem =
+  | { kind: 'chapter'; note: Note; from: number; to: number }
+  | { kind: 'page'; page: number; notes: Note[] }
+  | { kind: 'gap'; from: number; to: number };
+
+/**
+ * Skim mode's outline of a pane: Span notes become chapter headings at their first page, pages
+ * with notes become rows, and runs of pages without notes collapse into gaps.
+ */
+export function skimOutline(byPage: ReadonlyMap<number, readonly Note[]>, pages: readonly number[]): SkimItem[] {
+  const out: SkimItem[] = [];
+  for (const p of pages) {
+    const list = byPage.get(p) ?? [];
+    const spans = list.filter((n) => n.anchor?.level === 'span');
+    const rest = list.filter((n) => n.anchor?.level !== 'span');
+    if (!list.length) {
+      const last = out.at(-1);
+      if (last?.kind === 'gap') last.to = p;
+      else out.push({ kind: 'gap', from: p, to: p });
+      continue;
+    }
+    for (const n of spans) if (n.anchor?.level === 'span') out.push({ kind: 'chapter', note: n, from: n.anchor.from, to: n.anchor.to });
+    if (rest.length) out.push({ kind: 'page', page: p, notes: rest });
+  }
+  return out;
+}

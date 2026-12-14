@@ -15,7 +15,8 @@ function grow(input: HTMLTextAreaElement): void {
   input.style.height = `${input.scrollHeight}px`;
 }
 
-function card(page: number, note: Note | null, save: SaveCard): HTMLElement {
+/** One note as an editable card (a new one when `note` is null). */
+export function noteCard(page: number, note: Note | null, save: SaveCard): HTMLElement {
   const input = h('textarea', {
     className: 'input margin-input',
     rows: 1,
@@ -80,7 +81,7 @@ export function renderMargin(margin: HTMLElement, page: number, notes: readonly 
   }
   const cards = notes.map((n) => {
     const el = existing.get(n.id);
-    if (!el) return card(page, n, save);
+    if (!el) return noteCard(page, n, save);
     existing.delete(n.id);
     const input = el.querySelector('textarea')!;
     if (input.value !== n.body) {
@@ -95,7 +96,7 @@ export function renderMargin(margin: HTMLElement, page: number, notes: readonly 
 
 /** Adds an empty card to a page's margin and focuses it. */
 export function addDraft(margin: HTMLElement, page: number, save: SaveCard): void {
-  const draft = card(page, null, save);
+  const draft = noteCard(page, null, save);
   const add = margin.querySelector('.margin-add');
   if (add) add.before(draft);
   else margin.append(draft);
