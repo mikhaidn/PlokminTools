@@ -1,5 +1,6 @@
 import { h } from '../../src/shared/dom.ts';
 import { describePages } from './pages.ts';
+import { MAX_COLS, pageWidth } from './layout.ts';
 import { LazyRenderer, PageView } from './page-view.ts';
 import type { LoadedDoc } from './pdf.ts';
 
@@ -16,11 +17,13 @@ export class Pane {
   readonly el: HTMLElement;
   private body: HTMLElement;
   private zoomLabel: HTMLButtonElement;
+  private colsButton: HTMLButtonElement;
   private positionLabel: HTMLElement;
   private views: PageView[] = [];
   private renderer: LazyRenderer;
   private resizeObs: ResizeObserver;
   private zoom = 1;
+  private cols = 1;
 
   constructor(
     readonly doc: LoadedDoc,
@@ -34,6 +37,7 @@ export class Pane {
     const btn = (label: string, aria: string, onclick: () => void, extra = '') =>
       h('button', { className: `btn btn-ghost btn-sm ${extra}`, type: 'button', ariaLabel: aria, title: aria, onclick }, label);
     this.zoomLabel = btn('100%', 'Reset zoom to fit width', () => this.setZoom(1), 'pane-zoom');
+    this.colsButton = btn('▦ 1', 'Pages per row (click to cycle)', () => this.setPageCols((this.cols % 4) + 1), 'pane-cols');
 
     const header = h(
       'div',
@@ -41,6 +45,7 @@ export class Pane {
       title,
       h('span', { className: 'spacer' }),
       this.positionLabel,
+      this.colsButton,
       btn('−', 'Zoom out', () => this.stepZoom(-1), 'btn-icon'),
       this.zoomLabel,
       btn('+', 'Zoom in', () => this.stepZoom(1), 'btn-icon'),
@@ -105,6 +110,22 @@ export class Pane {
     this.renderer.refresh();
   }
 
+  get pageCols(): number {
+    return this.cols;
+  }
+
+  /** Pages per row inside this pane. */
+  setPageCols(n: number): void {
+    const next = Math.min(MAX_COLS, Math.max(1, Math.round(n)));
+    if (next === this.cols) return;
+    const anchor = this.currentPage();
+    this.cols = next;
+    this.colsButton.textContent = `▦ ${next}`;
+    this.applyWidth();
+    if (anchor) this.scrollToPage(anchor);
+    this.renderer.refresh();
+  }
+
   stepZoom(dir: 1 | -1): void {
     const next = dir > 0 ? ZOOM_STEPS.find((s) => s > this.zoom + 0.001) : [...ZOOM_STEPS].reverse().find((s) => s < this.zoom - 0.001);
     this.setZoom(next ?? this.zoom);
@@ -129,13 +150,19 @@ export class Pane {
   private applyWidth(): void {
     const style = getComputedStyle(this.body);
     const inner = this.body.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    this.body.style.setProperty('--page-w', `${Math.max(80, Math.floor(inner * this.zoom))}px`);
+    const gap = parseFloat(style.columnGap) || 0;
+    this.body.style.setProperty('--page-w', `${pageWidth(inner, this.cols, gap, this.zoom)}px`);
     this.zoomLabel.textContent = `${Math.round(this.zoom * 100)}%`;
   }
 
-  private updatePosition(): void {
+  private currentPage(): number | undefined {
     const top = this.body.scrollTop + this.body.clientHeight / 3;
-    const current = this.views.find((v) => v.el.offsetTop + v.el.offsetHeight > top) ?? this.views.at(-1);
+    return (this.views.find((v) => v.el.offsetTop + v.el.offsetHeight > top) ?? this.views.at(-1))?.pageNumber;
+  }
+
+  private updatePosition(): void {
+    const page = this.currentPage();
+    const current = this.views.find((v) => v.pageNumber === page);
     this.positionLabel.textContent = current ? `p. ${current.pageNumber} · ${this.views.indexOf(current) + 1}/${this.views.length}` : '';
   }
 }

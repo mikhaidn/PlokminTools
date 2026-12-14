@@ -188,6 +188,11 @@ a:hover {
   box-shadow: var(--focus-ring);
   outline: none;
 }
+.input-sm {
+  height: 26px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+}
 .input-lg {
   height: 44px;
   font-size: var(--text-md);
