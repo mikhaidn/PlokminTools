@@ -11,6 +11,7 @@ import { Pane } from './pane.ts';
 import { sha256 } from '../../src/shared/idb.ts';
 import { loadPdf, type LoadedDoc } from './pdf.ts';
 import { formatBytes, timeAgo, type PaneSnapshot, type Session } from './session.ts';
+import { cleanName, describeSession, findView, listNames, pushHistory, putView, removeView } from './views.ts';
 import * as store from './store.ts';
 import { click, emptySelection, selectAll, sortedSelection, type Selection } from './selection.ts';
 
@@ -32,6 +33,11 @@ const ui = {
   dropOverlay: $('#drop-overlay'),
   recent: $('#recent'),
   recentList: $<HTMLUListElement>('#recent-list'),
+  views: $('#views'),
+  viewsList: $<HTMLUListElement>('#views-list'),
+  history: $('#history'),
+  historyList: $<HTMLUListElement>('#history-list'),
+  viewName: $('#view-name'),
 };
 
 const state = {
@@ -43,6 +49,8 @@ const state = {
   panes: [] as Pane[],
   activePane: null as Pane | null,
   thumbRenderer: null as LazyRenderer | null,
+  /** Name of the saved view this session came from, if any. */
+  viewName: undefined as string | undefined,
 };
 
 const isPopout = new URLSearchParams(location.search).has('popout');
@@ -371,18 +379,20 @@ function scheduleSave(): void {
   saveTimer = window.setTimeout(saveNow, 400);
 }
 
+function currentSession(): Session {
+  return {
+    version: 1,
+    panes: state.panes.map((p) => p.snapshot()),
+    activePane: Math.max(0, state.panes.indexOf(state.activePane!)),
+    gridCols: gridSetting,
+    savedAt: Date.now(),
+    ...(state.viewName ? { name: state.viewName } : {}),
+  };
+}
+
 function saveNow(): void {
   clearTimeout(saveTimer);
-  {
-    const session: Session = {
-      version: 1,
-      panes: state.panes.map((p) => p.snapshot()),
-      activePane: Math.max(0, state.panes.indexOf(state.activePane!)),
-      gridCols: gridSetting,
-      savedAt: Date.now(),
-    };
-    void store.saveSession(session).catch(console.warn);
-  }
+  void store.saveSession(currentSession()).catch(console.warn);
 }
 
 // Don't lose the last few hundred ms of changes when the tab closes or reloads.
@@ -401,9 +411,23 @@ async function docFromStore(hash: string): Promise<LoadedDoc | null> {
 async function restoreSession(): Promise<void> {
   const session = await store.loadSession().catch(() => null);
   if (!session?.panes.length) return void renderRecent();
+  // Pane columns are a preference (localStorage, written instantly), not session state.
+  const n = await applySession(session);
+  if (n) toast(`Restored ${n} pane${n === 1 ? '' : 's'}${session.name ? ` of “${session.name}”` : ''} · new-session to start fresh`);
+}
+
+function setViewName(name: string | undefined): void {
+  state.viewName = name;
+  ui.viewName.textContent = name ?? '';
+  ui.viewName.hidden = !name;
+  document.title = name ? `${name} · PDF Viewer` : 'PDF Viewer · Plokmin Tools';
+}
+
+/** Opens a session's panes (into an empty workspace) and restores their views. Returns panes opened. */
+async function applySession(session: Session): Promise<number> {
   restoring = true;
+  setViewName(session.name);
   try {
-    // Pane columns are a preference (localStorage, written instantly), not session state.
     const restored: { pane: Pane; snap: Session['panes'][number] }[] = [];
     for (const snap of session.panes) {
       const doc = await docFromStore(snap.hash);
@@ -416,16 +440,78 @@ async function restoreSession(): Promise<void> {
     for (const { pane, snap } of restored) pane.restoreView(snap);
     const active = restored[session.activePane]?.pane ?? restored.at(-1)?.pane;
     if (active) focusPane(active);
-    if (restored.length) toast(`Restored ${restored.length} pane${restored.length === 1 ? '' : 's'} · new-session to start fresh`);
-    else void renderRecent();
+    if (!restored.length) void renderRecent();
+    return restored.length;
   } finally {
     restoring = false;
     scheduleSave();
   }
 }
 
+/** Closes every pane, first remembering where you were in history (so `back` can return). */
+async function leaveSession(): Promise<void> {
+  await store.saveHistory(pushHistory(await store.loadHistory(), currentSession()));
+  [...state.panes].forEach(closePane);
+  setViewName(undefined);
+}
+
+async function openSession(session: Session): Promise<number> {
+  await leaveSession();
+  if (session.gridCols !== gridSetting) setGridCols(session.gridCols);
+  const n = await applySession(session);
+  if (!n) throw new Error('None of its files are stored any more — open them again');
+  return n;
+}
+
+async function fileNames(): Promise<Map<string, { name: string; numPages: number }>> {
+  const names = new Map<string, { name: string; numPages: number }>((await store.recentFiles()).map((f) => [f.hash, f]));
+  for (const d of state.docs) names.set(d.hash, { name: d.name, numPages: d.pdf.numPages });
+  return names;
+}
+
+async function renderViews(): Promise<void> {
+  if (isPopout) return;
+  const [views, history, names] = await Promise.all([store.loadViews(), store.loadHistory(), fileNames()]).catch(() => [[], [], new Map()] as const);
+  const item = (title: string, desc: string, data: Record<string, string>) =>
+    h('li', { className: 'list-item' }, h('a', { className: 'list-link', href: '#', dataset: data }, h('span', { className: 'list-body' }, h('span', { className: 'list-title' }, title), h('span', { className: 'list-desc' }, desc))));
+  ui.views.hidden = !views.length;
+  ui.viewsList.replaceChildren(...views.map((v) => item(v.name, `${describeSession(v, names)} · ${timeAgo(v.savedAt)}`, { view: v.name })));
+  ui.history.hidden = !history.length;
+  ui.historyList.replaceChildren(...history.map((s, i) => item(describeSession(s, names), timeAgo(s.savedAt), { history: String(i + 1) })));
+}
+
+async function openView(query: string): Promise<string> {
+  const view = findView(await store.loadViews(), query);
+  const n = await openSession(view);
+  return `Opened “${view.name}” · ${n} pane${n === 1 ? '' : 's'}`;
+}
+
+async function openHistory(n: number): Promise<string> {
+  const history = await store.loadHistory();
+  const s = history[n - 1];
+  if (!s) throw new Error(history.length ? `Earlier sessions go back 1–${history.length}` : 'No earlier sessions yet');
+  // Opening an earlier session takes it out of history; the one you leave goes in.
+  await store.saveHistory(history.filter((_, i) => i !== n - 1));
+  await openSession(s);
+  return `Back to ${describeSession(s, await fileNames())}`;
+}
+
+ui.viewsList.addEventListener('click', (e) => {
+  const a = (e.target as Element).closest<HTMLElement>('[data-view]');
+  if (!a) return;
+  e.preventDefault();
+  openView(a.dataset.view!).then(toast, (err: Error) => toast(err.message));
+});
+ui.historyList.addEventListener('click', (e) => {
+  const a = (e.target as Element).closest<HTMLElement>('[data-history]');
+  if (!a) return;
+  e.preventDefault();
+  openHistory(Number(a.dataset.history)).then(toast, (err: Error) => toast(err.message));
+});
+
 async function renderRecent(): Promise<void> {
   if (isPopout) return;
+  void renderViews();
   const files = await store.recentFiles().catch(() => []);
   ui.recent.hidden = !files.length;
   ui.recentList.replaceChildren(
@@ -515,9 +601,73 @@ const commands: Command[] = [
     id: 'new-session',
     title: 'Start a fresh session (close all panes; files stay in Recent)',
     aliases: ['fresh'],
-    run: () => {
-      [...state.panes].forEach(closePane);
-      return 'New session';
+    run: async () => {
+      await leaveSession();
+      return 'New session · back goes to the one you left';
+    },
+  },
+  {
+    id: 'save-view',
+    title: 'Save the current panes as a named view',
+    aliases: ['name-view'],
+    args: '<name>',
+    enabled: hasPane,
+    run: async (a) => {
+      const name = cleanName(a);
+      const views = await store.loadViews();
+      const existed = views.some((v) => v.name.toLowerCase() === name.toLowerCase());
+      setViewName(name);
+      await store.saveViews(putView(views, currentSession(), name));
+      saveNow();
+      return `${existed ? 'Updated' : 'Saved'} view “${name}”`;
+    },
+  },
+  {
+    id: 'update-view',
+    title: 'Save changes to the current view',
+    enabled: () => hasPane() && !!state.viewName,
+    run: async () => {
+      const name = state.viewName!;
+      await store.saveViews(putView(await store.loadViews(), currentSession(), name));
+      return `Updated view “${name}”`;
+    },
+  },
+  {
+    id: 'open-view',
+    title: 'Open a saved view (replaces the current panes)',
+    aliases: ['view'],
+    args: '<name>',
+    run: openView,
+  },
+  {
+    id: 'views',
+    title: 'List saved views',
+    run: async () => listNames(await store.loadViews()),
+  },
+  {
+    id: 'delete-view',
+    title: 'Delete a saved view (its panes stay open)',
+    args: '<name>',
+    run: async (a) => {
+      const views = await store.loadViews();
+      const view = findView(views, a);
+      await store.saveViews(removeView(views, view.name));
+      if (state.viewName === view.name) setViewName(undefined);
+      saveNow();
+      void renderViews();
+      return `Deleted view “${view.name}”`;
+    },
+  },
+  {
+    id: 'back',
+    title: 'Go back to an earlier session (1 = the one you just left)',
+    aliases: ['previous-session'],
+    args: '[1-5]',
+    argsOptional: true,
+    run: (a) => {
+      const n = a ? Number(a) : 1;
+      if (!Number.isInteger(n) || n < 1) throw new Error('back takes 1–5: how many sessions to go back');
+      return openHistory(n);
     },
   },
   {

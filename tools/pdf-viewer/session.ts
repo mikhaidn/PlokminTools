@@ -19,6 +19,8 @@ export interface Session {
   activePane: number;
   gridCols: number;
   savedAt: number;
+  /** Set when this session is (or was opened from) a named view. See views.ts. */
+  name?: string;
 }
 
 export interface RecentFile {
@@ -55,15 +57,16 @@ export function sanitizeSession(raw: unknown): Session | null {
     activePane: isInt(r.activePane, 0, Math.max(0, panes.length - 1)) ? r.activePane : 0,
     gridCols: isInt(r.gridCols, 0, MAX_COLS) ? r.gridCols : 0,
     savedAt: typeof r.savedAt === 'number' ? r.savedAt : 0,
+    ...(typeof r.name === 'string' && r.name.trim() ? { name: r.name.trim().slice(0, 60) } : {}),
   };
 }
 
 /**
- * Which stored files to keep: everything the session references, plus the most
- * recently opened up to `limit` in total.
+ * Which stored files to keep: everything the given sessions reference (the current one and
+ * saved views), plus the most recently opened up to `limit` in total.
  */
-export function filesToKeep(recent: readonly RecentFile[], session: Session | null, limit: number): Set<string> {
-  const keep = new Set(session?.panes.map((p) => p.hash) ?? []);
+export function filesToKeep(recent: readonly RecentFile[], sessions: readonly (Session | null)[], limit: number): Set<string> {
+  const keep = new Set(sessions.flatMap((s) => s?.panes.map((p) => p.hash) ?? []));
   for (const f of [...recent].sort((a, b) => b.lastOpened - a.lastOpened)) {
     if (keep.size >= limit) break;
     keep.add(f.hash);
