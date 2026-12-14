@@ -55,4 +55,4 @@ All styling goes through CSS variables in `src/design/tokens.css` (colors for li
 
 ## Deploy
 
-Push to the default branch, and `.github/workflows/ci.yml` builds and publishes to Pages (Settings → Pages → Source: **GitHub Actions**). With a custom domain, set `BASE_PATH: /` in that workflow.
+Merge a PR into `main`, and `.github/workflows/ci.yml` builds and publishes to Pages (Settings → Pages → Source: **GitHub Actions**). With a custom domain, set `BASE_PATH: /` in that workflow.
