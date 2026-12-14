@@ -1,5 +1,6 @@
 import '../design/index.css';
 import { $, h } from '../shared/dom.ts';
+import { installPalette } from '../shared/palette.ts';
 import { registerServiceWorker } from '../shared/pwa.ts';
 import { toolHref, tools, type Tool } from '../tools.ts';
 import { filterTools, moveIndex } from './filter.ts';
@@ -60,6 +61,7 @@ search.addEventListener('input', () => {
 });
 
 document.addEventListener('keydown', (e) => {
+  if ((e.target as Element).closest('dialog')) return; // keys typed in the command palette
   if (e.key === '/' && document.activeElement !== search) {
     e.preventDefault();
     search.focus();
@@ -80,4 +82,5 @@ listEl.addEventListener('mousemove', (e) => {
 });
 
 render();
+installPalette();
 registerServiceWorker();

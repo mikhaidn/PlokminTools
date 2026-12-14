@@ -8,6 +8,17 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | --- | --- |
 | [PDF Viewer](tools/pdf-viewer/) | Open PDFs (picker, drag & drop, or "Open with" once installed), multi-select pages with ⌘/Ctrl/Shift-click, open selections or ranges (`1-3, 8, 12-`) in split panes, compare documents side by side, pop a pane out to another window. Installable PWA. |
 
+## Command palette
+
+<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> on any page. Commands are plain text, so you can type them with their arguments:
+
+| Where | Commands |
+| --- | --- |
+| Everywhere | `home`, `design`, `theme <light\|dark\|auto>`, `<tool-slug>` to open a tool |
+| PDF Viewer | `open`, `set-col <1-8\|auto\|stacked>`, `page-cols <n>`, `pop [range]`, `popout`, `close`, `close-all`, `zoom <in\|out\|fit\|150%>`, `goto <page>`, `select <range\|all\|none>`, `doc <name>` |
+
+Tools register theirs with `installPalette([...])`. See `src/shared/commands.ts`.
+
 ## Develop
 
 ```bash

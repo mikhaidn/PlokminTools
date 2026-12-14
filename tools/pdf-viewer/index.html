@@ -26,6 +26,7 @@
             <option value="4">4</option>
           </select>
         </label>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
         <button id="open-btn" class="btn btn-primary btn-sm" type="button">Open PDF</button>
         <input id="file-input" type="file" accept="application/pdf,.pdf" multiple hidden />
       </header>
@@ -60,6 +61,7 @@
               <li><kbd>↵</kbd> — open selection in a new pane</li>
               <li><kbd data-mod></kbd><kbd>A</kbd> select all · <kbd>Esc</kbd> clear</li>
               <li><kbd data-mod></kbd> + scroll — zoom a pane</li>
+              <li><kbd data-mod></kbd><kbd>K</kbd> — commands, e.g. <code>set-col 3</code>, <code>pop 1-4</code></li>
             </ul>
           </div>
           <div id="panes" class="panes"></div>

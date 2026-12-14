@@ -337,3 +337,47 @@ kbd,
   box-shadow: var(--shadow-md);
   z-index: 100;
 }
+
+/* ---------- Command palette (src/shared/palette.ts) ---------- */
+.palette {
+  width: min(600px, calc(100vw - 2 * var(--space-4)));
+  margin: 12vh auto auto;
+  padding: var(--space-2);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+.palette::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+.palette-input {
+  width: 100%;
+  font-family: var(--font-mono);
+  border-color: transparent;
+}
+.palette-list {
+  max-height: 50vh;
+  overflow-y: auto;
+  margin-top: var(--space-2);
+  border: none;
+  border-radius: var(--radius-md);
+}
+.palette-item {
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+}
+.palette-item .list-desc {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.palette-empty {
+  padding: var(--space-3);
+}
+.palette-status {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+}
+.palette-status.is-error {
+  color: var(--danger);
+}
