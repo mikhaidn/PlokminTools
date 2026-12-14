@@ -53,6 +53,24 @@ describe('CommandRegistry', () => {
     expect(r.search('').map((c) => c.id)).not.toContain('close');
   });
 
+  it('passes the context to run and enabled', async () => {
+    const seen: unknown[] = [];
+    const r = new CommandRegistry().register({ id: 'zoom', title: 'Zoom', enabled: (ctx) => ctx.pane !== 9, run: (_a, ctx) => void seen.push(ctx) });
+    await r.run('zoom', { source: 'notes', pane: 2 });
+    expect(seen).toEqual([{ source: 'notes', pane: 2 }]);
+    expect((await r.run('zoom', { source: 'palette', pane: 9 })).ok).toBe(false);
+    expect(r.all({ source: 'palette', pane: 9 })).toEqual([]);
+  });
+
+  it('refuses gesture-only commands from remote and link callers', async () => {
+    const ran: string[] = [];
+    const r = new CommandRegistry().register({ id: 'open', title: 'Open', gesture: true, run: (_a, ctx) => void ran.push(ctx.source) });
+    expect(await r.run('open', { source: 'remote' })).toEqual({ ok: false, message: '"open" needs a click or key press in its own window' });
+    expect((await r.run('open', { source: 'link' })).ok).toBe(false);
+    expect((await r.run('open', { source: 'key' })).ok).toBe(true);
+    expect(ran).toEqual(['key']);
+  });
+
   it('rejects duplicate names', () => {
     const { r } = registry();
     expect(() => r.register({ id: 'cols', title: 'x', run: vi.fn() })).toThrow(/already registered/);
