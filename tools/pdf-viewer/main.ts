@@ -8,6 +8,7 @@ import { LazyRenderer, PageView } from './page-view.ts';
 import { Pane } from './pane.ts';
 import { viewerCommands, viewerKeymap, type ViewerApi } from './viewer-commands.ts';
 import { handedOff } from './handoff.ts';
+import { joinBus } from '../../src/shared/bus.ts';
 import { sha256 } from '../../src/shared/idb.ts';
 import { loadPdf, type LoadedDoc } from './pdf.ts';
 import { formatBytes, timeAgo, type PaneSnapshot, type Session } from './session.ts';
@@ -54,6 +55,8 @@ const state = {
 };
 
 const isPopout = new URLSearchParams(location.search).has('popout');
+/** Debounces context messages on the bus (see shareContext, near the end). */
+let contextTimer = 0;
 document.querySelectorAll('[data-mod]').forEach((el) => (el.textContent = modKey));
 
 // ---------- Documents ----------
@@ -331,6 +334,7 @@ let restoring = false;
 let saveTimer = 0;
 
 function scheduleSave(): void {
+  shareContext();
   if (isPopout || restoring) return;
   clearTimeout(saveTimer);
   saveTimer = window.setTimeout(saveNow, 400);
@@ -584,5 +588,27 @@ async function openHandedOff(): Promise<void> {
 
 registerServiceWorker();
 
+// ---------- The Plokmin bus: other windows (the notes app) see where you are and send commands ----------
+
+const bus = joinBus('pdf-viewer');
+bus?.serve(palette.registry);
+/** Tells other windows what you're reading, at most every 200 ms. */
+function shareContext(): void {
+  clearTimeout(contextTimer);
+  contextTimer = window.setTimeout(() => {
+    const pane = state.activePane;
+    bus?.setContext(pane ? { file: pane.doc.hash, name: pane.doc.name, page: pane.snapshot().page, pages: pane.doc.pdf.numPages, pane: state.panes.indexOf(pane) + 1 } : null);
+  }, 200);
+}
+// A newcomer (e.g. a notes window that just opened) gets the current context straight away.
+bus?.onChange(() => {
+  if (bus.peers.size !== knownPeers) {
+    knownPeers = bus.peers.size;
+    shareContext();
+  }
+});
+let knownPeers = 0;
+window.addEventListener('focus', shareContext);
+
 // Exposed for e2e tests and console debugging.
-Object.assign(window, { __pdfViewer: { state, openFiles, setGridCols, palette } });
+Object.assign(window, { __pdfViewer: { state, openFiles, setGridCols, palette, bus } });
