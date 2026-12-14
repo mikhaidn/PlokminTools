@@ -1,13 +1,13 @@
 import { kv } from '../../src/shared/idb.ts';
 import { filesToKeep, sanitizeSession, type RecentFile, type Session } from './session.ts';
 
-// Declare every store up front ("notes" is used by the notes buffer); see src/shared/idb.ts.
+// Declare every store up front; see src/shared/idb.ts. Notes live in their own database
+// (shared with the notes app), so clearing files here never deletes what someone wrote.
 const DB = 'plokmin-pdf-viewer';
-const STORES = ['files', 'recent', 'session', 'notes'] as const;
+const STORES = ['files', 'recent', 'session'] as const;
 const files = kv<ArrayBuffer>(DB, STORES, 'files');
 const recent = kv<RecentFile>(DB, STORES, 'recent');
 const session = kv<Session>(DB, STORES, 'session');
-export const notes = kv<string>(DB, STORES, 'notes');
 
 export const RECENT_LIMIT = 8;
 let persistRequested = false;
@@ -42,7 +42,7 @@ export async function loadSession(): Promise<Session | null> {
 
 export async function clearRecent(): Promise<void> {
   const keep = filesToKeep([], await loadSession(), 0); // only what open panes need
-  for (const h of await recent.keys()) if (!keep.has(h)) await Promise.all([recent.delete(h), files.delete(h), notes.delete(h)]);
+  for (const h of await recent.keys()) if (!keep.has(h)) await Promise.all([recent.delete(h), files.delete(h)]);
 }
 
 /** Drops stored files that are neither in the session nor among the most recent. */

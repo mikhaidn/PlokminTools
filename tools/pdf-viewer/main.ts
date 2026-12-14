@@ -10,7 +10,7 @@ import { LazyRenderer, PageView } from './page-view.ts';
 import { Pane } from './pane.ts';
 import { sha256 } from '../../src/shared/idb.ts';
 import { loadPdf, type LoadedDoc } from './pdf.ts';
-import { formatBytes, timeAgo, type Session } from './session.ts';
+import { formatBytes, timeAgo, type PaneSnapshot, type Session } from './session.ts';
 import * as store from './store.ts';
 import { click, emptySelection, selectAll, sortedSelection, type Selection } from './selection.ts';
 
@@ -265,11 +265,11 @@ ui.gridCols.addEventListener('change', () => setGridCols(Number(ui.gridCols.valu
 // ---------- Pop-out windows (multi-monitor) ----------
 // The opener keeps the bytes; the popup asks for them once it has loaded.
 
-const pendingPopouts = new Map<string, { doc: LoadedDoc; pages: readonly number[] }>();
+const pendingPopouts = new Map<string, { doc: LoadedDoc; view: PaneSnapshot }>();
 
 function popout(pane: Pane): void {
   const token = Math.random().toString(36).slice(2);
-  pendingPopouts.set(token, { doc: pane.doc, pages: pane.pages });
+  pendingPopouts.set(token, { doc: pane.doc, view: pane.snapshot() });
   const win = window.open(`${location.pathname}?popout=${token}`, `pdf-${token}`, 'popup,width=900,height=1000');
   if (!win) {
     pendingPopouts.delete(token);
@@ -280,15 +280,18 @@ function popout(pane: Pane): void {
 
 window.addEventListener('message', async (e) => {
   if (e.origin !== location.origin) return;
-  const msg = e.data as { type?: string; token?: string; name?: string; bytes?: ArrayBuffer; pages?: number[] };
+  const msg = e.data as { type?: string; token?: string; name?: string; bytes?: ArrayBuffer; view?: PaneSnapshot };
   if (msg.type === 'popout-ready' && msg.token && pendingPopouts.has(msg.token)) {
-    const { doc, pages } = pendingPopouts.get(msg.token)!;
+    const { doc, view } = pendingPopouts.get(msg.token)!;
     pendingPopouts.delete(msg.token);
-    (e.source as Window).postMessage({ type: 'popout-data', name: doc.name, bytes: doc.bytes, pages: [...pages] }, location.origin);
-  } else if (msg.type === 'popout-data' && isPopout && msg.bytes && msg.name && msg.pages) {
+    (e.source as Window).postMessage({ type: 'popout-data', name: doc.name, bytes: doc.bytes, view }, location.origin);
+  } else if (msg.type === 'popout-data' && isPopout && msg.bytes && msg.name && msg.view) {
     const doc = await addDoc(msg.name, msg.bytes);
     document.title = `${msg.name} · PDF Viewer`;
-    openPane(doc, msg.pages);
+    // Same view as the pane it came from: zoom, pages per row and position.
+    const pane = openPane(doc, msg.view.pages);
+    await new Promise(requestAnimationFrame);
+    pane?.restoreView(msg.view);
   }
 });
 

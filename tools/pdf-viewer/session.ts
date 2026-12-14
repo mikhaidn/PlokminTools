@@ -1,12 +1,16 @@
 /** Session model for "pick up where you left off". Pure: storage lives in store.ts. */
 
+import { MAX_COLS } from './layout.ts';
+
 export interface PaneSnapshot {
   hash: string;
   pages: number[];
   zoom: number;
   pageCols: number;
-  /** Page at the top of the pane when saved. */
+  /** Anchor: first page of the row at the top of the pane when saved… */
   page: number;
+  /** …and how far (0–1) into that row the view starts. See viewport.ts. */
+  offset: number;
 }
 
 export interface Session {
@@ -40,15 +44,16 @@ export function sanitizeSession(raw: unknown): Session | null {
       hash: p.hash,
       pages: p.pages as number[],
       zoom: typeof p.zoom === 'number' && p.zoom >= 0.25 && p.zoom <= 4 ? p.zoom : 1,
-      pageCols: isInt(p.pageCols, 1, 8) ? p.pageCols : 1,
-      page: isInt(p.page, 1) ? p.page : (p.pages[0] as number),
+      pageCols: isInt(p.pageCols, 1, MAX_COLS) ? p.pageCols : 1,
+      page: isInt(p.page, 1) && (p.pages as number[]).includes(p.page) ? p.page : (p.pages[0] as number),
+      offset: typeof p.offset === 'number' && p.offset >= 0 && p.offset <= 1 ? p.offset : 0,
     });
   }
   return {
     version: 1,
     panes,
     activePane: isInt(r.activePane, 0, Math.max(0, panes.length - 1)) ? r.activePane : 0,
-    gridCols: isInt(r.gridCols, 0, 8) ? r.gridCols : 0,
+    gridCols: isInt(r.gridCols, 0, MAX_COLS) ? r.gridCols : 0,
     savedAt: typeof r.savedAt === 'number' ? r.savedAt : 0,
   };
 }

@@ -164,6 +164,7 @@
   /* "safe" keeps zoomed-in pages scrollable instead of clipping their left edge. */
   justify-content: safe center;
   gap: var(--page-gap, var(--space-4)); /* set by pane.ts: tighter with many pages per row */
+  overflow-anchor: none; /* pane.ts pins the view to its own page anchor */
 }
 .pane-body .page {
   width: var(--page-w);

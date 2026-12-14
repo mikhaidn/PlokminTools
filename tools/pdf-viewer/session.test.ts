@@ -5,7 +5,7 @@ const H = (c: string) => c.repeat(64);
 
 describe('sanitizeSession', () => {
   it('accepts a valid session', () => {
-    const s = { version: 1, panes: [{ hash: H('a'), pages: [1, 2], zoom: 1.5, pageCols: 2, page: 2 }], activePane: 0, gridCols: 2, savedAt: 5 };
+    const s = { version: 1, panes: [{ hash: H('a'), pages: [1, 2], zoom: 1.5, pageCols: 12, page: 2, offset: 0.25 }], activePane: 0, gridCols: 15, savedAt: 5 };
     expect(sanitizeSession(s)).toEqual(s);
   });
 
@@ -15,18 +15,23 @@ describe('sanitizeSession', () => {
     expect(sanitizeSession({ version: 2, panes: [] })).toBeNull();
   });
 
+  it('reads sessions saved before anchors had an offset', () => {
+    const s = sanitizeSession({ version: 1, panes: [{ hash: H('a'), pages: [4, 5], zoom: 1, pageCols: 1, page: 5 }] });
+    expect(s?.panes[0]).toMatchObject({ page: 5, offset: 0 });
+  });
+
   it('drops bad panes and clamps bad fields instead of failing', () => {
     const s = sanitizeSession({
       version: 1,
       panes: [
         { hash: 'nothex', pages: [1] },
         { hash: H('b'), pages: [] },
-        { hash: H('c'), pages: [3, 4], zoom: 99, pageCols: 0, page: 'x' },
+        { hash: H('c'), pages: [3, 4], zoom: 99, pageCols: 16, page: 9, offset: 2 },
       ],
       activePane: 7,
       gridCols: -1,
     });
-    expect(s).toEqual({ version: 1, panes: [{ hash: H('c'), pages: [3, 4], zoom: 1, pageCols: 1, page: 3 }], activePane: 0, gridCols: 0, savedAt: 0 });
+    expect(s).toEqual({ version: 1, panes: [{ hash: H('c'), pages: [3, 4], zoom: 1, pageCols: 1, page: 3, offset: 0 }], activePane: 0, gridCols: 0, savedAt: 0 });
   });
 });
 
