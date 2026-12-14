@@ -35,3 +35,6 @@ export function toast(message: string, ms = 2200): void {
 
 /** "⌘" on Apple platforms, "Ctrl" elsewhere — for shortcut hints. */
 export const modKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+
+/** Shortcut label: "⌘O" on Apple platforms, "Ctrl+O" elsewhere. */
+export const shortcut = (key: string) => (modKey === '⌘' ? `⌘${key}` : `Ctrl+${key}`);

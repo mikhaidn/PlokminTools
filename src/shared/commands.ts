@@ -1,0 +1,94 @@
+/**
+ * Command registry shared by every tool. Commands are plain text invocations like
+ * `set-col 3` or `pop 2-5`, so the same commands work from the ⌘K palette, a notes
+ * buffer (⌘↵ on a line), or tests. Pure: no DOM.
+ */
+export interface Command {
+  /** What you type: kebab-case, e.g. "set-col". */
+  id: string;
+  /** Human label shown in the palette. */
+  title: string;
+  aliases?: string[];
+  /** Usage hint for arguments, e.g. "<n | auto>". Presence means "expects arguments". */
+  args?: string;
+  /** Optional arg — the command also runs with none. */
+  argsOptional?: boolean;
+  /** Display-only shortcut hint, e.g. "⌘O". */
+  shortcut?: string;
+  /** Hide (and refuse to run) when false, e.g. "needs an open document". */
+  enabled?: () => boolean;
+  run(args: string): void | string | Promise<void | string>;
+}
+
+export interface RunResult {
+  ok: boolean;
+  /** Error text, or an optional confirmation returned by the command. */
+  message?: string;
+}
+
+/** Splits "  > set-col   3 " into { name: "set-col", args: "3" }. Leading ">" or ":" is allowed. */
+export function parseInvocation(line: string): { name: string; args: string } {
+  const trimmed = line.trim().replace(/^[>:]\s*/, '');
+  const m = /^(\S+)\s*([\s\S]*)$/.exec(trimmed);
+  return m ? { name: m[1]!.toLowerCase(), args: m[2]!.trim() } : { name: '', args: '' };
+}
+
+export class CommandRegistry {
+  private commands: Command[] = [];
+
+  register(...cmds: Command[]): this {
+    for (const c of cmds) {
+      const clash = [c.id, ...(c.aliases ?? [])].find((n) => this.find(n));
+      if (clash) throw new Error(`Command name "${clash}" is already registered`);
+      this.commands.push(c);
+    }
+    return this;
+  }
+
+  all(): Command[] {
+    return this.commands.filter((c) => c.enabled?.() ?? true);
+  }
+
+  find(name: string): Command | undefined {
+    const n = name.toLowerCase();
+    return this.commands.find((c) => c.id === n || c.aliases?.includes(n));
+  }
+
+  /**
+   * Ranks enabled commands for palette input. Only the first word is matched; the rest is
+   * treated as arguments. Exact id/alias > prefix > word-prefix in title > substring.
+   */
+  search(input: string): Command[] {
+    const { name } = parseInvocation(input);
+    const list = this.all();
+    if (!name) return list;
+    const scored: { c: Command; score: number; i: number }[] = [];
+    list.forEach((c, i) => {
+      const names = [c.id, ...(c.aliases ?? [])];
+      const title = c.title.toLowerCase();
+      let score = 0;
+      if (names.includes(name)) score = 100;
+      else if (names.some((n) => n.startsWith(name))) score = 50;
+      else if (title.split(/\W+/).some((w) => w.startsWith(name))) score = 20;
+      else if (names.some((n) => n.includes(name)) || title.includes(name)) score = 10;
+      if (score) scored.push({ c, score, i });
+    });
+    return scored.sort((a, b) => b.score - a.score || a.i - b.i).map((s) => s.c);
+  }
+
+  /** Runs a text invocation. Never throws: failures come back as { ok: false, message }. */
+  async run(line: string): Promise<RunResult> {
+    const { name, args } = parseInvocation(line);
+    if (!name) return { ok: false, message: 'Empty command' };
+    const cmd = this.find(name);
+    if (!cmd) return { ok: false, message: `Unknown command "${name}"` };
+    if (cmd.enabled && !cmd.enabled()) return { ok: false, message: `"${cmd.id}" isn't available right now` };
+    if (cmd.args && !cmd.argsOptional && !args) return { ok: false, message: `Usage: ${cmd.id} ${cmd.args}` };
+    try {
+      const message = await cmd.run(args);
+      return { ok: true, message: message || undefined };
+    } catch (err) {
+      return { ok: false, message: (err as Error).message };
+    }
+  }
+}

@@ -1,0 +1,60 @@
+import { describe, expect, it, vi } from 'vitest';
+import { CommandRegistry, parseInvocation } from './commands.ts';
+
+describe('parseInvocation', () => {
+  it('splits name and args, lowercases the name, tolerates prompts', () => {
+    expect(parseInvocation('  Set-Col   3 ')).toEqual({ name: 'set-col', args: '3' });
+    expect(parseInvocation('> pop 1-3, 7')).toEqual({ name: 'pop', args: '1-3, 7' });
+    expect(parseInvocation(':zoom in')).toEqual({ name: 'zoom', args: 'in' });
+    expect(parseInvocation('   ')).toEqual({ name: '', args: '' });
+  });
+});
+
+function registry() {
+  const ran: string[] = [];
+  const r = new CommandRegistry().register(
+    { id: 'set-col', title: 'Set pane columns', aliases: ['cols'], args: '<n>', run: (a) => void ran.push(`set-col:${a}`) },
+    { id: 'pop', title: 'Open selection in new pane', args: '[range]', argsOptional: true, run: (a) => void ran.push(`pop:${a}`) },
+    { id: 'zoom', title: 'Zoom active pane', args: '<in|out>', run: () => { throw new Error('Bad zoom'); } },
+    { id: 'close', title: 'Close pane', enabled: () => false, run: () => void ran.push('close') },
+    { id: 'columns-help', title: 'Explain columns', run: () => 'Columns are panes per row' },
+  );
+  return { r, ran };
+}
+
+describe('CommandRegistry', () => {
+  it('runs by id or alias with args', async () => {
+    const { r, ran } = registry();
+    expect(await r.run('set-col 3')).toEqual({ ok: true });
+    expect(await r.run('cols auto')).toEqual({ ok: true });
+    expect(ran).toEqual(['set-col:3', 'set-col:auto']);
+  });
+
+  it('reports usage, unknown, disabled and thrown errors without throwing', async () => {
+    const { r } = registry();
+    expect(await r.run('set-col')).toEqual({ ok: false, message: 'Usage: set-col <n>' });
+    expect(await r.run('nope')).toMatchObject({ ok: false, message: 'Unknown command "nope"' });
+    expect(await r.run('close')).toMatchObject({ ok: false });
+    expect(await r.run('zoom in')).toEqual({ ok: false, message: 'Bad zoom' });
+  });
+
+  it('allows optional args and passes through confirmation messages', async () => {
+    const { r, ran } = registry();
+    expect((await r.run('pop')).ok).toBe(true);
+    expect(ran).toEqual(['pop:']);
+    expect(await r.run('columns-help')).toEqual({ ok: true, message: 'Columns are panes per row' });
+  });
+
+  it('ranks exact > prefix > title word > substring, hides disabled', () => {
+    const { r } = registry();
+    expect(r.search('cols 4').map((c) => c.id)[0]).toBe('set-col');
+    expect(r.search('col').map((c) => c.id)).toEqual(['set-col', 'columns-help']); // tie → registration order
+    expect(r.search('pane').map((c) => c.id)).toEqual(['set-col', 'pop', 'zoom']);
+    expect(r.search('').map((c) => c.id)).not.toContain('close');
+  });
+
+  it('rejects duplicate names', () => {
+    const { r } = registry();
+    expect(() => r.register({ id: 'cols', title: 'x', run: vi.fn() })).toThrow(/already registered/);
+  });
+});

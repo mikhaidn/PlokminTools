@@ -34,3 +34,20 @@ export function pageWidth(innerWidth: number, cols: number, gap: number, zoom: n
   const fit = (innerWidth - gap * (c - 1)) / c;
   return Math.max(60, Math.floor(fit * zoom));
 }
+
+export type ZoomArg = { kind: 'step'; dir: 1 | -1 } | { kind: 'set'; value: number };
+
+/** "in" | "out" | "fit" | "150%" | "1.5" → a zoom action. Throws on anything else. */
+export function parseZoom(input: string): ZoomArg {
+  const s = input.trim().toLowerCase();
+  if (s === 'in' || s === '+') return { kind: 'step', dir: 1 };
+  if (s === 'out' || s === '-') return { kind: 'step', dir: -1 };
+  if (s === 'fit' || s === 'reset') return { kind: 'set', value: 1 };
+  const m = /^(\d+(?:\.\d+)?)(%?)$/.exec(s);
+  if (m) {
+    const n = Number(m[1]);
+    const value = m[2] || n > 8 ? n / 100 : n; // "150" means 150%, "1.5" means 1.5×
+    if (value >= 0.25 && value <= 4) return { kind: 'set', value };
+  }
+  throw new Error('Zoom is in, out, fit, or 25%–400%');
+}

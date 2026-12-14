@@ -1,9 +1,11 @@
 import '../../src/design/index.css';
 import './style.css';
-import { $, h, modKey, toast } from '../../src/shared/dom.ts';
+import type { Command } from '../../src/shared/commands.ts';
+import { $, h, modKey, shortcut, toast } from '../../src/shared/dom.ts';
+import { installPalette } from '../../src/shared/palette.ts';
 import { registerServiceWorker } from '../../src/shared/pwa.ts';
-import { describeGrid, gridColumns, type GridSetting } from './layout.ts';
-import { parsePageRanges } from './pages.ts';
+import { describeGrid, gridColumns, parseGridSetting, parseZoom, type GridSetting } from './layout.ts';
+import { describePages, parsePageRanges } from './pages.ts';
 import { LazyRenderer, PageView } from './page-view.ts';
 import { Pane } from './pane.ts';
 import { loadPdf, type LoadedDoc } from './pdf.ts';
@@ -335,7 +337,120 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// ---------- Commands (⌘K palette; also runnable from notes) ----------
+
+function needPane(): Pane {
+  if (!state.activePane) throw new Error('No pane open');
+  return state.activePane;
+}
+function needDoc(): LoadedDoc {
+  if (!state.activeDoc) throw new Error('Open a PDF first');
+  return state.activeDoc;
+}
+const hasDoc = () => !!state.activeDoc;
+const hasPane = () => !!state.activePane;
+
+const commands: Command[] = [
+  { id: 'open', title: 'Open PDF files', shortcut: shortcut('O'), run: pickFiles },
+  {
+    id: 'set-col',
+    title: 'Set pane columns',
+    aliases: ['cols', 'grid'],
+    args: '<1-8 | auto | stacked>',
+    run: (a) => {
+      const setting = parseGridSetting(a);
+      if (setting === null) throw new Error('Columns are 1–8, auto, or stacked');
+      setGridCols(setting);
+      return `Columns: ${describeGrid(setting)}`;
+    },
+  },
+  {
+    id: 'page-cols',
+    title: 'Set pages per row in the active pane',
+    aliases: ['pcols'],
+    args: '<1-8>',
+    enabled: hasPane,
+    run: (a) => {
+      const n = Number(a);
+      if (!Number.isInteger(n) || n < 1 || n > 8) throw new Error('Pages per row is 1–8');
+      needPane().setPageCols(n);
+    },
+  },
+  {
+    id: 'pop',
+    title: 'Open selection (or a page range) in a new pane',
+    aliases: ['split', 'open-pages'],
+    args: '[pages, e.g. 1-3, 8]',
+    argsOptional: true,
+    shortcut: '↵',
+    enabled: hasDoc,
+    run: (a) => {
+      const doc = needDoc();
+      const pages = a ? parsePageRanges(a, doc.pdf.numPages) : sortedSelection(state.selection);
+      if (!pages.length) throw new Error(a ? 'No pages in that range' : 'Select pages first, or give a range: pop 1-3');
+      openPane(doc, pages);
+    },
+  },
+  { id: 'popout', title: 'Move the active pane into a new window', enabled: hasPane, run: () => popout(needPane()) },
+  { id: 'close', title: 'Close the active pane', enabled: hasPane, run: () => closePane(needPane()) },
+  { id: 'close-all', title: 'Close all panes', enabled: hasPane, run: () => [...state.panes].forEach(closePane) },
+  {
+    id: 'zoom',
+    title: 'Zoom the active pane',
+    args: '<in | out | fit | 150%>',
+    enabled: hasPane,
+    run: (a) => {
+      const z = parseZoom(a);
+      const pane = needPane();
+      if (z.kind === 'step') pane.stepZoom(z.dir);
+      else pane.setZoom(z.value);
+    },
+  },
+  {
+    id: 'goto',
+    title: 'Go to page in the active pane',
+    aliases: ['g', 'page'],
+    args: '<page>',
+    enabled: hasPane,
+    run: (a) => {
+      const n = Number(a);
+      if (!needPane().scrollToPage(n)) throw new Error(`Page ${a} isn't in this pane — try: pop ${a}`);
+      ui.thumbs.querySelector(`[data-page="${n}"]`)?.scrollIntoView({ block: 'nearest' });
+    },
+  },
+  {
+    id: 'select',
+    title: 'Select pages',
+    aliases: ['sel'],
+    args: '<pages | all | none>',
+    enabled: hasDoc,
+    run: (a) => {
+      const doc = needDoc();
+      if (a === 'none') return void setSelection(emptySelection);
+      const pages = a === 'all' ? allPages(doc) : parsePageRanges(a, doc.pdf.numPages);
+      setSelection(selectAll(pages));
+      return `Selected ${describePages(pages, doc.pdf.numPages).toLowerCase()}`;
+    },
+  },
+  {
+    id: 'doc',
+    title: 'Switch to an open document',
+    args: '<name>',
+    enabled: () => state.docs.length > 1,
+    run: (a) => {
+      const q = a.toLowerCase();
+      const doc = state.docs.find((d) => d.name.toLowerCase().includes(q));
+      if (!doc) throw new Error(`No open document matches "${a}"`);
+      const pane = state.panes.find((p) => p.doc === doc);
+      if (pane) focusPane(pane);
+      else setActiveDoc(doc);
+    },
+  },
+];
+
+const palette = installPalette(commands);
+
 registerServiceWorker();
 
 // Exposed for e2e tests and console debugging.
-Object.assign(window, { __pdfViewer: { state, openFiles, setGridCols } });
+Object.assign(window, { __pdfViewer: { state, openFiles, setGridCols, palette } });

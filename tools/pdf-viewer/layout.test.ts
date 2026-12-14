@@ -43,3 +43,21 @@ describe('pageWidth', () => {
     expect(pageWidth(100, 6, 16, 0.25)).toBe(60);
   });
 });
+
+import { parseZoom } from './layout.ts';
+
+describe('parseZoom', () => {
+  it('parses steps, fit, percents and factors', () => {
+    expect(parseZoom('in')).toEqual({ kind: 'step', dir: 1 });
+    expect(parseZoom('-')).toEqual({ kind: 'step', dir: -1 });
+    expect(parseZoom('fit')).toEqual({ kind: 'set', value: 1 });
+    expect(parseZoom('150%')).toEqual({ kind: 'set', value: 1.5 });
+    expect(parseZoom('150')).toEqual({ kind: 'set', value: 1.5 });
+    expect(parseZoom('2')).toEqual({ kind: 'set', value: 2 });
+  });
+  it('rejects out-of-range and junk', () => {
+    expect(() => parseZoom('900%')).toThrow();
+    expect(() => parseZoom('10%')).toThrow();
+    expect(() => parseZoom('big')).toThrow();
+  });
+});

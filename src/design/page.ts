@@ -1,7 +1,9 @@
 import './index.css';
 import './page.css';
 import { $, h, toast } from '../shared/dom.ts';
+import { installPalette } from '../shared/palette.ts';
 import { registerServiceWorker } from '../shared/pwa.ts';
+import { getTheme, setTheme, type Theme } from '../shared/theme.ts';
 import tokensCss from './tokens.css?raw';
 import { parseTokens, type Token } from './tokens-parse.ts';
 
@@ -53,11 +55,12 @@ $('#shape-row').replaceChildren(
   ...of('shadow').map((t) => copyable(t, h('span', { className: 'ds-box', style: `box-shadow: var(--${t.name})` }), h('span', { className: 'ds-value faint' }, `--${t.name}`))),
 );
 
-// Theme preview: sets the same data-theme attribute tokens.css understands.
+// Theme: same site-wide setting as the `theme` command.
 const theme = $<HTMLSelectElement>('#theme');
-theme.addEventListener('change', () => {
-  if (theme.value) document.documentElement.dataset.theme = theme.value;
-  else delete document.documentElement.dataset.theme;
+theme.value = getTheme();
+theme.addEventListener('change', () => setTheme(theme.value as Theme));
+window.addEventListener('themechange', () => {
+  theme.value = getTheme();
   renderColors(); // computed values change with the theme
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderColors);
@@ -65,4 +68,5 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderColo
 $('#toast-demo').addEventListener('click', () => toast('Saved · toasts are role="status"'));
 
 renderColors();
+installPalette();
 registerServiceWorker();
