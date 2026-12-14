@@ -2,6 +2,7 @@ import '../../src/design/index.css';
 import './style.css';
 import { $, h, modKey, toast } from '../../src/shared/dom.ts';
 import { registerServiceWorker } from '../../src/shared/pwa.ts';
+import { describeGrid, gridColumns, type GridSetting } from './layout.ts';
 import { parsePageRanges } from './pages.ts';
 import { LazyRenderer, PageView } from './page-view.ts';
 import { Pane } from './pane.ts';
@@ -22,7 +23,7 @@ const ui = {
   empty: $('#empty'),
   panes: $('#panes'),
   fileInput: $<HTMLInputElement>('#file-input'),
-  layoutToggle: $<HTMLButtonElement>('#layout-toggle'),
+  gridCols: $<HTMLSelectElement>('#grid-cols'),
   dropOverlay: $('#drop-overlay'),
 };
 
@@ -192,6 +193,7 @@ function openPane(doc: LoadedDoc, pages: number[]): Pane | undefined {
   const pane = new Pane(doc, pages, state.aspects.get(doc.id) ?? 0.77, { onFocus: focusPane, onClose: closePane, onPopout: popout }, { popout: isPopout });
   state.panes.push(pane);
   ui.panes.append(pane.el);
+  applyGrid();
   focusPane(pane);
   ui.empty.hidden = true;
   return pane;
@@ -208,6 +210,7 @@ function focusPane(pane: Pane): void {
 function closePane(pane: Pane): void {
   pane.destroy();
   state.panes = state.panes.filter((p) => p !== pane);
+  applyGrid();
   if (state.activePane === pane) {
     state.activePane = null;
     const next = state.panes.at(-1);
@@ -217,13 +220,25 @@ function closePane(pane: Pane): void {
   ui.empty.hidden = state.panes.length > 0;
 }
 
-function setLayout(layout: 'columns' | 'rows'): void {
-  ui.panes.dataset.layout = layout;
-  ui.layoutToggle.textContent = layout === 'columns' ? '⇆ Side by side' : '⇅ Stacked';
-  localStorage.setItem('pdf-viewer:layout', layout);
+let gridSetting: GridSetting = 0;
+
+/** Pane grid: 0 = auto (all panes side by side), n = n columns, wrapping into rows. */
+function setGridCols(setting: GridSetting): void {
+  gridSetting = setting;
+  if (!ui.gridCols.querySelector(`option[value="${setting}"]`)) {
+    ui.gridCols.append(h('option', { value: String(setting) }, describeGrid(setting)));
+  }
+  ui.gridCols.value = String(setting);
+  localStorage.setItem('pdf-viewer:grid-cols', String(setting));
+  applyGrid();
 }
-setLayout(localStorage.getItem('pdf-viewer:layout') === 'rows' ? 'rows' : 'columns');
-ui.layoutToggle.addEventListener('click', () => setLayout(ui.panes.dataset.layout === 'columns' ? 'rows' : 'columns'));
+
+function applyGrid(): void {
+  ui.panes.style.setProperty('--cols', String(gridColumns(gridSetting, state.panes.length)));
+}
+
+setGridCols(Number(localStorage.getItem('pdf-viewer:grid-cols') ?? 0) || 0);
+ui.gridCols.addEventListener('change', () => setGridCols(Number(ui.gridCols.value)));
 
 // ---------- Pop-out windows (multi-monitor) ----------
 // The opener keeps the bytes; the popup asks for them once it has loaded.
@@ -323,4 +338,4 @@ document.addEventListener('keydown', (e) => {
 registerServiceWorker();
 
 // Exposed for e2e tests and console debugging.
-Object.assign(window, { __pdfViewer: { state, openFiles } });
+Object.assign(window, { __pdfViewer: { state, openFiles, setGridCols } });

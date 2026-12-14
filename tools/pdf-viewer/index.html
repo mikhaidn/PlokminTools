@@ -16,7 +16,16 @@
         <span class="crumb-sep">/</span>
         <h1 class="app-title">PDF Viewer</h1>
         <span class="spacer"></span>
-        <button id="layout-toggle" class="btn btn-ghost btn-sm" type="button" title="Toggle split direction">⇆ Side by side</button>
+        <label class="row text-sm muted" title="How many panes per row">
+          Columns
+          <select id="grid-cols" class="input input-sm" aria-label="Pane columns">
+            <option value="0">Auto</option>
+            <option value="1">1 · stacked</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+          </select>
+        </label>
         <button id="open-btn" class="btn btn-primary btn-sm" type="button">Open PDF</button>
         <input id="file-input" type="file" accept="application/pdf,.pdf" multiple hidden />
       </header>
@@ -53,7 +62,7 @@
               <li><kbd data-mod></kbd> + scroll — zoom a pane</li>
             </ul>
           </div>
-          <div id="panes" class="panes" data-layout="columns"></div>
+          <div id="panes" class="panes"></div>
         </main>
       </div>
       <div id="drop-overlay" class="drop-overlay" hidden>Drop PDF to open</div>
