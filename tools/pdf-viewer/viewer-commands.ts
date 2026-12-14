@@ -13,6 +13,8 @@ import { cleanName } from './views.ts';
 export interface PaneApi {
   readonly pages: readonly number[];
   readonly pageCols: number;
+  /** The page at the top of the pane. */
+  readonly page: number;
   setZoom(z: number): void;
   stepZoom(dir: 1 | -1): void;
   setPageCols(n: number): void;
@@ -67,6 +69,19 @@ export interface ViewerApi {
   // Notes
   /** Opens the notes app in a window beside this one; `annotate` pairs it with this viewer. */
   openNotes(annotate: boolean): void;
+  /** Overlay mode: notes in a margin beside each page. */
+  overlay(): boolean;
+  setOverlay(on: boolean): void;
+  /** Adds a note on `page` of the pane's PDF to that PDF's notes buffer; resolves to a status line. */
+  addNote(pane: PaneApi, page: number, text: string): Promise<string>;
+  /** Opens an empty margin card beside `page` (turning Overlay on) and focuses it. */
+  draftNote(pane: PaneApi, page: number): void;
+}
+
+/** `note [p.N] [text]` → the page (if given) and the text. */
+export function parseNoteArgs(input: string): { page?: number; text: string } {
+  const m = /^p(?:p|age)?\.?\s*(\d+)\b\s*/i.exec(input.trim());
+  return m ? { page: Number(m[1]), text: input.trim().slice(m[0].length) } : { text: input.trim() };
 }
 
 /** Keyboard shortcuts. The palette shows these as hints; a unit test checks each names a command. */
@@ -80,6 +95,8 @@ export const viewerKeymap: KeyBinding[] = [
   { key: ']', run: 'focus next', when: 'pane' },
   { key: '[', run: 'focus prev', when: 'pane' },
   { key: 'mod+shift+a', run: 'annotate', when: 'doc', global: true },
+  { key: 'm', run: 'mode', when: 'pane' },
+  { key: 'n', run: 'note', when: 'pane' },
 ];
 
 /** Pages-per-row button cycles 1 → 2 → 3 → 4 → 1. */
@@ -281,6 +298,34 @@ export function viewerCommands(api: ViewerApi): Command[] {
       gesture: true,
       enabled: hasDoc,
       run: () => api.openNotes(true),
+    },
+    {
+      id: 'mode',
+      title: 'Switch between Pages and Overlay (notes in a margin beside each page)',
+      aliases: ['overlay'],
+      args: '[pages | overlay]',
+      argsOptional: true,
+      run: (a) => {
+        const want = a.trim().toLowerCase();
+        if (want && want !== 'pages' && want !== 'overlay') throw new Error('Modes are pages or overlay');
+        const on = want ? want === 'overlay' : !api.overlay();
+        api.setOverlay(on);
+        return on ? 'Overlay: notes beside each page · m to switch back' : 'Pages: just the PDF';
+      },
+    },
+    {
+      id: 'note',
+      title: 'Add a note on a page (goes in this PDF’s notes, in page order)',
+      args: '[p.N] [text]',
+      argsOptional: true,
+      enabled: hasPane,
+      run: async (a, ctx) => {
+        const pane = needPane(ctx);
+        const { page = pane.page, text } = parseNoteArgs(a);
+        if (!pane.pages.includes(page)) throw new Error(`Page ${page} isn't in this pane`);
+        if (text) return api.addNote(pane, page, text);
+        api.draftNote(pane, page);
+      },
     },
   ];
 }

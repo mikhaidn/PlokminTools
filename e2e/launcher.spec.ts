@@ -4,7 +4,7 @@ import { makePdf } from './make-pdf.ts';
 test('launcher lists tools, filters, and opens with the keyboard', async ({ page }) => {
   await page.goto('./');
   const items = page.getByRole('option');
-  await expect(items.filter({ hasText: 'PDF Viewer' })).toBeVisible();
+  await expect(page.getByRole('option', { name: /^PDF Viewer/ })).toBeVisible();
 
   await page.getByRole('searchbox').fill('zzzz');
   await expect(page.getByText('No tools match')).toBeVisible();

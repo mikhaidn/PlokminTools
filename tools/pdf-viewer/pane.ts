@@ -23,6 +23,9 @@ export class Pane {
   private positionLabel: HTMLElement;
   private numberLabel: HTMLElement;
   private views: PageView[] = [];
+  /** Beside each page: where its notes go in Overlay mode. */
+  private margins = new Map<number, HTMLElement>();
+  private overlay = false;
   private renderer: LazyRenderer;
   private resizeObs: ResizeObserver;
   private zoom = 1;
@@ -73,7 +76,9 @@ export class Pane {
       const view = new PageView(doc.pdf, p, aspect);
       view.el.append(h('span', { className: 'page-label' }, String(p)));
       this.views.push(view);
-      this.body.append(view.el);
+      const margin = h('aside', { className: 'page-margin', ariaLabel: `Notes on page ${p}`, dataset: { page: String(p) } });
+      this.margins.set(p, margin);
+      this.body.append(h('div', { className: 'page-slot' }, view.el, margin));
       this.renderer.observe(view);
     }
 
@@ -113,6 +118,7 @@ export class Pane {
     });
     this.resizeObs.observe(this.body);
     for (const v of this.views) this.resizeObs.observe(v.el);
+    for (const m of this.margins.values()) this.resizeObs.observe(m);
     this.applyWidth();
     this.updatePosition();
   }
@@ -132,6 +138,30 @@ export class Pane {
     this.body.scrollLeft = x * this.body.scrollWidth - this.body.clientWidth / 2;
     this.renderer.refresh();
     this.cb.onChange?.(this);
+  }
+
+  /** The page at the top of the pane. */
+  get page(): number {
+    return this.anchor.page;
+  }
+
+  get isOverlay(): boolean {
+    return this.overlay;
+  }
+
+  /** Overlay mode: notes in a margin beside each page (pages shrink to make room). */
+  setOverlay(on: boolean): void {
+    if (on === this.overlay) return;
+    this.overlay = on;
+    this.el.classList.toggle('is-overlay', on);
+    this.applyWidth();
+    this.pin();
+    this.renderer.refresh();
+  }
+
+  /** The margin beside `page` (filled by the viewer in Overlay mode). */
+  margin(page: number): HTMLElement | null {
+    return this.margins.get(page) ?? null;
   }
 
   get pageCols(): number {
@@ -210,8 +240,9 @@ export class Pane {
 
   private applyWidth(): void {
     const style = getComputedStyle(this.body);
-    const inner = this.body.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     const gap = pageGap(this.cols);
+    const margin = this.overlay ? (parseFloat(getComputedStyle(this.el).getPropertyValue('--margin-w')) || 0) + gap : 0;
+    const inner = this.body.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - margin * this.cols;
     this.body.style.setProperty('--page-gap', `${gap}px`);
     this.body.style.setProperty('--page-w', `${pageWidth(inner, this.cols, gap, this.zoom)}px`);
     this.zoomLabel.textContent = `${Math.round(this.zoom * 100)}%`;

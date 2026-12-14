@@ -193,6 +193,79 @@
   opacity: 1;
 }
 
+/* ---------- Overlay mode: notes in a margin beside each page ---------- */
+.pane {
+  --margin-w: 260px;
+}
+.page-slot {
+  display: contents; /* pages flow in the pane's grid as if the slot weren't there */
+}
+.page-margin {
+  display: none;
+}
+.is-overlay .page-slot {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--page-gap, var(--space-4));
+}
+.is-overlay .page-margin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: var(--margin-w);
+  flex-shrink: 0;
+}
+.margin-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+}
+.margin-card:focus-within {
+  border-color: var(--accent);
+}
+.margin-card-head {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: space-between;
+}
+.margin-input {
+  height: auto;
+  min-height: 1lh;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  line-height: var(--leading);
+}
+.margin-input:focus {
+  box-shadow: none;
+}
+.margin-add {
+  align-self: flex-start;
+}
+.page-margin:not(:hover):not(:focus-within) .margin-add:not(:only-child) {
+  opacity: 0;
+}
+
+/* Pages with notes get a dot beside their thumbnail number. */
+.thumb[data-notes] .thumb-num::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: var(--space-1);
+  vertical-align: middle;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 /* ---------- Empty / drop ---------- */
 .recent {
   width: min(440px, 100%);
