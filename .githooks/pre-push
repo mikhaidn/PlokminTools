@@ -1,0 +1,5 @@
+#!/bin/sh
+# Fast gate before every push: typecheck + unit tests + production build (~5s).
+# E2E is deliberately not here; run `npm run test:all` before larger changes.
+# Skip in an emergency with: git push --no-verify
+npm run check

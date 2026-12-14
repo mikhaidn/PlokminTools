@@ -1,0 +1,326 @@
+import '../../src/design/index.css';
+import './style.css';
+import { $, h, modKey, toast } from '../../src/shared/dom.ts';
+import { registerServiceWorker } from '../../src/shared/pwa.ts';
+import { parsePageRanges } from './pages.ts';
+import { LazyRenderer, PageView } from './page-view.ts';
+import { Pane } from './pane.ts';
+import { loadPdf, type LoadedDoc } from './pdf.ts';
+import { click, emptySelection, selectAll, sortedSelection, type Selection } from './selection.ts';
+
+const MAX_PANES = 8;
+
+const ui = {
+  sidebar: $('.sidebar'),
+  docSelect: $<HTMLSelectElement>('#doc-select'),
+  selCount: $('#sel-count'),
+  clearSel: $<HTMLButtonElement>('#clear-sel'),
+  openSel: $<HTMLButtonElement>('#open-sel'),
+  rangeForm: $<HTMLFormElement>('#range-form'),
+  rangeInput: $<HTMLInputElement>('#range-input'),
+  thumbs: $('#thumbs'),
+  empty: $('#empty'),
+  panes: $('#panes'),
+  fileInput: $<HTMLInputElement>('#file-input'),
+  layoutToggle: $<HTMLButtonElement>('#layout-toggle'),
+  dropOverlay: $('#drop-overlay'),
+};
+
+const state = {
+  docs: [] as LoadedDoc[],
+  /** First-page aspect ratio per doc, used to size placeholders before pages render. */
+  aspects: new Map<string, number>(),
+  activeDoc: null as LoadedDoc | null,
+  selection: emptySelection as Selection,
+  panes: [] as Pane[],
+  activePane: null as Pane | null,
+  thumbRenderer: null as LazyRenderer | null,
+};
+
+const isPopout = new URLSearchParams(location.search).has('popout');
+document.querySelectorAll('[data-mod]').forEach((el) => (el.textContent = modKey));
+
+// ---------- Documents ----------
+
+// Opens are queued so files land in the order chosen, even if a later one parses faster.
+let openQueue = Promise.resolve();
+function openFiles(files: Iterable<File>): Promise<void> {
+  const list = [...files];
+  openQueue = openQueue.then(() => openFilesNow(list));
+  return openQueue;
+}
+
+async function openFilesNow(files: File[]): Promise<void> {
+  for (const file of files) {
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      toast(`Skipped ${file.name}: not a PDF`);
+      continue;
+    }
+    try {
+      const doc = await addDoc(file.name, await file.arrayBuffer());
+      openPane(doc, allPages(doc));
+    } catch (err) {
+      console.error(err);
+      toast(`Couldn't open ${file.name}`);
+    }
+  }
+}
+
+async function addDoc(name: string, bytes: ArrayBuffer): Promise<LoadedDoc> {
+  const doc = await loadPdf(name, bytes);
+  const first = (await doc.pdf.getPage(1)).getViewport({ scale: 1 });
+  state.aspects.set(doc.id, first.width / first.height);
+  state.docs.push(doc);
+  ui.docSelect.append(h('option', { value: doc.id }, name));
+  ui.docSelect.hidden = state.docs.length < 2;
+  setActiveDoc(doc);
+  return doc;
+}
+
+const allPages = (doc: LoadedDoc) => Array.from({ length: doc.pdf.numPages }, (_, i) => i + 1);
+
+function setActiveDoc(doc: LoadedDoc): void {
+  if (state.activeDoc === doc) return;
+  state.activeDoc = doc;
+  ui.docSelect.value = doc.id;
+  state.selection = emptySelection;
+  renderThumbs();
+}
+
+function removeDocIfUnused(doc: LoadedDoc): void {
+  if (state.panes.some((p) => p.doc === doc)) return;
+  state.docs = state.docs.filter((d) => d !== doc);
+  ui.docSelect.querySelector(`option[value="${doc.id}"]`)?.remove();
+  ui.docSelect.hidden = state.docs.length < 2;
+  void doc.destroy();
+  if (state.activeDoc === doc) {
+    state.activeDoc = null;
+    const next = state.docs.at(-1);
+    if (next) setActiveDoc(next);
+    else renderThumbs();
+  }
+}
+
+// ---------- Thumbnails & selection ----------
+
+function renderThumbs(): void {
+  state.thumbRenderer?.disconnect();
+  ui.thumbs.replaceChildren();
+  const doc = state.activeDoc;
+  ui.sidebar.hidden = !doc || isPopout;
+  if (!doc) return updateSelectionUI();
+
+  state.thumbRenderer = new LazyRenderer(ui.thumbs, '400px');
+  const aspect = state.aspects.get(doc.id) ?? 0.77;
+  for (const p of allPages(doc)) {
+    const view = new PageView(doc.pdf, p, aspect);
+    const btn = h(
+      'button',
+      { className: 'thumb', type: 'button', role: 'option', ariaLabel: `Page ${p}`, dataset: { page: String(p) } },
+      view.el,
+      h('span', { className: 'thumb-num' }, String(p)),
+    );
+    ui.thumbs.append(btn);
+    state.thumbRenderer.observe(view);
+  }
+  updateSelectionUI();
+}
+
+function setSelection(sel: Selection): void {
+  state.selection = sel;
+  updateSelectionUI();
+}
+
+function updateSelectionUI(): void {
+  const n = state.selection.selected.size;
+  for (const el of ui.thumbs.children) {
+    el.setAttribute('aria-selected', String(state.selection.selected.has(Number((el as HTMLElement).dataset.page))));
+  }
+  ui.selCount.textContent = n === 0 ? 'No pages selected' : `${n} page${n === 1 ? '' : 's'} selected`;
+  ui.clearSel.hidden = n === 0;
+  ui.openSel.disabled = n === 0;
+}
+
+ui.thumbs.addEventListener('click', (e) => {
+  const thumb = (e.target as Element).closest<HTMLElement>('.thumb');
+  if (!thumb) return;
+  const page = Number(thumb.dataset.page);
+  const mods = { toggle: e.metaKey || e.ctrlKey, range: e.shiftKey };
+  setSelection(click(state.selection, page, mods));
+  // Plain click also jumps the active pane to that page, when it shows it.
+  if (!mods.toggle && !mods.range && state.activePane?.doc === state.activeDoc) state.activePane?.scrollToPage(page);
+});
+
+ui.thumbs.addEventListener('dblclick', (e) => {
+  const thumb = (e.target as Element).closest<HTMLElement>('.thumb');
+  if (thumb && state.activeDoc) openPane(state.activeDoc, [Number(thumb.dataset.page)]);
+});
+
+function openSelection(): void {
+  const pages = sortedSelection(state.selection);
+  if (state.activeDoc && pages.length) openPane(state.activeDoc, pages);
+}
+
+ui.openSel.addEventListener('click', openSelection);
+ui.clearSel.addEventListener('click', () => setSelection(emptySelection));
+ui.docSelect.addEventListener('change', () => {
+  const doc = state.docs.find((d) => d.id === ui.docSelect.value);
+  if (doc) setActiveDoc(doc);
+});
+
+ui.rangeForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const doc = state.activeDoc;
+  if (!doc) return;
+  try {
+    const pages = parsePageRanges(ui.rangeInput.value, doc.pdf.numPages);
+    if (!pages.length) return toast('No pages in that range');
+    openPane(doc, pages);
+    ui.rangeInput.value = '';
+  } catch (err) {
+    toast((err as Error).message);
+  }
+});
+
+// ---------- Panes ----------
+
+function openPane(doc: LoadedDoc, pages: number[]): Pane | undefined {
+  if (state.panes.length >= MAX_PANES) {
+    toast(`Up to ${MAX_PANES} panes — close one first`);
+    return;
+  }
+  const pane = new Pane(doc, pages, state.aspects.get(doc.id) ?? 0.77, { onFocus: focusPane, onClose: closePane, onPopout: popout }, { popout: isPopout });
+  state.panes.push(pane);
+  ui.panes.append(pane.el);
+  focusPane(pane);
+  ui.empty.hidden = true;
+  return pane;
+}
+
+function focusPane(pane: Pane): void {
+  if (state.activePane === pane) return;
+  state.activePane?.setActive(false);
+  state.activePane = pane;
+  pane.setActive(true);
+  setActiveDoc(pane.doc);
+}
+
+function closePane(pane: Pane): void {
+  pane.destroy();
+  state.panes = state.panes.filter((p) => p !== pane);
+  if (state.activePane === pane) {
+    state.activePane = null;
+    const next = state.panes.at(-1);
+    if (next) focusPane(next);
+  }
+  removeDocIfUnused(pane.doc);
+  ui.empty.hidden = state.panes.length > 0;
+}
+
+function setLayout(layout: 'columns' | 'rows'): void {
+  ui.panes.dataset.layout = layout;
+  ui.layoutToggle.textContent = layout === 'columns' ? '⇆ Side by side' : '⇅ Stacked';
+  localStorage.setItem('pdf-viewer:layout', layout);
+}
+setLayout(localStorage.getItem('pdf-viewer:layout') === 'rows' ? 'rows' : 'columns');
+ui.layoutToggle.addEventListener('click', () => setLayout(ui.panes.dataset.layout === 'columns' ? 'rows' : 'columns'));
+
+// ---------- Pop-out windows (multi-monitor) ----------
+// The opener keeps the bytes; the popup asks for them once it has loaded.
+
+const pendingPopouts = new Map<string, { doc: LoadedDoc; pages: readonly number[] }>();
+
+function popout(pane: Pane): void {
+  const token = Math.random().toString(36).slice(2);
+  pendingPopouts.set(token, { doc: pane.doc, pages: pane.pages });
+  const win = window.open(`${location.pathname}?popout=${token}`, `pdf-${token}`, 'popup,width=900,height=1000');
+  if (!win) {
+    pendingPopouts.delete(token);
+    return toast('Pop-up blocked by the browser');
+  }
+  closePane(pane);
+}
+
+window.addEventListener('message', async (e) => {
+  if (e.origin !== location.origin) return;
+  const msg = e.data as { type?: string; token?: string; name?: string; bytes?: ArrayBuffer; pages?: number[] };
+  if (msg.type === 'popout-ready' && msg.token && pendingPopouts.has(msg.token)) {
+    const { doc, pages } = pendingPopouts.get(msg.token)!;
+    pendingPopouts.delete(msg.token);
+    (e.source as Window).postMessage({ type: 'popout-data', name: doc.name, bytes: doc.bytes, pages: [...pages] }, location.origin);
+  } else if (msg.type === 'popout-data' && isPopout && msg.bytes && msg.name && msg.pages) {
+    const doc = await addDoc(msg.name, msg.bytes);
+    document.title = `${msg.name} · PDF Viewer`;
+    openPane(doc, msg.pages);
+  }
+});
+
+if (isPopout) {
+  document.body.classList.add('is-popout');
+  ui.empty.hidden = true;
+  const opener = window.opener as Window | null;
+  if (opener) opener.postMessage({ type: 'popout-ready', token: new URLSearchParams(location.search).get('popout') }, location.origin);
+  else location.replace(location.pathname);
+}
+
+// ---------- File input, drag & drop, OS "Open with" ----------
+
+const pickFiles = () => ui.fileInput.click();
+$('#open-btn').addEventListener('click', pickFiles);
+$('#empty-open').addEventListener('click', pickFiles);
+ui.fileInput.addEventListener('change', () => {
+  if (ui.fileInput.files) void openFiles([...ui.fileInput.files]);
+  ui.fileInput.value = '';
+});
+
+let dragDepth = 0;
+window.addEventListener('dragenter', (e) => {
+  if (!e.dataTransfer?.types.includes('Files')) return;
+  dragDepth++;
+  ui.dropOverlay.hidden = false;
+});
+window.addEventListener('dragleave', () => {
+  if (--dragDepth <= 0) ui.dropOverlay.hidden = true;
+});
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dragDepth = 0;
+  ui.dropOverlay.hidden = true;
+  if (e.dataTransfer?.files.length) void openFiles([...e.dataTransfer.files]);
+});
+
+// Installed PWA: files opened via the OS ("Open with…") arrive through the Launch Queue API.
+interface LaunchParams {
+  files: FileSystemFileHandle[];
+}
+const launchQueue = (window as unknown as { launchQueue?: { setConsumer(cb: (p: LaunchParams) => void): void } }).launchQueue;
+launchQueue?.setConsumer(async ({ files }) => {
+  if (files.length) await openFiles(await Promise.all(files.map((f) => f.getFile())));
+});
+
+// ---------- Keyboard ----------
+
+document.addEventListener('keydown', (e) => {
+  const mod = e.metaKey || e.ctrlKey;
+  const typing = (e.target as Element).matches('input, select, textarea');
+  if (mod && e.key.toLowerCase() === 'o') {
+    e.preventDefault();
+    pickFiles();
+  } else if (typing) {
+    return;
+  } else if (mod && e.key.toLowerCase() === 'a' && state.activeDoc) {
+    e.preventDefault();
+    setSelection(selectAll(allPages(state.activeDoc)));
+  } else if (e.key === 'Escape') {
+    setSelection(emptySelection);
+  } else if (e.key === 'Enter' && state.selection.selected.size) {
+    e.preventDefault();
+    openSelection();
+  }
+});
+
+registerServiceWorker();
+
+// Exposed for e2e tests and console debugging.
+Object.assign(window, { __pdfViewer: { state, openFiles } });

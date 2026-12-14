@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#6d4aff" />
+    <title>PDF Viewer · Plokmin Tools</title>
+    <link rel="icon" href="/icons/pdf.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/pdf-192.png" />
+    <link rel="manifest" href="/tools/pdf-viewer/manifest.webmanifest" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">PDF Viewer</h1>
+        <span class="spacer"></span>
+        <button id="layout-toggle" class="btn btn-ghost btn-sm" type="button" title="Toggle split direction">⇆ Side by side</button>
+        <button id="open-btn" class="btn btn-primary btn-sm" type="button">Open PDF</button>
+        <input id="file-input" type="file" accept="application/pdf,.pdf" multiple hidden />
+      </header>
+
+      <div class="app-main viewer">
+        <aside class="sidebar" aria-label="Pages" hidden>
+          <div class="sidebar-top stack">
+            <select id="doc-select" class="input" aria-label="Document" hidden></select>
+            <div class="row">
+              <span id="sel-count" class="text-sm muted">No pages selected</span>
+              <span class="spacer"></span>
+              <button id="clear-sel" class="btn btn-ghost btn-sm" type="button" hidden>Clear</button>
+            </div>
+            <button id="open-sel" class="btn btn-primary" type="button" disabled>Open in new pane <kbd>↵</kbd></button>
+            <form id="range-form" class="row" autocomplete="off">
+              <label class="visually-hidden" for="range-input">Pages to open</label>
+              <input id="range-input" class="input" placeholder="e.g. 1-3, 8, 12-" style="flex: 1" />
+              <button class="btn" type="submit">Open</button>
+            </form>
+          </div>
+          <div id="thumbs" class="thumbs" role="listbox" aria-multiselectable="true" aria-label="Page thumbnails"></div>
+        </aside>
+
+        <main id="workspace" class="workspace">
+          <div id="empty" class="empty dropzone">
+            <img src="/icons/pdf.svg" alt="" width="56" height="56" />
+            <h2>Open a PDF</h2>
+            <p>Drop files here, or <button id="empty-open" class="btn btn-primary btn-sm" type="button">choose a file</button></p>
+            <p class="text-xs faint">Files never leave your device. Works offline once loaded.</p>
+            <ul class="shortcuts text-sm muted">
+              <li><kbd data-mod></kbd>/<kbd>Shift</kbd> + click — select pages</li>
+              <li><kbd>↵</kbd> — open selection in a new pane</li>
+              <li><kbd data-mod></kbd><kbd>A</kbd> select all · <kbd>Esc</kbd> clear</li>
+              <li><kbd data-mod></kbd> + scroll — zoom a pane</li>
+            </ul>
+          </div>
+          <div id="panes" class="panes" data-layout="columns"></div>
+        </main>
+      </div>
+      <div id="drop-overlay" class="drop-overlay" hidden>Drop PDF to open</div>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

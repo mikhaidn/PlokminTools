@@ -1,0 +1,102 @@
+/*
+ * Plokmin design tokens. Every tool imports these (via src/design/index.css).
+ * Change the look of the whole site here; tools should only use var(--…) values.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Type */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --leading: 1.45;
+
+  /* Space (4px grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-8: 48px;
+
+  /* Shape */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --header-h: 48px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+
+  /* Color — light */
+  --bg: #f7f7f8;
+  --surface: #ffffff;
+  --surface-2: #f0f0f3;
+  --surface-3: #e5e5ea;
+  --border: #dedee4;
+  --border-strong: #c4c4cc;
+  --text: #18181b;
+  --text-muted: #5f5f6b;
+  --text-faint: #8e8e99;
+  --accent: #6d4aff;
+  --accent-hover: #5b37f0;
+  --accent-soft: #ece7ff;
+  --accent-text: #ffffff;
+  --danger: #d92d42;
+  --success: #12875a;
+  --warning: #b86e00;
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06);
+  --shadow-md: 0 4px 16px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.06);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0e0e11;
+    --surface: #17171b;
+    --surface-2: #1f1f25;
+    --surface-3: #2a2a31;
+    --border: #2c2c33;
+    --border-strong: #3d3d46;
+    --text: #ececf1;
+    --text-muted: #a3a3ae;
+    --text-faint: #6e6e7a;
+    --accent: #8b6dff;
+    --accent-hover: #9d83ff;
+    --accent-soft: #2a2245;
+    --accent-text: #ffffff;
+    --danger: #ff5c70;
+    --success: #3ccf8e;
+    --warning: #f0a830;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 6px 24px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0e0e11;
+  --surface: #17171b;
+  --surface-2: #1f1f25;
+  --surface-3: #2a2a31;
+  --border: #2c2c33;
+  --border-strong: #3d3d46;
+  --text: #ececf1;
+  --text-muted: #a3a3ae;
+  --text-faint: #6e6e7a;
+  --accent: #8b6dff;
+  --accent-hover: #9d83ff;
+  --accent-soft: #2a2245;
+  --danger: #ff5c70;
+  --success: #3ccf8e;
+  --warning: #f0a830;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 6px 24px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
+}

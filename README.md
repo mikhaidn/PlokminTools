@@ -1,0 +1,58 @@
+# Plokmin Tools
+
+Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device.
+
+**Live:** https://mikhaidn.github.io/PlokminTools/
+
+| Tool | What it does |
+| --- | --- |
+| [PDF Viewer](tools/pdf-viewer/) | Open PDFs (picker, drag & drop, or "Open with" once installed), multi-select pages with ⌘/Ctrl/Shift-click, open selections or ranges (`1-3, 8, 12-`) in split panes, compare documents side by side, pop a pane out to another window. Installable PWA. |
+
+## Develop
+
+```bash
+npm install        # also points git at .githooks (pre-push check)
+npm run dev        # http://localhost:5173
+```
+
+## Testing: fast by default, thorough on demand
+
+| Command | What | When |
+| --- | --- | --- |
+| `npm run check` | typecheck + unit tests + production build (~5s) | Automatically on `git push` (pre-push hook) and in CI |
+| `npm run test:e2e` | Playwright against a production build served at `/PlokminTools/`, like Pages | Before larger changes |
+| `npm run test:all` | both | Before merging anything non-trivial |
+
+CI runs only the fast `check` on each push and deploys the default branch. The e2e suite runs in CI only when you start the workflow by hand (Actions → CI → Run workflow → **e2e**).
+
+First e2e run on a new machine needs a browser: `npx playwright install chromium`.
+
+## Add a tool
+
+```bash
+npm run new-tool -- color-picker "Color Picker" "Pick and convert colors"
+```
+
+That copies `scripts/template/` to `tools/color-picker/` and registers it in `src/tools.ts`, which is what the launcher lists. Any `tools/<slug>/index.html` is picked up by the build automatically.
+
+## Layout
+
+```
+index.html, src/launcher/    launcher (search + keyboard list)
+src/tools.ts                 tool registry
+src/design/                  design tokens + shared components (the "design template")
+src/shared/                  tiny DOM helpers, service-worker registration
+src/sw.template.js           offline cache; build fills in the file list + version
+tools/<slug>/                one folder per tool (own page, own tests)
+public/                      icons, web app manifests (copied as-is)
+e2e/                         Playwright specs
+scripts/                     new-tool scaffolder, tool template, icon renderer
+```
+
+## Design template
+
+All styling goes through CSS variables in `src/design/tokens.css` (colors for light and dark, spacing on a 4px grid, radii, type scale). `src/design/components.css` has the shared building blocks: `.app` / `.app-header` shell, `.btn` (`-primary`, `-ghost`, `-icon`, `-sm`), `.input`, `.list`, `.badge`, `kbd`, `.empty`, `.toast`. New tools start from `scripts/template/` and should only add tool-specific CSS on top.
+
+## Deploy
+
+Push to the default branch, and `.github/workflows/ci.yml` builds and publishes to Pages (Settings → Pages → Source: **GitHub Actions**). With a custom domain, set `BASE_PATH: /` in that workflow.

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#6d4aff" />
+    <title>Plokmin Tools</title>
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="app-header">
+        <a class="brand" href="./"><img src="/icons/icon.svg" alt="" />Plokmin Tools</a>
+      </header>
+      <main class="app-main">
+        <div class="container stack">
+          <label class="visually-hidden" for="search">Search tools</label>
+          <input
+            id="search"
+            class="input input-lg"
+            type="search"
+            placeholder="Search tools…"
+            autocomplete="off"
+            autofocus
+            aria-controls="tool-list"
+          />
+          <ul id="tool-list" class="list" role="listbox" aria-label="Tools"></ul>
+          <div id="no-results" class="empty" hidden>
+            <h2>No tools match</h2>
+            <p>Try a different word.</p>
+          </div>
+          <p class="text-xs faint">
+            <kbd>/</kbd> search · <kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Enter</kbd> open
+          </p>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="/src/launcher/main.ts"></script>
+  </body>
+</html>

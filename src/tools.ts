@@ -1,0 +1,32 @@
+/**
+ * The tool registry: the launcher menu is generated from this list.
+ * `npm run new-tool <slug>` scaffolds tools/<slug>/ and appends an entry above the marker.
+ */
+export type ToolStatus = 'stable' | 'beta' | 'planned';
+
+export interface Tool {
+  /** Folder name under tools/ and URL segment. kebab-case. */
+  slug: string;
+  name: string;
+  description: string;
+  /** A single emoji keeps things dependency-free. */
+  icon: string;
+  tags: string[];
+  status: ToolStatus;
+}
+
+export const tools: Tool[] = [
+  {
+    slug: 'pdf-viewer',
+    name: 'PDF Viewer',
+    description: 'Open PDFs offline, multi-select pages and view them in split panes.',
+    icon: '📄',
+    tags: ['pdf', 'documents', 'split', 'offline'],
+    status: 'beta',
+  },
+  // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
+];
+
+export function toolHref(slug: string, base = import.meta.env?.BASE_URL ?? '/'): string {
+  return `${base}tools/${slug}/`;
+}

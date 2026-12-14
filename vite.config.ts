@@ -1,0 +1,80 @@
+import { defineConfig } from 'vitest/config';
+import type { Plugin } from 'vite';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const root = import.meta.dirname;
+
+function listFiles(dir: string, prefix = ''): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? listFiles(resolve(dir, e.name), `${prefix}${e.name}/`) : [`${prefix}${e.name}`],
+  );
+}
+
+/** Every tools/<slug>/index.html becomes its own page. Folders starting with "_" are skipped. */
+function toolPages(): Record<string, string> {
+  const dir = resolve(root, 'tools');
+  const pages: Record<string, string> = { main: resolve(root, 'index.html') };
+  for (const slug of readdirSync(dir)) {
+    const html = resolve(dir, slug, 'index.html');
+    if (!slug.startsWith('_') && existsSync(html)) pages[slug] = html;
+  }
+  return pages;
+}
+
+/** Copies pdf.js runtime data (fonts, cmaps, wasm decoders) into dist/vendor/pdfjs. */
+function pdfjsAssets(): Plugin {
+  return {
+    name: 'pdfjs-assets',
+    apply: 'build',
+    writeBundle(opts) {
+      const src = resolve(root, 'node_modules/pdfjs-dist');
+      for (const sub of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) {
+        cpSync(resolve(src, sub), resolve(opts.dir!, 'vendor/pdfjs', sub), { recursive: true });
+      }
+    },
+  };
+}
+
+/**
+ * Generates sw.js: precaches the app shell (html/js/css/icons) so tools work offline.
+ * Version = hash of the precache list contents, so any deploy busts the old cache.
+ */
+function serviceWorker(): Plugin {
+  return {
+    name: 'service-worker',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_opts, bundle) {
+      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map'));
+      const hash = createHash('sha256');
+      for (const f of files.sort()) {
+        const chunk = bundle[f];
+        hash.update(f);
+        hash.update(chunk.type === 'chunk' ? chunk.code : chunk.source);
+      }
+      const publicFiles = listFiles(resolve(root, 'public'));
+      for (const f of publicFiles) hash.update(readFileSync(resolve(root, 'public', f)));
+      const precache = ['./', ...[...files, ...publicFiles].map((f) => './' + f.replace(/index\.html$/, ''))];
+      const source = readFileSync(resolve(root, 'src/sw.template.js'), 'utf8')
+        .replace('__VERSION__', hash.digest('hex').slice(0, 12))
+        .replace('__PRECACHE__', JSON.stringify([...new Set(precache)], null, 2));
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+    },
+  };
+}
+
+export default defineConfig({
+  // GitHub Pages serves project sites from /<repo>/; CI passes BASE_PATH. Local dev uses "/".
+  base: process.env.BASE_PATH ?? '/',
+  build: {
+    target: 'es2022',
+    rollupOptions: { input: toolPages() },
+  },
+  plugins: [pdfjsAssets(), serviceWorker()],
+  test: {
+    include: ['src/**/*.test.ts', 'tools/**/*.test.ts', 'scripts/**/*.test.ts'],
+    environment: 'node',
+  },
+});
