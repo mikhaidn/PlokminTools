@@ -24,6 +24,14 @@ export const tools: Tool[] = [
     tags: ['pdf', 'documents', 'split', 'offline'],
     status: 'beta',
   },
+  {
+    slug: 'notes',
+    name: "Notes",
+    description: "A scratch buffer and named notes. Beside the PDF Viewer, it knows your page and runs viewer commands.",
+    icon: '📝',
+    tags: ['notes', 'text', 'scratch', 'pdf'],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 

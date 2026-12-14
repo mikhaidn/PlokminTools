@@ -9,6 +9,7 @@ import { Pane } from './pane.ts';
 import { viewerCommands, viewerKeymap, type ViewerApi } from './viewer-commands.ts';
 import { handedOff } from './handoff.ts';
 import { joinBus } from '../../src/shared/bus.ts';
+import { toolHref } from '../../src/tools.ts';
 import { sha256 } from '../../src/shared/idb.ts';
 import { loadPdf, type LoadedDoc } from './pdf.ts';
 import { formatBytes, timeAgo, type PaneSnapshot, type Session } from './session.ts';
@@ -552,6 +553,13 @@ const api: ViewerApi = {
   clearRecent: async () => {
     await store.clearRecent();
     await renderRecent();
+  },
+  openNotes: (annotate) => {
+    const url = new URL(toolHref('notes'), location.href);
+    if (annotate && bus) url.searchParams.set('pair', bus.self.id);
+    const w = Math.min(560, Math.round(screen.availWidth / 3));
+    const win = window.open(url, annotate ? `notes-${bus?.self.id}` : 'plokmin-notes', `popup,width=${w},height=${screen.availHeight},left=${screen.availWidth - w},top=0`);
+    if (!win) throw new Error('Pop-up blocked by the browser');
   },
 };
 

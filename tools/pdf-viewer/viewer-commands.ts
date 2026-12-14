@@ -63,6 +63,10 @@ export interface ViewerApi {
   back(n: number): Promise<string>;
   reopen(query: string): Promise<void>;
   clearRecent(): Promise<void>;
+
+  // Notes
+  /** Opens the notes app in a window beside this one; `annotate` pairs it with this viewer. */
+  openNotes(annotate: boolean): void;
 }
 
 /** Keyboard shortcuts. The palette shows these as hints; a unit test checks each names a command. */
@@ -75,6 +79,7 @@ export const viewerKeymap: KeyBinding[] = [
   { key: 'k', run: 'prev', when: 'pane' },
   { key: ']', run: 'focus next', when: 'pane' },
   { key: '[', run: 'focus prev', when: 'pane' },
+  { key: 'mod+shift+a', run: 'annotate', when: 'doc', global: true },
 ];
 
 /** Pages-per-row button cycles 1 → 2 → 3 → 4 → 1. */
@@ -263,12 +268,19 @@ export function viewerCommands(api: ViewerApi): Command[] {
     },
     {
       id: 'doc',
-      title: 'Switch to an open document',
+      title: 'Switch to a document (reopens it from Recent if it isn’t open)',
       args: '<name>',
-      enabled: () => api.openDocCount() > 1,
-      run: (a) => {
-        if (!api.switchDoc(a)) throw new Error(`No open document matches "${a}"`);
+      run: async (a) => {
+        if (!api.switchDoc(a)) await api.reopen(a);
       },
+    },
+    { id: 'notes', title: 'Open the Notes app beside this window', gesture: true, run: () => api.openNotes(false) },
+    {
+      id: 'annotate',
+      title: 'Take notes on this PDF: each paragraph is tied to the page you’re on',
+      gesture: true,
+      enabled: hasDoc,
+      run: () => api.openNotes(true),
     },
   ];
 }

@@ -78,6 +78,7 @@ function fake(opts: { doc?: { name: string; numPages: number } | null; panes?: n
       if (q !== 'book') throw new Error(`No recent file matches "${q}"`);
     },
     clearRecent: async () => void log.push('clear'),
+    openNotes: (annotate) => void log.push(annotate ? 'annotate' : 'notes'),
   };
   const registry = new CommandRegistry().register(...viewerCommands(api));
   const run = (line: string, ctx: CommandContext = { source: 'test' }) => registry.run(line, ctx);
@@ -195,7 +196,7 @@ describe('document commands', () => {
   it('doc and reopen explain misses', async () => {
     const { run } = fake();
     expect(await run('doc book')).toEqual({ ok: true });
-    expect(await run('doc zzz')).toEqual({ ok: false, message: 'No open document matches "zzz"' });
+    expect(await run('doc zzz')).toEqual({ ok: false, message: 'No recent file matches "zzz"' }); // falls back to Recent
     expect(await run('reopen zzz')).toEqual({ ok: false, message: 'No recent file matches "zzz"' });
   });
 
