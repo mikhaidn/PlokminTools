@@ -8,7 +8,10 @@ import { describeGrid, gridColumns, parseGridSetting, parseZoom, type GridSettin
 import { describePages, parsePageRanges } from './pages.ts';
 import { LazyRenderer, PageView } from './page-view.ts';
 import { Pane } from './pane.ts';
+import { sha256 } from '../../src/shared/idb.ts';
 import { loadPdf, type LoadedDoc } from './pdf.ts';
+import { formatBytes, timeAgo, type Session } from './session.ts';
+import * as store from './store.ts';
 import { click, emptySelection, selectAll, sortedSelection, type Selection } from './selection.ts';
 
 const MAX_PANES = 8;
@@ -27,6 +30,8 @@ const ui = {
   fileInput: $<HTMLInputElement>('#file-input'),
   gridCols: $<HTMLSelectElement>('#grid-cols'),
   dropOverlay: $('#drop-overlay'),
+  recent: $('#recent'),
+  recentList: $<HTMLUListElement>('#recent-list'),
 };
 
 const state = {
@@ -69,8 +74,15 @@ async function openFilesNow(files: File[]): Promise<void> {
   }
 }
 
-async function addDoc(name: string, bytes: ArrayBuffer): Promise<LoadedDoc> {
-  const doc = await loadPdf(name, bytes);
+async function addDoc(name: string, bytes: ArrayBuffer, knownHash?: string): Promise<LoadedDoc> {
+  const hash = knownHash ?? (await sha256(bytes));
+  const existing = state.docs.find((d) => d.hash === hash);
+  if (existing) {
+    setActiveDoc(existing);
+    return existing; // same file opened twice: share one document
+  }
+  const doc = await loadPdf(name, bytes, hash);
+  if (!isPopout) void store.rememberFile({ hash, name, numPages: doc.pdf.numPages, size: bytes.byteLength }, bytes).catch(console.warn);
   const first = (await doc.pdf.getPage(1)).getViewport({ scale: 1 });
   state.aspects.set(doc.id, first.width / first.height);
   state.docs.push(doc);
@@ -192,12 +204,13 @@ function openPane(doc: LoadedDoc, pages: number[]): Pane | undefined {
     toast(`Up to ${MAX_PANES} panes — close one first`);
     return;
   }
-  const pane = new Pane(doc, pages, state.aspects.get(doc.id) ?? 0.77, { onFocus: focusPane, onClose: closePane, onPopout: popout }, { popout: isPopout });
+  const pane = new Pane(doc, pages, state.aspects.get(doc.id) ?? 0.77, { onFocus: focusPane, onClose: closePane, onPopout: popout, onChange: scheduleSave }, { popout: isPopout });
   state.panes.push(pane);
   ui.panes.append(pane.el);
   applyGrid();
   focusPane(pane);
   ui.empty.hidden = true;
+  scheduleSave();
   return pane;
 }
 
@@ -207,6 +220,7 @@ function focusPane(pane: Pane): void {
   state.activePane = pane;
   pane.setActive(true);
   setActiveDoc(pane.doc);
+  scheduleSave();
 }
 
 function closePane(pane: Pane): void {
@@ -220,6 +234,8 @@ function closePane(pane: Pane): void {
   }
   removeDocIfUnused(pane.doc);
   ui.empty.hidden = state.panes.length > 0;
+  if (!state.panes.length) void renderRecent();
+  scheduleSave();
 }
 
 let gridSetting: GridSetting = 0;
@@ -233,6 +249,7 @@ function setGridCols(setting: GridSetting): void {
   ui.gridCols.value = String(setting);
   localStorage.setItem('pdf-viewer:grid-cols', String(setting));
   applyGrid();
+  scheduleSave();
 }
 
 function applyGrid(): void {
@@ -337,6 +354,103 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// ---------- Session: save continuously, restore on load ----------
+
+let restoring = false;
+let saveTimer = 0;
+
+function scheduleSave(): void {
+  if (isPopout || restoring) return;
+  clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(saveNow, 400);
+}
+
+function saveNow(): void {
+  clearTimeout(saveTimer);
+  {
+    const session: Session = {
+      version: 1,
+      panes: state.panes.map((p) => p.snapshot()),
+      activePane: Math.max(0, state.panes.indexOf(state.activePane!)),
+      gridCols: gridSetting,
+      savedAt: Date.now(),
+    };
+    void store.saveSession(session).catch(console.warn);
+  }
+}
+
+// Don't lose the last few hundred ms of changes when the tab closes or reloads.
+window.addEventListener('pagehide', () => {
+  if (!isPopout && !restoring && saveTimer) saveNow();
+});
+
+/** Loads a stored file (once) and returns the open document for it. */
+async function docFromStore(hash: string): Promise<LoadedDoc | null> {
+  const open = state.docs.find((d) => d.hash === hash);
+  if (open) return open;
+  const file = await store.loadFile(hash);
+  return file ? addDoc(file.meta.name, file.bytes, hash) : null;
+}
+
+async function restoreSession(): Promise<void> {
+  const session = await store.loadSession().catch(() => null);
+  if (!session?.panes.length) return void renderRecent();
+  restoring = true;
+  try {
+    // Pane columns are a preference (localStorage, written instantly), not session state.
+    const restored: { pane: Pane; snap: Session['panes'][number] }[] = [];
+    for (const snap of session.panes) {
+      const doc = await docFromStore(snap.hash);
+      const pages = doc ? snap.pages.filter((p) => p <= doc.pdf.numPages) : [];
+      const pane = doc && pages.length ? openPane(doc, pages) : undefined;
+      if (pane) restored.push({ pane, snap });
+    }
+    // Apply zoom / scroll once panes have their final size.
+    await new Promise(requestAnimationFrame);
+    for (const { pane, snap } of restored) pane.restoreView(snap);
+    const active = restored[session.activePane]?.pane ?? restored.at(-1)?.pane;
+    if (active) focusPane(active);
+    if (restored.length) toast(`Restored ${restored.length} pane${restored.length === 1 ? '' : 's'} · new-session to start fresh`);
+    else void renderRecent();
+  } finally {
+    restoring = false;
+    scheduleSave();
+  }
+}
+
+async function renderRecent(): Promise<void> {
+  if (isPopout) return;
+  const files = await store.recentFiles().catch(() => []);
+  ui.recent.hidden = !files.length;
+  ui.recentList.replaceChildren(
+    ...files.map((f) =>
+      h(
+        'li',
+        { className: 'list-item' },
+        h(
+          'a',
+          { className: 'list-link', href: '#', dataset: { hash: f.hash } },
+          h('span', { className: 'list-icon' }, '📄'),
+          h('span', { className: 'list-body' }, h('span', { className: 'list-title' }, f.name), h('span', { className: 'list-desc' }, `${f.numPages} pages · ${formatBytes(f.size)} · ${timeAgo(f.lastOpened)}`)),
+        ),
+      ),
+    ),
+  );
+}
+
+async function reopen(hash: string): Promise<void> {
+  const doc = await docFromStore(hash);
+  if (!doc) return void toast('That file is no longer stored — open it again');
+  openPane(doc, allPages(doc));
+}
+
+ui.recentList.addEventListener('click', (e) => {
+  const a = (e.target as Element).closest<HTMLElement>('[data-hash]');
+  if (!a) return;
+  e.preventDefault();
+  void reopen(a.dataset.hash!);
+});
+
 // ---------- Commands (⌘K palette; also runnable from notes) ----------
 
 function needPane(): Pane {
@@ -389,6 +503,36 @@ const commands: Command[] = [
       const pages = a ? parsePageRanges(a, doc.pdf.numPages) : sortedSelection(state.selection);
       if (!pages.length) throw new Error(a ? 'No pages in that range' : 'Select pages first, or give a range: pop 1-3');
       openPane(doc, pages);
+    },
+  },
+  {
+    id: 'new-session',
+    title: 'Start a fresh session (close all panes; files stay in Recent)',
+    aliases: ['fresh'],
+    run: () => {
+      [...state.panes].forEach(closePane);
+      return 'New session';
+    },
+  },
+  {
+    id: 'reopen',
+    title: 'Reopen a recent file',
+    aliases: ['recent'],
+    args: '<name>',
+    run: async (a) => {
+      const q = a.toLowerCase();
+      const f = (await store.recentFiles()).find((r) => r.name.toLowerCase().includes(q));
+      if (!f) throw new Error(`No recent file matches "${a}"`);
+      await reopen(f.hash);
+    },
+  },
+  {
+    id: 'clear-recent',
+    title: 'Forget stored files (except ones open now)',
+    run: async () => {
+      await store.clearRecent();
+      await renderRecent();
+      return 'Recent files cleared';
     },
   },
   { id: 'popout', title: 'Move the active pane into a new window', enabled: hasPane, run: () => popout(needPane()) },
@@ -449,6 +593,8 @@ const commands: Command[] = [
 ];
 
 const palette = installPalette(commands);
+
+if (!isPopout) void openQueue.then(restoreSession);
 
 registerServiceWorker();
 

@@ -56,6 +56,10 @@
             <h2>Open a PDF</h2>
             <p>Drop files here, or <button id="empty-open" class="btn btn-primary btn-sm" type="button">choose a file</button></p>
             <p class="text-xs faint">Files never leave your device. Works offline once loaded.</p>
+            <div id="recent" class="recent stack" hidden>
+              <h3 class="text-sm muted">Recent</h3>
+              <ul id="recent-list" class="list" aria-label="Recent files"></ul>
+            </div>
             <ul class="shortcuts text-sm muted">
               <li><kbd data-mod></kbd>/<kbd>Shift</kbd> + click — select pages</li>
               <li><kbd>↵</kbd> — open selection in a new pane</li>
