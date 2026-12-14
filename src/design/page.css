@@ -1,0 +1,128 @@
+/* Styles for the design-system page only. */
+.ds {
+  display: flex;
+  overflow: auto;
+}
+.ds-nav {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 180px;
+  flex-shrink: 0;
+  padding: var(--space-5) var(--space-4);
+}
+.ds-nav a {
+  color: var(--text-muted);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+}
+.ds-nav a:hover {
+  color: var(--text);
+  background: var(--surface-2);
+  text-decoration: none;
+}
+.ds-content {
+  flex: 1;
+  min-width: 0;
+  max-width: 880px;
+  padding: var(--space-5) var(--space-4) var(--space-8);
+}
+.ds-content section {
+  padding-top: var(--space-5);
+  scroll-margin-top: var(--space-3);
+}
+.ds-content h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+}
+.ds-content code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+.ds-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.ds-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: var(--space-2);
+}
+.ds-token {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: copy;
+}
+.ds-token:hover {
+  border-color: var(--border-strong);
+}
+.ds-swatches .ds-token {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: var(--space-3);
+}
+.ds-chip {
+  grid-row: span 2;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+.ds-name {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.ds-value {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.ds-bar {
+  height: 12px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+.ds-box {
+  width: 56px;
+  height: 56px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+#shape-row .ds-token {
+  flex-direction: column;
+}
+.ds-code {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.ds-frame {
+  background: var(--surface);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+}
+@media (max-width: 720px) {
+  .ds-nav {
+    display: none;
+  }
+}

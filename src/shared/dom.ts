@@ -5,14 +5,17 @@ export function $<T extends Element = HTMLElement>(selector: string, root: Paren
   return el;
 }
 
-export function h<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  props: Partial<HTMLElementTagNameMap[K]> & { dataset?: Record<string, string> } = {},
-  ...children: (Node | string)[]
-): HTMLElementTagNameMap[K] {
-  const { dataset, ...rest } = props;
+export type Props<K extends keyof HTMLElementTagNameMap> = Omit<Partial<HTMLElementTagNameMap[K]>, 'style' | 'dataset'> & {
+  dataset?: Record<string, string>;
+  /** Inline CSS text, e.g. "width: var(--space-4)". */
+  style?: string;
+};
+
+export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props<K> = {} as Props<K>, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
+  const { dataset, style, ...rest } = props;
   const el = Object.assign(document.createElement(tag), rest);
   if (dataset) Object.assign(el.dataset, dataset);
+  if (style) el.style.cssText = style;
   el.append(...children);
   return el;
 }

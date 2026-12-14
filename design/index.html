@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#6d4aff" />
+    <title>Design system · Plokmin Tools</title>
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="app-header">
+        <a class="brand" href="../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Design system</h1>
+        <span class="spacer"></span>
+        <label class="row text-sm muted">
+          Theme
+          <select id="theme" class="input input-sm" aria-label="Theme">
+            <option value="">Auto</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+      </header>
+      <main class="app-main ds">
+        <nav class="ds-nav text-sm" aria-label="Sections">
+          <a href="#colors">Colors</a>
+          <a href="#type">Type</a>
+          <a href="#space">Spacing</a>
+          <a href="#shape">Radius &amp; shadow</a>
+          <a href="#buttons">Buttons</a>
+          <a href="#inputs">Inputs</a>
+          <a href="#list">List</a>
+          <a href="#bits">Badges &amp; keys</a>
+          <a href="#feedback">Empty &amp; toast</a>
+          <a href="#usage">Using it</a>
+        </nav>
+        <div class="ds-content">
+          <p class="muted">
+            Live reference for <code>src/design/</code>. Swatches and scales are read from <code>tokens.css</code> at build time, so this page is
+            always current. Click a token to copy <code>var(--name)</code>.
+          </p>
+
+          <section id="colors">
+            <h2>Colors</h2>
+            <div id="color-grid" class="ds-swatches"></div>
+          </section>
+
+          <section id="type">
+            <h2>Type</h2>
+            <div id="type-scale" class="stack"></div>
+          </section>
+
+          <section id="space">
+            <h2>Spacing <span class="faint text-sm">4px grid</span></h2>
+            <div id="space-scale" class="stack"></div>
+          </section>
+
+          <section id="shape">
+            <h2>Radius &amp; shadow</h2>
+            <div id="shape-row" class="ds-row"></div>
+          </section>
+
+          <section id="buttons">
+            <h2>Buttons</h2>
+            <div class="ds-row">
+              <button class="btn">Default</button>
+              <button class="btn btn-primary">Primary</button>
+              <button class="btn btn-ghost">Ghost</button>
+              <button class="btn" aria-pressed="true">Pressed</button>
+              <button class="btn" disabled>Disabled</button>
+              <button class="btn btn-icon" aria-label="Close">✕</button>
+            </div>
+            <div class="ds-row">
+              <button class="btn btn-sm">Small</button>
+              <button class="btn btn-sm btn-primary">Small primary</button>
+              <button class="btn btn-sm btn-ghost">Small ghost</button>
+              <button class="btn btn-sm btn-icon" aria-label="Add">+</button>
+            </div>
+            <pre class="ds-code"><code>&lt;button class="btn btn-primary btn-sm"&gt;Save&lt;/button&gt;</code></pre>
+          </section>
+
+          <section id="inputs">
+            <h2>Inputs</h2>
+            <div class="ds-row">
+              <input class="input input-sm" placeholder=".input-sm" aria-label="Small input" />
+              <input class="input" placeholder=".input" aria-label="Input" />
+              <select class="input" aria-label="Select"><option>select.input</option></select>
+            </div>
+            <input class="input input-lg" placeholder=".input-lg (launcher search)" aria-label="Large input" style="width: 100%" />
+          </section>
+
+          <section id="list">
+            <h2>List</h2>
+            <ul class="list" role="listbox" aria-label="Example list">
+              <li class="list-item" role="option" aria-selected="true">
+                <a class="list-link" href="#list"
+                  ><span class="list-icon">📄</span
+                  ><span class="list-body"
+                    ><span class="list-title">Selected item</span><span class="list-desc">aria-selected="true" draws the accent bar</span></span
+                  ><span class="badge badge-accent">beta</span></a
+                >
+              </li>
+              <li class="list-item" role="option" aria-selected="false">
+                <a class="list-link" href="#list"
+                  ><span class="list-icon">🧰</span
+                  ><span class="list-body"><span class="list-title">Plain item</span><span class="list-desc">.list › .list-item › .list-link</span></span></a
+                >
+              </li>
+              <li class="list-item is-disabled" role="option" aria-selected="false">
+                <a class="list-link" href="#list"
+                  ><span class="list-icon">🔒</span
+                  ><span class="list-body"><span class="list-title">Disabled item</span><span class="list-desc">.is-disabled</span></span
+                  ><span class="badge">planned</span></a
+                >
+              </li>
+            </ul>
+          </section>
+
+          <section id="bits">
+            <h2>Badges &amp; keys</h2>
+            <div class="ds-row">
+              <span class="badge">badge</span>
+              <span class="badge badge-accent">badge-accent</span>
+              <span><kbd>⌘</kbd><kbd>K</kbd></span>
+              <span><kbd>Shift</kbd> + click</span>
+              <span class="muted">.muted</span>
+              <span class="faint">.faint</span>
+              <span class="text-sm">.text-sm</span>
+              <span class="text-xs">.text-xs</span>
+            </div>
+          </section>
+
+          <section id="feedback">
+            <h2>Empty state &amp; toast</h2>
+            <div class="ds-frame">
+              <div class="empty">
+                <h2>Nothing here yet</h2>
+                <p>.empty centers a heading, text and an action.</p>
+                <button id="toast-demo" class="btn btn-primary btn-sm">Show a toast</button>
+              </div>
+            </div>
+          </section>
+
+          <section id="usage">
+            <h2>Using it in a tool</h2>
+            <pre class="ds-code"><code>// tools/&lt;slug&gt;/main.ts
+import '../../src/design/index.css';  // tokens + components
+import './style.css';                 // tool-only styles, built from var(--…)
+
+/* style.css */
+.my-panel {
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}</code></pre>
+            <p class="text-sm muted">
+              Shell: <code>.app</code> › <code>.app-header</code> + <code>.app-main</code>. Layout helpers: <code>.container</code>, <code>.row</code>,
+              <code>.stack</code>, <code>.spacer</code>.
+            </p>
+          </section>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="/src/design/page.ts"></script>
+  </body>
+</html>
