@@ -1,0 +1,128 @@
+/* Notes app. Only design tokens from src/design/tokens.css. */
+.notes {
+  display: flex;
+  min-height: 0;
+}
+.notes-side {
+  display: flex;
+  flex-direction: column;
+  width: 200px;
+  flex-shrink: 0;
+  padding: var(--space-2);
+  gap: var(--space-2);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+.notes-side .list-link[aria-current='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.notes-new {
+  margin-top: auto;
+}
+.notes-new .input {
+  width: 100%;
+}
+.notes-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pair-banner {
+  padding: var(--space-2) var(--space-4);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+.notes-status {
+  padding: var(--space-1) var(--space-4);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+/* Editor: a plain textarea over a backdrop that colours commands, results and page links.
+   Both must share exactly the same font, padding and wrapping. */
+.editor-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.editor {
+  position: relative;
+  min-height: 100%;
+}
+.editor-backdrop,
+.editor-text {
+  margin: 0;
+  padding: var(--space-5) var(--space-6);
+  font: var(--text-md) / var(--leading) var(--font-sans);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 2;
+  letter-spacing: normal;
+}
+.editor-backdrop {
+  color: transparent;
+  pointer-events: none;
+}
+.editor-text {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  resize: none;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  caret-color: var(--accent);
+  overflow: hidden;
+}
+.editor-backdrop .hl-cmd {
+  background: var(--surface-3);
+  border-radius: var(--radius-sm);
+}
+.editor-backdrop .hl-result {
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
+}
+.editor-backdrop .hl-ref {
+  border-bottom: 2px solid var(--accent);
+}
+
+/* All notes */
+.all-notes {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.all-toolbar {
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.all-toolbar input[type='search'] {
+  width: min(320px, 50%);
+}
+.all-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4);
+}
+.all-group {
+  margin: var(--space-3) 0 var(--space-1);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.all-note .list-desc {
+  white-space: pre-wrap;
+}
+.note-place {
+  flex-shrink: 0;
+  min-width: 56px;
+  font-variant-numeric: tabular-nums;
+}

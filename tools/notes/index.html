@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#6d4aff" />
+    <title>Notes · Plokmin Tools</title>
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Notes</h1>
+        <span id="buffer-name" class="badge">Scratch</span>
+        <span class="spacer"></span>
+        <span id="viewer-status" class="text-sm muted" aria-live="polite"></span>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+        <button id="all-btn" class="btn btn-sm" type="button" data-cmd="all-notes">All notes</button>
+      </header>
+
+      <div class="app-main notes">
+        <aside class="notes-side" aria-label="Buffers">
+          <ul id="buffer-list" class="list" aria-label="Buffers"></ul>
+          <form class="row notes-new" autocomplete="off" data-cmd="new-buffer">
+            <label class="visually-hidden" for="new-buffer">New buffer name</label>
+            <input id="new-buffer" class="input input-sm" placeholder="New buffer…" />
+          </form>
+        </aside>
+
+        <main class="notes-main">
+          <div id="pair-banner" class="pair-banner row text-sm" hidden>
+            <span id="pair-text"></span>
+            <span class="spacer"></span>
+            <button class="btn btn-ghost btn-sm" type="button" data-cmd="unpair">Unpair</button>
+          </div>
+          <div id="editor-view" class="editor-wrap">
+            <div class="editor">
+              <div id="backdrop" class="editor-backdrop" aria-hidden="true"></div>
+              <textarea id="editor" class="editor-text" spellcheck="true" aria-label="Notes" placeholder="Type notes here. They save as you go.&#10;&#10;:goto 12 runs a viewer command with ⌘↵ · p.12 jumps there with ⌘-click"></textarea>
+            </div>
+          </div>
+          <section id="all-view" class="all-notes" aria-label="All notes" hidden>
+            <div class="row all-toolbar">
+              <label class="visually-hidden" for="all-search">Search notes</label>
+              <input id="all-search" class="input input-sm" type="search" placeholder="Search notes…" />
+              <select id="all-order" class="input input-sm" aria-label="Order" data-cmd="order">
+                <option value="location">By location</option>
+                <option value="written">As written</option>
+              </select>
+              <span class="spacer"></span>
+              <button class="btn btn-sm" type="button" data-cmd="export">Export Markdown</button>
+            </div>
+            <ul id="all-list" class="list all-list" aria-label="Notes"></ul>
+          </section>
+          <footer id="status" class="notes-status text-xs faint" role="status">Saved</footer>
+        </main>
+      </div>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

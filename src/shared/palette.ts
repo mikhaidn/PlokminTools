@@ -131,7 +131,10 @@ export function installPalette(toolCommands: Command[] = [], opts: PaletteOption
       },
     },
   ];
-  const registry = new CommandRegistry().register(...toolCommands, ...globalCommands(), ...keyCommands, ...(ownOpen ? [] : [openPdfCommand()]));
+  // A tool can override a global command by registering the same name (e.g. the viewer's `notes`).
+  const taken = new Set(toolCommands.flatMap((c) => [c.id, ...(c.aliases ?? [])]));
+  const globals = globalCommands().filter((c) => !taken.has(c.id));
+  const registry = new CommandRegistry().register(...toolCommands, ...globals, ...keyCommands, ...(ownOpen ? [] : [openPdfCommand()]));
   const ctxFor = (el: Element | null, source: CommandSource): CommandContext => opts.contextFor?.(el, source) ?? { source };
 
   const input = h('input', { className: 'input input-lg palette-input', type: 'text', placeholder: 'Type a command…  e.g. set-col 3', autocomplete: 'off', spellcheck: false, ariaLabel: 'Command' });
