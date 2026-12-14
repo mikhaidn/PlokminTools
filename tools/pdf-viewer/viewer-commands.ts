@@ -69,19 +69,29 @@ export interface ViewerApi {
   // Notes
   /** Opens the notes app in a window beside this one; `annotate` pairs it with this viewer. */
   openNotes(annotate: boolean): void;
-  /** Overlay mode: notes in a margin beside each page. */
-  overlay(): boolean;
-  setOverlay(on: boolean): void;
-  /** Adds a note on `page` of the pane's PDF to that PDF's notes buffer; resolves to a status line. */
-  addNote(pane: PaneApi, page: number, text: string): Promise<string>;
+  /** Pages: just the PDF · Overlay: notes in a margin beside each page · Skim: the notes, pages collapsed. */
+  mode(): ViewMode;
+  setMode(mode: ViewMode): void;
+  /** Adds a note on `page` (to `to`: a Span) of the pane's PDF to that PDF's notes buffer; resolves to a status line. */
+  addNote(pane: PaneApi, page: number, text: string, to?: number): Promise<string>;
   /** Opens an empty margin card beside `page` (turning Overlay on) and focuses it. */
   draftNote(pane: PaneApi, page: number): void;
 }
 
-/** `note [p.N] [text]` → the page (if given) and the text. */
-export function parseNoteArgs(input: string): { page?: number; text: string } {
-  const m = /^p(?:p|age)?\.?\s*(\d+)\b\s*/i.exec(input.trim());
-  return m ? { page: Number(m[1]), text: input.trim().slice(m[0].length) } : { text: input.trim() };
+export type ViewMode = 'pages' | 'overlay' | 'skim';
+export const VIEW_MODES: readonly ViewMode[] = ['pages', 'overlay', 'skim'];
+
+/** `note [p.N | pp.A-B] [text]` → the page or range (if given) and the text. */
+export function parseNoteArgs(input: string): { page?: number; to?: number; text: string } {
+  const s = input.trim();
+  const range = /^pp\.?\s*(\d+)\s*[-–]\s*(\d+)\b\s*/i.exec(s);
+  if (range) {
+    const [from, to] = [Number(range[1]), Number(range[2])];
+    if (to < from) throw new Error(`pp. ${from}–${to} runs backwards`);
+    return { page: from, ...(to > from ? { to } : {}), text: s.slice(range[0].length) };
+  }
+  const m = /^p(?:p|age)?\.?\s*(\d+)\b\s*/i.exec(s);
+  return m ? { page: Number(m[1]), text: s.slice(m[0].length) } : { text: s };
 }
 
 /** Keyboard shortcuts. The palette shows these as hints; a unit test checks each names a command. */
@@ -234,6 +244,7 @@ export function viewerCommands(api: ViewerApi): Command[] {
       run: (a, ctx) => {
         const n = Number(a);
         if (!Number.isInteger(n) || !needPane(ctx).scrollToPage(n)) throw new Error(`Page ${a} isn't in this pane — try: pop ${a}`);
+        if (api.mode() === 'skim') api.setMode('overlay'); // from the outline to the page, notes still beside it
         api.revealThumb(n);
       },
     },
@@ -301,29 +312,29 @@ export function viewerCommands(api: ViewerApi): Command[] {
     },
     {
       id: 'mode',
-      title: 'Switch between Pages and Overlay (notes in a margin beside each page)',
-      aliases: ['overlay'],
-      args: '[pages | overlay]',
+      title: 'Switch view: Pages, Overlay (notes beside each page) or Skim (just the notes, by chapter)',
+      args: '[pages | overlay | skim]',
       argsOptional: true,
       run: (a) => {
         const want = a.trim().toLowerCase();
-        if (want && want !== 'pages' && want !== 'overlay') throw new Error('Modes are pages or overlay');
-        const on = want ? want === 'overlay' : !api.overlay();
-        api.setOverlay(on);
-        return on ? 'Overlay: notes beside each page · m to switch back' : 'Pages: just the PDF';
+        if (want && !VIEW_MODES.includes(want as ViewMode)) throw new Error('Modes are pages, overlay or skim');
+        const next = (want as ViewMode) || VIEW_MODES[(VIEW_MODES.indexOf(api.mode()) + 1) % VIEW_MODES.length]!;
+        api.setMode(next);
+        return { pages: 'Pages: just the PDF', overlay: 'Overlay: notes beside each page · m for Skim', skim: 'Skim: the notes, pages collapsed · m for Pages' }[next];
       },
     },
     {
       id: 'note',
-      title: 'Add a note on a page (goes in this PDF’s notes, in page order)',
-      args: '[p.N] [text]',
+      title: 'Add a note on a page, or a chapter over pages (goes in this PDF’s notes, in page order)',
+      args: '[p.N | pp.A-B] [text]',
       argsOptional: true,
       enabled: hasPane,
       run: async (a, ctx) => {
         const pane = needPane(ctx);
-        const { page = pane.page, text } = parseNoteArgs(a);
-        if (!pane.pages.includes(page)) throw new Error(`Page ${page} isn't in this pane`);
-        if (text) return api.addNote(pane, page, text);
+        const { page = pane.page, to, text } = parseNoteArgs(a);
+        for (const p of [page, to ?? page]) if (!pane.pages.includes(p)) throw new Error(`Page ${p} isn't in this pane`);
+        if (text) return api.addNote(pane, page, text, to);
+        if (to) throw new Error(`Give pp. ${page}–${to} a title, e.g. note pp.${page}-${to} Chapter 2: Methods`);
         api.draftNote(pane, page);
       },
     },

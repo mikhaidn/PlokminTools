@@ -26,6 +26,8 @@ export class Pane {
   /** Beside each page: where its notes go in Overlay mode. */
   private margins = new Map<number, HTMLElement>();
   private overlay = false;
+  /** Skim mode replaces the pages with an outline of the notes (see skim.ts). */
+  private skim: { el: HTMLElement; destroy(): void } | null = null;
   private renderer: LazyRenderer;
   private resizeObs: ResizeObserver;
   private zoom = 1;
@@ -159,6 +161,21 @@ export class Pane {
     this.renderer.refresh();
   }
 
+  get isSkim(): boolean {
+    return !!this.skim;
+  }
+
+  /** Shows `view` instead of the pages (null = back to the pages, where you were). */
+  setSkim(view: { el: HTMLElement; destroy(): void } | null): void {
+    this.skim?.destroy();
+    this.skim?.el.remove();
+    this.skim = view;
+    this.body.hidden = !!view;
+    this.el.classList.toggle('is-skim', !!view);
+    if (view) this.el.append(view.el);
+    else this.pin();
+  }
+
   /** The margin beside `page` (filled by the viewer in Overlay mode). */
   margin(page: number): HTMLElement | null {
     return this.margins.get(page) ?? null;
@@ -233,6 +250,7 @@ export class Pane {
   }
 
   destroy(): void {
+    this.skim?.destroy();
     this.resizeObs.disconnect();
     this.renderer.disconnect();
     this.el.remove();

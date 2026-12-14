@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asWritten, blockStartLines, byLocation, cardText, cleanBufferName, insertBlock, insertionIndex, notesByPage, pinTo, describePlace, locate, replaceBlock, sanitizeBuffer, splitBlocks, syncBlocks, type Note, type Stamp } from './model.ts';
+import { asWritten, blockStartLines, byLocation, cardText, cleanBufferName, insertBlock, insertionIndex, notesByPage, pinTo, skimOutline, describePlace, locate, replaceBlock, sanitizeBuffer, splitBlocks, syncBlocks, type Note, type Stamp } from './model.ts';
 
 const F = (c: string) => c.repeat(64);
 
@@ -166,3 +166,23 @@ describe('insertionIndex / notesByPage', () => {
   });
 });
 
+
+describe('skimOutline', () => {
+  const at = (id: string, anchor: Note['anchor']): Note => ({ v: 1, id, body: id, createdAt: 0, updatedAt: 0, anchor });
+  it('chapters from Span notes, rows for pages with notes, gaps for the rest', () => {
+    const f = F('a');
+    const ch = at('Methods', { level: 'span', file: f, from: 3, to: 6 });
+    const p3 = at('p3', { level: 'page', file: f, page: 3 });
+    const p5 = at('p5', { level: 'page', file: f, page: 5 });
+    const byPage = notesByPage([ch, p3, p5], f);
+    expect(skimOutline(byPage, [1, 2, 3, 4, 5, 6, 7])).toEqual([
+      { kind: 'gap', from: 1, to: 2 },
+      { kind: 'chapter', note: ch, from: 3, to: 6 },
+      { kind: 'page', page: 3, notes: [p3] },
+      { kind: 'gap', from: 4, to: 4 },
+      { kind: 'page', page: 5, notes: [p5] },
+      { kind: 'gap', from: 6, to: 7 },
+    ]);
+    expect(skimOutline(new Map(), [1, 2])).toEqual([{ kind: 'gap', from: 1, to: 2 }]);
+  });
+});
