@@ -3,9 +3,12 @@ import { describePages } from './pages.ts';
 import { MAX_COLS, pageGap, pageWidth } from './layout.ts';
 import { LazyRenderer, PageView } from './page-view.ts';
 import type { LoadedDoc } from './pdf.ts';
+import type { PaneSnapshot } from './session.ts';
 
 export interface PaneCallbacks {
   onFocus(pane: Pane): void;
+  /** Zoom, pages-per-row or scroll position changed (used to persist the session). */
+  onChange?(pane: Pane): void;
   onClose(pane: Pane): void;
   onPopout(pane: Pane): void;
 }
@@ -29,7 +32,7 @@ export class Pane {
     readonly doc: LoadedDoc,
     readonly pages: readonly number[],
     aspect: number,
-    cb: PaneCallbacks,
+    private cb: PaneCallbacks,
     opts: { popout?: boolean } = {},
   ) {
     const title = h('div', { className: 'pane-title', title: doc.name }, h('strong', {}, doc.name), h('span', { className: 'muted' }, describePages(pages, doc.pdf.numPages)));
@@ -81,7 +84,10 @@ export class Pane {
     let raf = 0;
     this.body.addEventListener('scroll', () => {
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => this.updatePosition());
+      raf = requestAnimationFrame(() => {
+        this.updatePosition();
+        cb.onChange?.(this);
+      });
     });
 
     let resizeTimer = 0;
@@ -108,6 +114,7 @@ export class Pane {
     this.applyWidth();
     this.body.scrollTop = ratio * this.body.scrollHeight;
     this.renderer.refresh();
+    this.cb.onChange?.(this);
   }
 
   get pageCols(): number {
@@ -124,11 +131,23 @@ export class Pane {
     this.applyWidth();
     if (anchor) this.scrollToPage(anchor);
     this.renderer.refresh();
+    this.cb.onChange?.(this);
   }
 
   stepZoom(dir: 1 | -1): void {
     const next = dir > 0 ? ZOOM_STEPS.find((s) => s > this.zoom + 0.001) : [...ZOOM_STEPS].reverse().find((s) => s < this.zoom - 0.001);
     this.setZoom(next ?? this.zoom);
+  }
+
+  snapshot(): PaneSnapshot {
+    return { hash: this.doc.hash, pages: [...this.pages], zoom: this.zoom, pageCols: this.cols, page: this.currentPage() ?? this.pages[0]! };
+  }
+
+  /** Re-applies a saved view (after the pane is in the DOM and laid out). */
+  restoreView(s: Pick<PaneSnapshot, 'zoom' | 'pageCols' | 'page'>): void {
+    this.setPageCols(s.pageCols);
+    this.setZoom(s.zoom);
+    if (s.page !== this.pages[0]) this.scrollToPage(s.page);
   }
 
   scrollToPage(page: number): boolean {

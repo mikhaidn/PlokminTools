@@ -1,5 +1,6 @@
 import { GlobalWorkerOptions, getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { sha256 } from '../../src/shared/idb.ts';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -8,6 +9,8 @@ const assets = import.meta.env.DEV ? '/node_modules/pdfjs-dist/' : `${import.met
 
 export interface LoadedDoc {
   id: string;
+  /** SHA-256 of the file: identity for storage, sessions and notes. */
+  hash: string;
   name: string;
   pdf: PDFDocumentProxy;
   /** Untouched copy of the file, kept so a pane can be popped out into another window. */
@@ -18,7 +21,8 @@ export interface LoadedDoc {
 
 let nextId = 1;
 
-export async function loadPdf(name: string, bytes: ArrayBuffer): Promise<LoadedDoc> {
+export async function loadPdf(name: string, bytes: ArrayBuffer, knownHash?: string): Promise<LoadedDoc> {
+  const hash = knownHash ?? (await sha256(bytes));
   // pdf.js transfers (detaches) the buffer it's given, so hand it a copy.
   const task = getDocument({
     data: new Uint8Array(bytes.slice(0)),
@@ -34,5 +38,5 @@ export async function loadPdf(name: string, bytes: ArrayBuffer): Promise<LoadedD
     else provide(pw);
   };
   const pdf = await task.promise;
-  return { id: `doc${nextId++}`, name, pdf, bytes, destroy: () => task.destroy() };
+  return { id: `doc${nextId++}`, hash, name, pdf, bytes, destroy: () => task.destroy() };
 }
