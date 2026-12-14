@@ -5,9 +5,10 @@ import { installPalette } from '../../src/shared/palette.ts';
 import { registerServiceWorker } from '../../src/shared/pwa.ts';
 
 const root = $('#root');
-root.append(h('button', { className: 'btn', onclick: () => alert('Hello from __NAME__') }, 'Hello'));
+// Every control runs a command line via data-cmd, so it also works from ⌘K and from notes.
+root.append(h('button', { className: 'btn', type: 'button', dataset: { cmd: 'hello' } }, 'Hello'));
 
-// ⌘K palette. Add tool commands here, e.g.
-// { id: 'say', title: 'Say something', args: '<text>', run: (a) => a }  // returned string shows as a toast
-installPalette([]);
+// ⌘K palette. A returned string shows as a toast; throw an Error for bad args.
+// Pass { keymap: [{ key: 'mod+enter', run: 'hello' }] } as a second argument for shortcuts.
+installPalette([{ id: 'hello', title: 'Say hello', run: () => 'Hello from __NAME__' }]);
 registerServiceWorker();

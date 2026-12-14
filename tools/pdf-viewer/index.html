@@ -19,27 +19,27 @@
         <span class="spacer"></span>
         <label class="row text-sm muted" title="How many panes per row">
           Columns
-          <select id="grid-cols" class="input input-sm" aria-label="Pane columns">
+          <select id="grid-cols" class="input input-sm" aria-label="Pane columns" data-cmd="set-col">
             <option value="0">Auto</option>
             <option value="1">1 · stacked</option>
           </select>
         </label>
         <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
-        <button id="open-btn" class="btn btn-primary btn-sm" type="button">Open PDF</button>
+        <button id="open-btn" class="btn btn-primary btn-sm" type="button" data-cmd="open">Open PDF</button>
         <input id="file-input" type="file" accept="application/pdf,.pdf" multiple hidden />
       </header>
 
       <div class="app-main viewer">
         <aside class="sidebar" aria-label="Pages" hidden>
           <div class="sidebar-top stack">
-            <select id="doc-select" class="input" aria-label="Document" hidden></select>
+            <select id="doc-select" class="input" aria-label="Document" data-cmd="doc" hidden></select>
             <div class="row">
               <span id="sel-count" class="text-sm muted">No pages selected</span>
               <span class="spacer"></span>
-              <button id="clear-sel" class="btn btn-ghost btn-sm" type="button" hidden>Clear</button>
+              <button id="clear-sel" class="btn btn-ghost btn-sm" type="button" data-cmd="select none" hidden>Clear</button>
             </div>
-            <button id="open-sel" class="btn btn-primary" type="button" disabled>Open in new pane <kbd>↵</kbd></button>
-            <form id="range-form" class="row" autocomplete="off">
+            <button id="open-sel" class="btn btn-primary" type="button" data-cmd="pop" disabled>Open in new pane <kbd>↵</kbd></button>
+            <form id="range-form" class="row" autocomplete="off" data-cmd="pop">
               <label class="visually-hidden" for="range-input">Pages to open</label>
               <input id="range-input" class="input" placeholder="e.g. 1-3, 8, 12-" style="flex: 1" />
               <button class="btn" type="submit">Open</button>
@@ -52,7 +52,7 @@
           <div id="empty" class="empty dropzone">
             <img src="/icons/pdf.svg" alt="" width="56" height="56" />
             <h2>Open a PDF</h2>
-            <p>Drop files here, or <button id="empty-open" class="btn btn-primary btn-sm" type="button">choose a file</button></p>
+            <p>Drop files here, or <button id="empty-open" class="btn btn-primary btn-sm" type="button" data-cmd="open">choose a file</button></p>
             <p class="text-xs faint">Files never leave your device. Works offline once loaded.</p>
             <div id="views" class="recent stack" hidden>
               <h3 class="text-sm muted">Saved views</h3>

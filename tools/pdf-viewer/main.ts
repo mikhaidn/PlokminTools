@@ -1,13 +1,13 @@
 import '../../src/design/index.css';
 import './style.css';
-import { $, h, modKey, shortcut, toast } from '../../src/shared/dom.ts';
+import { $, h, modKey, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { registerServiceWorker } from '../../src/shared/pwa.ts';
 import { describeGrid, gridColumns, MAX_COLS, type GridSetting } from './layout.ts';
-import { parsePageRanges } from './pages.ts';
 import { LazyRenderer, PageView } from './page-view.ts';
 import { Pane } from './pane.ts';
-import { viewerCommands, type ViewerApi } from './viewer-commands.ts';
+import { viewerCommands, viewerKeymap, type ViewerApi } from './viewer-commands.ts';
+import { handedOff } from './handoff.ts';
 import { sha256 } from '../../src/shared/idb.ts';
 import { loadPdf, type LoadedDoc } from './pdf.ts';
 import { formatBytes, timeAgo, type PaneSnapshot, type Session } from './session.ts';
@@ -179,31 +179,8 @@ ui.thumbs.addEventListener('dblclick', (e) => {
   if (thumb && state.activeDoc) openPane(state.activeDoc, [Number(thumb.dataset.page)]);
 });
 
-function openSelection(): void {
-  const pages = sortedSelection(state.selection);
-  if (state.activeDoc && pages.length) openPane(state.activeDoc, pages);
-}
-
-ui.openSel.addEventListener('click', openSelection);
-ui.clearSel.addEventListener('click', () => setSelection(emptySelection));
-ui.docSelect.addEventListener('change', () => {
-  const doc = state.docs.find((d) => d.id === ui.docSelect.value);
-  if (doc) setActiveDoc(doc);
-});
-
-ui.rangeForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const doc = state.activeDoc;
-  if (!doc) return;
-  try {
-    const pages = parsePageRanges(ui.rangeInput.value, doc.pdf.numPages);
-    if (!pages.length) return toast('No pages in that range');
-    openPane(doc, pages);
-    ui.rangeInput.value = '';
-  } catch (err) {
-    toast((err as Error).message);
-  }
-});
+// Sidebar buttons, the range form and the document picker run commands via data-cmd
+// (see index.html and installPalette).
 
 // ---------- Panes ----------
 
@@ -212,7 +189,7 @@ function openPane(doc: LoadedDoc, pages: number[]): Pane | undefined {
     toast(`Up to ${MAX_PANES} panes — close one first`);
     return;
   }
-  const pane = new Pane(doc, pages, state.aspects.get(doc.id) ?? 0.77, { onFocus: focusPane, onClose: closePane, onPopout: popout, onChange: scheduleSave }, { popout: isPopout });
+  const pane = new Pane(doc, pages, state.aspects.get(doc.id) ?? 0.77, { onFocus: focusPane, onChange: scheduleSave }, { popout: isPopout });
   state.panes.push(pane);
   ui.panes.append(pane.el);
   applyGrid();
@@ -268,7 +245,6 @@ function applyGrid(): void {
 }
 
 setGridCols(Number(localStorage.getItem('pdf-viewer:grid-cols') ?? 0) || 0);
-ui.gridCols.addEventListener('change', () => setGridCols(Number(ui.gridCols.value)));
 
 // ---------- Pop-out windows (multi-monitor) ----------
 // The opener keeps the bytes; the popup asks for them once it has loaded.
@@ -314,8 +290,6 @@ if (isPopout) {
 // ---------- File input, drag & drop, OS "Open with" ----------
 
 const pickFiles = () => ui.fileInput.click();
-$('#open-btn').addEventListener('click', pickFiles);
-$('#empty-open').addEventListener('click', pickFiles);
 ui.fileInput.addEventListener('change', () => {
   if (ui.fileInput.files) void openFiles([...ui.fileInput.files]);
   ui.fileInput.value = '';
@@ -348,25 +322,7 @@ launchQueue?.setConsumer(async ({ files }) => {
 });
 
 // ---------- Keyboard ----------
-
-document.addEventListener('keydown', (e) => {
-  const mod = e.metaKey || e.ctrlKey;
-  const typing = (e.target as Element).matches('input, select, textarea');
-  if (mod && e.key.toLowerCase() === 'o') {
-    e.preventDefault();
-    pickFiles();
-  } else if (typing) {
-    return;
-  } else if (mod && e.key.toLowerCase() === 'a' && state.activeDoc) {
-    e.preventDefault();
-    setSelection(selectAll(allPages(state.activeDoc)));
-  } else if (e.key === 'Escape') {
-    setSelection(emptySelection);
-  } else if (e.key === 'Enter' && state.selection.selected.size) {
-    e.preventDefault();
-    openSelection();
-  }
-});
+// Shortcuts are data (viewerKeymap in viewer-commands.ts); installPalette runs them.
 
 // ---------- Session: save continuously, restore on load ----------
 
@@ -472,12 +428,12 @@ async function fileNames(): Promise<Map<string, { name: string; numPages: number
 async function renderViews(): Promise<void> {
   if (isPopout) return;
   const [views, history, names] = await Promise.all([store.loadViews(), store.loadHistory(), fileNames()]).catch(() => [[], [], new Map()] as const);
-  const item = (title: string, desc: string, data: Record<string, string>) =>
-    h('li', { className: 'list-item' }, h('a', { className: 'list-link', href: '#', dataset: data }, h('span', { className: 'list-body' }, h('span', { className: 'list-title' }, title), h('span', { className: 'list-desc' }, desc))));
+  const item = (title: string, desc: string, cmd: string) =>
+    h('li', { className: 'list-item' }, h('a', { className: 'list-link', href: '#', dataset: { cmd } }, h('span', { className: 'list-body' }, h('span', { className: 'list-title' }, title), h('span', { className: 'list-desc' }, desc))));
   ui.views.hidden = !views.length;
-  ui.viewsList.replaceChildren(...views.map((v) => item(v.name, `${describeSession(v, names)} · ${timeAgo(v.savedAt)}`, { view: v.name })));
+  ui.viewsList.replaceChildren(...views.map((v) => item(v.name, `${describeSession(v, names)} · ${timeAgo(v.savedAt)}`, `open-view ${v.name}`)));
   ui.history.hidden = !history.length;
-  ui.historyList.replaceChildren(...history.map((s, i) => item(describeSession(s, names), timeAgo(s.savedAt), { history: String(i + 1) })));
+  ui.historyList.replaceChildren(...history.map((s, i) => item(describeSession(s, names), timeAgo(s.savedAt), `back ${i + 1}`)));
 }
 
 async function openView(query: string): Promise<string> {
@@ -496,18 +452,6 @@ async function openHistory(n: number): Promise<string> {
   return `Back to ${describeSession(s, await fileNames())}`;
 }
 
-ui.viewsList.addEventListener('click', (e) => {
-  const a = (e.target as Element).closest<HTMLElement>('[data-view]');
-  if (!a) return;
-  e.preventDefault();
-  openView(a.dataset.view!).then(toast, (err: Error) => toast(err.message));
-});
-ui.historyList.addEventListener('click', (e) => {
-  const a = (e.target as Element).closest<HTMLElement>('[data-history]');
-  if (!a) return;
-  e.preventDefault();
-  openHistory(Number(a.dataset.history)).then(toast, (err: Error) => toast(err.message));
-});
 
 async function renderRecent(): Promise<void> {
   if (isPopout) return;
@@ -521,7 +465,7 @@ async function renderRecent(): Promise<void> {
         { className: 'list-item' },
         h(
           'a',
-          { className: 'list-link', href: '#', dataset: { hash: f.hash } },
+          { className: 'list-link', href: '#', dataset: { cmd: `reopen ${f.name}` } },
           h('span', { className: 'list-icon' }, '📄'),
           h('span', { className: 'list-body' }, h('span', { className: 'list-title' }, f.name), h('span', { className: 'list-desc' }, `${f.numPages} pages · ${formatBytes(f.size)} · ${timeAgo(f.lastOpened)}`)),
         ),
@@ -536,12 +480,6 @@ async function reopen(hash: string): Promise<void> {
   openPane(doc, allPages(doc));
 }
 
-ui.recentList.addEventListener('click', (e) => {
-  const a = (e.target as Element).closest<HTMLElement>('[data-hash]');
-  if (!a) return;
-  e.preventDefault();
-  void reopen(a.dataset.hash!);
-});
 
 // ---------- Commands (⌘K palette; also runnable from notes) ----------
 // The commands themselves live in viewer-commands.ts; this is the viewer they drive.
@@ -551,7 +489,7 @@ const api: ViewerApi = {
   activeDoc: () => (state.activeDoc ? { name: state.activeDoc.name, numPages: state.activeDoc.pdf.numPages } : null),
   switchDoc: (query) => {
     const q = query.toLowerCase();
-    const doc = state.docs.find((d) => d.name.toLowerCase().includes(q));
+    const doc = state.docs.find((d) => d.id === query) ?? state.docs.find((d) => d.name.toLowerCase() === q) ?? state.docs.find((d) => d.name.toLowerCase().includes(q));
     if (!doc) return false;
     const pane = state.panes.find((p) => p.doc === doc);
     if (pane) focusPane(pane);
@@ -599,7 +537,8 @@ const api: ViewerApi = {
   back: openHistory,
   reopen: async (query) => {
     const q = query.toLowerCase();
-    const f = (await store.recentFiles()).find((r) => r.name.toLowerCase().includes(q));
+    const files = await store.recentFiles();
+    const f = files.find((r) => r.name.toLowerCase() === q) ?? files.find((r) => r.name.toLowerCase().includes(q));
     if (!f) throw new Error(`No recent file matches "${query}"`);
     await reopen(f.hash);
   },
@@ -609,11 +548,31 @@ const api: ViewerApi = {
   },
 };
 
-const commands = viewerCommands(api, { openShortcut: shortcut('O') });
+const commands = viewerCommands(api);
 
-const palette = installPalette(commands);
+const palette = installPalette(commands, {
+  keymap: viewerKeymap,
+  when: (cond) => (cond === 'doc' ? !!state.activeDoc : cond === 'selection' ? state.selection.selected.size > 0 : false),
+  // Controls inside a pane act on that pane.
+  contextFor: (el, source) => {
+    const i = state.panes.findIndex((p) => p.el.contains(el));
+    return i >= 0 ? { source, pane: i + 1 } : { source };
+  },
+});
 
-if (!isPopout) void openQueue.then(restoreSession);
+if (!isPopout) void openQueue.then(restoreSession).then(openHandedOff);
+
+/** Files picked on another page (⌘O on the home page) arrive as #open=<hash>. */
+async function openHandedOff(): Promise<void> {
+  const hashes = handedOff(location.hash);
+  if (!hashes.length) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  for (const hash of hashes) {
+    const doc = await docFromStore(hash);
+    if (doc) openPane(doc, allPages(doc));
+    else toast("Couldn't find that file — open it again");
+  }
+}
 
 registerServiceWorker();
 
