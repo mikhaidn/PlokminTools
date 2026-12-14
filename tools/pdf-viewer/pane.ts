@@ -3,9 +3,13 @@ import { describePages } from './pages.ts';
 import { MAX_COLS, pageGap, pageWidth } from './layout.ts';
 import { LazyRenderer, PageView } from './page-view.ts';
 import type { LoadedDoc } from './pdf.ts';
+import type { PaneSnapshot } from './session.ts';
+import { anchorAt, labelFor, scrollTopFor, type Anchor, type PageBox } from './viewport.ts';
 
 export interface PaneCallbacks {
   onFocus(pane: Pane): void;
+  /** Zoom, pages-per-row or scroll position changed (used to persist the session). */
+  onChange?(pane: Pane): void;
   onClose(pane: Pane): void;
   onPopout(pane: Pane): void;
 }
@@ -24,12 +28,16 @@ export class Pane {
   private resizeObs: ResizeObserver;
   private zoom = 1;
   private cols = 1;
+  /** What the pane is looking at. Layout changes re-pin to it; only user scrolling moves it. */
+  private anchor: Anchor;
+  /** scrollTop we set ourselves, so the resulting scroll event doesn't move the anchor. */
+  private pinnedTop = -1;
 
   constructor(
     readonly doc: LoadedDoc,
     readonly pages: readonly number[],
     aspect: number,
-    cb: PaneCallbacks,
+    private cb: PaneCallbacks,
     opts: { popout?: boolean } = {},
   ) {
     const title = h('div', { className: 'pane-title', title: doc.name }, h('strong', {}, doc.name), h('span', { className: 'muted' }, describePages(pages, doc.pdf.numPages)));
@@ -78,19 +86,31 @@ export class Pane {
       { passive: false },
     );
 
+    this.anchor = { page: pages[0]!, offset: 0 };
     let raf = 0;
     this.body.addEventListener('scroll', () => {
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => this.updatePosition());
+      raf = requestAnimationFrame(() => {
+        if (Math.abs(this.body.scrollTop - this.pinnedTop) >= 1) this.anchor = anchorAt(this.boxes(), this.body.scrollTop, this.inset()) ?? this.anchor;
+        this.pinnedTop = -1;
+        this.updatePosition();
+        cb.onChange?.(this);
+      });
     });
 
+    // Pane resizes change the page width; pages change height once rendered (real aspect
+    // ratio replaces the placeholder's). Either way, keep the anchor where it was.
     let resizeTimer = 0;
-    this.resizeObs = new ResizeObserver(() => {
-      this.applyWidth();
-      clearTimeout(resizeTimer);
-      resizeTimer = window.setTimeout(() => this.renderer.refresh(), 150);
+    this.resizeObs = new ResizeObserver((entries) => {
+      if (entries.some((e) => e.target === this.body)) {
+        this.applyWidth();
+        clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(() => this.renderer.refresh(), 150);
+      }
+      this.pin();
     });
     this.resizeObs.observe(this.body);
+    for (const v of this.views) this.resizeObs.observe(v.el);
     this.applyWidth();
     this.updatePosition();
   }
@@ -102,12 +122,14 @@ export class Pane {
   setZoom(z: number): void {
     const next = Math.min(4, Math.max(0.25, z));
     if (next === this.zoom) return;
-    // Keep the same relative scroll position across the zoom.
-    const ratio = this.body.scrollTop / Math.max(1, this.body.scrollHeight);
+    // Vertically, stay on the anchor; horizontally, keep the same centre.
+    const x = (this.body.scrollLeft + this.body.clientWidth / 2) / Math.max(1, this.body.scrollWidth);
     this.zoom = next;
     this.applyWidth();
-    this.body.scrollTop = ratio * this.body.scrollHeight;
+    this.pin();
+    this.body.scrollLeft = x * this.body.scrollWidth - this.body.clientWidth / 2;
     this.renderer.refresh();
+    this.cb.onChange?.(this);
   }
 
   get pageCols(): number {
@@ -118,12 +140,12 @@ export class Pane {
   setPageCols(n: number): void {
     const next = Math.min(MAX_COLS, Math.max(1, Math.round(n)));
     if (next === this.cols) return;
-    const anchor = this.currentPage();
     this.cols = next;
     this.colsButton.textContent = `▦ ${next}`;
     this.applyWidth();
-    if (anchor) this.scrollToPage(anchor);
+    this.pin();
     this.renderer.refresh();
+    this.cb.onChange?.(this);
   }
 
   stepZoom(dir: 1 | -1): void {
@@ -131,10 +153,26 @@ export class Pane {
     this.setZoom(next ?? this.zoom);
   }
 
+  snapshot(): PaneSnapshot {
+    const { page, offset } = this.anchor;
+    return { hash: this.doc.hash, pages: [...this.pages], zoom: this.zoom, pageCols: this.cols, page, offset };
+  }
+
+  /** Re-applies a saved view (after the pane is in the DOM and laid out). */
+  restoreView(s: Pick<PaneSnapshot, 'zoom' | 'pageCols' | 'page' | 'offset'>): void {
+    if (this.pages.includes(s.page)) this.anchor = { page: s.page, offset: s.offset };
+    this.setPageCols(s.pageCols);
+    this.setZoom(s.zoom);
+    this.pin();
+  }
+
+  /** Puts `page` (or the row it's in) at the top of the pane. False if the pane doesn't show it. */
   scrollToPage(page: number): boolean {
-    const view = this.views.find((v) => v.pageNumber === page);
-    view?.el.scrollIntoView({ block: 'start' });
-    return !!view;
+    if (!this.pages.includes(page)) return false;
+    this.anchor = { page, offset: 0 };
+    this.pin();
+    this.cb.onChange?.(this);
+    return true;
   }
 
   setActive(active: boolean): void {
@@ -156,14 +194,30 @@ export class Pane {
     this.zoomLabel.textContent = `${Math.round(this.zoom * 100)}%`;
   }
 
-  private currentPage(): number | undefined {
-    const top = this.body.scrollTop + this.body.clientHeight / 3;
-    return (this.views.find((v) => v.el.offsetTop + v.el.offsetHeight > top) ?? this.views.at(-1))?.pageNumber;
+  private boxes(): PageBox[] {
+    return this.views.map((v) => ({ page: v.pageNumber, top: v.el.offsetTop, height: v.el.offsetHeight }));
+  }
+
+  /** The reference line sits below the top padding, so a page flush under it has offset 0. */
+  private inset(): number {
+    return parseFloat(getComputedStyle(this.body).paddingTop) || 0;
+  }
+
+  /** Scrolls so the anchor is back at the reference line. */
+  private pin(): void {
+    if (!this.body.isConnected) return;
+    const top = scrollTopFor(this.boxes(), this.anchor, this.inset());
+    if (top === null) return;
+    if (Math.abs(this.body.scrollTop - top) >= 1) {
+      this.body.scrollTop = top;
+      this.pinnedTop = this.body.scrollTop; // may be clamped if the content is short
+    }
+    this.updatePosition();
   }
 
   private updatePosition(): void {
-    const page = this.currentPage();
-    const current = this.views.find((v) => v.pageNumber === page);
-    this.positionLabel.textContent = current ? `p. ${current.pageNumber} · ${this.views.indexOf(current) + 1}/${this.views.length}` : '';
+    const label = labelFor(this.boxes(), this.body.scrollTop, this.inset());
+    const i = this.pages.indexOf(this.anchor.page);
+    this.positionLabel.textContent = label && this.pages.length > 1 ? `${label} · ${i + 1}/${this.pages.length}` : label;
   }
 }

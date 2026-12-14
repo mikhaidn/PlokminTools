@@ -164,6 +164,7 @@
   /* "safe" keeps zoomed-in pages scrollable instead of clipping their left edge. */
   justify-content: safe center;
   gap: var(--page-gap, var(--space-4)); /* set by pane.ts: tighter with many pages per row */
+  overflow-anchor: none; /* pane.ts pins the view to its own page anchor */
 }
 .pane-body .page {
   width: var(--page-w);
@@ -188,6 +189,15 @@
 }
 
 /* ---------- Empty / drop ---------- */
+.recent {
+  width: min(440px, 100%);
+  gap: var(--space-2);
+  text-align: left;
+}
+.recent h3 {
+  margin: 0;
+  font-weight: 600;
+}
 .dropzone {
   flex: 1;
   align-content: center;
