@@ -15,6 +15,7 @@
         <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
         <span class="crumb-sep">/</span>
         <h1 class="app-title">PDF Viewer</h1>
+        <span id="view-name" class="badge badge-accent" title="Current view · update-view saves changes to it" hidden></span>
         <span class="spacer"></span>
         <label class="row text-sm muted" title="How many panes per row">
           Columns
@@ -53,6 +54,14 @@
             <h2>Open a PDF</h2>
             <p>Drop files here, or <button id="empty-open" class="btn btn-primary btn-sm" type="button">choose a file</button></p>
             <p class="text-xs faint">Files never leave your device. Works offline once loaded.</p>
+            <div id="views" class="recent stack" hidden>
+              <h3 class="text-sm muted">Saved views</h3>
+              <ul id="views-list" class="list" aria-label="Saved views"></ul>
+            </div>
+            <div id="history" class="recent stack" hidden>
+              <h3 class="text-sm muted">Earlier sessions</h3>
+              <ul id="history-list" class="list" aria-label="Earlier sessions"></ul>
+            </div>
             <div id="recent" class="recent stack" hidden>
               <h3 class="text-sm muted">Recent</h3>
               <ul id="recent-list" class="list" aria-label="Recent files"></ul>
