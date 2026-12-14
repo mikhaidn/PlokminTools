@@ -3,6 +3,21 @@
  * `set-col 3` or `pop 2-5`, so the same commands work from the ⌘K palette, a notes
  * buffer (⌘↵ on a line), or tests. Pure: no DOM.
  */
+/** Where a command line came from. Remote and link callers can't trigger gesture-only actions. */
+export type CommandSource = 'palette' | 'button' | 'key' | 'notes' | 'link' | 'remote' | 'test';
+
+/**
+ * What a command acts on. Passed in rather than read from globals, so the same command
+ * works from the palette, a notes line, another window, or a unit test.
+ */
+export interface CommandContext {
+  source: CommandSource;
+  /** Target pane (1-based, in on-screen order). Absent = the active pane. */
+  pane?: number;
+}
+
+export const defaultContext: CommandContext = { source: 'palette' };
+
 export interface Command {
   /** What you type: kebab-case, e.g. "set-col". */
   id: string;
@@ -16,9 +31,13 @@ export interface Command {
   /** Display-only shortcut hint, e.g. "⌘O". */
   shortcut?: string;
   /** Hide (and refuse to run) when false, e.g. "needs an open document". */
-  enabled?: () => boolean;
-  run(args: string): void | string | Promise<void | string>;
+  enabled?: (ctx: CommandContext) => boolean;
+  /** Needs a user gesture (file picker, window.open): refused from remote and link callers. */
+  gesture?: boolean;
+  run(args: string, ctx: CommandContext): void | string | Promise<void | string>;
 }
+
+const noGesture: ReadonlySet<CommandSource> = new Set(['remote', 'link']);
 
 export interface RunResult {
   ok: boolean;
@@ -45,8 +64,8 @@ export class CommandRegistry {
     return this;
   }
 
-  all(): Command[] {
-    return this.commands.filter((c) => c.enabled?.() ?? true);
+  all(ctx: CommandContext = defaultContext): Command[] {
+    return this.commands.filter((c) => c.enabled?.(ctx) ?? true);
   }
 
   find(name: string): Command | undefined {
@@ -58,9 +77,9 @@ export class CommandRegistry {
    * Ranks enabled commands for palette input. Only the first word is matched; the rest is
    * treated as arguments. Exact id/alias > prefix > word-prefix in title > substring.
    */
-  search(input: string): Command[] {
+  search(input: string, ctx: CommandContext = defaultContext): Command[] {
     const { name } = parseInvocation(input);
-    const list = this.all();
+    const list = this.all(ctx);
     if (!name) return list;
     const scored: { c: Command; score: number; i: number }[] = [];
     list.forEach((c, i) => {
@@ -77,15 +96,16 @@ export class CommandRegistry {
   }
 
   /** Runs a text invocation. Never throws: failures come back as { ok: false, message }. */
-  async run(line: string): Promise<RunResult> {
+  async run(line: string, ctx: CommandContext = defaultContext): Promise<RunResult> {
     const { name, args } = parseInvocation(line);
     if (!name) return { ok: false, message: 'Empty command' };
     const cmd = this.find(name);
     if (!cmd) return { ok: false, message: `Unknown command "${name}"` };
-    if (cmd.enabled && !cmd.enabled()) return { ok: false, message: `"${cmd.id}" isn't available right now` };
+    if (cmd.gesture && noGesture.has(ctx.source)) return { ok: false, message: `"${cmd.id}" needs a click or key press in its own window` };
+    if (cmd.enabled && !cmd.enabled(ctx)) return { ok: false, message: `"${cmd.id}" isn't available right now` };
     if (cmd.args && !cmd.argsOptional && !args) return { ok: false, message: `Usage: ${cmd.id} ${cmd.args}` };
     try {
-      const message = await cmd.run(args);
+      const message = await cmd.run(args, ctx);
       return { ok: true, message: message || undefined };
     } catch (err) {
       return { ok: false, message: (err as Error).message };

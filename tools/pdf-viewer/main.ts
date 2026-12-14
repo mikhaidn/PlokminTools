@@ -1,17 +1,17 @@
 import '../../src/design/index.css';
 import './style.css';
-import type { Command } from '../../src/shared/commands.ts';
 import { $, h, modKey, shortcut, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { registerServiceWorker } from '../../src/shared/pwa.ts';
-import { describeGrid, gridColumns, MAX_COLS, parseGridSetting, parseZoom, type GridSetting } from './layout.ts';
-import { describePages, parsePageRanges } from './pages.ts';
+import { describeGrid, gridColumns, MAX_COLS, type GridSetting } from './layout.ts';
+import { parsePageRanges } from './pages.ts';
 import { LazyRenderer, PageView } from './page-view.ts';
 import { Pane } from './pane.ts';
+import { viewerCommands, type ViewerApi } from './viewer-commands.ts';
 import { sha256 } from '../../src/shared/idb.ts';
 import { loadPdf, type LoadedDoc } from './pdf.ts';
 import { formatBytes, timeAgo, type PaneSnapshot, type Session } from './session.ts';
-import { cleanName, describeSession, findView, listNames, pushHistory, putView, removeView } from './views.ts';
+import { describeSession, findView, listNames, pushHistory, putView, removeView } from './views.ts';
 import * as store from './store.ts';
 import { click, emptySelection, selectAll, sortedSelection, type Selection } from './selection.ts';
 
@@ -544,209 +544,72 @@ ui.recentList.addEventListener('click', (e) => {
 });
 
 // ---------- Commands (⌘K palette; also runnable from notes) ----------
+// The commands themselves live in viewer-commands.ts; this is the viewer they drive.
 
-function needPane(): Pane {
-  if (!state.activePane) throw new Error('No pane open');
-  return state.activePane;
-}
-function needDoc(): LoadedDoc {
-  if (!state.activeDoc) throw new Error('Open a PDF first');
-  return state.activeDoc;
-}
-const hasDoc = () => !!state.activeDoc;
-const hasPane = () => !!state.activePane;
+const api: ViewerApi = {
+  pickFiles,
+  activeDoc: () => (state.activeDoc ? { name: state.activeDoc.name, numPages: state.activeDoc.pdf.numPages } : null),
+  switchDoc: (query) => {
+    const q = query.toLowerCase();
+    const doc = state.docs.find((d) => d.name.toLowerCase().includes(q));
+    if (!doc) return false;
+    const pane = state.panes.find((p) => p.doc === doc);
+    if (pane) focusPane(pane);
+    else setActiveDoc(doc);
+    return true;
+  },
+  openDocCount: () => state.docs.length,
+  selection: () => sortedSelection(state.selection),
+  setSelection: (pages) => setSelection(pages.length ? selectAll(pages) : emptySelection),
+  revealThumb: (page) => ui.thumbs.querySelector(`[data-page="${page}"]`)?.scrollIntoView({ block: 'nearest' }),
 
-const commands: Command[] = [
-  { id: 'open', title: 'Open PDF files', shortcut: shortcut('O'), run: pickFiles },
-  {
-    id: 'set-col',
-    title: 'Set pane columns',
-    aliases: ['cols', 'grid'],
-    args: `<1-${MAX_COLS} | auto | stacked>`,
-    run: (a) => {
-      const setting = parseGridSetting(a);
-      if (setting === null) throw new Error(`Columns are 1–${MAX_COLS}, auto, or stacked`);
-      setGridCols(setting);
-      return `Columns: ${describeGrid(setting)}`;
-    },
+  paneCount: () => state.panes.length,
+  pane: (ref) => (ref === undefined ? state.activePane : (state.panes[ref - 1] ?? null)),
+  openPane: (pages) => void (state.activeDoc && openPane(state.activeDoc, pages)),
+  closePane: (pane) => closePane(pane as Pane),
+  closeAll: () => [...state.panes].forEach(closePane),
+  popout: (pane) => popout(pane as Pane),
+  setGridCols,
+
+  newSession: leaveSession,
+  viewName: () => state.viewName,
+  saveView: async (name) => {
+    const views = await store.loadViews();
+    const existed = views.some((v) => v.name.toLowerCase() === name.toLowerCase());
+    setViewName(name);
+    await store.saveViews(putView(views, currentSession(), name));
+    saveNow();
+    return existed;
   },
-  {
-    id: 'page-cols',
-    title: 'Set pages per row in the active pane',
-    aliases: ['pcols'],
-    args: `<1-${MAX_COLS}>`,
-    enabled: hasPane,
-    run: (a) => {
-      const n = Number(a);
-      if (!Number.isInteger(n) || n < 1 || n > MAX_COLS) throw new Error(`Pages per row is 1–${MAX_COLS}`);
-      needPane().setPageCols(n);
-    },
+  updateView: async () => {
+    if (!state.viewName) throw new Error('Not in a saved view — try: save-view <name>');
+    await store.saveViews(putView(await store.loadViews(), currentSession(), state.viewName));
   },
-  {
-    id: 'pop',
-    title: 'Open selection (or a page range) in a new pane',
-    aliases: ['split', 'open-pages'],
-    args: '[pages, e.g. 1-3, 8]',
-    argsOptional: true,
-    shortcut: '↵',
-    enabled: hasDoc,
-    run: (a) => {
-      const doc = needDoc();
-      const pages = a ? parsePageRanges(a, doc.pdf.numPages) : sortedSelection(state.selection);
-      if (!pages.length) throw new Error(a ? 'No pages in that range' : 'Select pages first, or give a range: pop 1-3');
-      openPane(doc, pages);
-    },
+  openView,
+  listViews: async () => listNames(await store.loadViews()),
+  deleteView: async (query) => {
+    const views = await store.loadViews();
+    const view = findView(views, query);
+    await store.saveViews(removeView(views, view.name));
+    if (state.viewName === view.name) setViewName(undefined);
+    saveNow();
+    void renderViews();
+    return `Deleted view “${view.name}”`;
   },
-  {
-    id: 'new-session',
-    title: 'Start a fresh session (close all panes; files stay in Recent)',
-    aliases: ['fresh'],
-    run: async () => {
-      await leaveSession();
-      return 'New session · back goes to the one you left';
-    },
+  back: openHistory,
+  reopen: async (query) => {
+    const q = query.toLowerCase();
+    const f = (await store.recentFiles()).find((r) => r.name.toLowerCase().includes(q));
+    if (!f) throw new Error(`No recent file matches "${query}"`);
+    await reopen(f.hash);
   },
-  {
-    id: 'save-view',
-    title: 'Save the current panes as a named view',
-    aliases: ['name-view'],
-    args: '<name>',
-    enabled: hasPane,
-    run: async (a) => {
-      const name = cleanName(a);
-      const views = await store.loadViews();
-      const existed = views.some((v) => v.name.toLowerCase() === name.toLowerCase());
-      setViewName(name);
-      await store.saveViews(putView(views, currentSession(), name));
-      saveNow();
-      return `${existed ? 'Updated' : 'Saved'} view “${name}”`;
-    },
+  clearRecent: async () => {
+    await store.clearRecent();
+    await renderRecent();
   },
-  {
-    id: 'update-view',
-    title: 'Save changes to the current view',
-    enabled: () => hasPane() && !!state.viewName,
-    run: async () => {
-      const name = state.viewName!;
-      await store.saveViews(putView(await store.loadViews(), currentSession(), name));
-      return `Updated view “${name}”`;
-    },
-  },
-  {
-    id: 'open-view',
-    title: 'Open a saved view (replaces the current panes)',
-    aliases: ['view'],
-    args: '<name>',
-    run: openView,
-  },
-  {
-    id: 'views',
-    title: 'List saved views',
-    run: async () => listNames(await store.loadViews()),
-  },
-  {
-    id: 'delete-view',
-    title: 'Delete a saved view (its panes stay open)',
-    args: '<name>',
-    run: async (a) => {
-      const views = await store.loadViews();
-      const view = findView(views, a);
-      await store.saveViews(removeView(views, view.name));
-      if (state.viewName === view.name) setViewName(undefined);
-      saveNow();
-      void renderViews();
-      return `Deleted view “${view.name}”`;
-    },
-  },
-  {
-    id: 'back',
-    title: 'Go back to an earlier session (1 = the one you just left)',
-    aliases: ['previous-session'],
-    args: '[1-5]',
-    argsOptional: true,
-    run: (a) => {
-      const n = a ? Number(a) : 1;
-      if (!Number.isInteger(n) || n < 1) throw new Error('back takes 1–5: how many sessions to go back');
-      return openHistory(n);
-    },
-  },
-  {
-    id: 'reopen',
-    title: 'Reopen a recent file',
-    aliases: ['recent'],
-    args: '<name>',
-    run: async (a) => {
-      const q = a.toLowerCase();
-      const f = (await store.recentFiles()).find((r) => r.name.toLowerCase().includes(q));
-      if (!f) throw new Error(`No recent file matches "${a}"`);
-      await reopen(f.hash);
-    },
-  },
-  {
-    id: 'clear-recent',
-    title: 'Forget stored files (except ones open now)',
-    run: async () => {
-      await store.clearRecent();
-      await renderRecent();
-      return 'Recent files cleared';
-    },
-  },
-  { id: 'popout', title: 'Move the active pane into a new window', enabled: hasPane, run: () => popout(needPane()) },
-  { id: 'close', title: 'Close the active pane', enabled: hasPane, run: () => closePane(needPane()) },
-  { id: 'close-all', title: 'Close all panes', enabled: hasPane, run: () => [...state.panes].forEach(closePane) },
-  {
-    id: 'zoom',
-    title: 'Zoom the active pane',
-    args: '<in | out | fit | 150%>',
-    enabled: hasPane,
-    run: (a) => {
-      const z = parseZoom(a);
-      const pane = needPane();
-      if (z.kind === 'step') pane.stepZoom(z.dir);
-      else pane.setZoom(z.value);
-    },
-  },
-  {
-    id: 'goto',
-    title: 'Go to page in the active pane',
-    aliases: ['g', 'page'],
-    args: '<page>',
-    enabled: hasPane,
-    run: (a) => {
-      const n = Number(a);
-      if (!needPane().scrollToPage(n)) throw new Error(`Page ${a} isn't in this pane — try: pop ${a}`);
-      ui.thumbs.querySelector(`[data-page="${n}"]`)?.scrollIntoView({ block: 'nearest' });
-    },
-  },
-  {
-    id: 'select',
-    title: 'Select pages',
-    aliases: ['sel'],
-    args: '<pages | all | none>',
-    enabled: hasDoc,
-    run: (a) => {
-      const doc = needDoc();
-      if (a === 'none') return void setSelection(emptySelection);
-      const pages = a === 'all' ? allPages(doc) : parsePageRanges(a, doc.pdf.numPages);
-      setSelection(selectAll(pages));
-      return `Selected ${describePages(pages, doc.pdf.numPages).toLowerCase()}`;
-    },
-  },
-  {
-    id: 'doc',
-    title: 'Switch to an open document',
-    args: '<name>',
-    enabled: () => state.docs.length > 1,
-    run: (a) => {
-      const q = a.toLowerCase();
-      const doc = state.docs.find((d) => d.name.toLowerCase().includes(q));
-      if (!doc) throw new Error(`No open document matches "${a}"`);
-      const pane = state.panes.find((p) => p.doc === doc);
-      if (pane) focusPane(pane);
-      else setActiveDoc(doc);
-    },
-  },
-];
+};
+
+const commands = viewerCommands(api, { openShortcut: shortcut('O') });
 
 const palette = installPalette(commands);
 

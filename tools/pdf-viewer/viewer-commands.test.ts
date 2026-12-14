@@ -1,0 +1,199 @@
+import { describe, expect, it } from 'vitest';
+import { CommandRegistry, type CommandContext } from '../../src/shared/commands.ts';
+import { viewerCommands, type PaneApi, type ViewerApi } from './viewer-commands.ts';
+
+class FakePane implements PaneApi {
+  zoom = 1;
+  cols = 1;
+  page: number;
+  constructor(readonly pages: number[]) {
+    this.page = pages[0]!;
+  }
+  setZoom(z: number) {
+    this.zoom = z;
+  }
+  stepZoom(dir: 1 | -1) {
+    this.zoom += dir * 0.25;
+  }
+  setPageCols(n: number) {
+    this.cols = n;
+  }
+  scrollToPage(p: number) {
+    if (!this.pages.includes(p)) return false;
+    this.page = p;
+    return true;
+  }
+}
+
+function fake(opts: { doc?: { name: string; numPages: number } | null; panes?: number[][] } = {}) {
+  const log: string[] = [];
+  const panes = (opts.panes ?? [[1, 2, 3, 4, 5]]).map((p) => new FakePane(p));
+  let active: FakePane | null = panes.at(-1) ?? null;
+  let selection: number[] = [];
+  let view: string | undefined;
+  const doc = opts.doc === undefined ? { name: 'book.pdf', numPages: 10 } : opts.doc;
+  const api: ViewerApi = {
+    pickFiles: () => void log.push('pick'),
+    activeDoc: () => doc,
+    switchDoc: (q) => q === 'book',
+    openDocCount: () => 2,
+    selection: () => selection,
+    setSelection: (p) => void (selection = p),
+    revealThumb: (p) => void log.push(`thumb ${p}`),
+    paneCount: () => panes.length,
+    pane: (ref) => (ref === undefined ? active : (panes[ref - 1] ?? null)),
+    openPane: (p) => void log.push(`open ${p.join(',')}`),
+    closePane: (p) => {
+      panes.splice(panes.indexOf(p as FakePane), 1);
+      if (active === p) active = panes.at(-1) ?? null;
+    },
+    closeAll: () => void panes.splice(0),
+    popout: () => void log.push('popout'),
+    setGridCols: (n) => void log.push(`grid ${n}`),
+    newSession: async () => void log.push('new'),
+    viewName: () => view,
+    saveView: async (name) => {
+      const existed = view?.toLowerCase() === name.toLowerCase();
+      view = name;
+      return existed;
+    },
+    updateView: async () => void log.push(`update ${view}`),
+    openView: async (q) => `Opened ${q}`,
+    listViews: async () => 'Views: A',
+    deleteView: async (q) => `Deleted ${q}`,
+    back: async (n) => `Back ${n}`,
+    reopen: async (q) => {
+      if (q !== 'book') throw new Error(`No recent file matches "${q}"`);
+    },
+    clearRecent: async () => void log.push('clear'),
+  };
+  const registry = new CommandRegistry().register(...viewerCommands(api));
+  const run = (line: string, ctx: CommandContext = { source: 'test' }) => registry.run(line, ctx);
+  return { run, log, panes, registry, getSelection: () => selection };
+}
+
+describe('pane commands', () => {
+  it('zoom, page-cols and goto act on the active pane by default', async () => {
+    const { run, panes, log } = fake({ panes: [[1, 2], [3, 4, 5]] });
+    expect(await run('zoom 150%')).toEqual({ ok: true });
+    expect(await run('zoom in')).toEqual({ ok: true });
+    expect(await run('page-cols 3')).toEqual({ ok: true });
+    expect(await run('goto 4')).toEqual({ ok: true });
+    expect(panes[1]).toMatchObject({ zoom: 1.75, cols: 3, page: 4 });
+    expect(panes[0]).toMatchObject({ zoom: 1, cols: 1, page: 1 });
+    expect(log).toEqual(['thumb 4']);
+  });
+
+  it('target another pane through the context', async () => {
+    const { run, panes } = fake({ panes: [[1, 2], [3, 4, 5]] });
+    await run('zoom fit', { source: 'test', pane: 1 });
+    await run('zoom 50%', { source: 'test', pane: 1 });
+    expect(panes.map((p) => p.zoom)).toEqual([0.5, 1]);
+    expect(await run('zoom in', { source: 'test', pane: 3 })).toEqual({ ok: false, message: '"zoom" isn\'t available right now' });
+  });
+
+  it('explain bad arguments', async () => {
+    const { run } = fake();
+    expect(await run('zoom huge')).toEqual({ ok: false, message: 'Zoom is in, out, fit, or 25%–400%' });
+    expect(await run('page-cols 16')).toEqual({ ok: false, message: 'Pages per row is 1–15' });
+    expect(await run('goto 9')).toEqual({ ok: false, message: "Page 9 isn't in this pane — try: pop 9" });
+    expect(await run('goto x')).toEqual({ ok: false, message: "Page x isn't in this pane — try: pop x" });
+    expect(await run('set-col 99')).toEqual({ ok: false, message: 'Columns are 1–15, auto, or stacked' });
+  });
+
+  it('are unavailable with no pane open', async () => {
+    const { run, registry } = fake({ panes: [] });
+    expect((await run('zoom in')).ok).toBe(false);
+    expect(registry.all({ source: 'test' }).map((c) => c.id)).not.toContain('close');
+  });
+
+  it('close and close-all', async () => {
+    const { run, panes } = fake({ panes: [[1], [2], [3]] });
+    await run('close', { source: 'test', pane: 1 });
+    expect(panes.map((p) => p.pages[0])).toEqual([2, 3]);
+    await run('close-all');
+    expect(panes).toEqual([]);
+  });
+});
+
+describe('document commands', () => {
+  it('pop opens a range or the selection', async () => {
+    const { run, log } = fake();
+    expect(await run('pop')).toEqual({ ok: false, message: 'Select pages first, or give a range: pop 1-3' });
+    expect(await run('pop 2-4, 9')).toEqual({ ok: true });
+    await run('select 5-6');
+    await run('pop');
+    expect(log).toEqual(['open 2,3,4,9', 'open 5,6']);
+  });
+
+  it('select reports what it selected', async () => {
+    const { run, getSelection } = fake();
+    expect(await run('select 1-3')).toEqual({ ok: true, message: 'Selected pages 1–3' });
+    expect(await run('select all')).toEqual({ ok: true, message: 'Selected all 10 pages' });
+    expect(getSelection()).toHaveLength(10);
+    await run('select none');
+    expect(getSelection()).toEqual([]);
+  });
+
+  it('need an open document', async () => {
+    const { run } = fake({ doc: null, panes: [] });
+    expect((await run('pop 1')).ok).toBe(false);
+    expect((await run('select all')).ok).toBe(false);
+  });
+
+  it('doc and reopen explain misses', async () => {
+    const { run } = fake();
+    expect(await run('doc book')).toEqual({ ok: true });
+    expect(await run('doc zzz')).toEqual({ ok: false, message: 'No open document matches "zzz"' });
+    expect(await run('reopen zzz')).toEqual({ ok: false, message: 'No recent file matches "zzz"' });
+  });
+
+  it('set-col reports the layout', async () => {
+    const { run, log } = fake();
+    expect(await run('set-col stacked')).toEqual({ ok: true, message: 'Columns: 1 · stacked' });
+    expect(log).toEqual(['grid 1']);
+  });
+});
+
+describe('gesture-only commands', () => {
+  it('open and popout refuse remote and link callers', async () => {
+    const { run, log } = fake();
+    expect((await run('open', { source: 'remote' })).ok).toBe(false);
+    expect((await run('popout', { source: 'link' })).ok).toBe(false);
+    await run('open', { source: 'key' });
+    await run('popout', { source: 'palette' });
+    expect(log).toEqual(['pick', 'popout']);
+  });
+});
+
+describe('session and view commands', () => {
+  it('save-view validates the name and says whether it replaced one', async () => {
+    const { run } = fake();
+    expect(await run('save-view   ')).toEqual({ ok: false, message: 'Usage: save-view <name>' });
+    expect(await run('save-view Chapter  3')).toEqual({ ok: true, message: 'Saved view “Chapter 3”' });
+    expect(await run('save-view chapter 3')).toEqual({ ok: true, message: 'Updated view “chapter 3”' });
+    expect(await run('update-view')).toEqual({ ok: true, message: 'Updated view “chapter 3”' });
+  });
+
+  it('update-view needs a current view', async () => {
+    const { run } = fake();
+    expect((await run('update-view')).ok).toBe(false);
+  });
+
+  it('back takes a count', async () => {
+    const { run } = fake();
+    expect(await run('back')).toEqual({ ok: true, message: 'Back 1' });
+    expect(await run('back 3')).toEqual({ ok: true, message: 'Back 3' });
+    expect(await run('back two')).toEqual({ ok: false, message: 'back takes 1–5: how many sessions to go back' });
+  });
+
+  it('pass through to the viewer', async () => {
+    const { run, log } = fake();
+    expect(await run('open-view ch')).toEqual({ ok: true, message: 'Opened ch' });
+    expect(await run('views')).toEqual({ ok: true, message: 'Views: A' });
+    expect(await run('delete-view ch')).toEqual({ ok: true, message: 'Deleted ch' });
+    expect(await run('new-session')).toEqual({ ok: true, message: 'New session · back goes to the one you left' });
+    expect(await run('clear-recent')).toEqual({ ok: true, message: 'Recent files cleared' });
+    expect(log).toEqual(['new', 'clear']);
+  });
+});

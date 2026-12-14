@@ -1,0 +1,220 @@
+/**
+ * The PDF viewer's commands, written against a small ViewerApi instead of module state, so
+ * each one can be unit-tested with a fake and later exposed to other windows over the bus.
+ * DOM wiring (and the real ViewerApi) lives in main.ts.
+ */
+import type { Command, CommandContext } from '../../src/shared/commands.ts';
+import { describeGrid, MAX_COLS, parseGridSetting, parseZoom, type GridSetting } from './layout.ts';
+import { describePages, parsePageRanges } from './pages.ts';
+import { cleanName } from './views.ts';
+
+/** The part of a pane commands can drive. */
+export interface PaneApi {
+  readonly pages: readonly number[];
+  setZoom(z: number): void;
+  stepZoom(dir: 1 | -1): void;
+  setPageCols(n: number): void;
+  /** False if the pane doesn't show that page. */
+  scrollToPage(page: number): boolean;
+}
+
+export interface DocInfo {
+  name: string;
+  numPages: number;
+}
+
+export interface ViewerApi {
+  // Documents and page selection (sidebar)
+  pickFiles(): void;
+  activeDoc(): DocInfo | null;
+  /** Switches to the first open document whose name contains `query`; false if none. */
+  switchDoc(query: string): boolean;
+  openDocCount(): number;
+  selection(): number[];
+  setSelection(pages: number[]): void;
+  revealThumb(page: number): void;
+
+  // Panes
+  paneCount(): number;
+  /** The pane a command targets: `ref` is 1-based; absent = active pane. Null if none. */
+  pane(ref?: number): PaneApi | null;
+  openPane(pages: number[]): void;
+  closePane(pane: PaneApi): void;
+  closeAll(): void;
+  popout(pane: PaneApi): void;
+  setGridCols(setting: GridSetting): void;
+
+  // Sessions, views and stored files
+  newSession(): Promise<void>;
+  viewName(): string | undefined;
+  /** Saves the current layout under `name`; resolves true if it replaced an existing view. */
+  saveView(name: string): Promise<boolean>;
+  updateView(): Promise<void>;
+  openView(query: string): Promise<string>;
+  listViews(): Promise<string>;
+  deleteView(query: string): Promise<string>;
+  back(n: number): Promise<string>;
+  reopen(query: string): Promise<void>;
+  clearRecent(): Promise<void>;
+}
+
+export function viewerCommands(api: ViewerApi, opts: { openShortcut?: string } = {}): Command[] {
+  const hasDoc = () => !!api.activeDoc();
+  const hasPane = (ctx: CommandContext) => !!api.pane(ctx.pane);
+  const needDoc = () => {
+    const doc = api.activeDoc();
+    if (!doc) throw new Error('Open a PDF first');
+    return doc;
+  };
+  const needPane = (ctx: CommandContext) => {
+    const pane = api.pane(ctx.pane);
+    if (!pane) throw new Error(ctx.pane ? `No pane ${ctx.pane} — there ${api.paneCount() === 1 ? 'is 1 pane' : `are ${api.paneCount()} panes`}` : 'No pane open');
+    return pane;
+  };
+
+  return [
+    { id: 'open', title: 'Open PDF files', shortcut: opts.openShortcut, gesture: true, run: () => api.pickFiles() },
+    {
+      id: 'set-col',
+      title: 'Set pane columns',
+      aliases: ['cols', 'grid'],
+      args: `<1-${MAX_COLS} | auto | stacked>`,
+      run: (a) => {
+        const setting = parseGridSetting(a);
+        if (setting === null) throw new Error(`Columns are 1–${MAX_COLS}, auto, or stacked`);
+        api.setGridCols(setting);
+        return `Columns: ${describeGrid(setting)}`;
+      },
+    },
+    {
+      id: 'page-cols',
+      title: 'Set pages per row in the active pane',
+      aliases: ['pcols'],
+      args: `<1-${MAX_COLS}>`,
+      enabled: hasPane,
+      run: (a, ctx) => {
+        const n = Number(a);
+        if (!Number.isInteger(n) || n < 1 || n > MAX_COLS) throw new Error(`Pages per row is 1–${MAX_COLS}`);
+        needPane(ctx).setPageCols(n);
+      },
+    },
+    {
+      id: 'pop',
+      title: 'Open selection (or a page range) in a new pane',
+      aliases: ['split', 'open-pages'],
+      args: '[pages, e.g. 1-3, 8]',
+      argsOptional: true,
+      shortcut: '↵',
+      enabled: hasDoc,
+      run: (a) => {
+        const doc = needDoc();
+        const pages = a ? parsePageRanges(a, doc.numPages) : api.selection();
+        if (!pages.length) throw new Error(a ? 'No pages in that range' : 'Select pages first, or give a range: pop 1-3');
+        api.openPane(pages);
+      },
+    },
+    {
+      id: 'new-session',
+      title: 'Start a fresh session (close all panes; files stay in Recent)',
+      aliases: ['fresh'],
+      run: async () => {
+        await api.newSession();
+        return 'New session · back goes to the one you left';
+      },
+    },
+    {
+      id: 'save-view',
+      title: 'Save the current panes as a named view',
+      aliases: ['name-view'],
+      args: '<name>',
+      enabled: () => api.paneCount() > 0,
+      run: async (a) => {
+        const name = cleanName(a);
+        return `${(await api.saveView(name)) ? 'Updated' : 'Saved'} view “${name}”`;
+      },
+    },
+    {
+      id: 'update-view',
+      title: 'Save changes to the current view',
+      enabled: () => api.paneCount() > 0 && !!api.viewName(),
+      run: async () => {
+        await api.updateView();
+        return `Updated view “${api.viewName()}”`;
+      },
+    },
+    { id: 'open-view', title: 'Open a saved view (replaces the current panes)', aliases: ['view'], args: '<name>', run: (a) => api.openView(a) },
+    { id: 'views', title: 'List saved views', run: () => api.listViews() },
+    { id: 'delete-view', title: 'Delete a saved view (its panes stay open)', args: '<name>', run: (a) => api.deleteView(a) },
+    {
+      id: 'back',
+      title: 'Go back to an earlier session (1 = the one you just left)',
+      aliases: ['previous-session'],
+      args: '[1-5]',
+      argsOptional: true,
+      run: (a) => {
+        const n = a ? Number(a) : 1;
+        if (!Number.isInteger(n) || n < 1) throw new Error('back takes 1–5: how many sessions to go back');
+        return api.back(n);
+      },
+    },
+    { id: 'reopen', title: 'Reopen a recent file', aliases: ['recent'], args: '<name>', run: (a) => api.reopen(a) },
+    {
+      id: 'clear-recent',
+      title: 'Forget stored files (except ones open now)',
+      run: async () => {
+        await api.clearRecent();
+        return 'Recent files cleared';
+      },
+    },
+    { id: 'popout', title: 'Move the active pane into a new window', gesture: true, enabled: hasPane, run: (_a, ctx) => api.popout(needPane(ctx)) },
+    { id: 'close', title: 'Close the active pane', enabled: hasPane, run: (_a, ctx) => api.closePane(needPane(ctx)) },
+    { id: 'close-all', title: 'Close all panes', enabled: () => api.paneCount() > 0, run: () => api.closeAll() },
+    {
+      id: 'zoom',
+      title: 'Zoom the active pane',
+      args: '<in | out | fit | 150%>',
+      enabled: hasPane,
+      run: (a, ctx) => {
+        const z = parseZoom(a);
+        const pane = needPane(ctx);
+        if (z.kind === 'step') pane.stepZoom(z.dir);
+        else pane.setZoom(z.value);
+      },
+    },
+    {
+      id: 'goto',
+      title: 'Go to page in the active pane',
+      aliases: ['g', 'page'],
+      args: '<page>',
+      enabled: hasPane,
+      run: (a, ctx) => {
+        const n = Number(a);
+        if (!Number.isInteger(n) || !needPane(ctx).scrollToPage(n)) throw new Error(`Page ${a} isn't in this pane — try: pop ${a}`);
+        api.revealThumb(n);
+      },
+    },
+    {
+      id: 'select',
+      title: 'Select pages',
+      aliases: ['sel'],
+      args: '<pages | all | none>',
+      enabled: hasDoc,
+      run: (a) => {
+        const doc = needDoc();
+        if (a === 'none') return void api.setSelection([]);
+        const pages = a === 'all' ? Array.from({ length: doc.numPages }, (_, i) => i + 1) : parsePageRanges(a, doc.numPages);
+        api.setSelection(pages);
+        return `Selected ${describePages(pages, doc.numPages).toLowerCase()}`;
+      },
+    },
+    {
+      id: 'doc',
+      title: 'Switch to an open document',
+      args: '<name>',
+      enabled: () => api.openDocCount() > 1,
+      run: (a) => {
+        if (!api.switchDoc(a)) throw new Error(`No open document matches "${a}"`);
+      },
+    },
+  ];
+}
