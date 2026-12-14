@@ -4,6 +4,7 @@
  * DOM wiring (and the real ViewerApi) lives in main.ts.
  */
 import type { Command, CommandContext } from '../../src/shared/commands.ts';
+import type { KeyBinding } from '../../src/shared/keymap.ts';
 import { describeGrid, MAX_COLS, parseGridSetting, parseZoom, type GridSetting } from './layout.ts';
 import { describePages, parsePageRanges } from './pages.ts';
 import { cleanName } from './views.ts';
@@ -11,6 +12,7 @@ import { cleanName } from './views.ts';
 /** The part of a pane commands can drive. */
 export interface PaneApi {
   readonly pages: readonly number[];
+  readonly pageCols: number;
   setZoom(z: number): void;
   stepZoom(dir: 1 | -1): void;
   setPageCols(n: number): void;
@@ -58,7 +60,18 @@ export interface ViewerApi {
   clearRecent(): Promise<void>;
 }
 
-export function viewerCommands(api: ViewerApi, opts: { openShortcut?: string } = {}): Command[] {
+/** Keyboard shortcuts. The palette shows these as hints; a unit test checks each names a command. */
+export const viewerKeymap: KeyBinding[] = [
+  { key: 'mod+o', run: 'open', global: true },
+  { key: 'mod+a', run: 'select all', when: 'doc' },
+  { key: 'escape', run: 'select none', when: 'selection' },
+  { key: 'enter', run: 'pop', when: 'selection' },
+];
+
+/** Pages-per-row button cycles 1 → 2 → 3 → 4 → 1. */
+const CYCLE = 4;
+
+export function viewerCommands(api: ViewerApi): Command[] {
   const hasDoc = () => !!api.activeDoc();
   const hasPane = (ctx: CommandContext) => !!api.pane(ctx.pane);
   const needDoc = () => {
@@ -73,7 +86,7 @@ export function viewerCommands(api: ViewerApi, opts: { openShortcut?: string } =
   };
 
   return [
-    { id: 'open', title: 'Open PDF files', shortcut: opts.openShortcut, gesture: true, run: () => api.pickFiles() },
+    { id: 'open', title: 'Open PDF files', gesture: true, run: () => api.pickFiles() },
     {
       id: 'set-col',
       title: 'Set pane columns',
@@ -90,12 +103,13 @@ export function viewerCommands(api: ViewerApi, opts: { openShortcut?: string } =
       id: 'page-cols',
       title: 'Set pages per row in the active pane',
       aliases: ['pcols'],
-      args: `<1-${MAX_COLS}>`,
+      args: `<1-${MAX_COLS} | next>`,
       enabled: hasPane,
       run: (a, ctx) => {
-        const n = Number(a);
-        if (!Number.isInteger(n) || n < 1 || n > MAX_COLS) throw new Error(`Pages per row is 1–${MAX_COLS}`);
-        needPane(ctx).setPageCols(n);
+        const pane = needPane(ctx);
+        const n = a === 'next' ? (pane.pageCols % CYCLE) + 1 : Number(a);
+        if (!Number.isInteger(n) || n < 1 || n > MAX_COLS) throw new Error(`Pages per row is 1–${MAX_COLS}, or next`);
+        pane.setPageCols(n);
       },
     },
     {
@@ -104,7 +118,6 @@ export function viewerCommands(api: ViewerApi, opts: { openShortcut?: string } =
       aliases: ['split', 'open-pages'],
       args: '[pages, e.g. 1-3, 8]',
       argsOptional: true,
-      shortcut: '↵',
       enabled: hasDoc,
       run: (a) => {
         const doc = needDoc();

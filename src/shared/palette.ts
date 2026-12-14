@@ -1,6 +1,7 @@
 import { toolHref, tools } from '../tools.ts';
-import { CommandRegistry, parseInvocation, type Command, type RunResult } from './commands.ts';
+import { CommandRegistry, parseInvocation, type Command, type CommandContext, type CommandSource, type RunResult } from './commands.ts';
 import { h, modKey, toast } from './dom.ts';
+import { chordOf, hintFor, matchKey, type KeyBinding } from './keymap.ts';
 import { applySavedTheme, setTheme } from './theme.ts';
 
 applySavedTheme();
@@ -10,8 +11,20 @@ export interface Palette {
   open(prefill?: string): void;
   close(): void;
   /** Run a text invocation and surface the result as a toast. */
-  exec(line: string): Promise<RunResult>;
+  exec(line: string, ctx?: CommandContext): Promise<RunResult>;
 }
+
+export interface PaletteOptions {
+  /** Keyboard shortcuts; also shown as hints in the palette. */
+  keymap?: KeyBinding[];
+  /** Decides a keymap binding's `when` condition. */
+  when?: (cond: string) => boolean;
+  /** Context for a command run from an element (button, select, form) or a key (el = focus). */
+  contextFor?: (el: Element | null, source: CommandSource) => CommandContext;
+}
+
+const apple = modKey === '⌘';
+const typingIn = (el: Element | null) => !!el?.closest('input, select, textarea, [contenteditable]');
 
 const base = import.meta.env.BASE_URL;
 
@@ -42,8 +55,34 @@ function globalCommands(): Command[] {
  * Typing "set-col 3" + Enter runs it directly; picking a command that needs arguments fills
  * the input so you can type them.
  */
-export function installPalette(toolCommands: Command[] = []): Palette {
-  const registry = new CommandRegistry().register(...toolCommands, ...globalCommands());
+/**
+ * `open` on pages that don't have their own: pick PDFs here and hand them to the PDF Viewer.
+ * The file input must be clicked inside the user's gesture, so it can't wait for navigation.
+ */
+function openPdfCommand(): Command {
+  return {
+    id: 'open',
+    title: 'Open a PDF in the PDF Viewer',
+    gesture: true,
+    run: () => {
+      const input = h('input', { type: 'file', accept: 'application/pdf,.pdf', multiple: true });
+      input.addEventListener('change', async () => {
+        const { handOff } = await import('../../tools/pdf-viewer/handoff.ts');
+        const url = await handOff([...(input.files ?? [])], toolHref('pdf-viewer'));
+        if (url) location.assign(url);
+        else toast('That isn’t a PDF');
+      });
+      input.click();
+    },
+  };
+}
+
+export function installPalette(toolCommands: Command[] = [], opts: PaletteOptions = {}): Palette {
+  const ownOpen = toolCommands.some((c) => c.id === 'open' || c.aliases?.includes('open'));
+  const registry = new CommandRegistry().register(...toolCommands, ...globalCommands(), ...(ownOpen ? [] : [openPdfCommand()]));
+  // ⌘O opens a PDF everywhere: a tool's own `open`, or the hand-off to the viewer.
+  const keymap: KeyBinding[] = [...(opts.keymap ?? []), { key: 'mod+o', run: 'open', global: true }];
+  const ctxFor = (el: Element | null, source: CommandSource): CommandContext => opts.contextFor?.(el, source) ?? { source };
 
   const input = h('input', { className: 'input input-lg palette-input', type: 'text', placeholder: 'Type a command…  e.g. set-col 3', autocomplete: 'off', spellcheck: false, ariaLabel: 'Command' });
   const list = h('ul', { className: 'list palette-list', role: 'listbox', ariaLabel: 'Commands' });
@@ -66,7 +105,7 @@ export function installPalette(toolCommands: Command[] = []): Palette {
             'div',
             { className: 'list-link palette-item' },
             h('span', { className: 'list-body' }, h('span', { className: 'list-title' }, c.title), h('span', { className: 'list-desc' }, [c.id, c.args].filter(Boolean).join(' '))),
-            c.shortcut ? h('kbd', {}, c.shortcut) : '',
+            (c.shortcut ?? hintFor(keymap, c.id, apple)) ? h('kbd', {}, c.shortcut ?? hintFor(keymap, c.id, apple)!) : '',
           ),
         ),
       ),
@@ -77,8 +116,8 @@ export function installPalette(toolCommands: Command[] = []): Palette {
     status.classList.remove('is-error');
   }
 
-  async function exec(line: string): Promise<RunResult> {
-    const result = await registry.run(line);
+  async function exec(line: string, ctx: CommandContext = { source: 'palette' }): Promise<RunResult> {
+    const result = await registry.run(line, ctx);
     if (result.message) toast(result.message);
     return result;
   }
@@ -152,6 +191,37 @@ export function installPalette(toolCommands: Command[] = []): Palette {
       if (dialog.open) close();
       else open();
     }
+  });
+
+  // Keymap: shortcuts run command lines, like everything else.
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || dialog.open) return;
+    const target = e.target as Element | null;
+    const binding = matchKey(keymap, chordOf(e), { when: opts.when, typing: typingIn(target) });
+    if (!binding) return;
+    e.preventDefault();
+    void exec(binding.run, ctxFor(target, 'key'));
+  });
+
+  // Controls carry data-cmd: buttons run it, selects append their value, forms their input.
+  document.addEventListener('click', (e) => {
+    const el = (e.target as Element).closest<HTMLElement>('[data-cmd]');
+    if (!el || el.closest('dialog') || el instanceof HTMLSelectElement || el instanceof HTMLFormElement) return;
+    if ((el as HTMLButtonElement).disabled) return;
+    e.preventDefault();
+    void exec(el.dataset.cmd!, ctxFor(el, 'button'));
+  });
+  document.addEventListener('change', (e) => {
+    const el = e.target as HTMLSelectElement;
+    if (el instanceof HTMLSelectElement && el.dataset.cmd) void exec(`${el.dataset.cmd} ${el.value}`, ctxFor(el, 'button'));
+  });
+  document.addEventListener('submit', async (e) => {
+    const form = e.target as HTMLFormElement;
+    if (!form.dataset.cmd) return;
+    e.preventDefault();
+    const input = form.querySelector('input');
+    const result = await exec(`${form.dataset.cmd} ${input?.value ?? ''}`.trim(), ctxFor(form, 'button'));
+    if (result.ok && input) input.value = '';
   });
 
   document.querySelectorAll<HTMLElement>('[data-palette-open]').forEach((el) => {

@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { CommandRegistry, type CommandContext } from '../../src/shared/commands.ts';
-import { viewerCommands, type PaneApi, type ViewerApi } from './viewer-commands.ts';
+import { parseInvocation } from '../../src/shared/commands.ts';
+import { viewerCommands, viewerKeymap, type PaneApi, type ViewerApi } from './viewer-commands.ts';
 
 class FakePane implements PaneApi {
   zoom = 1;
   cols = 1;
   page: number;
+  get pageCols() {
+    return this.cols;
+  }
   constructor(readonly pages: number[]) {
     this.page = pages[0]!;
   }
@@ -95,7 +99,7 @@ describe('pane commands', () => {
   it('explain bad arguments', async () => {
     const { run } = fake();
     expect(await run('zoom huge')).toEqual({ ok: false, message: 'Zoom is in, out, fit, or 25%–400%' });
-    expect(await run('page-cols 16')).toEqual({ ok: false, message: 'Pages per row is 1–15' });
+    expect(await run('page-cols 16')).toEqual({ ok: false, message: 'Pages per row is 1–15, or next' });
     expect(await run('goto 9')).toEqual({ ok: false, message: "Page 9 isn't in this pane — try: pop 9" });
     expect(await run('goto x')).toEqual({ ok: false, message: "Page x isn't in this pane — try: pop x" });
     expect(await run('set-col 99')).toEqual({ ok: false, message: 'Columns are 1–15, auto, or stacked' });
@@ -105,6 +109,16 @@ describe('pane commands', () => {
     const { run, registry } = fake({ panes: [] });
     expect((await run('zoom in')).ok).toBe(false);
     expect(registry.all({ source: 'test' }).map((c) => c.id)).not.toContain('close');
+  });
+
+  it('page-cols next cycles 1 to 4', async () => {
+    const { run, panes } = fake();
+    const seen: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      await run('page-cols next');
+      seen.push(panes[0]!.cols);
+    }
+    expect(seen).toEqual([2, 3, 4, 1, 2]);
   });
 
   it('close and close-all', async () => {
@@ -152,6 +166,13 @@ describe('document commands', () => {
     const { run, log } = fake();
     expect(await run('set-col stacked')).toEqual({ ok: true, message: 'Columns: 1 · stacked' });
     expect(log).toEqual(['grid 1']);
+  });
+});
+
+describe('viewerKeymap', () => {
+  it('every binding runs a registered command', () => {
+    const { registry } = fake();
+    for (const b of viewerKeymap) expect(registry.find(parseInvocation(b.run).name), b.key).toBeDefined();
   });
 });
 

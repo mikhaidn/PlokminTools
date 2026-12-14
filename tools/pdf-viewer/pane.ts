@@ -10,8 +10,6 @@ export interface PaneCallbacks {
   onFocus(pane: Pane): void;
   /** Zoom, pages-per-row or scroll position changed (used to persist the session). */
   onChange?(pane: Pane): void;
-  onClose(pane: Pane): void;
-  onPopout(pane: Pane): void;
 }
 
 const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
@@ -42,10 +40,11 @@ export class Pane {
   ) {
     const title = h('div', { className: 'pane-title', title: doc.name }, h('strong', {}, doc.name), h('span', { className: 'muted' }, describePages(pages, doc.pdf.numPages)));
     this.positionLabel = h('span', { className: 'pane-pos text-xs faint' });
-    const btn = (label: string, aria: string, onclick: () => void, extra = '') =>
-      h('button', { className: `btn btn-ghost btn-sm ${extra}`, type: 'button', ariaLabel: aria, title: aria, onclick }, label);
-    this.zoomLabel = btn('100%', 'Reset zoom to fit width', () => this.setZoom(1), 'pane-zoom');
-    this.colsButton = btn('▦ 1', 'Pages per row (click to cycle)', () => this.setPageCols((this.cols % 4) + 1), 'pane-cols');
+    // Buttons run commands (data-cmd); installPalette targets them at this pane.
+    const btn = (label: string, aria: string, cmd: string, extra = '') =>
+      h('button', { className: `btn btn-ghost btn-sm ${extra}`, type: 'button', ariaLabel: aria, title: aria, dataset: { cmd } }, label);
+    this.zoomLabel = btn('100%', 'Reset zoom to fit width', 'zoom fit', 'pane-zoom');
+    this.colsButton = btn('▦ 1', 'Pages per row (click to cycle)', 'page-cols next', 'pane-cols');
 
     const header = h(
       'div',
@@ -54,11 +53,11 @@ export class Pane {
       h('span', { className: 'spacer' }),
       this.positionLabel,
       this.colsButton,
-      btn('−', 'Zoom out', () => this.stepZoom(-1), 'btn-icon'),
+      btn('−', 'Zoom out', 'zoom out', 'btn-icon'),
       this.zoomLabel,
-      btn('+', 'Zoom in', () => this.stepZoom(1), 'btn-icon'),
-      opts.popout ? '' : btn('↗', 'Pop out into a new window', () => cb.onPopout(this), 'btn-icon'),
-      opts.popout ? '' : btn('✕', 'Close pane', () => cb.onClose(this), 'btn-icon'),
+      btn('+', 'Zoom in', 'zoom in', 'btn-icon'),
+      opts.popout ? '' : btn('↗', 'Pop out into a new window', 'popout', 'btn-icon'),
+      opts.popout ? '' : btn('✕', 'Close pane', 'close', 'btn-icon'),
     );
 
     this.body = h('div', { className: 'pane-body', tabIndex: 0 });
