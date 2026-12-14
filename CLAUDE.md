@@ -6,3 +6,4 @@
 - Put logic worth testing in pure modules (`*.ts` next to a `*.test.ts`); keep DOM wiring in `main.ts`.
 - Before pushing, `npm run check` must pass (the pre-push hook runs it). Run `npm run test:all` (adds Playwright e2e) for anything touching UI behaviour.
 - Asset URLs must work under the `/PlokminTools/` base: use `import.meta.env.BASE_URL`, or root-absolute paths in HTML (Vite rewrites them).
+- Workflow: always land changes through a pull request to `main` (one PR per feature chunk, squash-merged), even when it will be auto-merged. Never push straight to `main`.

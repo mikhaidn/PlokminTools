@@ -1,6 +1,6 @@
 # One workflow, kept fast on purpose:
 #   every push / PR  → typecheck + unit tests + build   (~30s incl. install)
-#   default branch   → also deploy to GitHub Pages
+#   main             → also deploy to GitHub Pages
 #   manual run       → optionally add the Playwright e2e suite ("Run workflow" → e2e: true)
 # Full e2e is a local habit (`npm run test:all`), not a per-push cost.
 name: CI
@@ -38,7 +38,7 @@ jobs:
         env:
           # Project Pages live at /<repo>/. Switch to "/" if you add a custom domain.
           BASE_PATH: /${{ github.event.repository.name }}/
-      - if: github.ref_name == github.event.repository.default_branch && github.event_name != 'pull_request'
+      - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:
           path: dist
@@ -58,7 +58,7 @@ jobs:
 
   deploy:
     needs: check
-    if: github.ref_name == github.event.repository.default_branch && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       pages: write
