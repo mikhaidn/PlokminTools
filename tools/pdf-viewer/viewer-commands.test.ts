@@ -22,6 +22,12 @@ class FakePane implements PaneApi {
   setPageCols(n: number) {
     this.cols = n;
   }
+  step(dir: 1 | -1) {
+    const i = this.pages.indexOf(this.page) + dir;
+    if (i < 0 || i >= this.pages.length) return false;
+    this.page = this.pages[i]!;
+    return true;
+  }
   scrollToPage(p: number) {
     if (!this.pages.includes(p)) return false;
     this.page = p;
@@ -46,6 +52,8 @@ function fake(opts: { doc?: { name: string; numPages: number } | null; panes?: n
     revealThumb: (p) => void log.push(`thumb ${p}`),
     paneCount: () => panes.length,
     pane: (ref) => (ref === undefined ? active : (panes[ref - 1] ?? null)),
+    activePaneNumber: () => (active ? panes.indexOf(active) + 1 : 0),
+    focusPane: (p) => void (active = p as FakePane),
     openPane: (p) => void log.push(`open ${p.join(',')}`),
     closePane: (p) => {
       panes.splice(panes.indexOf(p as FakePane), 1);
@@ -73,7 +81,7 @@ function fake(opts: { doc?: { name: string; numPages: number } | null; panes?: n
   };
   const registry = new CommandRegistry().register(...viewerCommands(api));
   const run = (line: string, ctx: CommandContext = { source: 'test' }) => registry.run(line, ctx);
-  return { run, log, panes, registry, getSelection: () => selection };
+  return { run, log, panes, registry, getSelection: () => selection, active: () => active };
 }
 
 describe('pane commands', () => {
@@ -119,6 +127,35 @@ describe('pane commands', () => {
       seen.push(panes[0]!.cols);
     }
     expect(seen).toEqual([2, 3, 4, 1, 2]);
+  });
+
+  it('next and prev step through the pane and stop at the ends', async () => {
+    const { run, panes } = fake({ panes: [[1, 2, 3]] });
+    expect(await run('next')).toEqual({ ok: true });
+    expect(await run('next')).toEqual({ ok: true });
+    expect(await run('next')).toEqual({ ok: false, message: 'Already at the last page' });
+    expect(panes[0]!.page).toBe(3);
+    await run('prev');
+    expect(panes[0]!.page).toBe(2);
+  });
+
+  it('focus picks a pane by number or wraps with next and prev', async () => {
+    const { run, panes, active } = fake({ panes: [[1], [2], [3]] });
+    await run('focus 1');
+    expect(active()).toBe(panes[0]);
+    await run('focus prev');
+    expect(active()).toBe(panes[2]);
+    await run('focus next');
+    expect(active()).toBe(panes[0]);
+    expect(await run('focus 4')).toEqual({ ok: false, message: 'Panes are 1–3, next or prev' });
+  });
+
+  it('@N in a command line targets that pane', async () => {
+    const { run, panes } = fake({ panes: [[1, 2], [3, 4]] });
+    await run('@1 zoom 200%');
+    await run('@1 goto 2');
+    expect(panes[0]).toMatchObject({ zoom: 2, page: 2 });
+    expect(panes[1]).toMatchObject({ zoom: 1, page: 3 });
   });
 
   it('close and close-all', async () => {

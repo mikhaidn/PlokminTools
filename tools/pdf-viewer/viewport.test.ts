@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorAt, labelFor, rowsOf, scrollTopFor, type PageBox } from './viewport.ts';
+import { anchorAt, labelFor, rowsOf, scrollTopFor, stepAnchor, type PageBox } from './viewport.ts';
 
 /** `pages` laid out `cols` per row, each `h` tall, rows separated by `gap`, starting at `pad`. */
 function grid(pages: number[], cols: number, h = 100, gap = 10, pad = 16): PageBox[] {
@@ -87,5 +87,24 @@ describe('labelFor', () => {
     expect(labelFor(grid([2, 5, 9], 3), 0, 16)).toBe('pp. 2–9');
     expect(labelFor(grid(pages(5), 2), 230, 16)).toBe('p. 5');
     expect(labelFor([], 0)).toBe('');
+  });
+});
+
+describe('stepAnchor', () => {
+  const boxes = grid(pages(10), 3); // rows [1,2,3] [4,5,6] [7,8,9] [10]
+
+  it('moves a row at a time', () => {
+    expect(stepAnchor(boxes, { page: 5, offset: 0 }, 1)).toEqual({ page: 7, offset: 0 });
+    expect(stepAnchor(boxes, { page: 4, offset: 0 }, -1)).toEqual({ page: 1, offset: 0 });
+  });
+
+  it('goes back to the top of the current row first', () => {
+    expect(stepAnchor(boxes, { page: 4, offset: 0.5 }, -1)).toEqual({ page: 4, offset: 0 });
+  });
+
+  it('stops at either end', () => {
+    expect(stepAnchor(boxes, { page: 10, offset: 0 }, 1)).toBeNull();
+    expect(stepAnchor(boxes, { page: 1, offset: 0 }, -1)).toBeNull();
+    expect(stepAnchor(boxes, { page: 99, offset: 0 }, 1)).toBeNull();
   });
 });

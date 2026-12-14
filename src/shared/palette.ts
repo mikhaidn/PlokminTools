@@ -1,7 +1,8 @@
 import { toolHref, tools } from '../tools.ts';
-import { CommandRegistry, parseInvocation, type Command, type CommandContext, type CommandSource, type RunResult } from './commands.ts';
+import { CommandRegistry, parseInvocation, withTarget, type Command, type CommandContext, type CommandSource, type RunResult } from './commands.ts';
 import { h, modKey, toast } from './dom.ts';
 import { chordOf, hintFor, matchKey, type KeyBinding } from './keymap.ts';
+import { parseHistory, remember, step } from './line-history.ts';
 import { applySavedTheme, setTheme } from './theme.ts';
 
 applySavedTheme();
@@ -21,7 +22,11 @@ export interface PaletteOptions {
   when?: (cond: string) => boolean;
   /** Context for a command run from an element (button, select, form) or a key (el = focus). */
   contextFor?: (el: Element | null, source: CommandSource) => CommandContext;
+  /** One line saying what a palette command would act on, e.g. "→ pane 2 · book.pdf · p. 5". */
+  describeContext?: (ctx: CommandContext) => string;
 }
+
+const HISTORY_KEY = 'plokmin:palette-history';
 
 const apple = modKey === '⌘';
 const typingIn = (el: Element | null) => !!el?.closest('input, select, textarea, [contenteditable]');
@@ -92,9 +97,26 @@ export function installPalette(toolCommands: Command[] = [], opts: PaletteOption
 
   let matches: Command[] = [];
   let active = 0;
+  let history = parseHistory(localStorage.getItem(HISTORY_KEY));
+  let historyIndex = -1;
+
+  /** The palette's context for what's typed so far: "@2 …" targets pane 2. */
+  function typedContext(): { ctx: CommandContext; error?: string } {
+    const base = ctxFor(null, 'palette');
+    try {
+      return { ctx: withTarget(base, parseInvocation(input.value).target) };
+    } catch (err) {
+      return { ctx: base, error: (err as Error).message };
+    }
+  }
+  const prefix = () => {
+    const { target } = parseInvocation(input.value);
+    return target === undefined ? '' : `@${target} `;
+  };
 
   function render(): void {
-    matches = registry.search(input.value);
+    const { ctx, error } = typedContext();
+    matches = registry.search(input.value, ctx);
     active = Math.min(active, Math.max(0, matches.length - 1));
     list.replaceChildren(
       ...matches.map((c, i) =>
@@ -112,8 +134,9 @@ export function installPalette(toolCommands: Command[] = [], opts: PaletteOption
     );
     if (!matches.length) list.append(h('li', { className: 'palette-empty text-sm muted' }, 'No matching command'));
     list.children[active]?.scrollIntoView({ block: 'nearest' });
-    status.textContent = `↑↓ choose · Enter run · Tab complete · Esc close`;
-    status.classList.remove('is-error');
+    const where = error ?? opts.describeContext?.(ctx);
+    status.textContent = [where, `↑↓ choose · Enter run · Tab complete${history.length ? ' · ↑ on empty: history' : ''} · Esc close`].filter(Boolean).join('  ·  ');
+    status.classList.toggle('is-error', !!error);
   }
 
   async function exec(line: string, ctx: CommandContext = { source: 'palette' }): Promise<RunResult> {
@@ -128,13 +151,15 @@ export function installPalette(toolCommands: Command[] = [], opts: PaletteOption
     const cmd = exact ?? matches[active];
     if (!cmd) return;
     if (!exact && cmd.args && !cmd.argsOptional && !args) {
-      input.value = `${cmd.id} `; // picked a command that needs arguments: let the user type them
+      input.value = `${prefix()}${cmd.id} `; // picked a command that needs arguments: let the user type them
       render();
       return;
     }
-    const line = exact ? input.value : `${cmd.id} ${args}`;
-    const result = await registry.run(line);
+    const line = exact ? input.value.trim() : `${prefix()}${cmd.id} ${args}`.trim();
+    const result = await registry.run(line, ctxFor(null, 'palette'));
     if (result.ok) {
+      history = remember(history, line);
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
       close();
       if (result.message) toast(result.message);
     } else {
@@ -146,6 +171,7 @@ export function installPalette(toolCommands: Command[] = [], opts: PaletteOption
   function open(prefill = ''): void {
     input.value = prefill;
     active = 0;
+    historyIndex = -1;
     render();
     if (!dialog.open) dialog.showModal();
     input.focus();
@@ -158,9 +184,21 @@ export function installPalette(toolCommands: Command[] = [], opts: PaletteOption
 
   input.addEventListener('input', () => {
     active = 0;
+    historyIndex = -1;
     render();
   });
   input.addEventListener('keydown', (e) => {
+    // Shell-style history: ↑ on an empty input (or while browsing) recalls earlier lines.
+    const browsing = historyIndex >= 0 || (input.value === '' && e.key === 'ArrowUp');
+    if (browsing && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && history.length) {
+      e.preventDefault();
+      const next = step(history, historyIndex, e.key === 'ArrowUp' ? 1 : -1);
+      historyIndex = next.index;
+      input.value = next.line;
+      active = 0;
+      render();
+      return;
+    }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (!matches.length) return;
@@ -169,7 +207,7 @@ export function installPalette(toolCommands: Command[] = [], opts: PaletteOption
     } else if (e.key === 'Tab' && matches[active]) {
       e.preventDefault();
       const { args } = parseInvocation(input.value);
-      input.value = `${matches[active]!.id} ${args}`.trimEnd() + (args ? '' : ' ');
+      input.value = `${prefix()}${matches[active]!.id} ${args}`.trimEnd() + (args ? '' : ' ');
       render();
     } else if (e.key === 'Enter') {
       e.preventDefault();

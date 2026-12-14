@@ -18,6 +18,8 @@ export interface PaneApi {
   setPageCols(n: number): void;
   /** False if the pane doesn't show that page. */
   scrollToPage(page: number): boolean;
+  /** Next/previous row of pages; false at either end. */
+  step(dir: 1 | -1): boolean;
 }
 
 export interface DocInfo {
@@ -40,6 +42,9 @@ export interface ViewerApi {
   paneCount(): number;
   /** The pane a command targets: `ref` is 1-based; absent = active pane. Null if none. */
   pane(ref?: number): PaneApi | null;
+  /** 1-based number of the active pane, 0 if none. */
+  activePaneNumber(): number;
+  focusPane(pane: PaneApi): void;
   openPane(pages: number[]): void;
   closePane(pane: PaneApi): void;
   closeAll(): void;
@@ -66,6 +71,10 @@ export const viewerKeymap: KeyBinding[] = [
   { key: 'mod+a', run: 'select all', when: 'doc' },
   { key: 'escape', run: 'select none', when: 'selection' },
   { key: 'enter', run: 'pop', when: 'selection' },
+  { key: 'j', run: 'next', when: 'pane' },
+  { key: 'k', run: 'prev', when: 'pane' },
+  { key: ']', run: 'focus next', when: 'pane' },
+  { key: '[', run: 'focus prev', when: 'pane' },
 ];
 
 /** Pages-per-row button cycles 1 → 2 → 3 → 4 → 1. */
@@ -204,6 +213,38 @@ export function viewerCommands(api: ViewerApi): Command[] {
         const n = Number(a);
         if (!Number.isInteger(n) || !needPane(ctx).scrollToPage(n)) throw new Error(`Page ${a} isn't in this pane — try: pop ${a}`);
         api.revealThumb(n);
+      },
+    },
+    {
+      id: 'next',
+      title: 'Next row of pages in the active pane',
+      enabled: hasPane,
+      run: (_a, ctx) => {
+        if (!needPane(ctx).step(1)) throw new Error('Already at the last page');
+      },
+    },
+    {
+      id: 'prev',
+      title: 'Previous row of pages in the active pane',
+      aliases: ['previous'],
+      enabled: hasPane,
+      run: (_a, ctx) => {
+        if (!needPane(ctx).step(-1)) throw new Error('Already at the first page');
+      },
+    },
+    {
+      id: 'focus',
+      title: 'Make another pane active',
+      aliases: ['pane'],
+      args: '<n | next | prev>',
+      enabled: () => api.paneCount() > 0,
+      run: (a) => {
+        const count = api.paneCount();
+        const cur = api.activePaneNumber() || 1;
+        const n = a === 'next' ? (cur % count) + 1 : a === 'prev' ? ((cur + count - 2) % count) + 1 : Number(a);
+        const pane = Number.isInteger(n) ? api.pane(n) : null;
+        if (!pane) throw new Error(`Panes are 1–${count}, next or prev`);
+        api.focusPane(pane);
       },
     },
     {

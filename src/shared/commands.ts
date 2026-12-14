@@ -45,11 +45,28 @@ export interface RunResult {
   message?: string;
 }
 
-/** Splits "  > set-col   3 " into { name: "set-col", args: "3" }. Leading ">" or ":" is allowed. */
-export function parseInvocation(line: string): { name: string; args: string } {
-  const trimmed = line.trim().replace(/^[>:]\s*/, '');
-  const m = /^(\S+)\s*([\s\S]*)$/.exec(trimmed);
-  return m ? { name: m[1]!.toLowerCase(), args: m[2]!.trim() } : { name: '', args: '' };
+/**
+ * Splits "  > set-col   3 " into { name: "set-col", args: "3" }. Leading ">" or ":" is allowed.
+ * A leading "@target" ("@2 zoom fit") addresses a pane (or, later, another window).
+ */
+export function parseInvocation(line: string): { name: string; args: string; target?: string } {
+  let rest = line.trim().replace(/^[>:]\s*/, '');
+  let target: string | undefined;
+  const t = /^@(\S*)\s*([\s\S]*)$/.exec(rest);
+  if (t) {
+    target = t[1]!.toLowerCase();
+    rest = t[2]!;
+  }
+  const m = /^(\S+)\s*([\s\S]*)$/.exec(rest);
+  const out = m ? { name: m[1]!.toLowerCase(), args: m[2]!.trim() } : { name: '', args: '' };
+  return target === undefined ? out : { ...out, target };
+}
+
+/** Applies an "@target" to a context: "@2" means pane 2. Throws on targets this window can't reach. */
+export function withTarget(ctx: CommandContext, target: string | undefined): CommandContext {
+  if (target === undefined) return ctx;
+  if (/^[1-9]\d*$/.test(target)) return { ...ctx, pane: Number(target) };
+  throw new Error(target ? `Unknown target "@${target}" — use a pane number, e.g. @2 zoom fit` : 'Add a pane number after @, e.g. @2 zoom fit');
 }
 
 export class CommandRegistry {
@@ -97,8 +114,13 @@ export class CommandRegistry {
 
   /** Runs a text invocation. Never throws: failures come back as { ok: false, message }. */
   async run(line: string, ctx: CommandContext = defaultContext): Promise<RunResult> {
-    const { name, args } = parseInvocation(line);
+    const { name, args, target } = parseInvocation(line);
     if (!name) return { ok: false, message: 'Empty command' };
+    try {
+      ctx = withTarget(ctx, target);
+    } catch (err) {
+      return { ok: false, message: (err as Error).message };
+    }
     const cmd = this.find(name);
     if (!cmd) return { ok: false, message: `Unknown command "${name}"` };
     if (cmd.gesture && noGesture.has(ctx.source)) return { ok: false, message: `"${cmd.id}" needs a click or key press in its own window` };
