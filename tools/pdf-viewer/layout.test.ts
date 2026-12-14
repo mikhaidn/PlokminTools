@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeGrid, gridColumns, pageWidth, parseGridSetting } from './layout.ts';
+import { describeGrid, gridColumns, pageGap, pageWidth, parseGridSetting } from './layout.ts';
 
 describe('gridColumns', () => {
   it('auto puts every pane in one row', () => {
@@ -19,7 +19,8 @@ describe('parseGridSetting', () => {
     expect(parseGridSetting('stacked')).toBe(1);
   });
   it('rejects junk and out-of-range values', () => {
-    expect(parseGridSetting('9')).toBeNull();
+    expect(parseGridSetting('15')).toBe(15);
+    expect(parseGridSetting('16')).toBeNull();
     expect(parseGridSetting('two')).toBeNull();
     expect(parseGridSetting('-1')).toBeNull();
   });
@@ -40,7 +41,11 @@ describe('pageWidth', () => {
     expect(pageWidth(1000, 2, 16, 0.5)).toBe(246);
   });
   it('has a floor', () => {
-    expect(pageWidth(100, 6, 16, 0.25)).toBe(60);
+    expect(pageWidth(100, 6, 16, 0.25)).toBe(20);
+  });
+  it('tightens the gap for many pages per row', () => {
+    expect(pageGap(4)).toBe(16);
+    expect(pageGap(15)).toBe(6);
   });
 });
 

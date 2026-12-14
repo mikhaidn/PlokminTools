@@ -121,3 +121,18 @@ test('pages per row inside a pane', async ({ page }) => {
   };
   await expect.poll(isLandscape).toBe(true);
 });
+
+test('columns go up to 15', async ({ page }) => {
+  await expect(page.locator('#grid-cols option')).toHaveCount(16); // Auto + 1–15
+  await openFixture(page, 'wide.pdf', 15);
+  const pane = page.locator('.pane').first();
+  await expect(pane).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.getByLabel('Command', { exact: true }).fill('page-cols 15');
+  await page.keyboard.press('Enter');
+  await expect(pane.getByRole('button', { name: 'Pages per row' })).toHaveText('▦ 15');
+  const top = async (n: number) => (await pane.locator(`.page[data-page="${n}"]`).boundingBox())!.y;
+  await expect.poll(async () => (await top(1)) === (await top(15))).toBe(true); // all 15 on one row
+  await page.locator('#grid-cols').selectOption('15');
+  await expect(page.locator('#grid-cols')).toHaveValue('15');
+});

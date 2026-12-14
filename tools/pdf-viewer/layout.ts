@@ -2,7 +2,8 @@
 
 /** 0 = auto: every pane in one row ("side by side"). */
 export type GridSetting = number;
-export const MAX_COLS = 8;
+/** Upper limit for both pane columns and pages per row. */
+export const MAX_COLS = 15;
 
 /** How many grid columns to actually use for `paneCount` panes. */
 export function gridColumns(setting: GridSetting, paneCount: number): number {
@@ -32,7 +33,12 @@ export function describeGrid(setting: GridSetting): string {
 export function pageWidth(innerWidth: number, cols: number, gap: number, zoom: number): number {
   const c = Math.max(1, cols);
   const fit = (innerWidth - gap * (c - 1)) / c;
-  return Math.max(60, Math.floor(fit * zoom));
+  return Math.max(20, Math.floor(fit * zoom));
+}
+
+/** Gap between pages: roomy for a few per row, tight for contact-sheet layouts. */
+export function pageGap(cols: number): number {
+  return cols > 4 ? 6 : 16;
 }
 
 export type ZoomArg = { kind: 'step'; dir: 1 | -1 } | { kind: 'set'; value: number };

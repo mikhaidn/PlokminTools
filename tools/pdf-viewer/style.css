@@ -163,7 +163,7 @@
   align-items: flex-start; /* don't stretch pages to the tallest in the row */
   /* "safe" keeps zoomed-in pages scrollable instead of clipping their left edge. */
   justify-content: safe center;
-  gap: var(--space-4);
+  gap: var(--page-gap, var(--space-4)); /* set by pane.ts: tighter with many pages per row */
 }
 .pane-body .page {
   width: var(--page-w);

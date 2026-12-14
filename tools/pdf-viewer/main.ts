@@ -4,7 +4,7 @@ import type { Command } from '../../src/shared/commands.ts';
 import { $, h, modKey, shortcut, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { registerServiceWorker } from '../../src/shared/pwa.ts';
-import { describeGrid, gridColumns, parseGridSetting, parseZoom, type GridSetting } from './layout.ts';
+import { describeGrid, gridColumns, MAX_COLS, parseGridSetting, parseZoom, type GridSetting } from './layout.ts';
 import { describePages, parsePageRanges } from './pages.ts';
 import { LazyRenderer, PageView } from './page-view.ts';
 import { Pane } from './pane.ts';
@@ -224,6 +224,9 @@ function closePane(pane: Pane): void {
 
 let gridSetting: GridSetting = 0;
 
+// Columns dropdown: Auto, 1 (stacked), then 2…MAX_COLS.
+for (let n = 2; n <= MAX_COLS; n++) ui.gridCols.append(h('option', { value: String(n) }, String(n)));
+
 /** Pane grid: 0 = auto (all panes side by side), n = n columns, wrapping into rows. */
 function setGridCols(setting: GridSetting): void {
   gridSetting = setting;
@@ -356,10 +359,10 @@ const commands: Command[] = [
     id: 'set-col',
     title: 'Set pane columns',
     aliases: ['cols', 'grid'],
-    args: '<1-8 | auto | stacked>',
+    args: `<1-${MAX_COLS} | auto | stacked>`,
     run: (a) => {
       const setting = parseGridSetting(a);
-      if (setting === null) throw new Error('Columns are 1–8, auto, or stacked');
+      if (setting === null) throw new Error(`Columns are 1–${MAX_COLS}, auto, or stacked`);
       setGridCols(setting);
       return `Columns: ${describeGrid(setting)}`;
     },
@@ -368,11 +371,11 @@ const commands: Command[] = [
     id: 'page-cols',
     title: 'Set pages per row in the active pane',
     aliases: ['pcols'],
-    args: '<1-8>',
+    args: `<1-${MAX_COLS}>`,
     enabled: hasPane,
     run: (a) => {
       const n = Number(a);
-      if (!Number.isInteger(n) || n < 1 || n > 8) throw new Error('Pages per row is 1–8');
+      if (!Number.isInteger(n) || n < 1 || n > MAX_COLS) throw new Error(`Pages per row is 1–${MAX_COLS}`);
       needPane().setPageCols(n);
     },
   },

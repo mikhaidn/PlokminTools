@@ -1,6 +1,6 @@
 import { h } from '../../src/shared/dom.ts';
 import { describePages } from './pages.ts';
-import { MAX_COLS, pageWidth } from './layout.ts';
+import { MAX_COLS, pageGap, pageWidth } from './layout.ts';
 import { LazyRenderer, PageView } from './page-view.ts';
 import type { LoadedDoc } from './pdf.ts';
 
@@ -150,7 +150,8 @@ export class Pane {
   private applyWidth(): void {
     const style = getComputedStyle(this.body);
     const inner = this.body.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const gap = parseFloat(style.columnGap) || 0;
+    const gap = pageGap(this.cols);
+    this.body.style.setProperty('--page-gap', `${gap}px`);
     this.body.style.setProperty('--page-w', `${pageWidth(inner, this.cols, gap, this.zoom)}px`);
     this.zoomLabel.textContent = `${Math.round(this.zoom * 100)}%`;
   }
