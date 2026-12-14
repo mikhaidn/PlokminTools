@@ -4,7 +4,7 @@ import { joinBus, type ReadingContext } from '../../src/shared/bus.ts';
 import { parseInvocation, type Command, type RunResult } from '../../src/shared/commands.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { toMarkdown } from '../../src/shared/notes/export.ts';
-import { asWritten, byLocation, cleanBufferName, describePlace, locate, SCRATCH_ID, type Note, type NoteBuffer, type Stamp } from '../../src/shared/notes/model.ts';
+import { asWritten, blockStartLines, byLocation, cleanBufferName, describePlace, locate, pinTo, SCRATCH_ID, type Note, type NoteBuffer, type Stamp } from '../../src/shared/notes/model.ts';
 import { commandLines, commandOf, lineAt, lineKind, refAt, refCommands, setResult, type PageRef } from '../../src/shared/notes/refs.ts';
 import * as store from '../../src/shared/notes/store.ts';
 import { installPalette } from '../../src/shared/palette.ts';
@@ -13,6 +13,7 @@ import { highlight } from './highlight.ts';
 
 const ui = {
   editor: $<HTMLTextAreaElement>('#editor'),
+  gutter: $('#gutter'),
   backdrop: $('#backdrop'),
   bufferName: $('#buffer-name'),
   bufferList: $<HTMLUListElement>('#buffer-list'),
@@ -32,6 +33,8 @@ const LAST_BUFFER = 'notes:last-buffer';
 
 const state = {
   buffer: null as NoteBuffer | null,
+  /** The buffer's notes in paragraph order, as of the last save (for page labels). */
+  notes: [] as Note[],
   /** The viewer window this buffer is annotating (new paragraphs are stamped with its page). */
   pairedWith: null as string | null,
   view: 'editor' as 'editor' | 'all',
@@ -43,7 +46,35 @@ const bus = joinBus('notes');
 // ---------- Editor ----------
 
 function render(): void {
-  ui.backdrop.innerHTML = highlight(ui.editor.value);
+  ui.backdrop.innerHTML = highlight(ui.editor.value, blockStartLines(ui.editor.value));
+  renderGutter();
+}
+
+/**
+ * A page label beside each paragraph: where it's tied ("p. 4"). Clicking it re-pins the paragraph
+ * to the page the viewer is on now, so where a note belongs is always visible and editable.
+ */
+function renderGutter(): void {
+  const ctx = viewerContext();
+  const labels: HTMLElement[] = [];
+  for (const span of ui.backdrop.querySelectorAll<HTMLElement>('[data-block]')) {
+    const k = Number(span.dataset.block);
+    const note = state.notes[k];
+    const place = note ? describePlace(note) : '';
+    if (!place && !ctx) continue;
+    const here = ctx ? `p. ${ctx.page}` : '';
+    const title = place ? (ctx && here !== place ? `Tied to ${place} · click to move it to ${here}` : `Tied to ${place}`) : `Click to tie this paragraph to ${here}`;
+    labels.push(
+      h('button', { className: `gutter-pin text-xs${place ? '' : ' is-empty'}`, type: 'button', title, ariaLabel: title, dataset: { cmd: `pin ${k + 1}` }, style: `top: ${span.offsetTop}px` }, place || '+'),
+    );
+  }
+  ui.gutter.replaceChildren(...labels);
+}
+new ResizeObserver(() => renderGutter()).observe(ui.editor);
+
+async function loadNotes(): Promise<void> {
+  state.notes = state.buffer ? (await store.notesOf(state.buffer.id)).sort((a, b) => a.buffer!.order - b.buffer!.order) : [];
+  renderGutter();
 }
 
 let saveTimer = 0;
@@ -61,7 +92,10 @@ function saveNow(): Promise<void> {
   saving = saving.then(async () => {
     if (text === buffer.text && state.buffer === buffer) return void (ui.status.textContent = 'Saved');
     const saved = await store.saveText(state.buffer!.id === buffer.id ? state.buffer! : buffer, text, stamp());
-    if (state.buffer?.id === saved.id) state.buffer = saved;
+    if (state.buffer?.id === saved.id) {
+      state.buffer = saved;
+      await loadNotes();
+    }
     ui.status.textContent = `Saved${state.pairedWith ? ' · new paragraphs are tied to the page you’re on' : ''}`;
   });
   return saving;
@@ -80,7 +114,9 @@ async function openBuffer(b: NoteBuffer): Promise<void> {
   ui.bufferName.textContent = b.name ?? 'Scratch';
   document.title = `${b.name ?? 'Scratch'} · Notes`;
   localStorage.setItem(LAST_BUFFER, b.id);
+  state.notes = [];
   render();
+  await loadNotes();
   ui.status.textContent = 'Saved';
   await renderBuffers();
   if (state.view === 'all') showView('editor');
@@ -179,7 +215,10 @@ function renderViewer(): void {
   if (state.pairedWith) ui.bannerText.textContent = paired && ctx ? `Annotating ${ctx.name} · p. ${ctx.page}` : 'The viewer you were annotating is closed';
   ui.viewerStatus.textContent = ctx && !state.pairedWith ? `Viewer: ${ctx.name} · p. ${ctx.page}` : '';
 }
-bus?.onChange(renderViewer);
+bus?.onChange(() => {
+  renderViewer();
+  renderGutter();
+});
 
 async function pair(viewerId: string | undefined): Promise<string> {
   const peer = viewerId ? bus?.peers.get(viewerId) : bus?.last('pdf-viewer');
@@ -333,6 +372,25 @@ const commands: Command[] = [
       await store.deleteBuffer(b.id);
       await openBuffer((await store.getBuffer(SCRATCH_ID))!);
       return `Deleted “${b.name}”`;
+    },
+  },
+  {
+    id: 'pin',
+    title: 'Tie a paragraph to the page the viewer is on (default: the one at the caret)',
+    args: '[paragraph number]',
+    argsOptional: true,
+    run: async (a) => {
+      const ctx = viewerContext();
+      if (!ctx) throw new Error('Open a PDF in the viewer first');
+      await saveNow();
+      const starts = blockStartLines(ui.editor.value);
+      const caretLine = ui.editor.value.slice(0, ui.editor.selectionStart).split('\n').length - 1;
+      const k = a ? Number(a) - 1 : Math.max(0, starts.filter((l) => l <= caretLine).length - 1);
+      const note = state.notes[k];
+      if (!Number.isInteger(k) || !note) throw new Error(a ? `There is no paragraph ${a}` : 'Type a paragraph first');
+      await store.putNote(pinTo(note, ctx, Date.now()));
+      await loadNotes();
+      return `Tied to ${ctx.name} p. ${ctx.page}`;
     },
   },
   { id: 'pair', title: 'Annotate the open PDF: tie new paragraphs to the page you’re on', aliases: ['annotate'], run: () => pair(undefined) },

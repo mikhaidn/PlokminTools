@@ -13,14 +13,15 @@ function textLine(line: string): string {
   return out + esc(line.slice(pos));
 }
 
-export function highlight(text: string): string {
+/** `blockStarts`: line numbers where paragraphs start; those lines get a data-block marker to align page labels. */
+export function highlight(text: string, blockStarts: readonly number[] = []): string {
+  const starts = new Map(blockStarts.map((line, i) => [line, i]));
   const html = text
     .split('\n')
-    .map((line) => {
+    .map((line, n) => {
       const kind = lineKind(line);
-      if (kind === 'command') return `<span class="hl-cmd">${esc(line)}</span>`;
-      if (kind === 'result') return `<span class="hl-result">${esc(line)}</span>`;
-      return textLine(line);
+      const inner = kind === 'command' ? `<span class="hl-cmd">${esc(line)}</span>` : kind === 'result' ? `<span class="hl-result">${esc(line)}</span>` : textLine(line);
+      return starts.has(n) ? `<span data-block="${starts.get(n)}">${inner}</span>` : inner;
     })
     .join('\n');
   // A trailing newline needs a character after it, or the backdrop is a line shorter than the textarea.

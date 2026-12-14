@@ -57,7 +57,8 @@
 .editor-backdrop,
 .editor-text {
   margin: 0;
-  padding: var(--space-5) var(--space-6);
+  /* Left padding leaves room for the page labels (gutter). */
+  padding: var(--space-5) var(--space-6) var(--space-5) calc(var(--space-8) * 2 + var(--space-2));
   font: var(--text-md) / var(--leading) var(--font-sans);
   white-space: pre-wrap;
   overflow-wrap: break-word;
@@ -80,6 +81,33 @@
   color: var(--text);
   caret-color: var(--accent);
   overflow: hidden;
+}
+.editor-gutter {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--space-8) * 2);
+  pointer-events: none;
+}
+.gutter-pin {
+  position: absolute;
+  right: 0;
+  padding: 0 var(--space-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading);
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 1;
+}
+.gutter-pin:hover {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+.gutter-pin.is-empty {
+  color: var(--text-faint);
 }
 .editor-backdrop .hl-cmd {
   background: var(--surface-3);

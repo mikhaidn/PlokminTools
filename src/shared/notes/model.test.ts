@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asWritten, byLocation, cleanBufferName, describePlace, locate, sanitizeBuffer, splitBlocks, syncBlocks, type Note, type Stamp } from './model.ts';
+import { asWritten, blockStartLines, byLocation, cleanBufferName, pinTo, describePlace, locate, sanitizeBuffer, splitBlocks, syncBlocks, type Note, type Stamp } from './model.ts';
 
 const F = (c: string) => c.repeat(64);
 
@@ -7,6 +7,21 @@ describe('splitBlocks', () => {
   it('splits on blank lines and keeps command and result lines with their paragraph', () => {
     expect(splitBlocks('one\nstill one\n\n\ntwo\n:goto 3\n  → ok\n  \n\nthree  \n')).toEqual(['one\nstill one', 'two\n:goto 3\n  → ok', 'three']);
     expect(splitBlocks('\n\n  \n')).toEqual([]);
+  });
+});
+
+describe('blockStartLines', () => {
+  it('finds the first line of every block splitBlocks returns', () => {
+    const text = '\none\nstill one\n\n  \ntwo\n:goto 3\n\nthree';
+    expect(blockStartLines(text)).toEqual([1, 5, 8]);
+    expect(blockStartLines(text)).toHaveLength(splitBlocks(text).length);
+  });
+});
+
+describe('pinTo', () => {
+  it('ties a note to a page, keeping when it was first written', () => {
+    const n: Note = { v: 1, id: 'n', body: 'x', createdAt: 1, updatedAt: 1, stamp: { file: F('a'), name: 'a.pdf', page: 2, at: 1 } };
+    expect(pinTo(n, { file: F('b'), name: 'b.pdf', page: 9 }, 50)).toMatchObject({ anchor: { level: 'page', file: F('b'), page: 9 }, stamp: { page: 9, at: 1, name: 'b.pdf' }, updatedAt: 50 });
   });
 });
 
