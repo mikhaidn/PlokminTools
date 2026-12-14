@@ -1,7 +1,7 @@
 import { toolHref, tools } from '../tools.ts';
 import { CommandRegistry, parseInvocation, withTarget, type Command, type CommandContext, type CommandSource, type RunResult } from './commands.ts';
 import { h, modKey, toast } from './dom.ts';
-import { chordOf, hintFor, matchKey, type KeyBinding } from './keymap.ts';
+import { bind, chordLabel, chordOf, chordsFor, describeBindings, matchKey, normalizeChord, parseBind, parseUserBindings, unbind, withUserBindings, type KeyBinding } from './keymap.ts';
 import { parseHistory, remember, step } from './line-history.ts';
 import { applySavedTheme, setTheme } from './theme.ts';
 
@@ -27,6 +27,8 @@ export interface PaletteOptions {
 }
 
 const HISTORY_KEY = 'plokmin:palette-history';
+/** Your key bindings, shared by every page; each applies where its command exists. */
+const KEYS_KEY = 'plokmin:keys';
 
 const apple = modKey === '⌘';
 const typingIn = (el: Element | null) => !!el?.closest('input, select, textarea, [contenteditable]');
@@ -84,9 +86,52 @@ function openPdfCommand(): Command {
 
 export function installPalette(toolCommands: Command[] = [], opts: PaletteOptions = {}): Palette {
   const ownOpen = toolCommands.some((c) => c.id === 'open' || c.aliases?.includes('open'));
-  const registry = new CommandRegistry().register(...toolCommands, ...globalCommands(), ...(ownOpen ? [] : [openPdfCommand()]));
   // ⌘O opens a PDF everywhere: a tool's own `open`, or the hand-off to the viewer.
-  const keymap: KeyBinding[] = [...(opts.keymap ?? []), { key: 'mod+o', run: 'open', global: true }];
+  const defaults: KeyBinding[] = [...(opts.keymap ?? []), { key: 'mod+o', run: 'open', global: true }];
+  let userKeys = parseUserBindings(localStorage.getItem(KEYS_KEY));
+  let keymap = withUserBindings(defaults, userKeys);
+  const saveKeys = (next: KeyBinding[]) => {
+    userKeys = next;
+    keymap = withUserBindings(defaults, userKeys);
+    localStorage.setItem(KEYS_KEY, JSON.stringify(userKeys));
+  };
+  const keyCommands: Command[] = [
+    {
+      id: 'bind',
+      title: 'Bind keys to a command (yours win over defaults)',
+      aliases: ['map'],
+      args: '<keys> <command>, e.g. mod+shift+z zoom fit',
+      run: (a) => {
+        const b = parseBind(a);
+        const { name } = parseInvocation(b.run);
+        if (!registry.find(name)) throw new Error(`Unknown command "${name}"`);
+        saveKeys(bind(userKeys, b));
+        return `${chordLabel(b.key, apple)} → ${b.run}`;
+      },
+    },
+    {
+      id: 'unbind',
+      title: 'Remove a key binding (or turn off a default one)',
+      aliases: ['unmap'],
+      args: '<keys>',
+      run: (a) => {
+        const key = normalizeChord(a);
+        if (!userKeys.some((b) => b.key === key) && !defaults.some((b) => normalizeChord(b.key) === key)) throw new Error(`Nothing is bound to ${a}`);
+        saveKeys(unbind(userKeys, defaults, key));
+        return `${chordLabel(key, apple)} unbound`;
+      },
+    },
+    { id: 'keys', title: 'List your key bindings', aliases: ['bindings'], run: () => describeBindings(userKeys, apple) },
+    {
+      id: 'reset-keys',
+      title: 'Forget all your key bindings',
+      run: () => {
+        saveKeys([]);
+        return 'Key bindings reset to defaults';
+      },
+    },
+  ];
+  const registry = new CommandRegistry().register(...toolCommands, ...globalCommands(), ...keyCommands, ...(ownOpen ? [] : [openPdfCommand()]));
   const ctxFor = (el: Element | null, source: CommandSource): CommandContext => opts.contextFor?.(el, source) ?? { source };
 
   const input = h('input', { className: 'input input-lg palette-input', type: 'text', placeholder: 'Type a command…  e.g. set-col 3', autocomplete: 'off', spellcheck: false, ariaLabel: 'Command' });
@@ -114,6 +159,13 @@ export function installPalette(toolCommands: Command[] = [], opts: PaletteOption
     return target === undefined ? '' : `@${target} `;
   };
 
+  /** Every chord that runs this command, e.g. ⌘A and Esc for `select`; hover shows the line. */
+  function keyHints(c: Command): HTMLElement[] {
+    const chords = chordsFor(keymap, c.id).map((b) => h('kbd', { title: b.run }, chordLabel(b.key, apple)));
+    if (c.shortcut && !chords.length) chords.push(h('kbd', {}, c.shortcut));
+    return chords.length ? [h('span', { className: 'row palette-keys' }, ...chords.slice(0, 3))] : [];
+  }
+
   function render(): void {
     const { ctx, error } = typedContext();
     matches = registry.search(input.value, ctx);
@@ -127,7 +179,7 @@ export function installPalette(toolCommands: Command[] = [], opts: PaletteOption
             'div',
             { className: 'list-link palette-item' },
             h('span', { className: 'list-body' }, h('span', { className: 'list-title' }, c.title), h('span', { className: 'list-desc' }, [c.id, c.args].filter(Boolean).join(' '))),
-            (c.shortcut ?? hintFor(keymap, c.id, apple)) ? h('kbd', {}, c.shortcut ?? hintFor(keymap, c.id, apple)!) : '',
+            ...keyHints(c),
           ),
         ),
       ),
@@ -236,7 +288,7 @@ export function installPalette(toolCommands: Command[] = [], opts: PaletteOption
     if (e.defaultPrevented || dialog.open) return;
     const target = e.target as Element | null;
     const binding = matchKey(keymap, chordOf(e), { when: opts.when, typing: typingIn(target) });
-    if (!binding) return;
+    if (!binding || !registry.find(parseInvocation(binding.run).name)) return; // not a command on this page
     e.preventDefault();
     void exec(binding.run, ctxFor(target, 'key'));
   });

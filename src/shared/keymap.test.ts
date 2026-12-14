@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chordLabel, chordOf, hintFor, matchKey, normalizeChord, type KeyBinding } from './keymap.ts';
+import { bind, chordLabel, chordOf, chordsFor, describeBindings, matchKey, normalizeChord, parseBind, parseUserBindings, unbind, withUserBindings, type KeyBinding } from './keymap.ts';
 
 describe('chords', () => {
   it('normalise modifiers, names and order', () => {
@@ -47,14 +47,60 @@ describe('matchKey', () => {
   });
 });
 
-describe('hintFor', () => {
-  it('prefers a binding that runs the bare command', () => {
+describe('chordsFor', () => {
+  it('lists every chord that runs a command, with or without args', () => {
     const keys: KeyBinding[] = [
       { key: 'mod+a', run: 'select all' },
+      { key: 'escape', run: 'select none' },
       { key: 'enter', run: 'pop' },
+      { key: 'shift+z', run: '@2 zoom fit' },
     ];
-    expect(hintFor(keys, 'pop', true)).toBe('↵');
-    expect(hintFor(keys, 'select', false)).toBe('Ctrl+A');
-    expect(hintFor(keys, 'zoom', true)).toBeUndefined();
+    expect(chordsFor(keys, 'select').map((b) => b.key)).toEqual(['mod+a', 'escape']);
+    expect(chordsFor(keys, 'zoom').map((b) => b.run)).toEqual(['@2 zoom fit']);
+    expect(chordsFor(keys, 'goto')).toEqual([]);
+  });
+
+  it('skips chords that an earlier (your) binding took or masked', () => {
+    const keys = withUserBindings([{ key: 'escape', run: 'select none' }, { key: 'enter', run: 'pop' }], [{ key: 'Escape', run: '' }, { key: 'enter', run: 'zoom in' }]);
+    expect(chordsFor(keys, 'select')).toEqual([]);
+    expect(chordsFor(keys, 'pop')).toEqual([]);
+    expect(chordsFor(keys, 'zoom').map((b) => b.key)).toEqual(['enter']);
+  });
+});
+
+describe('your own bindings', () => {
+  const defaults: KeyBinding[] = [{ key: 'escape', run: 'select none', when: 'selection' }];
+
+  it('parses bind arguments', () => {
+    expect(parseBind('Mod+Shift+Z zoom fit')).toEqual({ key: 'mod+shift+z', run: 'zoom fit' });
+    expect(parseBind('g  goto 1')).toEqual({ key: 'g', run: 'goto 1' });
+    expect(() => parseBind('mod+z')).toThrow(/Usage/);
+    expect(() => parseBind('mod+shift zoom in')).toThrow(/needs a key/);
+    expect(() => parseBind('mod+k zoom in')).toThrow(/taken/);
+  });
+
+  it('win over defaults, and unbind masks a default', () => {
+    let user = bind([], { key: 'escape', run: 'close' });
+    let keys = withUserBindings(defaults, user);
+    expect(matchKey(keys, 'escape', { when: () => true })?.run).toBe('close');
+
+    user = unbind(user, defaults, 'Esc');
+    keys = withUserBindings(defaults, user);
+    expect(user).toEqual([{ key: 'escape', run: '' }]);
+    expect(matchKey(keys, 'escape', { when: () => true })).toBeUndefined();
+  });
+
+  it('replace an earlier binding for the same chord, and unbind removes it', () => {
+    let user = bind([], { key: 'g', run: 'goto 1' });
+    user = bind(user, { key: 'G', run: 'goto 2' });
+    expect(user).toEqual([{ key: 'g', run: 'goto 2' }]);
+    expect(unbind(user, defaults, 'g')).toEqual([]);
+  });
+
+  it('load defensively and describe themselves', () => {
+    expect(parseUserBindings('[{"key":"Mod+J","run":"next"},{"key":1},null]')).toEqual([{ key: 'mod+j', run: 'next' }]);
+    expect(parseUserBindings('nope')).toEqual([]);
+    expect(describeBindings([{ key: 'mod+j', run: 'next' }, { key: 'escape', run: '' }], true)).toBe('⌘J → next · Esc → (off)');
+    expect(describeBindings([], true)).toMatch(/bind/);
   });
 });
