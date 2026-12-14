@@ -32,8 +32,8 @@ function render(): void {
           h(
             'span',
             { className: 'list-body' },
-            h('div', { className: 'list-title' }, tool.name),
-            h('div', { className: 'list-desc' }, tool.description),
+            h('span', { className: 'list-title' }, tool.name),
+            h('span', { className: 'list-desc' }, tool.description),
           ),
           tool.status === 'stable' ? '' : h('span', { className: `badge${tool.status === 'beta' ? ' badge-accent' : ''}` }, tool.status),
         ),

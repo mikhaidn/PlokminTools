@@ -247,9 +247,11 @@ select.input {
   min-width: 0;
 }
 .list-title {
+  display: block;
   font-weight: 600;
 }
 .list-desc {
+  display: block;
   font-size: var(--text-sm);
   color: var(--text-muted);
   overflow: hidden;
