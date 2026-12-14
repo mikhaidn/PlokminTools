@@ -372,6 +372,10 @@ kbd,
   font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
+.palette-keys {
+  flex-shrink: 0;
+  gap: var(--space-1);
+}
 .palette-empty {
   padding: var(--space-3);
 }
