@@ -139,6 +139,11 @@
   text-overflow: ellipsis;
   font-weight: 600;
 }
+.pane-num {
+  flex-shrink: 0;
+  margin-right: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
 .pane-pos {
   margin-right: var(--space-2);
   white-space: nowrap;

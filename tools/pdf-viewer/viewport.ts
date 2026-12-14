@@ -87,4 +87,17 @@ export function labelFor(boxes: readonly PageBox[], scrollTop: number, inset = 0
   return first === last ? `p. ${first}` : `pp. ${first}–${last}`;
 }
 
+/**
+ * Where `next`/`prev` go: the top of the next or previous row. If the view is partway into a
+ * row, `prev` first goes back to that row's top. Null at either end.
+ */
+export function stepAnchor(boxes: readonly PageBox[], anchor: Anchor, dir: 1 | -1): Anchor | null {
+  const rows = rowsOf(boxes);
+  const i = rows.findIndex((r) => r.pages.includes(anchor.page));
+  if (i < 0) return null;
+  const target = dir < 0 && anchor.offset > 0.01 ? i : i + dir;
+  const row = rows[target];
+  return row ? { page: row.pages[0]!, offset: 0 } : null;
+}
+
 const round = (n: number) => Math.round(n * 1000) / 1000;

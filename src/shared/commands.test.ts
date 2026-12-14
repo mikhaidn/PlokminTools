@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CommandRegistry, parseInvocation } from './commands.ts';
+import { CommandRegistry, parseInvocation, withTarget } from './commands.ts';
 
 describe('parseInvocation', () => {
   it('splits name and args, lowercases the name, tolerates prompts', () => {
@@ -7,6 +7,21 @@ describe('parseInvocation', () => {
     expect(parseInvocation('> pop 1-3, 7')).toEqual({ name: 'pop', args: '1-3, 7' });
     expect(parseInvocation(':zoom in')).toEqual({ name: 'zoom', args: 'in' });
     expect(parseInvocation('   ')).toEqual({ name: '', args: '' });
+  });
+
+  it('reads an @target prefix', () => {
+    expect(parseInvocation('@2 zoom fit')).toEqual({ name: 'zoom', args: 'fit', target: '2' });
+    expect(parseInvocation('> @Popout  goto 3')).toEqual({ name: 'goto', args: '3', target: 'popout' });
+    expect(parseInvocation('@3')).toEqual({ name: '', args: '', target: '3' });
+  });
+});
+
+describe('withTarget', () => {
+  it('maps a number to a pane and refuses anything else', () => {
+    expect(withTarget({ source: 'palette' }, undefined)).toEqual({ source: 'palette' });
+    expect(withTarget({ source: 'palette' }, '2')).toEqual({ source: 'palette', pane: 2 });
+    expect(() => withTarget({ source: 'palette' }, 'popout')).toThrow('Unknown target "@popout"');
+    expect(() => withTarget({ source: 'palette' }, '0')).toThrow(/Unknown target/);
   });
 });
 
@@ -60,6 +75,14 @@ describe('CommandRegistry', () => {
     expect(seen).toEqual([{ source: 'notes', pane: 2 }]);
     expect((await r.run('zoom', { source: 'palette', pane: 9 })).ok).toBe(false);
     expect(r.all({ source: 'palette', pane: 9 })).toEqual([]);
+  });
+
+  it('runs @N against pane N', async () => {
+    const seen: unknown[] = [];
+    const r = new CommandRegistry().register({ id: 'zoom', title: 'Zoom', args: '<z>', run: (a, ctx) => void seen.push([a, ctx.pane]) });
+    expect(await r.run('@2 zoom fit')).toEqual({ ok: true });
+    expect(seen).toEqual([['fit', 2]]);
+    expect(await r.run('@x zoom fit')).toMatchObject({ ok: false, message: expect.stringMatching(/Unknown target/) });
   });
 
   it('refuses gesture-only commands from remote and link callers', async () => {

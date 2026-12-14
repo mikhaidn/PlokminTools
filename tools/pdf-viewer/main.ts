@@ -242,6 +242,7 @@ function setGridCols(setting: GridSetting): void {
 
 function applyGrid(): void {
   ui.panes.style.setProperty('--cols', String(gridColumns(gridSetting, state.panes.length)));
+  state.panes.forEach((p, i) => p.setNumber(i + 1));
 }
 
 setGridCols(Number(localStorage.getItem('pdf-viewer:grid-cols') ?? 0) || 0);
@@ -503,6 +504,8 @@ const api: ViewerApi = {
 
   paneCount: () => state.panes.length,
   pane: (ref) => (ref === undefined ? state.activePane : (state.panes[ref - 1] ?? null)),
+  activePaneNumber: () => state.panes.indexOf(state.activePane!) + 1,
+  focusPane: (pane) => focusPane(pane as Pane),
   openPane: (pages) => void (state.activeDoc && openPane(state.activeDoc, pages)),
   closePane: (pane) => closePane(pane as Pane),
   closeAll: () => [...state.panes].forEach(closePane),
@@ -552,11 +555,16 @@ const commands = viewerCommands(api);
 
 const palette = installPalette(commands, {
   keymap: viewerKeymap,
-  when: (cond) => (cond === 'doc' ? !!state.activeDoc : cond === 'selection' ? state.selection.selected.size > 0 : false),
+  when: (cond) => (cond === 'doc' ? !!state.activeDoc : cond === 'selection' ? state.selection.selected.size > 0 : cond === 'pane' ? !!state.activePane : false),
   // Controls inside a pane act on that pane.
   contextFor: (el, source) => {
     const i = state.panes.findIndex((p) => p.el.contains(el));
     return i >= 0 ? { source, pane: i + 1 } : { source };
+  },
+  describeContext: (ctx) => {
+    const pane = ctx.pane === undefined ? state.activePane : state.panes[ctx.pane - 1];
+    if (!pane) return ctx.pane ? `No pane ${ctx.pane}` : '';
+    return `→ pane ${state.panes.indexOf(pane) + 1} · ${pane.doc.name} · ${pane.positionText}`;
   },
 });
 

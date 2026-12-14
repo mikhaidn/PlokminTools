@@ -4,7 +4,7 @@ import { MAX_COLS, pageGap, pageWidth } from './layout.ts';
 import { LazyRenderer, PageView } from './page-view.ts';
 import type { LoadedDoc } from './pdf.ts';
 import type { PaneSnapshot } from './session.ts';
-import { anchorAt, labelFor, scrollTopFor, type Anchor, type PageBox } from './viewport.ts';
+import { anchorAt, labelFor, scrollTopFor, stepAnchor, type Anchor, type PageBox } from './viewport.ts';
 
 export interface PaneCallbacks {
   onFocus(pane: Pane): void;
@@ -21,6 +21,7 @@ export class Pane {
   private zoomLabel: HTMLButtonElement;
   private colsButton: HTMLButtonElement;
   private positionLabel: HTMLElement;
+  private numberLabel: HTMLElement;
   private views: PageView[] = [];
   private renderer: LazyRenderer;
   private resizeObs: ResizeObserver;
@@ -40,6 +41,7 @@ export class Pane {
   ) {
     const title = h('div', { className: 'pane-title', title: doc.name }, h('strong', {}, doc.name), h('span', { className: 'muted' }, describePages(pages, doc.pdf.numPages)));
     this.positionLabel = h('span', { className: 'pane-pos text-xs faint' });
+    this.numberLabel = h('span', { className: 'badge pane-num' });
     // Buttons run commands (data-cmd); installPalette targets them at this pane.
     const btn = (label: string, aria: string, cmd: string, extra = '') =>
       h('button', { className: `btn btn-ghost btn-sm ${extra}`, type: 'button', ariaLabel: aria, title: aria, dataset: { cmd } }, label);
@@ -49,6 +51,7 @@ export class Pane {
     const header = h(
       'div',
       { className: 'pane-header' },
+      this.numberLabel,
       title,
       h('span', { className: 'spacer' }),
       this.positionLabel,
@@ -172,6 +175,27 @@ export class Pane {
     this.pin();
     this.cb.onChange?.(this);
     return true;
+  }
+
+  /** Position in the pane grid (1-based): what `@2 zoom fit` and `focus 2` refer to. */
+  setNumber(n: number): void {
+    this.numberLabel.textContent = String(n);
+    this.numberLabel.title = `Pane ${n} · @${n} <command> targets it`;
+  }
+
+  /** Scrolls to the next or previous row of pages. False at either end. */
+  step(dir: 1 | -1): boolean {
+    const next = stepAnchor(this.boxes(), this.anchor, dir);
+    if (!next) return false;
+    this.anchor = next;
+    this.pin();
+    this.cb.onChange?.(this);
+    return true;
+  }
+
+  /** "p. 5" or "pp. 5–8": what's at the top of the pane. */
+  get positionText(): string {
+    return labelFor(this.boxes(), this.body.scrollTop, this.inset());
   }
 
   setActive(active: boolean): void {
