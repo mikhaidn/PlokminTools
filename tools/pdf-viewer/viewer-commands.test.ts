@@ -83,6 +83,8 @@ function fake(opts: { doc?: { name: string; numPages: number } | null; panes?: n
     mode: () => mode,
     setMode: (m) => void (mode = m),
     addNote: async (p, page, text, to) => (log.push(`note ${panes.indexOf(p as FakePane) + 1} ${page}${to ? `-${to}` : ''} ${text}`), `Added a note on p. ${page}`),
+    openWeb: (a) => (log.push(`web ${a}`), `Opened ${a}`),
+    closeWeb: () => (log.push('web close'), log.length > 1),
     draftNote: (p, page) => void log.push(`draft ${panes.indexOf(p as FakePane) + 1} ${page}`),
   };
   const registry = new CommandRegistry().register(...viewerCommands(api));
@@ -303,5 +305,16 @@ describe('notes on the PDF', () => {
     expect(parseNoteArgs('page 2 hi')).toEqual({ page: 2, text: 'hi' });
     expect(parseNoteArgs('3 reasons why')).toEqual({ text: '3 reasons why' });
     expect(parseNoteArgs('pressure is high')).toEqual({ text: 'pressure is high' });
+  });
+});
+
+describe('web', () => {
+  it('opens an address, closes the panel, and says when there is nothing to close', async () => {
+    const { run, log } = fake();
+    expect(await run('web close')).toEqual({ ok: false, message: 'No web page is open' });
+    expect(await run('web example.com')).toEqual({ ok: true, message: 'Opened example.com' });
+    expect(await run('web close')).toEqual({ ok: true });
+    expect(await run('web')).toEqual({ ok: false, message: 'Usage: web <address | app | close>' });
+    expect(log).toEqual(['web close', 'web example.com', 'web close']);
   });
 });

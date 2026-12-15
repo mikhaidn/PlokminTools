@@ -1,0 +1,58 @@
+/* Apps: web apps (PWAs) in a sandboxed frame. Only design tokens from src/design/tokens.css. */
+.apps {
+  display: flex;
+  min-height: 0;
+}
+.apps-side {
+  display: flex;
+  flex-direction: column;
+  width: 240px;
+  flex-shrink: 0;
+  padding: var(--space-2);
+  gap: var(--space-2);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+.apps-add .input {
+  width: 100%;
+}
+.apps-side .list-link[aria-current='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.app-icon {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  object-fit: contain;
+}
+.apps-side .list-link {
+  padding: var(--space-2) var(--space-3);
+}
+.apps-io {
+  margin-top: auto;
+}
+.apps-stage {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.apps-stage .empty {
+  margin: auto;
+  max-width: 480px;
+}
+.apps-hint {
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.apps-frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: #fff;
+}

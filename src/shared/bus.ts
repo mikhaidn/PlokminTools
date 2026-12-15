@@ -8,7 +8,7 @@
  */
 import type { CommandRegistry, RunResult } from './commands.ts';
 
-export type AppId = 'pdf-viewer' | 'notes';
+export type AppId = 'pdf-viewer' | 'notes' | 'apps';
 
 export interface WindowRef {
   app: AppId;

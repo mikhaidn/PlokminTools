@@ -76,6 +76,16 @@
           </div>
           <div id="panes" class="panes"></div>
         </main>
+
+        <aside id="web-panel" class="web-panel" aria-label="Web page" hidden>
+          <div class="web-bar">
+            <span id="web-host" class="web-host text-sm"></span>
+            <span class="spacer"></span>
+            <a id="web-newtab" class="btn btn-ghost btn-sm" target="_blank" rel="noopener noreferrer" title="Open in a new tab">Open ↗</a>
+            <button class="btn btn-ghost btn-sm btn-icon" type="button" data-cmd="web close" aria-label="Close web panel" title="Close web panel">✕</button>
+          </div>
+          <p id="web-hint" class="web-hint text-xs faint"></p>
+        </aside>
       </div>
       <div id="drop-overlay" class="drop-overlay" hidden>Drop PDF to open</div>
     </div>
