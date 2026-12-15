@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#6d4aff" />
+    <title>Apps · Plokmin Tools</title>
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Apps</h1>
+        <span id="app-name" class="badge" hidden></span>
+        <span class="spacer"></span>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+        <button id="trust-btn" class="btn btn-sm" type="button" data-cmd="trust" hidden>Trust</button>
+        <button id="beside-btn" class="btn btn-sm" type="button" data-cmd="beside" hidden title="Open in the PDF Viewer's side panel">Beside a PDF</button>
+        <a id="newtab" class="btn btn-ghost btn-sm" target="_blank" rel="noopener noreferrer" hidden>Open ↗</a>
+      </header>
+
+      <div class="app-main apps">
+        <aside class="apps-side" aria-label="Your apps">
+          <form class="apps-add" autocomplete="off" data-cmd="add">
+            <label class="visually-hidden" for="add-input">App address</label>
+            <input id="add-input" class="input input-sm" placeholder="Add an app: address…" />
+          </form>
+          <ul id="app-list" class="list" aria-label="Apps"></ul>
+          <div class="row apps-io">
+            <button class="btn btn-ghost btn-sm" type="button" data-cmd="export" title="Download your app list as JSON">Export</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-cmd="import" title="Add apps from an exported list">Import</button>
+            <input id="import-input" type="file" accept="application/json,.json" hidden />
+          </div>
+        </aside>
+
+        <main id="stage" class="apps-stage">
+          <div id="apps-empty" class="empty">
+            <h2>Bring a web app in</h2>
+            <p class="muted">Add a web app (PWA) by its address. It opens here, or beside a PDF with <code>web &lt;name&gt;</code> in the viewer.</p>
+            <p class="text-xs faint">Apps run sandboxed. Ones on Plokmin's own site get no storage until you trust them, so they can't see your PDFs or notes.</p>
+          </div>
+          <p id="frame-hint" class="apps-hint text-xs faint" hidden></p>
+        </main>
+      </div>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

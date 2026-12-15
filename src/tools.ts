@@ -32,6 +32,14 @@ export const tools: Tool[] = [
     tags: ['notes', 'text', 'scratch', 'pdf'],
     status: 'beta',
   },
+  {
+    slug: 'apps',
+    name: "Apps",
+    description: "Add web apps (PWAs) by address, open them here or beside a PDF, and export the list.",
+    icon: '🧰',
+    tags: [],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 

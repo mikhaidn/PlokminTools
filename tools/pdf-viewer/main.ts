@@ -8,6 +8,7 @@ import { LazyRenderer, PageView } from './page-view.ts';
 import { Pane } from './pane.ts';
 import { VIEW_MODES, viewerCommands, viewerKeymap, type ViewerApi, type ViewMode } from './viewer-commands.ts';
 import { skimView } from './skim.ts';
+import { describeSandbox, findApp, loadApps, parseWebUrl, sandboxFor } from '../../src/shared/webapps.ts';
 import { handedOff } from './handoff.ts';
 import { joinBus } from '../../src/shared/bus.ts';
 import { toolHref } from '../../src/tools.ts';
@@ -45,6 +46,10 @@ const ui = {
   history: $('#history'),
   historyList: $<HTMLUListElement>('#history-list'),
   viewName: $('#view-name'),
+  webPanel: $('#web-panel'),
+  webHost: $('#web-host'),
+  webNewTab: $<HTMLAnchorElement>('#web-newtab'),
+  webHint: $('#web-hint'),
 };
 
 const state = {
@@ -551,6 +556,48 @@ function setMode(mode: ViewMode): void {
   state.panes.forEach(applyMode);
 }
 
+// ---------- Web panel: another site or app beside your PDFs (sandboxed iframe) ----------
+
+const WEB_KEY = 'plokmin:viewer-web';
+
+/** Opens an address, or an app saved in the Apps tool (by name), in the panel beside the panes. */
+function openWeb(address: string): string {
+  const app = findApp(loadApps(), address);
+  const url = app ? new URL(app.url) : parseWebUrl(address, location.href);
+  const trusted = app?.trusted ?? false;
+  // A fresh iframe each time: the sandbox has to be in place before the page loads.
+  const frame = h('iframe', { className: 'web-frame', title: app?.name ?? url.host, referrerPolicy: 'no-referrer', src: 'about:blank' });
+  frame.setAttribute('sandbox', sandboxFor(url, location.href, trusted));
+  frame.setAttribute('allow', 'fullscreen; clipboard-write');
+  ui.webPanel.querySelector('iframe')?.remove();
+  ui.webPanel.append(frame);
+  frame.src = url.href;
+  ui.webHost.textContent = app?.name ?? url.host + (url.pathname === '/' ? '' : url.pathname);
+  ui.webHost.title = url.href;
+  ui.webNewTab.href = url.href;
+  ui.webHint.textContent = describeSandbox(url, location.href, trusted);
+  ui.webPanel.hidden = false;
+  if (!isPopout) localStorage.setItem(WEB_KEY, app?.name ?? url.href);
+  return `Opened ${app?.name ?? url.host}`;
+}
+
+function closeWeb(): boolean {
+  if (ui.webPanel.hidden) return false;
+  ui.webPanel.hidden = true;
+  ui.webPanel.querySelector('iframe')?.remove();
+  localStorage.removeItem(WEB_KEY);
+  return true;
+}
+
+const lastWeb = isPopout ? null : localStorage.getItem(WEB_KEY);
+if (lastWeb) {
+  try {
+    openWeb(lastWeb);
+  } catch {
+    localStorage.removeItem(WEB_KEY);
+  }
+}
+
 // ---------- Commands (⌘K palette; also runnable from notes) ----------
 // The commands themselves live in viewer-commands.ts; this is the viewer they drive.
 
@@ -627,6 +674,8 @@ const api: ViewerApi = {
   },
   mode: () => state.mode,
   setMode,
+  openWeb,
+  closeWeb,
   addNote: async (p, page, text, to) => {
     const pane = p as Pane;
     const note = await notesStore.addNote({ file: pane.doc.hash, name: pane.doc.name, page, to }, text);

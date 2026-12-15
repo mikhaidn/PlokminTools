@@ -74,6 +74,10 @@ export interface ViewerApi {
   setMode(mode: ViewMode): void;
   /** Adds a note on `page` (to `to`: a Span) of the pane's PDF to that PDF's notes buffer; resolves to a status line. */
   addNote(pane: PaneApi, page: number, text: string, to?: number): Promise<string>;
+  /** Opens a web page (address as typed) in the panel beside the panes; resolves to a status line. */
+  openWeb(address: string): string;
+  /** False if the panel wasn't open. */
+  closeWeb(): boolean;
   /** Opens an empty margin card beside `page` (turning Overlay on) and focuses it. */
   draftNote(pane: PaneApi, page: number): void;
 }
@@ -300,6 +304,15 @@ export function viewerCommands(api: ViewerApi): Command[] {
       args: '<name>',
       run: async (a) => {
         if (!api.switchDoc(a)) await api.reopen(a);
+      },
+    },
+    {
+      id: 'web',
+      title: 'Open a web page, or an app from Apps, beside your PDFs (web close to hide it)',
+      args: '<address | app | close>',
+      run: (a) => {
+        if (a.trim().toLowerCase() !== 'close') return api.openWeb(a);
+        if (!api.closeWeb()) throw new Error('No web page is open');
       },
     },
     { id: 'notes', title: 'Open the Notes app beside this window', gesture: true, run: () => api.openNotes(false) },
