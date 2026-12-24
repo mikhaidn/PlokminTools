@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#6d4aff" />
+    <title>Dojo · Plokmin Tools</title>
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+  </head>
+  <body data-view="levels">
+    <div class="app">
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Dojo</h1>
+        <span class="spacer"></span>
+        <span id="score" class="dojo-score text-sm muted"></span>
+        <button class="btn btn-ghost btn-sm dojo-keys" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+        <button class="btn btn-sm dojo-back" type="button" data-cmd="levels">All levels</button>
+      </header>
+      <div class="app-main dojo">
+        <nav id="ladder" class="ladder" aria-label="Challenges"></nav>
+        <main id="challenge" class="challenge" tabindex="-1"></main>
+      </div>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

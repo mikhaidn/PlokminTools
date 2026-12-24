@@ -1,8 +1,8 @@
 import { defineConfig } from 'vitest/config';
-import type { Plugin } from 'vite';
+import { build, type Plugin } from 'vite';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, readdirSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 
 const root = import.meta.dirname;
 
@@ -65,6 +65,35 @@ function serviceWorker(): Plugin {
   };
 }
 
+/**
+ * `import code from './worker.ts?bundle'` gives that file bundled into one plain script, as text.
+ * The Dojo starts it inside a sealed frame, which can't load any files of its own.
+ */
+function bundledText(): Plugin {
+  const PREFIX = '\0bundle:';
+  return {
+    name: 'bundled-text',
+    enforce: 'pre',
+    resolveId(id, importer) {
+      return id.endsWith('?bundle') && importer ? PREFIX + resolve(dirname(importer), id.replace(/\?bundle$/, '')) : null;
+    },
+    async load(id) {
+      if (!id.startsWith(PREFIX)) return null;
+      const entry = id.slice(PREFIX.length);
+      const out = await build({
+        configFile: false,
+        logLevel: 'silent',
+        build: { write: false, target: 'es2022', lib: { entry, formats: ['iife'], name: '_bundle' } },
+      });
+      const chunk = [out].flat().flatMap((o) => ('output' in o ? o.output : []))[0];
+      if (chunk?.type !== 'chunk') throw new Error(`Couldn't bundle ${entry}`);
+      // Rebuild when any of its files change. Names starting with \0 are the bundler's own, not files.
+      for (const file of chunk.moduleIds) if (!file.startsWith('\0')) this.addWatchFile(file);
+      return `export default ${JSON.stringify(chunk.code)}`;
+    },
+  };
+}
+
 export default defineConfig({
   // GitHub Pages serves project sites from /<repo>/; CI passes BASE_PATH. Local dev uses "/".
   base: process.env.BASE_PATH ?? '/',
@@ -72,7 +101,7 @@ export default defineConfig({
     target: 'es2022',
     rollupOptions: { input: toolPages() },
   },
-  plugins: [pdfjsAssets(), serviceWorker()],
+  plugins: [bundledText(), pdfjsAssets(), serviceWorker()],
   test: {
     include: ['src/**/*.test.ts', 'tools/**/*.test.ts', 'scripts/**/*.test.ts'],
     environment: 'node',

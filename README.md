@@ -7,6 +7,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | Tool | What it does |
 | --- | --- |
 | [PDF Viewer](tools/pdf-viewer/) | Open PDFs (picker, drag & drop, or "Open with" once installed), multi-select pages with ⌘/Ctrl/Shift-click, open selections or ranges (`1-3, 8, 12-`) in split panes, compare documents side by side, pop a pane out to another window. Installable PWA. |
+| [Dojo](tools/dojo/) | Sixteen coding challenges in four levels: one thing at a time, things overlap, things fail, things die. Your code runs in a sealed box with its own clock and database. When an order of events breaks it, you see that order step by step. |
 
 ## Command palette
 
@@ -16,6 +17,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | --- | --- |
 | Everywhere | `home`, `design`, `theme <light\|dark\|auto>`, `<tool-slug>` to open a tool |
 | PDF Viewer | `open`, `set-col <1-15\|auto\|stacked>`, `page-cols <1-15>`, `pop [range]`, `popout`, `close`, `close-all`, `zoom <in\|out\|fit\|150%>`, `goto <page>`, `select <range\|all\|none>`, `doc <name>` |
+| Dojo | `run`, `hint`, `next`, `levels`, `challenge <name>`, `line <n>`, `copy`, `start-over`, `bring-back` |
 
 Tools register theirs with `installPalette([...])`. See `src/shared/commands.ts`.
 
@@ -45,6 +47,14 @@ npm run new-tool -- color-picker "Color Picker" "Pick and convert colors"
 ```
 
 That copies `scripts/template/` to `tools/color-picker/` and registers it in `src/tools.ts`, which is what the launcher lists. Any `tools/<slug>/index.html` is picked up by the build automatically.
+
+## Add a Dojo challenge
+
+1. Its story, rules, starting code and hints go in `tools/dojo/challenges.ts`.
+2. Its checks go in `tools/dojo/checks/`, under the same id. They run in a `World` (`sandbox/world.ts`): a simulated clock, processes that can be killed at any call, and a small database with transactions, locks and deadlocks (`sandbox/store.ts`). `tries: 100` runs a check in 100 different orders of events.
+3. The unit tests make sure the starting code runs and doesn't pass. Before you trust new checks, try a working answer and a few wrong ones, and keep those out of the repo.
+
+`checks/` gives answers away, so play before you read it.
 
 ## Layout
 

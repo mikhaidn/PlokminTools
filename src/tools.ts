@@ -40,6 +40,14 @@ export const tools: Tool[] = [
     tags: [],
     status: 'beta',
   },
+  {
+    slug: 'dojo',
+    name: 'Dojo',
+    description: 'Coding challenges that get harder, in a sealed box. Overlaps, retries and crashes, replayed step by step.',
+    icon: '🥋',
+    tags: ['practice', 'challenges', 'code', 'concurrency', 'distributed', 'learn', 'offline'],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 
