@@ -1,18 +1,33 @@
-/** Draws a SimState on a canvas from just behind the returner. Reads state, never changes it. */
+/** Draws either game on a canvas from just behind the players. Reads state, never changes it. */
 import { axisAngle, mul, rotate, type Quat } from '../engine/quat.ts';
 import { COURT, netHeight, type Vec } from './physics.ts';
-import { STRIKE_Z, ZONES, type SimState } from './sim.ts';
+import type { GameState } from './game.ts';
+import { ARM, STRIKE_Z, ZONES, type SimState, type Swing } from './sim.ts';
+import { WALL, type WallState } from './wall.ts';
 
 export interface Frame {
-  state: SimState;
+  state: GameState;
   /** Fraction of a tick since `state`. */
   part: number;
   /** Earlier ball positions, newest first. */
   trail: readonly Vec[];
   /** Left over from the last rewind: where the ball was drawn minus where it is. Fades out. */
   slip: Vec;
-  /** The phone's attitude (north = towards the net), or null to animate a stock swing. */
+  /** Each player's phone attitude (north = straight ahead), or null to animate a stock swing. */
+  poses: readonly [Quat | null, Quat | null];
+}
+
+/** A player as drawn: a body, with the racket held out from its middle. */
+interface Figure {
+  x: number;
+  z: number;
+  /** Side the ball is on, and the side of the racket hand. */
+  side: 1 | -1;
+  hand: 1 | -1;
   pose: Quat | null;
+  swing: Swing | null;
+  waiting: boolean;
+  color: string;
 }
 
 interface Palette {
@@ -38,7 +53,7 @@ export class CourtView {
     this.ctx = canvas.getContext('2d')!;
     const css = getComputedStyle(canvas);
     this.colors = Object.fromEntries(
-      ['sky', 'sky-low', 'hills', 'wall', 'wall-text', 'surround', 'court', 'line', 'ball', 'ball-edge', 'net', 'tape', 'metal', 'metal-dark', 'lamp', 'lamp-on', 'frame', 'grip', 'zone', 'good', 'bad'].map((n) => [n, css.getPropertyValue(`--rm-${n}`).trim()]),
+      ['sky', 'sky-low', 'hills', 'wall', 'wall-text', 'surround', 'court', 'line', 'ball', 'ball-edge', 'net', 'tape', 'metal', 'metal-dark', 'lamp', 'lamp-on', 'p1', 'p2', 'grip', 'body', 'sleeve', 'topspin', 'backspin', 'curve', 'concrete', 'tin', 'zone', 'good', 'bad'].map((n) => [n, css.getPropertyValue(`--rm-${n}`).trim()]),
     );
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
@@ -122,26 +137,71 @@ export class CourtView {
   // ---------- Scene ----------
 
   draw(f: Frame): void {
-    const { state: s } = f;
-    const { ctx } = this;
-    this.eye = v(s.playerX * 0.8, 3.4, STRIKE_Z + 6);
-    this.aimX = s.playerX * 0.25;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+    this.ctx.lineCap = 'round';
+    this.ctx.lineJoin = 'round';
+    if (f.state.game === 'wall') this.drawWall(f, f.state);
+    else this.drawReturn(f, f.state);
+  }
 
+  private drawReturn(f: Frame, s: SimState): void {
+    this.eye = v(s.playerX * 0.92, 3.4, STRIKE_Z + 6);
+    this.aimX = s.playerX * 0.3;
     this.backdrop();
+    this.sign(v(-9, 2.1, -COURT.halfLength - 6.5), 1.6, this.colors['wall-text']!);
     this.courtLines();
     this.marks(s);
     this.machine(s);
-    const ball = s.ball && this.ballAt(f, s.ball.p, s.ball.v);
-    const beyondNet = !ball || ball.z < 0;
-    if (ball && beyondNet) this.ball(ball, f);
-    this.net();
-    const inFront = ball && ball.z > STRIKE_Z;
-    if (ball && !beyondNet && !inFront) this.ball(ball, f);
-    this.arrival(s, f.part);
-    this.racket(f);
-    if (ball && inFront) this.ball(ball, f);
+    const waiting = s.phase !== 'serve' && s.phase !== 'return';
+    const hand = s.config.hand === 'right' ? 1 : -1;
+    this.inDepthOrder([
+      { z: 0, draw: () => this.net() },
+      ...this.ballItem(f),
+      this.figureItem({ x: s.playerX, z: STRIKE_Z + 0.4, side: waiting ? hand : s.side, hand, pose: f.poses[0], swing: s.swing, waiting, color: this.colors.p1! }, s.tick),
+    ]);
+    if (s.phase === 'serve' && s.serve && !s.crossing && s.config.level !== 'tour') this.arrival(s.serve.arrives.at, s.serve.arrives.tick - s.tick - f.part, this.colors.line!);
+  }
+
+  private drawWall(f: Frame, s: WallState): void {
+    const { colors: c } = this;
+    this.eye = v(0, 3.9, 17.6);
+    this.aimX = 0;
+    this.backdrop();
+    const { halfWidth: W, back: B, top: T, line: L } = WALL;
+    this.ground(-W, 0, W, B, c.court!);
+    for (const x of [-W, W]) this.ground(x - 0.04, 0, x + 0.04, B, c.line!);
+    this.ground(-W, B - 0.05, W, B + 0.05, c.line!);
+    this.fill([v(-W, 0, 0), v(W, 0, 0), v(W, T, 0), v(-W, T, 0)], c.concrete!);
+    this.fill([v(-W, 0, 0), v(W, 0, 0), v(W, L, 0), v(-W, L, 0)], c.tin!);
+    this.sign(v(0, 3.5, 0), 0.8, c.tin!);
+    this.stroke([v(-W, L, 0), v(W, L, 0)], c.p1!, 0.08);
+    this.stroke([v(-W, 0, 0), v(-W, T, 0), v(W, T, 0), v(W, 0, 0)], c.line!, 0.07);
+
+    const people = s.config.players === 1 ? ([0] as const) : ([0, 1] as const);
+    const hand = s.config.hand === 'right' ? 1 : -1;
+    this.inDepthOrder([
+      ...this.ballItem(f),
+      ...people.map((p) => {
+        const me = s.players[p];
+        const due = s.arrival && s.turn === p;
+        return this.figureItem({ x: me.x, z: me.z, side: due ? s.arrival!.side : hand, hand, pose: f.poses[p], swing: me.swing, waiting: !due, color: p ? c.p2! : c.p1! }, s.tick);
+      }),
+    ]);
+    if (s.phase === 'rally' && s.arrival) this.arrival(s.arrival.at, s.arrival.tick - s.tick - f.part, s.turn ? c.p2! : c.p1!);
+  }
+
+  private inDepthOrder(items: { z: number; draw(): void }[]): void {
+    for (const i of items.sort((a, b) => a.z - b.z)) i.draw();
+  }
+
+  private ballItem(f: Frame): { z: number; draw(): void }[] {
+    const { ball } = f.state;
+    if (!ball) return [];
+    const at = this.ballAt(f, ball.p, ball.v);
+    return [{ z: at.z, draw: () => this.ball(at, f) }];
+  }
+
+  private figureItem(p: Figure, tick: number): { z: number; draw(): void } {
+    return { z: p.z, draw: () => this.figure(p, tick) };
   }
 
   private ballAt(f: Frame, p: Vec, vel: Vec): Vec {
@@ -164,16 +224,19 @@ export class CourtView {
 
     const back = -COURT.halfLength - 6.5;
     this.fill([v(-60, 0, back), v(60, 0, back), v(60, 4.2, back), v(-60, 4.2, back)], c.wall!);
-    const sign = this.point(v(-9, 2.1, back));
-    if (sign) {
-      ctx.fillStyle = c['wall-text']!;
-      ctx.font = `700 ${1.6 * sign.scale}px ${getComputedStyle(this.canvas).fontFamily}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.letterSpacing = `${0.35 * sign.scale}px`;
-      ctx.fillText('PLOKMIN', sign.x, sign.y);
-      ctx.letterSpacing = '0px';
-    }
+  }
+
+  private sign(p: Vec, size: number, color: string): void {
+    const { ctx } = this;
+    const at = this.point(p);
+    if (!at) return;
+    ctx.fillStyle = color;
+    ctx.font = `700 ${size * at.scale}px ${getComputedStyle(this.canvas).fontFamily}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.letterSpacing = `${0.25 * size * at.scale}px`;
+    ctx.fillText('PLOKMIN', at.x, at.y);
+    ctx.letterSpacing = '0px';
   }
 
   private courtLines(): void {
@@ -269,14 +332,15 @@ export class CourtView {
       ctx.ellipse(shadow.x, shadow.y, r * 1.1, r * 0.4, 0, 0, 7);
       ctx.fill();
     }
+    const trail = this.spinColor(f);
     let prev = at;
     ctx.lineCap = 'butt';
     f.trail.forEach((t, i) => {
       const fade = 1 - (i + 1) / (f.trail.length + 1);
       const q = this.point(v(t.x + f.slip.x * fade, t.y + f.slip.y * fade, t.z + f.slip.z * fade));
       if (!q) return;
-      ctx.globalAlpha = fade * 0.5;
-      ctx.strokeStyle = c.ball!;
+      ctx.globalAlpha = fade * 0.6;
+      ctx.strokeStyle = trail;
       ctx.lineWidth = Math.max(1, 0.1 * q.scale * fade);
       ctx.beginPath();
       ctx.moveTo(prev.x, prev.y);
@@ -300,33 +364,66 @@ export class CourtView {
     }
   }
 
-  /** A ring that closes on the contact point as the ball arrives. The fastest serves come without it. */
-  private arrival(s: SimState, part: number): void {
-    if (s.phase !== 'serve' || !s.serve || s.crossing || s.config.level === 'tour') return;
-    const { at, tick } = s.serve.arrives;
-    const left = (tick - s.tick - part) / 120;
+  /** The trail shows the spin: which way the ball will bend, dip or bite. */
+  private spinColor(f: Frame): string {
+    const { colors: c } = this;
+    const { v: vel, w } = f.state.ball!;
+    const top = (w.x * Math.sign(vel.z)) / (2 * Math.PI);
+    if (Math.abs(w.y) / (2 * Math.PI) > 9) return c.curve!;
+    return top > 24 ? c.topspin! : top < -8 ? c.backspin! : c.ball!;
+  }
+
+  /** A ring that closes on the contact point as the ball arrives. */
+  private arrival(at: Vec, ticks: number, color: string): void {
+    const left = ticks / 120;
     const p = this.point(at);
     if (!p || left > 0.7 || left < 0) return;
     const { ctx } = this;
-    ctx.globalAlpha = 0.85 * (1 - left / 0.7);
-    ctx.strokeStyle = this.colors.line!;
-    ctx.lineWidth = 2.5;
+    ctx.globalAlpha = 0.9 * (1 - left / 0.7);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(p.x, p.y, (0.1 + left * 1.1) * p.scale, 0, 7);
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
 
-  /** The racket is the phone: same attitude, held at the returner's side. */
-  private racket(f: Frame): void {
+  /**
+   * A player seen from behind. The racket hangs off the middle of the body and reaches out
+   * whichever way the phone points, so left and right of the body look the way they feel.
+   */
+  private figure(p: Figure, tick: number): void {
     const { ctx, colors: c } = this;
-    const { state: s } = f;
-    const hand = s.config.hand === 'right' ? 1 : -1;
-    const side = s.phase === 'idle' || s.phase === 'windup' ? hand : s.side;
-    const local = f.pose ? (p: [number, number, number]) => rotate(f.pose!, p) : stockSwing(s, side);
+    const local = p.pose ? (q: [number, number, number]) => rotate(p.pose!, q) : stockSwing(p, tick);
     const head = local([0, 1, 0]);
-    // World (east, north, up) to court (right, up, towards you). The arm trails the racket.
-    const grip = v(s.playerX + side * 0.5 + head[0] * 0.35, 1.05 + head[2] * 0.3, STRIKE_Z + 0.5 - head[1] * 0.35);
+    // World (east, north, up) to court (right, up, towards you).
+    const grip = v(p.x + head[0] * (ARM - 0.2), 1.05 + head[2] * 0.3, p.z - 0.1 - head[1] * 0.45);
+
+    ctx.globalAlpha = 0.25;
+    this.fill(this.disc(p.x, p.z, 0.42), '#000');
+    ctx.globalAlpha = 1;
+    const reaching = () => {
+      this.stroke([v(p.x + p.hand * 0.2, 1.38, p.z), v((p.x + p.hand * 0.2 + grip.x) / 2, 1.1, (p.z + grip.z) / 2), grip], c.sleeve!, 0.1);
+      this.racket(local, grip, p.color);
+    };
+    const inFront = head[1] > 0;
+    if (inFront) reaching();
+    for (const side of [-1, 1]) this.stroke([v(p.x + side * 0.1, 0.85, p.z), v(p.x + side * 0.2, 0.06, p.z)], c.body!, 0.15);
+    this.fill([v(p.x - 0.24, 1.42, p.z), v(p.x + 0.24, 1.42, p.z), v(p.x + 0.17, 0.82, p.z), v(p.x - 0.17, 0.82, p.z)], p.color);
+    this.stroke([v(p.x - 0.22, 1.42, p.z), v(p.x + 0.22, 1.42, p.z)], p.color, 0.1);
+    this.stroke([v(p.x - p.hand * 0.24, 1.38, p.z), v(p.x - p.hand * 0.36, 1.05, p.z - 0.1)], c.sleeve!, 0.09);
+    const skull = this.point(v(p.x, 1.66, p.z));
+    if (skull) {
+      ctx.fillStyle = c.body!;
+      ctx.beginPath();
+      ctx.arc(skull.x, skull.y, 0.125 * skull.scale, 0, 7);
+      ctx.fill();
+    }
+    if (!inFront) reaching();
+  }
+
+  private racket(local: (p: [number, number, number]) => readonly [number, number, number], grip: Vec, color: string): void {
+    const { ctx, colors: c } = this;
     const size = 1.25;
     const place = (x: number, y: number): Vec => {
       const r = local([x * size, y * size, 0]);
@@ -348,22 +445,21 @@ export class CourtView {
       this.stroke([place(-dx, 0.52 + y), place(dx, 0.52 + y)], c.line!, 0.004);
     }
     ctx.globalAlpha = 1;
-    this.stroke(oval, c.frame!, 0.03, true);
-    for (const x of [-0.06, 0.06]) this.stroke([place(0, 0.2), place(x, 0.375)], c.frame!, 0.024);
-    this.stroke([place(0, 0.1), place(0, 0.22)], c.frame!, 0.032);
+    this.stroke(oval, color, 0.03, true);
+    for (const x of [-0.06, 0.06]) this.stroke([place(0, 0.2), place(x, 0.375)], color, 0.024);
+    this.stroke([place(0, 0.1), place(0, 0.22)], color, 0.032);
     this.stroke([place(0, -0.08), place(0, 0.12)], c.grip!, 0.045);
   }
 }
 
 /** Without a phone there is no attitude to copy, so play a stock swing around the peak. */
-function stockSwing(s: SimState, side: 1 | -1): (p: [number, number, number]) => readonly [number, number, number] {
-  const since = s.swing ? s.tick - s.swing.peak : Infinity;
-  const loaded = s.phase === 'serve' && since > 60;
+function stockSwing({ side, swing, waiting }: Figure, tick: number): (p: [number, number, number]) => readonly [number, number, number] {
+  const since = swing ? tick - swing.peak : Infinity;
+  const swinging = since > -20 && since < 60;
+  const through = 1 / (1 + Math.exp(-since / 5)); // 0 drawn back, 1 followed through
   // Heading from straight ahead: drawn back to the side, through the ball, across the body.
-  const back = side * (loaded ? 1.9 : 0.5);
-  let turn = back;
-  if (since > -20 && since < 60) turn = side * (1.9 - 3.2 / (1 + Math.exp(-since / 5)));
-  const lift = since > -20 && since < 60 ? (s.swing!.lift * 0.6) / (1 + Math.exp(-since / 5)) : 0.35;
+  const turn = side * (swinging ? 1.9 - 3.2 * through : waiting ? 0.5 : 1.9);
+  const lift = swinging ? swing!.lift * 0.6 * through : 0.35;
   // Then lift the head, and roll the frame onto its edge so the strings face the ball.
   const q = mul(mul(axisAngle([0, 0, 1], -turn), axisAngle([1, 0, 0], lift)), axisAngle([0, 1, 0], Math.PI / 2));
   return (p) => rotate(q, p);

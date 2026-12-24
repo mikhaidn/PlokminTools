@@ -16,7 +16,15 @@
   --rm-metal-dark: #2b303b;
   --rm-lamp: #a9b0ba;
   --rm-lamp-on: #ff6a2b;
-  --rm-frame: #ff6a2b;
+  --rm-p1: #ff6a2b;
+  --rm-p2: #2fc4e0;
+  --rm-body: #232836;
+  --rm-sleeve: #e6e9f0;
+  --rm-topspin: #ff9a3d;
+  --rm-backspin: #7fd6ff;
+  --rm-curve: #ff7ad9;
+  --rm-concrete: #c9cdd6;
+  --rm-tin: #a4aab8;
   --rm-grip: #1b1e27;
   --rm-zone: #ffd34d;
   --rm-good: #dcf23c;
@@ -84,10 +92,10 @@
   line-height: 1.2;
   letter-spacing: -0.015em;
 }
-.call[data-outcome='target'] strong {
+.call[data-tone='great'] strong {
   color: var(--rm-zone);
 }
-.call[data-outcome='in'] strong {
+.call[data-tone='good'] strong {
   color: var(--rm-ball);
 }
 .timing {
@@ -140,6 +148,15 @@
 }
 .timing-track .is-bad {
   background: var(--rm-bad);
+}
+.stage[data-game='wall'] .timing-track [data-player='1'] {
+  background: var(--rm-p1);
+}
+.stage[data-game='wall'] .timing-track [data-player='2'] {
+  background: var(--rm-p2);
+}
+.stage[data-game='wall'] .timing-track .is-bad {
+  outline: 2px solid var(--rm-on-glass);
 }
 .timing-labels {
   display: flex;
@@ -217,6 +234,20 @@
   gap: var(--space-1);
   font-size: var(--text-sm);
   color: var(--text-muted);
+}
+.stage[data-game='wall'] .for-return,
+.stage[data-game='return'] .for-wall {
+  display: none;
+}
+.tips {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tips strong {
+  color: var(--text);
 }
 .start {
   height: 44px;
@@ -342,4 +373,12 @@
 }
 .racket-buttons .racket-main {
   grid-column: 1 / -1;
+}
+
+/* Two phones, two colours, matching the shirts on the court. */
+.racket[data-player='1'] {
+  border-top: 10px solid #ff6a2b;
+}
+.racket[data-player='2'] {
+  border-top: 10px solid #2fc4e0;
 }

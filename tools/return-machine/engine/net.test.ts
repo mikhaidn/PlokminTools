@@ -41,7 +41,7 @@ describe('room messages', () => {
 
 describe('protocol', () => {
   it('passes good messages and drops malformed ones', () => {
-    const swing = { t: 'swing', seq: 1, at: 1234.5, power: 0.5, lift: -0.2 };
+    const swing = { t: 'swing', seq: 1, at: 1234.5, power: 0.5, lift: -0.2, curve: 1 };
     expect(readToScreen(JSON.stringify(swing))).toEqual(swing);
     for (const bad of [{ ...swing, power: 7 }, { ...swing, at: null }, { t: 'pose', q: [1, 0, 0] }, { t: 'press', button: 'format' }, { t: 'nope' }, null, 5]) {
       expect(readToScreen(JSON.stringify(bad))).toBeNull();

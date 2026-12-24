@@ -2,7 +2,7 @@
  * Turns raw motion into swings. A swing is stamped with the moment of peak speed, which is
  * when a player feels they hit the ball, not the moment we became sure it was a swing.
  */
-import { headDirection, type Quat } from './quat.ts';
+import { conj, headDirection, mul, type Quat } from './quat.ts';
 
 export interface Swing {
   /** Time of peak speed, on the clock of the samples (ms). */
@@ -11,6 +11,8 @@ export interface Swing {
   power: number;
   /** -1 (chopped down the back of the ball) to 1 (brushed up it). */
   lift: number;
+  /** -1 (wrist rolled left, seen from behind the phone) to 1 (rolled right). */
+  curve: number;
 }
 
 export interface MotionSample {
@@ -33,6 +35,10 @@ const REST_MS = 420;
 /** Degrees the head must climb or drop to count as full topspin or slice. */
 const FULL_LIFT = 55;
 
+/** Every swing rolls the wrist a little. Curve starts past the first figure and is full at the second. */
+const ROLL_FREE = 25;
+const ROLL_FULL = 85;
+
 const deg = 180 / Math.PI;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const elevation = (q: Quat) => Math.asin(clamp(headDirection(q)[2], -1, 1)) * deg;
@@ -41,6 +47,7 @@ export class SwingDetector {
   private last: MotionSample | null = null;
   private peak: { t: number; rate: number } | null = null;
   private startElevation = 0;
+  private roll = 0;
   private restUntil = -Infinity;
 
   /** Feed every sensor reading in time order; returns a swing just after its peak. */
@@ -53,7 +60,9 @@ export class SwingDetector {
       if (s.rate < START) return null;
       this.peak = { t: s.t, rate: s.rate };
       this.startElevation = elevation((prev ?? s).q);
+      this.roll = 0;
     }
+    if (prev) this.roll += rollBetween(prev.q, s.q);
     if (s.rate > this.peak.rate) this.peak = { t: s.t, rate: s.rate };
 
     const { t, rate } = this.peak;
@@ -65,8 +74,15 @@ export class SwingDetector {
       t,
       power: clamp((rate - PEAK) / (FULL - PEAK), 0, 1),
       lift: clamp((elevation(s.q) - this.startElevation) / FULL_LIFT, -1, 1),
+      curve: Math.sign(this.roll) * clamp((Math.abs(this.roll) - ROLL_FREE) / (ROLL_FULL - ROLL_FREE), 0, 1),
     };
   }
+}
+
+/** Degrees the phone turned about its own long axis; positive is clockwise seen from the bottom edge. */
+function rollBetween(a: Quat, b: Quat): number {
+  const d = mul(conj(a), b);
+  return 2 * Math.atan2(Math.sign(d[0] || 1) * d[2], Math.abs(d[0])) * deg;
 }
 
 export interface SwipePoint {
@@ -98,5 +114,20 @@ export function swingFromSwipe(points: readonly SwipePoint[], size: number): Swi
     power: clamp((best.speed - 0.8) / 6, 0, 1),
     // Straight across is flat; a 45 degree swipe is already full spin.
     lift: clamp((dy / length) * Math.SQRT2, -1, 1),
+    curve: bend(points, length),
   };
+}
+
+/** How far a swipe bows off the straight line: turning right as it goes is positive. */
+function bend(points: readonly SwipePoint[], length: number): number {
+  const a = points[0]!;
+  const b = points.at(-1)!;
+  let widest = 0;
+  for (const p of points) {
+    const off = ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / length;
+    if (Math.abs(off) > Math.abs(widest)) widest = off;
+  }
+  // Screen y points down, so a path that bows to the left of its chord turns right.
+  const share = -widest / length;
+  return Math.sign(share) * clamp((Math.abs(share) - 0.06) / 0.2, 0, 1);
 }
