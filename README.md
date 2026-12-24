@@ -1,12 +1,13 @@
 # Plokmin Tools
 
-Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device.
+Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine is the one tool that talks to another device: your phone, directly.)
 
 **Live:** https://mikhaidn.github.io/PlokminTools/
 
 | Tool | What it does |
 | --- | --- |
 | [PDF Viewer](tools/pdf-viewer/) | Open PDFs (picker, drag & drop, or "Open with" once installed), multi-select pages with ⌘/Ctrl/Shift-click, open selections or ranges (`1-3, 8, 12-`) in split panes, compare documents side by side, pop a pane out to another window. Installable PWA. |
+| [Return Machine](tools/return-machine/) | Tennis return practice against a serve machine, with your phone as the racket. Scan a code to pair; swings travel over WebRTC and land at the right moment thanks to rollback. |
 
 ## Command palette
 
@@ -16,6 +17,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | --- | --- |
 | Everywhere | `home`, `design`, `theme <light\|dark\|auto>`, `<tool-slug>` to open a tool |
 | PDF Viewer | `open`, `set-col <1-15\|auto\|stacked>`, `page-cols <1-15>`, `pop [range]`, `popout`, `close`, `close-all`, `zoom <in\|out\|fit\|150%>`, `goto <page>`, `select <range\|all\|none>`, `doc <name>` |
+| Return Machine | `start`, `stop`, `swing [flat\|topspin\|slice]`, `level`, `spin`, `place`, `hand`, `screen-lag <ms\|auto>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
 
 Tools register theirs with `installPalette([...])`. See `src/shared/commands.ts`.
 
