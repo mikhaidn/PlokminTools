@@ -5,14 +5,18 @@
 import type { Quat } from './quat.ts';
 
 export type ToScreen =
+  /** First message: which phone this is, so it gets its old place back after a dropout. */
+  | { t: 'hello'; id: string }
   | { t: 'ping'; at: number }
   /** Phone attitude, turned so that north is towards the screen. Unreliable and frequent. */
   | { t: 'pose'; q: Quat }
-  | { t: 'swing'; seq: number; at: number; power: number; lift: number }
+  | { t: 'swing'; seq: number; at: number; power: number; lift: number; curve: number }
   /** A button on the phone. */
   | { t: 'press'; button: 'start' | 'stop' };
 
 export type ToPhone =
+  /** Which player this phone is. */
+  | { t: 'seat'; player: 0 | 1 }
   | { t: 'pong'; at: number; now: number }
   /** Something to feel and hear. */
   | { t: 'cue'; kind: 'hit' | 'net' | 'miss' }
@@ -37,13 +41,15 @@ function parse(data: unknown): Record<string, unknown> | null {
 export function readToScreen(data: unknown): ToScreen | null {
   const m = parse(data);
   switch (m?.t) {
+    case 'hello':
+      return typeof m.id === 'string' && /^[\w-]{8,64}$/.test(m.id) ? { t: 'hello', id: m.id } : null;
     case 'ping':
       return time(m.at) ? { t: 'ping', at: m.at } : null;
     case 'pose':
       return Array.isArray(m.q) && m.q.length === 4 && m.q.every((v) => num(v, -1.01, 1.01)) ? { t: 'pose', q: m.q as unknown as Quat } : null;
     case 'swing': {
-      const { seq, at, power, lift } = m;
-      return time(seq) && time(at) && num(power, 0, 1) && num(lift, -1, 1) ? { t: 'swing', seq, at, power, lift } : null;
+      const { seq, at, power, lift, curve } = m;
+      return time(seq) && time(at) && num(power, 0, 1) && num(lift, -1, 1) && num(curve, -1, 1) ? { t: 'swing', seq, at, power, lift, curve } : null;
     }
     case 'press':
       return m.button === 'start' || m.button === 'stop' ? { t: 'press', button: m.button } : null;
@@ -55,6 +61,8 @@ export function readToScreen(data: unknown): ToScreen | null {
 export function readToPhone(data: unknown): ToPhone | null {
   const m = parse(data);
   switch (m?.t) {
+    case 'seat':
+      return m.player === 0 || m.player === 1 ? { t: 'seat', player: m.player } : null;
     case 'pong':
       return time(m.at) && time(m.now) ? { t: 'pong', at: m.at, now: m.now } : null;
     case 'cue':

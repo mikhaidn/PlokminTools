@@ -1,19 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { Rollback } from '../engine/rollback.ts';
 import { aim, COURT, landing } from './physics.ts';
-import { initialState, LEVELS, MS_PER_TICK, planServe, SET_SIZE, step, summarise, SWING_LEAD, type Config, type Input, type Level, type Result, type SimState } from './sim.ts';
+import { initialState, LEVELS, MS_PER_TICK, planServe, SET_SIZE, step, summarise, SWING_LEAD, type Config, type Input, type Level, type Result, type Side, type SimState } from './sim.ts';
 
-const base: Config = { level: 'rally', spin: 'flat', place: 'wide', hand: 'right' };
+const base: Config = { level: 'rally', spin: 'flat', place: 'wide', hand: 'right', game: 'return', players: 1 };
 type SwingInput = Extract<Input, { k: 'swing' }>;
 
 /** Plays the first ball of a set, with an optional swing `ms` from the ideal moment. */
-function firstBall(config: Partial<Config> = {}, swing?: { ms: number; power?: number; lift?: number }): { result: Result; idealTick: number; input?: SwingInput } {
+function firstBall(config: Partial<Config> = {}, swing?: { ms: number; power?: number; lift?: number; curve?: number; stance?: Side }): { result: Result; idealTick: number; input?: SwingInput } {
   const run = (input?: SwingInput) => {
     let s = initialState(5, { ...base, ...config });
     let idealTick = 0;
     for (let t = 0; !s.results.length; t++) {
       if (t > 2000) throw new Error('The ball never came to rest');
       const inputs: Input[] = t === 0 ? [{ k: 'start' }] : [];
+      if (t === 10 && swing?.stance) inputs.push({ k: 'stance', player: 0, side: swing.stance });
       if (input && t === Math.floor(input.peak) - SWING_LEAD) inputs.push(input);
       s = step(s, inputs);
       idealTick ||= s.serve?.arrives.tick ?? 0;
@@ -22,7 +23,7 @@ function firstBall(config: Partial<Config> = {}, swing?: { ms: number; power?: n
   };
   const { idealTick, result } = run();
   if (!swing) return { idealTick, result };
-  const input: SwingInput = { k: 'swing', peak: idealTick + swing.ms / MS_PER_TICK, power: swing.power ?? 0.6, lift: swing.lift ?? 0 };
+  const input: SwingInput = { k: 'swing', player: 0, peak: idealTick + swing.ms / MS_PER_TICK, power: swing.power ?? 0.6, lift: swing.lift ?? 0, curve: swing.curve ?? 0 };
   return { ...run(input), input };
 }
 
@@ -32,7 +33,7 @@ describe('serves', () => {
       for (const spin of ['flat', 'kick', 'slice'] as const) {
         for (const place of ['wide', 'body', 't'] as const) {
           for (let n = 1; n <= 8; n++) {
-            const { ball, serve } = planServe(n * 977, { level, spin, place, hand: 'right' }, n);
+            const { ball, serve } = planServe(n * 977, { ...base, level, spin, place }, n);
             const { at, overNet } = landing(ball);
             const where = `${level} ${spin} ${place} #${n}`;
             expect(overNet, where).toBeGreaterThan(0);
@@ -68,6 +69,20 @@ describe('returns', () => {
   it('topspin keeps a full-blooded swing in that would otherwise fly long', () => {
     expect(firstBall({}, { ms: 0, power: 1, lift: 0 }).result.outcome).toBe('out');
     expect(firstBall({}, { ms: 0, power: 1, lift: 0.7 }).result.points).toBeGreaterThan(0);
+  });
+
+  it('holding the racket on the other side mirrors the aim', () => {
+    const x = (stance: Side) => firstBall({}, { ms: -60, stance }).result.landed!.x;
+    expect(x(1)).toBeLessThan(-1);
+    expect(x(-1)).toBeGreaterThan(1);
+  });
+
+  it('curve bends the ball the way the wrist rolled, and says so', () => {
+    const shot = (curve: number) => firstBall({}, { ms: 0, power: 0.4, curve }).result;
+    const straight = shot(0).landed!.x;
+    expect(shot(-1).landed!.x).toBeLessThan(straight - 0.7);
+    expect(shot(1).landed!.x).toBeGreaterThan(straight + 0.7);
+    expect(shot(1).spin).toBe('curving right');
   });
 
   it('misses explain themselves', () => {
@@ -114,7 +129,7 @@ describe('a set', () => {
   });
 
   it('adds up', () => {
-    const r = (points: number, timing: number | null, kmh = 90): Result => ({ serve: 1, outcome: points ? 'in' : 'miss', points, timing, kmh, landed: null });
+    const r = (points: number, timing: number | null, kmh = 90): Result => ({ serve: 1, outcome: points ? 'in' : 'miss', points, timing, kmh, landed: null, spin: '' });
     expect(summarise([r(1, 10), r(3, 20, 120), r(0, null, 0), r(1, 60)])).toEqual({ points: 5, returned: 3, streak: 1, bestStreak: 2, fastest: 120, timing: 20 });
     expect(summarise([])).toMatchObject({ points: 0, fastest: 0, timing: null });
   });
