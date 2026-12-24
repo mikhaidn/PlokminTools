@@ -41,6 +41,14 @@ export const tools: Tool[] = [
     status: 'beta',
   },
   {
+    slug: 'return-machine',
+    name: 'Return Machine',
+    description: 'Tennis return practice against a serve machine. Your phone is the racket.',
+    icon: '🎾',
+    tags: ['tennis', 'game', 'phone', 'gyro'],
+    status: 'beta',
+  },
+  {
     slug: 'dojo',
     name: 'Dojo',
     description: 'Coding challenges that get harder, in a sealed box. Overlaps, retries and crashes, replayed step by step.',
