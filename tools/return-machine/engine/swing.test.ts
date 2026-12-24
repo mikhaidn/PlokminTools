@@ -31,6 +31,12 @@ describe('SwingDetector', () => {
     expect(swingThrough(new SwingDetector(), 0, 900, [-1, 0, 0])[0]!.lift).toBeLessThan(-0.4);
   });
 
+  it('reads curve from the wrist rolling about the length of the phone', () => {
+    expect(swingThrough(new SwingDetector(), 0, 1000, [0, 1, 0])[0]!.curve).toBeGreaterThan(0.4);
+    expect(swingThrough(new SwingDetector(), 0, 1000, [0, -1, 0])[0]!.curve).toBeLessThan(-0.4);
+    expect(swingThrough(new SwingDetector(), 0, 1000, [0, 0, 1])[0]!.curve).toBe(0);
+  });
+
   it('ignores fidgeting', () => {
     expect(swingThrough(new SwingDetector(), 0, 300, [0, 0, 1])).toEqual([]);
   });
@@ -67,7 +73,15 @@ describe('swingFromSwipe', () => {
     const s = swingFromSwipe(swipe(200, -200, 120), 400)!;
     expect(s.lift).toBeCloseTo(1);
     expect(s.power).toBeGreaterThan(0.5);
+    expect(s.curve).toBeCloseTo(0);
     expect(swingFromSwipe(swipe(200, 0, 120), 400)!.lift).toBeCloseTo(0);
+  });
+
+  it('curves the way an arcing swipe turns', () => {
+    // Up and over to the right: turning clockwise as it goes.
+    const arc = Array.from({ length: 9 }, (_, i) => ({ t: i * 15, x: 100 - 100 * Math.cos((i / 8) * Math.PI), y: -100 * Math.sin((i / 8) * Math.PI) }));
+    expect(swingFromSwipe(arc, 400)!.curve).toBeGreaterThan(0.5);
+    expect(swingFromSwipe(arc.map((p) => ({ ...p, y: -p.y })), 400)!.curve).toBeLessThan(-0.5);
   });
 
   it('ignores taps and slow drags', () => {

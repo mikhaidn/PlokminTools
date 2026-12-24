@@ -1,11 +1,13 @@
 /** What the machine says about a ball or a set, and the settings it remembers. Pure. */
 import { COURT } from './tennis/physics.ts';
-import { SET_SIZE, summarise, type Config, type Result } from './tennis/sim.ts';
+import type { GameState } from './tennis/game.ts';
+import { SET_SIZE, summarise, type Config, type Player, type Result, type SimState } from './tennis/sim.ts';
+import { LIVES, matchOver, WIN_AT, type Fault, type WallState } from './tennis/wall.ts';
 
 const early = (ms: number) => (Math.abs(ms) < 15 ? 'perfect timing' : `${Math.round(Math.abs(ms))} ms ${ms < 0 ? 'early' : 'late'}`);
 
 export function callFor(r: Result): { title: string; detail: string } {
-  const detail = r.timing === null ? '' : [early(r.timing), r.kmh ? `${Math.round(r.kmh)} km/h` : ''].filter(Boolean).join(', ');
+  const detail = r.timing === null ? '' : [early(r.timing), r.kmh ? `${Math.round(r.kmh)} km/h` : '', r.spin].filter(Boolean).join(', ');
   switch (r.outcome) {
     case 'target':
       return { title: 'On target, 3 points', detail };
@@ -28,6 +30,17 @@ export interface Coaching {
   maybeLag: number;
 }
 
+export function median(values: readonly number[]): number | null {
+  return values.length ? [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]! : null;
+}
+
+/** Late by a similar amount almost every time is how a laggy TV looks from here. */
+function steadyLateness(timings: readonly number[]): number {
+  const middle = median(timings) ?? 0;
+  const steady = timings.filter((t) => Math.abs(t - middle) < 45).length >= timings.length * 0.7;
+  return middle > 35 && steady && timings.length >= SET_SIZE / 2 ? Math.round(middle) : 0;
+}
+
 /** One thing to work on, from the set just played. */
 export function coach(results: readonly Result[]): Coaching {
   const s = summarise(results);
@@ -36,11 +49,8 @@ export function coach(results: readonly Result[]): Coaching {
   const timings = results.flatMap((r) => (r.timing === null ? [] : [r.timing]));
   if (s.timing === null) return { title, text: `No swings reached the machine. Swing as the ball gets to you.${facts}`, maybeLag: 0 };
 
-  // Late by a similar amount almost every time is how a laggy TV looks from here.
-  const steady = timings.filter((t) => Math.abs(t - s.timing!) < 45).length >= timings.length * 0.7;
-  if (s.timing > 35 && steady && timings.length >= SET_SIZE / 2) {
-    return { title, text: `You were about ${Math.round(s.timing)} ms late nearly every time. A TV can add that much delay by itself.${facts}`, maybeLag: Math.round(s.timing) };
-  }
+  const maybeLag = steadyLateness(timings);
+  if (maybeLag) return { title, text: `You were about ${maybeLag} ms late nearly every time. A TV can add that much delay by itself.${facts}`, maybeLag };
   const long = results.filter((r) => r.outcome === 'out' && Math.abs(r.landed?.x ?? 0) <= COURT.halfWidth).length;
   if (s.timing > 35) return { title, text: `You were mostly late. Start your swing as the ball bounces.${facts}`, maybeLag: 0 };
   if (s.timing < -35) return { title, text: `You were mostly early. Let the ball come to you.${facts}`, maybeLag: 0 };
@@ -65,6 +75,8 @@ export function readSettings(json: string | null): Settings {
   const c = raw.config ?? {};
   return {
     config: {
+      game: pick(c.game, ['return', 'wall']),
+      players: c.players === 2 ? 2 : 1,
       level: pick(c.level, ['rally', 'club', 'tour']),
       spin: pick(c.spin, ['mix', 'flat', 'kick', 'slice']),
       place: pick(c.place, ['mix', 'wide', 'body', 't']),
@@ -72,4 +84,93 @@ export function readSettings(json: string | null): Settings {
     },
     screenLag: typeof raw.screenLag === 'number' && raw.screenLag >= 0 && raw.screenLag <= 400 ? raw.screenLag : 0,
   };
+}
+
+// ---------- Wall game ----------
+
+const FAULTS: Record<Fault, (ms: number) => string> = {
+  late: (ms) => `swung ${ms} ms late`,
+  early: (ms) => `swung ${ms} ms early`,
+  'no-swing': () => 'didn’t swing',
+  beaten: () => 'couldn’t reach it',
+  low: () => 'hit below the line',
+  high: () => 'hit over the wall',
+  wide: () => 'hit wide of the wall',
+  out: () => 'landed it out',
+  short: () => 'hit the floor first',
+};
+
+export const playerName = (p: Player) => `Player ${p + 1}`;
+
+/** `me` words it for that player's own phone. */
+export function wallCall(s: WallState, me?: Player): { title: string; detail: string } {
+  if (!s.end) return { title: '', detail: '' };
+  const { player, fault, timing } = s.end;
+  const what = FAULTS[fault](Math.round(Math.abs(timing ?? 0)));
+  if (s.config.players === 1) return { title: `Rally of ${s.shots}`, detail: `You ${what}` };
+  const winner: Player = player === 0 ? 1 : 0;
+  const won = matchOver(s);
+  const title = me === undefined ? (won ? `${playerName(winner)} wins` : `Point to ${playerName(winner)}`) : won ? (me === winner ? 'You win' : 'You lose') : me === winner ? 'Your point' : 'Their point';
+  return { title, detail: `${me === player ? 'You' : playerName(player)} ${what}` };
+}
+
+// ---------- Everything around the court ----------
+
+export interface Hud {
+  chips: readonly (readonly [label: string, value: string])[];
+  call: { title: string; detail: string; tone: 'great' | 'good' | 'plain' } | null;
+  dots: readonly { timing: number; good: boolean; player: Player }[];
+  /** Shown between games. */
+  panel: Coaching;
+}
+
+const INTRO: Record<'return' | 'solo' | 'duo', Coaching> = {
+  return: { title: 'Return ten serves', text: 'Swing as the ball reaches you. Land it in the marked circle for 3 points, anywhere in for 1.', maybeLag: 0 },
+  solo: { title: 'Keep the rally going', text: `Hit the wall above the line. The ball may bounce once before you hit it again. ${LIVES} misses and it’s over.`, maybeLag: 0 },
+  duo: { title: `First to ${WIN_AT}`, text: 'Take turns hitting the wall above the line. The ball may bounce once. The ring takes the colour of whoever is next.', maybeLag: 0 },
+};
+
+export function hudFor(s: GameState): Hud {
+  return s.game === 'wall' ? wallHud(s) : returnHud(s);
+}
+
+function returnHud(s: SimState): Hud {
+  const totals = summarise(s.results);
+  const last = s.phase === 'over' ? s.results.at(-1) : undefined;
+  return {
+    chips: [['Ball', `${s.number}/${SET_SIZE}`], ['Points', String(totals.points)], ['Streak', String(totals.streak)]],
+    call: last ? { ...callFor(last), tone: last.outcome === 'target' ? 'great' : last.outcome === 'in' ? 'good' : 'plain' } : null,
+    dots: s.results.flatMap((r) => (r.timing === null ? [] : [{ timing: r.timing, good: r.points > 0, player: 0 as const }])),
+    panel: s.results.length ? coach(s.results) : INTRO.return,
+  };
+}
+
+function wallHud(s: WallState): Hud {
+  const solo = s.config.players === 1;
+  const over = matchOver(s);
+  const maybeLag = steadyLateness(s.timings.map((t) => t.timing));
+  const hint = maybeLag ? ` Swings were about ${maybeLag} ms late nearly every time. A TV can add that much delay by itself.` : '';
+  const winner: Player = s.score[0] > s.score[1] ? 0 : 1;
+  const finished: Coaching = solo
+    ? { title: `Longest rally: ${s.longest}`, text: `Backspin drops the ball short, curve drags it wide.${hint}`, maybeLag }
+    : { title: `${playerName(winner)} wins, ${Math.max(...s.score)} to ${Math.min(...s.score)}`, text: `Longest rally: ${s.longest} hits.${hint}`, maybeLag };
+  return {
+    chips: solo
+      ? [['Rally', String(s.shots)], ['Best', String(s.longest)], ['Misses', `${s.score[1]}/${LIVES}`]]
+      : [[playerName(0), String(s.score[0])], [playerName(1), String(s.score[1])], ['Rally', String(s.shots)]],
+    call: s.phase === 'over' && s.end ? { ...wallCall(s), tone: over ? 'great' : 'plain' } : null,
+    dots: s.timings,
+    panel: over ? finished : INTRO[solo ? 'solo' : 'duo'],
+  };
+}
+
+/** What one player's phone says. */
+export function phoneStatus(s: GameState, me: Player): { playing: boolean; title: string; detail: string } {
+  const playing = s.phase !== 'idle';
+  const hud = hudFor(s);
+  if (!playing) return { playing, title: 'Ready', detail: hud.panel === INTRO.return || hud.panel === INTRO.solo || hud.panel === INTRO.duo ? '' : hud.panel.title };
+  if (s.game === 'return') return { playing, title: hud.call?.title ?? `Ball ${s.number}`, detail: hud.call?.detail ?? '' };
+  if (s.phase === 'over') return { playing, ...wallCall(s, me) };
+  if (s.config.players === 1) return { playing, title: `Rally ${s.shots}`, detail: '' };
+  return { playing, title: `${s.score[me]} to ${s.score[me === 0 ? 1 : 0]}`, detail: s.shots ? `Rally ${s.shots}` : s.turn === me ? 'You hit first' : 'They hit first' };
 }

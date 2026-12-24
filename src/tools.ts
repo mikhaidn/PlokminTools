@@ -43,7 +43,7 @@ export const tools: Tool[] = [
   {
     slug: 'return-machine',
     name: 'Return Machine',
-    description: 'Tennis return practice against a serve machine. Your phone is the racket.',
+    description: 'Return serves, or rally against a wall with a friend. Your phones are the rackets.',
     icon: '🎾',
     tags: ['tennis', 'game', 'phone', 'gyro'],
     status: 'beta',

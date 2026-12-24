@@ -9,19 +9,35 @@ export type Spin = 'mix' | 'flat' | 'kick' | 'slice';
 export type Place = 'mix' | 'wide' | 'body' | 't';
 export type Hand = 'right' | 'left';
 
+export type Player = 0 | 1;
+/** 1 is the player's right, -1 their left. */
+export type Side = 1 | -1;
+
 export interface Config {
+  game: 'return' | 'wall';
+  /** In the wall game: one person against the wall, or two taking turns. */
+  players: 1 | 2;
   level: Level;
   spin: Spin;
   place: Place;
   hand: Hand;
 }
 
+export interface Swing {
+  /** The (fractional) tick at which the swing was fastest. */
+  peak: number;
+  power: number;
+  lift: number;
+  curve: number;
+}
+
 export type Input =
   | { k: 'start' }
   | { k: 'stop' }
   | { k: 'config'; config: Partial<Config> }
-  /** `peak` is the (fractional) tick at which the swing was fastest. */
-  | { k: 'swing'; peak: number; power: number; lift: number };
+  | ({ k: 'swing'; player: Player } & Swing)
+  /** Which side of the body the racket is held on; null leaves the choice to the player's feet. */
+  | { k: 'stance'; player: Player; side: Side | null };
 
 /**
  * Swings enter the simulation this many ticks before their peak, so the racket is already
@@ -59,6 +75,8 @@ export interface Result {
   /** Return speed in km/h, 0 for a miss. */
   kmh: number;
   landed: { x: number; z: number } | null;
+  /** "topspin, curving left", or empty for a flat ball. */
+  spin: string;
 }
 
 export interface Serve {
@@ -72,7 +90,14 @@ export interface Serve {
   arrives: { at: Vec; tick: number };
 }
 
+export interface GameEvent {
+  /** Stable across replays, so each plays once. */
+  id: string;
+  kind: 'load' | 'launch' | 'bounce' | 'hit' | 'net' | 'result';
+}
+
 export interface SimState {
+  game: 'return';
   tick: number;
   config: Config;
   rng: number;
@@ -85,16 +110,17 @@ export interface SimState {
   ball: Ball | null;
   bounces: number;
   /** When and where the ball reached the returner. `side` is 1 on their right. */
-  crossing: { tick: number; at: Vec; side: 1 | -1 } | null;
-  side: 1 | -1;
+  crossing: { tick: number; at: Vec; side: Side } | null;
+  side: Side;
+  stance: Side | null;
   playerX: number;
   playerTo: number;
-  swing: { peak: number; power: number; lift: number } | null;
+  swing: Swing | null;
   zone: number;
-  hit: { timing: number; quality: number; kmh: number } | null;
+  hit: { timing: number; quality: number; kmh: number; spin: string } | null;
   results: readonly Result[];
-  /** Things worth a sound. Ids are stable across replays, so each plays once. */
-  events: readonly { id: string; kind: 'load' | 'launch' | 'bounce' | 'hit' | 'net' | 'result' }[];
+  /** Things worth a sound. */
+  events: readonly GameEvent[];
 }
 
 const WINDUP = 100;
@@ -107,6 +133,7 @@ export const MS_PER_TICK = 1000 * DT;
 
 export function initialState(seed: number, config: Config): SimState {
   return {
+    game: 'return',
     tick: 0,
     config,
     rng: seed | 0,
@@ -118,6 +145,7 @@ export function initialState(seed: number, config: Config): SimState {
     bounces: 0,
     crossing: null,
     side: 1,
+    stance: null,
     playerX: READY_X,
     playerTo: READY_X,
     swing: null,
@@ -163,11 +191,13 @@ function applyInput(s: SimState, i: Input): SimState {
     case 'config':
       return { ...s, config: { ...s.config, ...i.config } };
     case 'swing':
-      return { ...s, swing: { peak: i.peak, power: i.power, lift: i.lift } };
+      return { ...s, swing: { peak: i.peak, power: i.power, lift: i.lift, curve: i.curve } };
+    case 'stance':
+      return setFeet({ ...s, stance: i.side });
   }
 }
 
-const emit = (s: SimState, kind: SimState['events'][number]['kind'], detail: number | string = ''): SimState => ({
+const emit = (s: SimState, kind: GameEvent['kind'], detail: number | string = ''): SimState => ({
   ...s,
   events: [...s.events.slice(-7), { id: `${s.since}:${kind}${detail}`, kind }],
 });
@@ -246,21 +276,31 @@ export function predictCrossing(ball: Ball): { at: Vec; ticks: number } {
 function launch(s: SimState): SimState {
   const { serve, ball, rng } = planServe(s.rng, s.config, s.number);
   const { at, ticks } = predictCrossing(ball);
-  const side = at.x >= READY_X * serve.court ? 1 : -1;
   return emit(
-    {
+    setFeet({
       ...s,
       phase: 'serve',
       since: s.tick,
       rng,
       ball,
       bounces: 0,
-      side,
       serve: { ...serve, launchedAt: s.tick, arrives: { at, tick: s.tick + ticks } },
-      playerTo: at.x - side * 0.75,
-    },
+    }),
     'launch',
   );
+}
+
+/** Feet are committed this many ticks before the ball arrives, so the swing itself can't switch sides. */
+export const COMMIT = 36;
+/** How far from the body's centre the ball is met. */
+export const ARM = 0.75;
+
+/** Stands beside the coming ball, on the side the racket is held or else the nearer one. */
+function setFeet(s: SimState): SimState {
+  if (s.phase !== 'serve' || !s.serve || s.serve.arrives.tick - s.tick < COMMIT) return s;
+  const { x } = s.serve.arrives.at;
+  const side = s.stance ?? (x >= READY_X * s.serve.court ? 1 : -1);
+  return { ...s, side, playerTo: x - side * ARM };
 }
 
 function moveThroughAir(ball: Ball): { ball: Ball; bounced: Vec | null } {
@@ -306,6 +346,16 @@ function moveBall(s: SimState): SimState {
   return n;
 }
 
+/** Radians per second about the vertical for a full wrist roll; the returner hits towards -z. */
+const FULL_CURVE = 32 * 2 * Math.PI;
+export const sidespin = (curve: number) => -curve * FULL_CURVE;
+
+export function describeSpin({ lift, curve }: Pick<Swing, 'lift' | 'curve'>): string {
+  const roll = lift > 0.25 ? 'topspin' : lift < -0.25 ? 'backspin' : '';
+  const side = curve > 0.2 ? 'curving right' : curve < -0.2 ? 'curving left' : '';
+  return [roll, side].filter(Boolean).join(', ');
+}
+
 /** Racket meets ball. Timing steers it, power sets pace and depth, lift sets spin. */
 function strike(s: SimState, swing: NonNullable<SimState['swing']>, crossing: NonNullable<SimState['crossing']>, window: number): SimState {
   const error = (swing.peak - crossing.tick) / window; // -1 early to 1 late
@@ -316,7 +366,7 @@ function strike(s: SimState, swing: NonNullable<SimState['swing']>, crossing: No
     from: crossing.at,
     // Early contact is out in front and pulls the ball across; late contact sends it down your own side.
     to: { x: crossing.side * error * 5.2, z: -(6.2 + 4.2 * swing.power + overhit) },
-    topspin: swing.lift >= 0 ? 8 + 40 * swing.lift : 8 + 34 * swing.lift,
+    topspin: swing.lift >= 0 ? 8 + 40 * swing.lift : 8 + 48 * swing.lift,
     sidespin: 0,
   };
   let speed = (16 + 21 * swing.power) * (0.78 + 0.22 * quality);
@@ -332,8 +382,10 @@ function strike(s: SimState, swing: NonNullable<SimState['swing']>, crossing: No
       ball = aim({ ...shot, speed });
     }
   }
+  // Curve is not aimed for: it bends the ball away from where timing sent it.
+  ball = { ...ball, w: { ...ball.w, y: sidespin(swing.curve) } };
   return emit(
-    { ...s, phase: 'return', since: s.tick, ball, bounces: 0, hit: { timing: (swing.peak - crossing.tick) * MS_PER_TICK, quality, kmh: speed * 3.6 } },
+    { ...s, phase: 'return', since: s.tick, ball, bounces: 0, hit: { timing: (swing.peak - crossing.tick) * MS_PER_TICK, quality, kmh: speed * 3.6, spin: describeSpin(swing) } },
     'hit',
   );
 }
@@ -346,7 +398,7 @@ function missed(s: SimState, crossedAt: number): SimState {
 const POINTS: Record<Outcome, number> = { target: 3, in: 1, out: 0, net: 0, miss: 0 };
 
 function finish(s: SimState, outcome: Outcome, landed: Result['landed'], timing: number | null = s.hit?.timing ?? null): SimState {
-  const result: Result = { serve: s.number, outcome, points: POINTS[outcome], timing, kmh: s.hit?.kmh ?? 0, landed };
+  const result: Result = { serve: s.number, outcome, points: POINTS[outcome], timing, kmh: s.hit?.kmh ?? 0, landed, spin: s.hit?.spin ?? '' };
   return emit({ ...s, phase: 'over', since: s.tick, results: [...s.results, result] }, 'result');
 }
 
