@@ -1,0 +1,395 @@
+/* Dojo: coding challenges in a sealed box. Only design tokens from src/design/tokens.css. */
+.dojo {
+  display: flex;
+  min-height: 0;
+}
+.dojo-score {
+  white-space: nowrap;
+}
+[data-view='levels'] .dojo-back {
+  display: none;
+}
+.dojo code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+/* ---------- The ladder ---------- */
+.ladder {
+  width: 330px;
+  flex-shrink: 0;
+  padding: var(--space-4);
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+.ladder-level + .ladder-level {
+  margin-top: var(--space-5);
+}
+.ladder-level h2 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+.ladder-level h2 .muted {
+  font-weight: 400;
+}
+.ladder-level p {
+  margin: var(--space-1) 0 var(--space-2);
+}
+.ladder .list-link {
+  padding: var(--space-2) var(--space-3);
+}
+.ladder .list-link:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.ladder .list-link[aria-current='page'] {
+  background: var(--accent-soft);
+}
+.ladder .list-title {
+  font-weight: 550;
+}
+.ladder-skill {
+  width: 40px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+.ladder-done {
+  color: var(--success);
+  font-weight: 700;
+}
+
+/* ---------- One challenge ---------- */
+.challenge {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: var(--space-5);
+  outline: none;
+}
+.challenge > .bench {
+  margin-top: var(--space-5);
+}
+.welcome {
+  max-width: 460px;
+  margin: 12vh auto 0;
+}
+.welcome p {
+  margin: 0;
+}
+.story {
+  max-width: 68ch;
+}
+.story h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.story p {
+  margin: 0;
+}
+.rules,
+.hint-list {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+.rules li + li,
+.hint-list li + li {
+  margin-top: var(--space-1);
+}
+.story code,
+.check-why code {
+  padding: 0 var(--space-1);
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+}
+.story summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.toolbox {
+  margin: var(--space-2) 0 0;
+}
+.toolbox dt code {
+  padding: 0;
+  background: none;
+}
+.toolbox dd {
+  margin: 0 0 var(--space-2);
+}
+.hint-list {
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-6);
+  background: var(--accent-soft);
+  border-radius: var(--radius-md);
+}
+.actions {
+  flex-wrap: wrap;
+}
+.btn-primary kbd {
+  color: inherit;
+  background: transparent;
+  border-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+
+/* The editor: a plain textarea over the same text in colour, like the one in Notes.
+   Both need exactly the same font, padding and line height. */
+.code {
+  display: flex;
+  min-height: 300px;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.code:focus-within {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+.code-numbers,
+.code-colours,
+.code-text {
+  margin: 0;
+  padding: var(--space-3);
+  font: var(--text-sm) / 1.6 var(--font-mono);
+  tab-size: 2;
+  letter-spacing: normal;
+  white-space: pre;
+}
+.code-numbers {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex-shrink: 0;
+  padding-right: var(--space-2);
+  color: var(--text-faint);
+  text-align: right;
+  background: var(--surface);
+  user-select: none;
+}
+.code-body {
+  position: relative;
+  flex: 1 0 auto;
+}
+.code-colours {
+  min-height: 100%;
+  pointer-events: none;
+}
+.code-text {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  color: transparent;
+  caret-color: var(--accent);
+  background: transparent;
+}
+.code-text:focus-visible {
+  box-shadow: none;
+}
+.code-text::selection {
+  color: transparent;
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.hl-comment {
+  color: var(--text-faint);
+}
+.hl-string {
+  color: var(--success);
+}
+.hl-word {
+  color: var(--accent);
+}
+.hl-number {
+  color: var(--warning);
+}
+
+/* ---------- Results ---------- */
+.results p {
+  margin: 0;
+}
+.check-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+summary.check-head {
+  cursor: pointer;
+  list-style: none;
+}
+summary.check-head::-webkit-details-marker {
+  display: none;
+}
+summary.check-head:hover {
+  background: var(--surface-2);
+}
+.mark {
+  width: 1.2em;
+  flex-shrink: 0;
+  font-weight: 700;
+  text-align: center;
+}
+.mark-ok {
+  color: var(--success);
+}
+.mark-bad {
+  color: var(--danger);
+}
+.check-why {
+  padding: 0 var(--space-3) var(--space-3) calc(1.2em + var(--space-3) + var(--space-2));
+}
+.console {
+  margin: var(--space-1) 0 0;
+  padding: var(--space-3);
+  max-height: 260px;
+  overflow: auto;
+  font: var(--text-xs) / 1.6 var(--font-mono);
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+}
+.passed {
+  padding: var(--space-4);
+  background: var(--accent-soft);
+  border-radius: var(--radius-md);
+}
+.passed h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+.passed .row {
+  flex-wrap: wrap;
+}
+
+/* The trace: one lane per person or machine, one row per event. */
+.trace {
+  margin: 0;
+  padding: var(--space-2) 0;
+  max-height: 520px;
+  overflow: auto;
+  list-style: none;
+  font-size: var(--text-sm);
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+}
+.trace-row {
+  --step: 16px;
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-3);
+  padding-right: var(--space-3);
+}
+.trace-at {
+  width: 6ch;
+  flex-shrink: 0;
+  padding: 3px 0;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.trace-lanes {
+  position: relative;
+  width: calc(var(--lanes) * var(--step));
+  flex-shrink: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 5px, var(--border-strong) 5px 6px, transparent 6px var(--step));
+}
+.trace-lanes::before {
+  content: '';
+  position: absolute;
+  top: calc(3px + 0.725em - 5px);
+  left: calc(var(--lane) * var(--step) + 0.5px);
+  width: 10px;
+  height: 10px;
+  background: var(--accent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface-2);
+}
+.trace-what {
+  min-width: 0;
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+.trace-row.is-log .trace-lanes::before {
+  background: var(--text-faint);
+}
+.trace-row.is-log .trace-what {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.trace-row.is-die .trace-lanes::before {
+  background: var(--danger);
+  border-radius: 2px;
+}
+.trace-row.is-die .trace-what {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* ---------- Sizes ---------- */
+@media (min-width: 1240px) {
+  [data-view='challenge'] .challenge {
+    display: grid;
+    grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-6);
+  }
+  .challenge > .bench {
+    margin-top: 0;
+  }
+  .dojo-back {
+    display: none;
+  }
+}
+@media (max-width: 860px) {
+  .ladder {
+    width: 100%;
+    border-right: 0;
+  }
+  [data-view='levels'] .challenge,
+  [data-view='challenge'] .ladder {
+    display: none;
+  }
+  .challenge {
+    padding: var(--space-4);
+  }
+  .check-head {
+    flex-wrap: wrap;
+  }
+  .check-head .list-body {
+    flex-basis: 60%;
+  }
+  .check-why {
+    padding: 0 var(--space-2) var(--space-3);
+  }
+  .check-why > p {
+    padding: 0 var(--space-1);
+  }
+  .trace-row {
+    --step: 12px;
+    gap: var(--space-2);
+  }
+  .trace-at {
+    width: 5ch;
+  }
+}
+/* Fingers need bigger targets, and iOS zooms into fields with text under 16px. */
+@media (pointer: coarse) {
+  .dojo .btn:not(.btn-sm) {
+    height: 44px;
+    padding: 0 var(--space-4);
+  }
+  .ladder .list-link {
+    min-height: 44px;
+  }
+  .btn-primary kbd,
+  .dojo-keys {
+    display: none;
+  }
+  .code-numbers,
+  .code-colours,
+  .code-text {
+    font-size: 1rem;
+  }
+}
