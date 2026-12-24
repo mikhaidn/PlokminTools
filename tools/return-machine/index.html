@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#4a3f9f" />
+    <meta name="description" content="Tennis return practice against a serve machine. Your phone is the racket." />
+    <title>Return Machine · Plokmin Tools</title>
+    <link rel="icon" href="/icons/return.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/return-192.png" />
+    <link rel="manifest" href="/tools/return-machine/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- The screen: court, score and setup. Shown unless the link carries a racket code. -->
+    <div id="screen" class="app" hidden>
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Return Machine</h1>
+        <span class="spacer"></span>
+        <span id="phone-state" class="badge" role="status">No phone yet</span>
+        <button id="stop" class="btn btn-sm" type="button" data-cmd="stop" hidden>End set <kbd>Esc</kbd></button>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main stage" data-phase="idle">
+        <canvas id="court" aria-label="Tennis court seen from behind the returner" role="img"></canvas>
+
+        <dl id="score" class="score" hidden>
+          <div><dt>Ball</dt><dd id="score-ball"></dd></div>
+          <div><dt>Points</dt><dd id="score-points"></dd></div>
+          <div><dt>Streak</dt><dd id="score-streak"></dd></div>
+        </dl>
+        <div id="call" class="call" role="status" aria-live="polite" hidden>
+          <strong id="call-title"></strong>
+          <span id="call-detail"></span>
+        </div>
+        <p id="net-stats" class="net-stats" hidden></p>
+
+        <section id="panel" class="panel" aria-labelledby="panel-title">
+          <div class="pair">
+            <canvas id="qr" class="qr" role="img" aria-label="QR code that turns a phone into the racket"></canvas>
+            <p id="pair-text" class="text-sm">Scan this with your phone. It becomes the racket.</p>
+            <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
+          </div>
+          <div class="setup stack">
+            <h2 id="panel-title">Return ten serves</h2>
+            <p id="panel-text" class="muted">Swing as the ball reaches you. Early pulls it across the court, late sends it down your side. Land it in the marked circle for 3 points, anywhere in for 1.</p>
+            <button id="allow-lag" class="btn" type="button" data-cmd="screen-lag auto" hidden></button>
+            <div class="fields">
+              <label>Serve speed
+                <select id="level" class="input" data-cmd="level">
+                  <option value="rally">Rally, 95 km/h</option>
+                  <option value="club">Club, 130 km/h</option>
+                  <option value="tour">Tour, 175 km/h</option>
+                </select>
+              </label>
+              <label>Spin
+                <select id="spin" class="input" data-cmd="spin">
+                  <option value="mix">Mixed</option>
+                  <option value="flat">Flat</option>
+                  <option value="kick">Kick</option>
+                  <option value="slice">Slice</option>
+                </select>
+              </label>
+              <label>Placement
+                <select id="place" class="input" data-cmd="place">
+                  <option value="mix">Mixed</option>
+                  <option value="wide">Wide</option>
+                  <option value="body">Body</option>
+                  <option value="t">Down the T</option>
+                </select>
+              </label>
+              <label>Racket hand
+                <select id="hand" class="input" data-cmd="hand">
+                  <option value="right">Right</option>
+                  <option value="left">Left</option>
+                </select>
+              </label>
+            </div>
+            <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Start <kbd>↵</kbd></button>
+            <p class="text-sm muted">No phone? Click the court or press <kbd>Space</kbd> to swing. <kbd>↑</kbd> swings with topspin, <kbd>↓</kbd> with slice.</p>
+          </div>
+        </section>
+
+        <div id="timing" class="timing" hidden>
+          <div class="timing-track"><span id="timing-window" class="timing-window"></span><span id="timing-dots"></span></div>
+          <div class="timing-labels"><span>Early</span><span>Late</span></div>
+        </div>
+      </main>
+    </div>
+
+    <!-- The racket: what the phone shows after scanning the code. -->
+    <main id="racket" class="racket" data-step="pickup" hidden>
+      <p id="racket-link" class="racket-link" role="status">Looking for the screen…</p>
+      <section class="racket-step" data-for="pickup">
+        <h1>Your phone is the racket</h1>
+        <p>Hold it by the bottom, like a handle. Grip it tight and give yourself room to swing.</p>
+        <button id="pickup" class="btn btn-primary racket-main" type="button" data-cmd="pick-up">Pick up the racket</button>
+      </section>
+      <section class="racket-step" data-for="aim">
+        <h1>Point it at the screen</h1>
+        <p>Aim the top edge of the phone at the middle of the court, then tap.</p>
+        <button id="aimed" class="btn btn-primary racket-main" type="button" data-cmd="centre">It’s pointing at the court</button>
+      </section>
+      <section class="racket-step racket-play" data-for="play" id="pad">
+        <div class="racket-call" role="status" aria-live="polite">
+          <strong id="racket-title">Ready</strong>
+          <span id="racket-detail"></span>
+        </div>
+        <div class="racket-buttons">
+          <button id="racket-start" class="btn btn-primary racket-main" type="button" data-cmd="start">Start ten serves</button>
+          <button id="racket-centre" class="btn" type="button" data-cmd="centre">Re-centre</button>
+          <button id="racket-mode" class="btn" type="button" data-cmd="input"></button>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { connectPacket, PacketReader, publishPacket, publishPayload, subscribePacket } from './mqtt.ts';
+import { readToPhone, readToScreen } from './protocol.ts';
+import { qrMatrix } from './qr.ts';
+import { deriveKeys, isSecret, newSecret, seal, unseal } from './room.ts';
+
+describe('mqtt packets', () => {
+  it('match the bytes in the MQTT 3.1.1 specification', () => {
+    expect([...connectPacket('a')]).toEqual([0x10, 13, 0, 4, 77, 81, 84, 84, 4, 2, 0, 30, 0, 1, 97]);
+    expect([...subscribePacket('x/y')]).toEqual([0x82, 8, 0, 1, 0, 3, 120, 47, 121, 0]);
+  });
+
+  it('survive being split and joined anywhere', () => {
+    const payload = new Uint8Array(3000).map((_, i) => i % 251); // needs a two-byte length
+    const one = publishPacket('t', payload);
+    const stream = new Uint8Array([...one, ...one]);
+    for (const cut of [1, 2, 3, 1500, one.length - 1, one.length, one.length + 2]) {
+      const r = new PacketReader();
+      const got = [...r.push(stream.slice(0, cut)), ...r.push(stream.slice(cut))];
+      expect(got).toHaveLength(2);
+      for (const p of got) expect(publishPayload(p)).toEqual(payload);
+    }
+  });
+});
+
+describe('room messages', () => {
+  it('open only with the same secret', async () => {
+    const secret = newSecret();
+    expect(isSecret(secret)).toBe(true);
+    const mine = await deriveKeys(secret);
+    const theirs = await deriveKeys(newSecret());
+    const msg = { t: 'offer', id: '1', sdp: 'v=0' } as const;
+    const sealed = await seal(mine.key, msg);
+    expect(await unseal(mine.key, sealed)).toEqual(msg);
+    expect(await unseal(theirs.key, sealed)).toBeNull();
+    expect(await unseal(mine.key, new Uint8Array(3))).toBeNull();
+    expect(mine.topic).not.toBe(theirs.topic);
+    expect(mine.topic).not.toContain(secret);
+  });
+});
+
+describe('protocol', () => {
+  it('passes good messages and drops malformed ones', () => {
+    const swing = { t: 'swing', seq: 1, at: 1234.5, power: 0.5, lift: -0.2 };
+    expect(readToScreen(JSON.stringify(swing))).toEqual(swing);
+    for (const bad of [{ ...swing, power: 7 }, { ...swing, at: null }, { t: 'pose', q: [1, 0, 0] }, { t: 'press', button: 'format' }, { t: 'nope' }, null, 5]) {
+      expect(readToScreen(JSON.stringify(bad))).toBeNull();
+    }
+    expect(readToScreen('{')).toBeNull();
+    expect(readToScreen(new ArrayBuffer(2))).toBeNull();
+    expect(readToPhone('{"t":"pong","at":1,"now":2}')).toEqual({ t: 'pong', at: 1, now: 2 });
+    expect(readToPhone('{"t":"cue","kind":"explode"}')).toBeNull();
+  });
+});
+
+describe('qrMatrix', () => {
+  // Every length was checked against a real decoder (jsQR) when this was written; this pins the result.
+  it('keeps producing the same scannable code', async () => {
+    const m = qrMatrix(`https://mikhaidn.github.io/PlokminTools/tools/return-machine/#racket=${'A'.repeat(22)}`);
+    expect(m).toHaveLength(37); // version 5
+    const bits = m.map((row) => row.map(Number).join('')).join('\n');
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(bits)));
+    expect(Buffer.from(hash).toString('hex').slice(0, 16)).toMatchInlineSnapshot(`"de6ca5d4c4a0b778"`);
+  });
+
+  it('says so when a link is too long', () => {
+    expect(() => qrMatrix('x'.repeat(135))).toThrow(/too long/);
+  });
+});

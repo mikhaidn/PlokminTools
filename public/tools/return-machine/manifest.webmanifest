@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Plokmin Return Machine",
+  "short_name": "Return Machine",
+  "description": "Tennis return practice against a serve machine. Your phone is the racket.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e0e11",
+  "theme_color": "#4a3f9f",
+  "icons": [
+    { "src": "../../icons/return.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "../../icons/return-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../../icons/return-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

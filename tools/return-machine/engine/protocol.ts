@@ -1,0 +1,67 @@
+/**
+ * What a phone and a screen say to each other once connected. Any phone page that speaks this
+ * is a controller, whatever it uses for input. Times are ms on the screen's clock.
+ */
+import type { Quat } from './quat.ts';
+
+export type ToScreen =
+  | { t: 'ping'; at: number }
+  /** Phone attitude, turned so that north is towards the screen. Unreliable and frequent. */
+  | { t: 'pose'; q: Quat }
+  | { t: 'swing'; seq: number; at: number; power: number; lift: number }
+  /** A button on the phone. */
+  | { t: 'press'; button: 'start' | 'stop' };
+
+export type ToPhone =
+  | { t: 'pong'; at: number; now: number }
+  /** Something to feel and hear. */
+  | { t: 'cue'; kind: 'hit' | 'net' | 'miss' }
+  /** What to show in your hand. */
+  | { t: 'status'; playing: boolean; title: string; detail: string };
+
+const num = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && v >= lo && v <= hi;
+const time = (v: unknown): v is number => num(v, 0, Number.MAX_SAFE_INTEGER);
+const short = (v: unknown): v is string => typeof v === 'string' && v.length <= 200;
+
+function parse(data: unknown): Record<string, unknown> | null {
+  if (typeof data !== 'string' || data.length > 2000) return null;
+  try {
+    const m: unknown = JSON.parse(data);
+    return typeof m === 'object' && m !== null ? (m as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Messages come from another device, so nothing is taken on trust. */
+export function readToScreen(data: unknown): ToScreen | null {
+  const m = parse(data);
+  switch (m?.t) {
+    case 'ping':
+      return time(m.at) ? { t: 'ping', at: m.at } : null;
+    case 'pose':
+      return Array.isArray(m.q) && m.q.length === 4 && m.q.every((v) => num(v, -1.01, 1.01)) ? { t: 'pose', q: m.q as unknown as Quat } : null;
+    case 'swing': {
+      const { seq, at, power, lift } = m;
+      return time(seq) && time(at) && num(power, 0, 1) && num(lift, -1, 1) ? { t: 'swing', seq, at, power, lift } : null;
+    }
+    case 'press':
+      return m.button === 'start' || m.button === 'stop' ? { t: 'press', button: m.button } : null;
+    default:
+      return null;
+  }
+}
+
+export function readToPhone(data: unknown): ToPhone | null {
+  const m = parse(data);
+  switch (m?.t) {
+    case 'pong':
+      return time(m.at) && time(m.now) ? { t: 'pong', at: m.at, now: m.now } : null;
+    case 'cue':
+      return m.kind === 'hit' || m.kind === 'net' || m.kind === 'miss' ? { t: 'cue', kind: m.kind } : null;
+    case 'status':
+      return typeof m.playing === 'boolean' && short(m.title) && short(m.detail) ? { t: 'status', playing: m.playing, title: m.title, detail: m.detail } : null;
+    default:
+      return null;
+  }
+}

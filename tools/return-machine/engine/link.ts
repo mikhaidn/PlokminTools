@@ -1,0 +1,159 @@
+/**
+ * The direct WebRTC connection between a phone and a screen. Two channels: "fast" drops late
+ * packets (attitude, pings), "sure" delivers everything in order (swings, buttons).
+ */
+import { openRoom, type Room, type RoomMsg } from './room.ts';
+
+const RTC: RTCConfiguration = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+/** Give up on a silent peer after this long. Phones vanish without saying goodbye. */
+const SILENCE_MS = 4000;
+const OFFER_EVERY_MS = 2500;
+const OFFER_LIFE_MS = 15_000;
+
+export interface Link {
+  send(msg: object, delivery?: 'fast' | 'sure'): void;
+  close(): void;
+}
+
+export interface LinkHandlers {
+  open(link: Link): void;
+  message(data: unknown, link: Link): void;
+  close(link: Link): void;
+}
+
+/** One offer or answer carries every address, so pairing takes a single exchange. */
+async function gathered(pc: RTCPeerConnection): Promise<string> {
+  if (pc.iceGatheringState !== 'complete') {
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, 2000);
+      pc.addEventListener('icegatheringstatechange', () => {
+        if (pc.iceGatheringState !== 'complete') return;
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
+  return pc.localDescription!.sdp;
+}
+
+/** Negotiated channels have fixed ids, so both ends create them and neither waits to be told. */
+function wire(pc: RTCPeerConnection, on: LinkHandlers): Link {
+  const fast = pc.createDataChannel('fast', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
+  const sure = pc.createDataChannel('sure', { negotiated: true, id: 1 });
+  let opened = false;
+  let closed = false;
+  let heard = 0;
+  let watch: ReturnType<typeof setInterval> | undefined;
+
+  const link: Link = {
+    send: (msg, delivery = 'sure') => {
+      const channel = delivery === 'fast' ? fast : sure;
+      if (channel.readyState === 'open') channel.send(JSON.stringify(msg));
+    },
+    close: () => {
+      if (closed) return;
+      closed = true;
+      clearInterval(watch);
+      pc.close();
+      on.close(link);
+    },
+  };
+  const onOpen = () => {
+    if (opened || fast.readyState !== 'open' || sure.readyState !== 'open') return;
+    opened = true;
+    heard = performance.now();
+    let checked = heard;
+    watch = setInterval(() => {
+      const now = performance.now();
+      // A page that was itself asleep has heard nothing; that says nothing about the peer.
+      if (now - checked > SILENCE_MS / 2) heard = now;
+      checked = now;
+      if (now - heard > SILENCE_MS) link.close();
+    }, 1000);
+    on.open(link);
+  };
+  for (const channel of [fast, sure]) {
+    channel.onopen = onOpen;
+    channel.onclose = () => link.close();
+    channel.onmessage = (e) => {
+      heard = performance.now();
+      on.message(e.data, link);
+    };
+  }
+  pc.addEventListener('connectionstatechange', () => pc.connectionState === 'failed' && link.close());
+  return link;
+}
+
+/** Screen side: answers every phone that knows the secret, for as long as the room is open. */
+export async function host(secret: string, on: LinkHandlers & { brokers(joined: number): void }): Promise<Room> {
+  const answers = new Map<string, Promise<string>>();
+  const answer = async (sdp: string) => {
+    const pc = new RTCPeerConnection(RTC);
+    wire(pc, on);
+    await pc.setRemoteDescription({ type: 'offer', sdp });
+    await pc.setLocalDescription(await pc.createAnswer());
+    return gathered(pc);
+  };
+  const room = await openRoom(secret, {
+    brokers: on.brokers,
+    message: async (msg: RoomMsg) => {
+      if (msg.t !== 'offer') return;
+      // The same offer arrives once per broker and again on every retry: one answer serves all.
+      const known = answers.has(msg.id);
+      if (!known) answers.set(msg.id, answer(msg.sdp));
+      try {
+        const sdp = await answers.get(msg.id)!;
+        await room.send({ t: 'answer', id: msg.id, sdp });
+      } catch (err) {
+        if (!known) console.warn('Could not answer a phone', err);
+      }
+    },
+  });
+  return room;
+}
+
+/** Phone side: keeps offering until the screen answers, and starts over if the link drops. */
+export async function join(secret: string, on: LinkHandlers): Promise<void> {
+  let attempt: { id: string; pc: RTCPeerConnection; sdp: string | null; born: number; answered: boolean; open: boolean } | null = null;
+
+  const begin = async () => {
+    const pc = new RTCPeerConnection(RTC);
+    const mine = { id: crypto.randomUUID(), pc, sdp: null as string | null, born: performance.now(), answered: false, open: false };
+    attempt = mine;
+    wire(pc, {
+      open: (link) => {
+        mine.open = true;
+        on.open(link);
+      },
+      message: on.message,
+      close: (link) => {
+        if (attempt === mine) attempt = null;
+        if (mine.open) on.close(link);
+      },
+    });
+    await pc.setLocalDescription(await pc.createOffer());
+    mine.sdp = await gathered(pc);
+    void tick();
+  };
+
+  const room = await openRoom(secret, {
+    brokers: () => void tick(),
+    message: async (msg) => {
+      const a = attempt;
+      if (msg.t !== 'answer' || !a || a.id !== msg.id || a.answered) return;
+      a.answered = true;
+      await a.pc.setRemoteDescription({ type: 'answer', sdp: msg.sdp }).catch(() => (a.answered = false));
+    },
+  });
+
+  const tick = async () => {
+    if (attempt && !attempt.open && performance.now() - attempt.born > OFFER_LIFE_MS) {
+      attempt.pc.close();
+      attempt = null;
+    }
+    if (!attempt) await begin();
+    else if (attempt.sdp && !attempt.answered) await room.send({ t: 'offer', id: attempt.id, sdp: attempt.sdp });
+  };
+  setInterval(() => void tick(), OFFER_EVERY_MS);
+  void tick();
+}

@@ -40,6 +40,14 @@ export const tools: Tool[] = [
     tags: [],
     status: 'beta',
   },
+  {
+    slug: 'return-machine',
+    name: 'Return Machine',
+    description: 'Tennis return practice against a serve machine. Your phone is the racket.',
+    icon: '🎾',
+    tags: ['tennis', 'game', 'phone', 'gyro'],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 
