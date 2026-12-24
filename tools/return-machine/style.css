@@ -16,8 +16,6 @@
   --rm-metal-dark: #2b303b;
   --rm-lamp: #a9b0ba;
   --rm-lamp-on: #ff6a2b;
-  --rm-p1: #ff6a2b;
-  --rm-p2: #2fc4e0;
   --rm-body: #232836;
   --rm-sleeve: #e6e9f0;
   --rm-topspin: #ff9a3d;
@@ -29,68 +27,7 @@
   --rm-zone: #ffd34d;
   --rm-good: #dcf23c;
   --rm-bad: #ff8f8f;
-  --rm-glass: rgb(16 19 28 / 0.78);
-  --rm-on-glass: #f4f2ff;
-  position: relative;
-  overflow: hidden;
   background: var(--rm-surround);
-}
-#court {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  touch-action: manipulation;
-}
-
-#phone-state,
-#screen .app-title {
-  white-space: nowrap;
-}
-
-/* ---------- During a set ---------- */
-.score {
-  position: absolute;
-  top: var(--space-3);
-  left: var(--space-3);
-  display: flex;
-  gap: var(--space-5);
-  margin: 0;
-  padding: var(--space-2) var(--space-4);
-  color: var(--rm-on-glass);
-  background: var(--rm-glass);
-  border-radius: var(--radius-md);
-  pointer-events: none;
-}
-.score dt {
-  font-size: var(--text-xs);
-  opacity: 0.75;
-}
-.score dd {
-  margin: 0;
-  font-size: var(--text-xl);
-  font-weight: 650;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-}
-.call {
-  position: absolute;
-  top: var(--space-3);
-  left: 50%;
-  transform: translateX(-50%);
-  display: grid;
-  justify-items: center;
-  padding: var(--space-2) var(--space-5);
-  color: var(--rm-on-glass);
-  background: var(--rm-glass);
-  border-radius: var(--radius-md);
-  white-space: nowrap;
-  pointer-events: none;
-}
-.call strong {
-  font-size: clamp(1.25rem, 3.2vw, 2.25rem);
-  line-height: 1.2;
-  letter-spacing: -0.015em;
 }
 .call[data-tone='great'] strong {
   color: var(--rm-zone);
@@ -105,8 +42,8 @@
   width: min(440px, calc(100% - 2 * var(--space-4)));
   transform: translateX(-50%);
   padding: var(--space-3) var(--space-4) var(--space-2);
-  color: var(--rm-on-glass);
-  background: var(--rm-glass);
+  color: var(--stage-on-glass);
+  background: var(--stage-glass);
   border-radius: var(--radius-md);
   pointer-events: none;
 }
@@ -124,7 +61,7 @@
   position: absolute;
   inset: -3px auto -3px calc(50% - 1px);
   width: 2px;
-  background: var(--rm-on-glass);
+  background: var(--stage-on-glass);
 }
 .timing-window {
   position: absolute;
@@ -150,13 +87,13 @@
   background: var(--rm-bad);
 }
 .stage[data-game='wall'] .timing-track [data-player='1'] {
-  background: var(--rm-p1);
+  background: var(--player-1);
 }
 .stage[data-game='wall'] .timing-track [data-player='2'] {
-  background: var(--rm-p2);
+  background: var(--player-2);
 }
 .stage[data-game='wall'] .timing-track .is-bad {
-  outline: 2px solid var(--rm-on-glass);
+  outline: 2px solid var(--stage-on-glass);
 }
 .timing-labels {
   display: flex;
@@ -164,221 +101,7 @@
   margin-top: var(--space-1);
   font-size: var(--text-xs);
 }
-.net-stats {
-  position: absolute;
-  bottom: var(--space-3);
-  left: var(--space-3);
-  max-width: 34ch;
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  white-space: pre-line;
-  color: var(--rm-on-glass);
-  background: var(--rm-glass);
-  border-radius: var(--radius-sm);
-  pointer-events: none;
-}
-
-/* ---------- Between sets ---------- */
-.panel {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: auto minmax(0, 420px);
-  gap: var(--space-6);
-  width: fit-content;
-  max-width: calc(100% - 2 * var(--space-4));
-  height: fit-content;
-  max-height: calc(100% - 2 * var(--space-4));
-  margin: auto;
-  padding: var(--space-5);
-  overflow: auto;
-  background: var(--surface);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
-}
-.panel h2,
-.panel p {
-  margin: 0;
-}
-.panel h2 {
-  font-size: var(--text-xl);
-  line-height: 1.2;
-  letter-spacing: -0.015em;
-}
-.pair {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  width: 232px;
-  text-align: center;
-}
-.qr {
-  width: 232px;
-  height: 232px;
-  border-radius: var(--radius-md);
-  image-rendering: pixelated;
-}
-.setup {
-  gap: var(--space-4);
-}
-.fields {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-}
-.fields label {
-  display: grid;
-  gap: var(--space-1);
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-}
 .stage[data-game='wall'] .for-return,
 .stage[data-game='return'] .for-wall {
   display: none;
-}
-.tips {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.tips strong {
-  color: var(--text);
-}
-.start {
-  height: 44px;
-  font-size: var(--text-md);
-}
-.start kbd {
-  color: inherit;
-  background: transparent;
-  border-color: currentColor;
-  opacity: 0.7;
-}
-@media (max-width: 720px) {
-  #screen .brand {
-    font-size: 0;
-    gap: 0;
-  }
-  #screen .crumb-sep,
-  #screen [data-palette-open] {
-    display: none;
-  }
-  .panel {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-5);
-    padding: var(--space-4);
-  }
-  /* On a phone-sized screen you can't scan yourself: setup first, code after. */
-  .pair {
-    order: 1;
-    width: auto;
-  }
-  .score {
-    gap: var(--space-4);
-    padding: var(--space-1) var(--space-3);
-  }
-  .call {
-    top: 84px;
-  }
-}
-
-/* ---------- The racket (phone) ---------- */
-.racket {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  padding: calc(var(--space-4) + env(safe-area-inset-top)) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
-  overflow: hidden;
-  background: var(--bg);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-}
-.racket-link {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.racket.is-linked .racket-link {
-  color: var(--success);
-}
-.racket-step {
-  display: none;
-  flex: 1;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-4);
-}
-.racket[data-step='pickup'] [data-for='pickup'],
-.racket[data-step='aim'] [data-for='aim'],
-.racket[data-step='play'] [data-for='play'] {
-  display: flex;
-}
-.racket h1 {
-  margin: 0;
-  font-size: 2rem;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-}
-.racket-step p {
-  margin: 0;
-  font-size: var(--text-lg);
-  color: var(--text-muted);
-}
-.racket .btn {
-  height: 48px;
-  font-size: var(--text-md);
-}
-.racket .racket-main {
-  height: 64px;
-  font-size: var(--text-lg);
-}
-.racket-play {
-  justify-content: space-between;
-}
-.racket-call {
-  display: grid;
-  flex: 1;
-  place-content: center;
-  justify-items: center;
-  gap: var(--space-2);
-  text-align: center;
-}
-.racket-call strong {
-  font-size: 2.5rem;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-}
-.racket-call span {
-  font-size: var(--text-lg);
-  color: var(--text-muted);
-}
-.racket[data-input='swipe'] .racket-call {
-  border: 2px dashed var(--border-strong);
-  border-radius: var(--radius-lg);
-}
-.racket-buttons {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-}
-.racket-buttons .racket-main {
-  grid-column: 1 / -1;
-}
-
-/* Two phones, two colours, matching the shirts on the court. */
-.racket[data-player='1'] {
-  border-top: 10px solid #ff6a2b;
-}
-.racket[data-player='2'] {
-  border-top: 10px solid #2fc4e0;
 }

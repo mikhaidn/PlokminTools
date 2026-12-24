@@ -1,7 +1,8 @@
 import '../../src/design/index.css';
+import '../../src/motion/motion.css';
 import './style.css';
 import { registerServiceWorker } from '../../src/shared/pwa.ts';
-import { isSecret } from './engine/room.ts';
+import { isSecret } from '../../src/motion/room.ts';
 import { startRacket } from './racket.ts';
 import { startScreen } from './screen.ts';
 

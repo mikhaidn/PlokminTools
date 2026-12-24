@@ -52,7 +52,7 @@ test('a phone pairs, starts the set, and its swing counts', async ({ page, conte
 
   const phone = await context.newPage();
   await phone.goto(await racketUrl(page));
-  await expect(phone.locator('#racket-link')).toContainText('Connected', { timeout: 15_000 });
+  await expect(phone.locator('#phone-link')).toContainText('Connected', { timeout: 15_000 });
   await expect(page.locator('#phone-state')).toHaveText('Phone connected');
 
   // Sensors report as soon as the racket is picked up.
@@ -67,7 +67,7 @@ test('a phone pairs, starts the set, and its swing counts', async ({ page, conte
 
   // Whatever the timing, the machine must have seen a swing, and the phone must hear about it.
   await expect(page.locator('#call-detail')).toHaveText(/early|late|perfect/, { timeout: 8000 });
-  await expect(phone.locator('#racket-detail')).toHaveText(/early|late|perfect/);
+  await expect(phone.locator('#phone-detail')).toHaveText(/early|late|perfect/);
 
   // A reloaded screen picks the same phone up again by itself.
   await page.reload();
@@ -79,11 +79,11 @@ test('a phone that won’t share its motion swipes instead', async ({ page, cont
   const phone = await context.newPage();
   await phone.setViewportSize({ width: 390, height: 844 });
   await phone.goto(await racketUrl(page));
-  await expect(phone.locator('#racket-link')).toContainText('Connected', { timeout: 15_000 });
+  await expect(phone.locator('#phone-link')).toContainText('Connected', { timeout: 15_000 });
   await phone.getByRole('button', { name: 'Pick up the racket' }).click();
-  await expect(phone.locator('#racket-detail')).toContainText('Motion access is off', { timeout: 5000 });
+  await expect(phone.locator('#phone-detail')).toContainText('Motion access is off', { timeout: 5000 });
   await phone.getByRole('button', { name: 'Start' }).click();
-  await expect(phone.locator('#racket-title')).toHaveText('Ball 1');
+  await expect(phone.locator('#phone-title')).toHaveText('Ball 1');
   await phone.waitForTimeout(1500);
   await phone.mouse.move(300, 300);
   await phone.mouse.down();
@@ -104,7 +104,7 @@ test('two phones play the wall game as two players', async ({ page, context }) =
   for (const n of [1, 2]) {
     const phone = await context.newPage();
     await phone.goto(url);
-    await expect(phone.locator('#racket-link')).toContainText(`as player ${n}`, { timeout: 15_000 });
+    await expect(phone.locator('#phone-link')).toContainText(`as player ${n}`, { timeout: 15_000 });
     await phone.getByRole('button', { name: 'Pick up the racket' }).click();
     await swingPhone(phone);
     await phone.getByRole('button', { name: 'It’s pointing at the court' }).click();
@@ -118,6 +118,6 @@ test('two phones play the wall game as two players', async ({ page, context }) =
 
   // Nobody swings at the first ball, which is player 1's.
   await expect(page.locator('#call-title')).toHaveText('Point to Player 2', { timeout: 10_000 });
-  await expect(phones[0]!.locator('#racket-title')).toHaveText('Their point');
-  await expect(phones[1]!.locator('#racket-title')).toHaveText('Your point');
+  await expect(phones[0]!.locator('#phone-title')).toHaveText('Their point');
+  await expect(phones[1]!.locator('#phone-title')).toHaveText('Your point');
 });

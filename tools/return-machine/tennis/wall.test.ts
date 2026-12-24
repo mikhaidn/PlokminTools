@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Rollback } from '../engine/rollback.ts';
+import { Rollback } from '../../../src/motion/rollback.ts';
 import { initialGame, stepGame, type GameState } from './game.ts';
 import { MS_PER_TICK, SWING_LEAD, type Config, type Input, type Side, type Swing } from './sim.ts';
 import { aimOffWall, LIVES, move, outcome, stepWall, WIN_AT, type WallState } from './wall.ts';

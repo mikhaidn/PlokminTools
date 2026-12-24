@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Rollback } from '../engine/rollback.ts';
+import { Rollback } from '../../../src/motion/rollback.ts';
 import { aim, COURT, landing } from './physics.ts';
 import { initialState, LEVELS, MS_PER_TICK, planServe, SET_SIZE, step, summarise, SWING_LEAD, type Config, type Input, type Level, type Result, type Side, type SimState } from './sim.ts';
 

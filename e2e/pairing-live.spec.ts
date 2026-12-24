@@ -14,5 +14,5 @@ test('two devices pair over the internet', async ({ browser, baseURL }) => {
   await phone.goto(`${baseURL}tools/return-machine/#racket=${secret}`);
   await expect(screen.locator('#phone-state')).toHaveText('Phone connected', { timeout: 30_000 });
   await screen.waitForTimeout(1000);
-  console.log(await screen.locator('#phone-state').getAttribute('title'), '|', await phone.locator('#racket-link').textContent());
+  console.log(await screen.locator('#phone-state').getAttribute('title'), '|', await phone.locator('#phone-link').textContent());
 });

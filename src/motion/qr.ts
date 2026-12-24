@@ -178,3 +178,18 @@ function penalty(m: boolean[][]): number {
   }
   return score + Math.floor(Math.abs((total * 100) / (size * size) - 50) / 5) * 10;
 }
+
+/** Paints a link's code on a canvas, with the quiet border scanners need. */
+export function drawQr(canvas: HTMLCanvasElement, link: string): void {
+  const rows = qrMatrix(link);
+  const quiet = 4;
+  const size = rows.length + quiet * 2;
+  const module = 8;
+  canvas.width = canvas.height = size * module;
+  const ctx = canvas.getContext('2d')!;
+  // Always black on white: many phone cameras can't read inverted codes.
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#000';
+  rows.forEach((row, y) => row.forEach((dark, x) => dark && ctx.fillRect((x + quiet) * module, (y + quiet) * module, module, module)));
+}

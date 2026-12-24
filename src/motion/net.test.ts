@@ -46,6 +46,9 @@ describe('protocol', () => {
     for (const bad of [{ ...swing, power: 7 }, { ...swing, at: null }, { t: 'pose', q: [1, 0, 0] }, { t: 'press', button: 'format' }, { t: 'nope' }, null, 5]) {
       expect(readToScreen(JSON.stringify(bad))).toBeNull();
     }
+    const act = { t: 'act', seq: 0, at: 10, name: 'cut-head', power: 1 };
+    expect(readToScreen(JSON.stringify(act))).toEqual(act);
+    expect(readToScreen(JSON.stringify({ ...act, name: '<b>' }))).toBeNull();
     expect(readToScreen('{')).toBeNull();
     expect(readToScreen(new ArrayBuffer(2))).toBeNull();
     expect(readToPhone('{"t":"pong","at":1,"now":2}')).toEqual({ t: 'pong', at: 1, now: 2 });
