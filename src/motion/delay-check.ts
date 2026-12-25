@@ -57,7 +57,7 @@ export function checkDelay(phones: Pick<Phones, 'taken' | 'hearTaps'>, into: HTM
       answer = delay;
       saveScreenDelay(delay);
       phones.hearTaps(null);
-      say(delay ? `This screen is ${delay} ms behind` : 'This screen keeps up', delay ? 'Your swings now count from what you saw.' : 'There is nothing to allow for.');
+      say(delay ? `This screen is ${delay} ms behind` : 'This screen keeps up', delay ? 'What you do now counts from what you saw.' : 'There is nothing to allow for.');
       setTimeout(() => page.isConnected && stop?.(), ANSWER_MS);
     }
 
@@ -102,17 +102,26 @@ export interface DelayCheck {
   readonly checking: boolean;
 }
 
-/** `changed` runs after a new delay has been saved. */
-export function delayCheck(phones: Phones, changed: () => void): DelayCheck {
+/** Keeps `#delay-text` saying what is allowed for. `changed` runs after a new delay has been saved. */
+export function delayCheck(phones: Phones, changed?: () => void): DelayCheck {
+  const show = () => {
+    const ms = screenDelay();
+    $('#delay-text').textContent = ms ? `Allowing for ${ms} ms.` : 'A TV can be a tenth of a second behind.';
+  };
+  const saved = () => {
+    show();
+    changed?.();
+  };
+  show();
   return {
     commands: [
-      { id: 'check-delay', title: 'Check how far behind this screen is (TVs often are)', run: () => void checkDelay(phones, $('.stage')).then((ms) => ms !== null && changed()) },
+      { id: 'check-delay', title: 'Check how far behind this screen is (TVs often are)', run: () => void checkDelay(phones, $('.stage')).then((ms) => ms !== null && saved()) },
       { id: 'check-done', title: 'Close the delay check', enabled: () => stop !== null, run: () => stop?.() },
       { id: 'screen-delay', title: 'Allow for a screen that is behind', args: '<ms>', run: (a) => {
         const n = Number(a.replace(/\s*ms$/, ''));
         if (a.trim() === '' || !Number.isFinite(n) || n < 0 || n > MOST_DELAY) throw new Error(`Give a number of milliseconds from 0 to ${MOST_DELAY}`);
         saveScreenDelay(n);
-        changed();
+        saved();
         return n ? `Allowing for ${screenDelay()} ms` : 'Allowing for no delay';
       } },
     ],

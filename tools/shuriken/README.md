@@ -37,6 +37,8 @@ Phones, clock and rollback come from [src/motion](../../src/motion/README.md).
 
 **Who was first.** A throw is stamped with the moment it was made and filed under it, so a phone on slow Wi-Fi doesn't lose a target to a quicker connection. If its star should have been there first, the points move. A hit target keeps its place for 0.9 s, longer than any throw can be late (0.75 s), so new targets never change their minds.
 
+**On a TV,** use **Check this TV’s delay** once, or the host's menu in the lobby. Throws then count from what people saw. It is shared with the other games.
+
 ## Limits
 
 - How far to turn the phone to reach the edge (18 degrees across, 11 up) and the swipe speeds at the bottom of `pointer.ts` are estimates, not yet tuned on real phones.

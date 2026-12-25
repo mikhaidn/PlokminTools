@@ -135,10 +135,7 @@ export function startScreen(): void {
     },
   });
 
-  const delay = delayCheck(phones, () => {
-    $('#allow-lag').hidden = true;
-    showDelay();
-  });
+  const delay = delayCheck(phones, () => ($('#allow-lag').hidden = true));
 
   // ---------- Commands ----------
 
@@ -229,15 +226,9 @@ export function startScreen(): void {
 
   // ---------- Words and numbers ----------
 
-  function showDelay(): void {
-    const ms = screenDelay();
-    $('#delay-text').textContent = ms ? `Allowing for ${ms} ms.` : 'A TV can be a tenth of a second behind.';
-  }
-
   function showSettings(): void {
     const { level, spin, place, hand, players, game } = settings.config;
     $('.stage').dataset.game = game;
-    showDelay();
     for (const b of document.querySelectorAll<HTMLElement>('[data-game-choice]')) b.ariaPressed = String(b.dataset.gameChoice === game);
     for (const [id, value] of Object.entries({ level, spin, place, hand, players: String(players) })) $<HTMLSelectElement>(`#${id}`).value = value;
     // Share of the strip that counts as a hit; the strip spans 200 ms either way.

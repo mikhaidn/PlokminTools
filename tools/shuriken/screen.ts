@@ -1,4 +1,6 @@
 /** The big screen: runs the simulation, draws it, and listens to phones, fingers and keys. */
+import { screenDelay } from '../../src/motion/delay.ts';
+import { delayCheck } from '../../src/motion/delay-check.ts';
 import { playerName } from '../../src/motion/names.ts';
 import { Phones } from '../../src/motion/phones.ts';
 import type { CueKind } from '../../src/motion/protocol.ts';
@@ -49,7 +51,7 @@ export function startScreen(): void {
     const arrive = () => {
       const before = sim.replayed;
       // Too late to rewind to, a star still flies: it only leaves later.
-      sim.add({ tick: Math.max(sim.oldest, Math.floor(tickAt(time))), source, seq, data });
+      sim.add({ tick: Math.max(sim.oldest, Math.floor(tickAt(time - screenDelay()))), source, seq, data });
       void sim.state; // replay now, so the count is this throw's
       lastThrow = `throw arrived ${Math.round(performance.now() - time)} ms after it was made, replayed ${sim.replayed - before} ticks`;
     };
@@ -116,11 +118,13 @@ export function startScreen(): void {
       launch(source, msg.seq, msg.at, { k: 'throw', seat, x: msg.aim, y: msg.curve, power: msg.power });
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
+    action: (id) => id === 'delay' && void palette.exec('check-delay'),
     play: async (_players, { seconds = String(settings.seconds) }) => {
       await palette.exec(`seconds ${seconds}`);
       await palette.exec('start');
     },
   });
+  const delay = delayCheck(phones);
 
   // ---------- Commands ----------
 
@@ -165,6 +169,7 @@ export function startScreen(): void {
         now({ k: 'config', config: config() });
         $<HTMLSelectElement>('#seconds').value = a;
       } },
+      ...delay.commands,
       { id: 'lag', title: 'Pretend the network is slow (to see rollback work)', args: '<ms>', run: (a) => {
         const n = Number(a.replace(/\s*ms$/, ''));
         if (a === '' || !Number.isFinite(n) || n < 0 || n > 600) throw new Error('Give a number of milliseconds from 0 to 600');
@@ -282,7 +287,7 @@ export function startScreen(): void {
 
   function frame(): void {
     const time = performance.now();
-    if (phones.paused) return void requestAnimationFrame(frame);
+    if (phones.paused || delay.checking) return void requestAnimationFrame(frame);
     const behind = Math.floor(tickAt(time)) - sim.tick;
     if (behind > MAX_CATCH_UP) origin += (behind - 1) * MS_PER_TICK;
     sim.advance(Math.max(0, Math.min(behind, behind > MAX_CATCH_UP ? 1 : behind)));
@@ -294,7 +299,7 @@ export function startScreen(): void {
     s.events.forEach(hear);
     showGame(s);
     const stats = $('#net-stats');
-    if (!stats.hidden) stats.textContent = [`tick ${s.tick}`, `${sim.replayed} ticks replayed in total`, simulatedLag ? `+${simulatedLag} ms pretend lag` : '', lastThrow].filter(Boolean).join('\n');
+    if (!stats.hidden) stats.textContent = [`tick ${s.tick}`, `${sim.replayed} ticks replayed in total`, simulatedLag ? `+${simulatedLag} ms pretend lag` : '', screenDelay() ? `${screenDelay()} ms screen delay` : '', lastThrow].filter(Boolean).join('\n');
     requestAnimationFrame(frame);
   }
 
