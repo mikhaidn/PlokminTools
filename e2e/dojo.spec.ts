@@ -81,3 +81,17 @@ test('opens challenges from the palette, and works offline', async ({ page, cont
   await run(page);
   await expect(check(page, 'One answer gets lost')).toContainText('charged 2 times');
 });
+
+test('on a phone, the comments wrap, and the cursor stays on the right line', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./tools/dojo/#tickets');
+  await expect(editor(page)).toHaveValue(/^\/\/ What runs when someone presses Buy/);
+  expect(await page.locator('.code').evaluate((el) => el.scrollWidth - el.clientWidth), 'nothing to scroll sideways').toBe(0);
+  // The text box and the coloured text under it break lines in the same places.
+  const [box, text] = await editor(page).evaluate((el: HTMLTextAreaElement) => {
+    const text = el.parentElement!.querySelector('.code-colours')!.scrollHeight;
+    el.style.height = '0';
+    return [el.scrollHeight, text];
+  });
+  expect(box).toBe(text);
+});

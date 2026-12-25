@@ -21,6 +21,17 @@ describe('challenges', () => {
     for (const { level } of levels) expect(challenges.filter((c) => c.level === level).map((c) => c.skill)).toEqual(Object.keys(skills));
   });
 
+  it.each(challenges.map((c) => [c.id, c] as const))('%s: the starting code explains itself', (_, c) => {
+    expect(c.start).toMatch(/^\/\/ ["\w]/); // first, what it is and why anyone needs it
+    // Then what goes into each function, by type, and what comes out.
+    for (const [, doc, name, args] of c.start.matchAll(/\/\*\*((?:(?!\*\/)[^])*)\*\/\n(?:async )?function (\w+)\((.*)\)/g)) {
+      const named = args!.startsWith('{') ? ['\\w+'] : args!.split(', ').filter(Boolean);
+      for (const a of named) expect(doc, `${name}: ${a}`).toMatch(new RegExp(`@param \\{.+\\} ${a}\\b`));
+    }
+    // Comments stay short enough to read beside the story.
+    for (const line of c.start.split('\n').filter((l) => /^\s*(\/\/|\/?\*)/.test(l) && !l.includes('@param'))) expect(line.length, line).toBeLessThanOrEqual(72);
+  });
+
   it.each(challenges.map((c) => [c.id, c] as const))('%s: the starting code runs, and leaves something to do', async (id, c) => {
     expect(functionsIn(c.start)).toEqual(expect.arrayContaining(suites[id]!.needs));
     expect(c.hints.length).toBeGreaterThanOrEqual(3);

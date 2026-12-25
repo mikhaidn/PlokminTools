@@ -58,7 +58,7 @@ That copies `scripts/template/` to `tools/color-picker/` and registers it in `sr
 
 ## Add a Dojo challenge
 
-1. Its story, rules, starting code and hints go in `tools/dojo/challenges.ts`.
+1. Its story, rules, starting code and hints go in `tools/dojo/challenges.ts`. Comments in the starting code say what things are and why, with the types, for someone who has never seen them. They don't point at the bug or the answer.
 2. Its checks go in `tools/dojo/checks/`, under the same id. They run in a `World` (`sandbox/world.ts`): a simulated clock, processes that can be killed at any call, and a small database with transactions, locks and deadlocks (`sandbox/store.ts`). `tries: 100` runs a check in 100 different orders of events.
 3. The unit tests make sure the starting code runs and doesn't pass. Before you trust new checks, try a working answer and a few wrong ones, and keep those out of the repo.
 
