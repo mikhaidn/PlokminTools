@@ -1,265 +1,287 @@
 import { describe, expect, it } from 'vitest';
 import type { MotionSample } from '../../src/motion/peak.ts';
 import { axisAngle, mul, type Quat } from '../../src/motion/quat.ts';
-import { AIM_FULL, TURN } from './game.ts';
-import { fitPutter, pullFrom, Putter, readClub, STANDARD_PUTTER, type PutterEvent, type PutterFeel } from './putter.ts';
+import { fitPutter, pullFrom, Putter, readClub, STANDARD_PUTTER, type PutterFeel, type Swing } from './putter.ts';
 
 const rad = Math.PI / 180;
-type Pose = readonly [up: number, right: number, swing: number];
-/**
- * A phone pointing `up` degrees above level and `right` of the screen, then swung about the line
- * from the chest: 0 is a player facing the screen, 90 one standing side-on with it to the left.
- */
-const hold = ([up, right, swing]: Pose, stance: number): Quat =>
-  mul(axisAngle([Math.cos(stance * rad), Math.sin(stance * rad), 0], swing * rad), mul(axisAngle([0, 0, 1], -right * rad), axisAngle([1, 0, 0], up * rad)));
+const smooth = (x: number) => x * x * (3 - 2 * x);
+/** The same for every run. */
+function chance(seed: number) {
+  let s = seed;
+  const next = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+  return { next, around: () => (next() + next() + next() + next() - 2) * 1.7 };
+}
 
-const HANG = -86;
+/** How the hands are, in degrees: swung forward from the ball, turned to the right, the shaft rolled, and lifted towards the screen. */
+interface Pose {
+  swing: number;
+  turn: number;
+  roll: number;
+  lift: number;
+}
+
+/**
+ * Somebody with a phone for a club, who is never quite still. The shaft leans out from plumb by
+ * `lean`, towards where they face, which is `facing` degrees right of the screen. They swing it in
+ * a plane that leans just as much, to their left, or to their right if they are `lefty`.
+ */
 class Player {
   readonly putter: Putter;
   readonly samples: MotionSample[] = [];
-  readonly events: PutterEvent[] = [];
-  private t = 0;
-  private at: Pose = [HANG, 0, 0];
-  private readonly stance: number;
-  constructor({ stance = 0, feel, at = [HANG, 0, 0], up = true }: { stance?: number; feel?: PutterFeel; at?: Pose; up?: boolean } = {}) {
-    this.putter = new Putter(feel);
-    this.putter.turn(up);
-    this.stance = stance;
-    this.at = at;
+  readonly swings: Swing[] = [];
+  t = 0;
+  at: Pose = { swing: 0, turn: 0, roll: 0, lift: 0 };
+  /** What the hand really did, with its trembling. */
+  real = 0;
+  private readonly shake = { swing: 0, turn: 0, roll: 0 };
+  private readonly luck: ReturnType<typeof chance>;
+  constructor(private readonly how: { facing?: number; lean?: number; lefty?: boolean; feel?: PutterFeel; up?: boolean; seed?: number; gyro?: boolean } = {}) {
+    this.putter = new Putter(how.feel);
+    this.putter.turn(how.up ?? true);
+    this.luck = chance(how.seed ?? 1);
   }
-  to(pose: Pose, ms: number): this {
+
+  private hold({ swing, turn, roll, lift }: Pose): Quat {
+    const { facing = 90, lean = 25, lefty = false } = this.how;
+    const [f, l] = [facing * rad, lean * rad];
+    const base = mul(axisAngle([0, 0, 1], -f), axisAngle([1, 0, 0], (lean - 90) * rad));
+    const plane = axisAngle([Math.cos(l) * Math.sin(f), Math.cos(l) * Math.cos(f), Math.sin(l)], (lefty ? -swing : swing) * rad);
+    const body = mul(axisAngle([1, 0, 0], lift * rad), axisAngle([0, 0, 1], -turn * rad));
+    return mul(body, mul(plane, mul(base, axisAngle([0, 1, 0], roll * rad))));
+  }
+
+  to(change: Partial<Pose>, ms: number, each?: () => void): this {
     const from = this.at;
-    for (let i = 16; i <= ms; i += 16) {
-      const x = i / ms;
-      const k = x * x * (3 - 2 * x);
-      // Nobody is ever quite still.
-      const shake = 0.12 * Math.sin((this.t + i) / 31);
-      const s = { t: this.t + i, rate: 0, q: hold(pose.map((v, n) => from[n]! + (v - from[n]!) * k + shake) as unknown as Pose, this.stance) };
+    const goal = { ...from, ...change };
+    const began = this.t;
+    const pose = (t: number): Pose => {
+      const k = smooth(Math.min(1, Math.max(0, (t - began) / ms)));
+      const at = (n: keyof Pose) => from[n] + (goal[n] - from[n]) * k;
+      return { swing: at('swing') + this.shake.swing, turn: at('turn') + this.shake.turn, roll: at('roll') + this.shake.roll, lift: at('lift') };
+    };
+    while (this.t < began + ms) {
+      this.t += 16;
+      const { shake, luck } = this;
+      shake.swing += -shake.swing * 0.05 + luck.around() * 0.12;
+      shake.turn += -shake.turn * 0.03 + luck.around() * 0.12;
+      shake.roll += -shake.roll * 0.04 + luck.around() * 0.2;
+      this.real = pose(this.t).swing;
+      // Now and then a reading brings the attitude from the one before.
+      const late = luck.next() < 0.12 ? 16 : luck.next() * 3;
+      const speed = Math.abs(pose(this.t + 4).swing - pose(this.t - 4).swing) / 0.008;
+      const s: MotionSample = { t: this.t, rate: speed, q: this.hold(pose(this.t - late)), ...(this.how.gyro === false ? {} : { spin: speed + Math.abs(luck.around()) * 2 }) };
       this.samples.push(s);
-      const e = this.putter.feed(s);
-      if (e) this.events.push(e);
+      const swing = this.putter.feed(s);
+      if (swing) this.swings.push(swing);
+      each?.();
     }
-    this.t += ms;
-    this.at = pose;
+    this.at = goal;
     return this;
   }
-  thumb(down = true): this {
-    if (down) this.putter.press(this.t);
-    else this.putter.lift();
-    return this;
-  }
+  stay = (ms: number) => this.to({}, ms);
   tap(): this {
-    this.putter.centre(this.samples.at(-1)!.q);
+    expect(this.putter.toggle(this.t)).toBe(true);
     return this;
   }
-  stay = (ms: number) => this.to(this.at, ms);
-  face = (right: number) => this.to([HANG, right, 0], 500).stay(300);
-  back = (by: number, ms = 500) => this.to([HANG, this.at[1], -by], ms);
-  through = (by: number, ms: number) => this.to([HANG, this.at[1], by], ms);
-  /** Back and through, by so many degrees, `ms` for the way through. */
-  swing = (back: number, ms: number) => this.back(back).through(back * 0.8, ms).stay(300);
+  /** Back, and through, and held a little past the ball. The wrists roll a bit, as they do. */
+  back = (by: number, ms = 600) => this.to({ swing: -by, roll: this.at.roll + 5 }, ms);
+  through = (to: number, ms = 350) => this.to({ swing: to, roll: this.at.roll - 5 }, ms);
+  swing = (back = 25, ms = 350) => this.back(back).through(back * 0.8, ms).to({ swing: 0 }, 700).stay(300);
+
   get did(): string {
-    return this.events.map((e) => (e.k === 'swing' && !e.real ? 'practice' : e.k)).join(' ');
+    return this.swings.map((s) => (s.real ? 'putt' : 'practice')).join(' ');
   }
-  get swings() {
-    return this.events.filter((e) => e.k === 'swing');
+  get putt(): Swing {
+    const s = this.swings.find((s) => s.real);
+    if (!s) throw new Error(`No putt: ${this.did}`);
+    return s;
   }
-  get putt(): Extract<PutterEvent, { k: 'swing' }> {
-    const e = this.swings.find((e) => e.real);
-    if (!e) throw new Error(`No putt: ${this.did}`);
-    return e;
+  /** Degrees. */
+  get line(): number {
+    return this.putter.club.aim / rad;
+  }
+  get club(): [along: number, across: number] {
+    const { along, across } = this.putter.club;
+    return [along / rad, across / rad];
   }
 }
-/** At the ball, with the thumb down. */
-const ready = (how?: ConstructorParameters<typeof Player>[0]) => new Player(how).stay(600).thumb().stay(300);
+type How = ConstructorParameters<typeof Player>[0];
+const addressed = (how?: How) => new Player(how).stay(1200);
+const locked = (how?: How) => addressed(how).tap().stay(300);
+/** Side-on, facing the screen and swinging across it, and in between, right- and left-handed. */
+const STANCES: How[] = [{}, { lean: 40 }, { facing: 0 }, { facing: 45 }, { facing: -90, lefty: true }, { facing: 0, lefty: true }, { lean: 8 }];
 
-describe('a putt', () => {
-  it('is a swing with the thumb down, however the player stands', () => {
-    for (const stance of [0, 45, 90, -90]) {
-      const p = ready({ stance }).swing(25, 350);
-      expect(p.did).toBe('ready swing');
-      expect(p.putt.aim).toBeCloseTo(0, 1);
-      expect(p.putt.power).toBeGreaterThan(0.2);
-      expect(p.putt.power).toBeLessThan(0.8);
+describe('the club', () => {
+  it('swings as far as the hand does and the same way, however somebody stands', () => {
+    for (const how of STANCES) {
+      const p = locked(how);
+      let [sum, n] = [0, 0];
+      const compare = () => {
+        const [along, across] = p.club;
+        sum += (along - p.real) ** 2 + across ** 2;
+        n++;
+      };
+      p.to({ swing: -25, roll: 5 }, 600, compare).to({ swing: 20, roll: 0 }, 350, compare);
+      expect(Math.sqrt(sum / n), JSON.stringify(how)).toBeLessThan(4);
     }
   });
 
-  it('is harder for a longer or quicker swing, and gentle for a small one', () => {
-    const power = (back: number, ms: number) => ready().swing(back, ms).putt.power;
-    expect(power(40, 350)).toBeGreaterThan(power(20, 350) * 1.5);
-    expect(power(20, 250)).toBeGreaterThan(power(20, 450) * 1.3);
-    expect(power(10, 500)).toBeLessThan(0.2);
+  it('never jumps, neither while swinging nor when it finds the ball again', () => {
+    for (const how of STANCES) {
+      const p = locked(how);
+      let [was, real, worst] = [p.club, p.real, 0];
+      const watch = () => {
+        const now = p.club;
+        worst = Math.max(worst, Math.hypot(now[0] - was[0], now[1] - was[1]) - Math.abs(p.real - real));
+        [was, real] = [now, p.real];
+      };
+      // The second one stops a little past the ball, and stays there.
+      for (const end of [0, 9]) p.to({ swing: -25 }, 600, watch).to({ swing: 20 }, 350, watch).to({ swing: end }, 600, watch).to({}, 1500, watch);
+      expect(worst, JSON.stringify(how)).toBeLessThan(4.5);
+      expect(Math.abs(p.club[0])).toBeLessThan(1.5);
+    }
   });
 
-  it('strikes where the phone rested, halfway through the swing', () => {
-    const p = ready();
-    const began = p.samples.at(-1)!.t;
-    p.swing(30, 400);
-    // 500 back, then 30 of the 54 degrees through.
-    expect(p.putt.t - began).toBeGreaterThan(680);
-    expect(p.putt.t - began).toBeLessThan(760);
-  });
-
-  it('happens once, until the next turn and the next press of the thumb', () => {
-    const p = ready().swing(25, 350).swing(25, 350);
-    expect(p.did).toBe('ready swing practice');
-    p.putter.turn(true);
-    expect(p.swing(25, 350).did).toBe('ready swing practice practice');
-    expect(p.thumb(false).thumb().stay(300).swing(25, 350).did).toBe('ready swing practice practice ready swing');
+  it('is checked on arrival', () => {
+    const club = { ...locked().putter.club, at: 5 };
+    expect(readClub(JSON.parse(JSON.stringify(club)))).toMatchObject({ locked: true, at: 5 });
+    for (const bad of [null, 3, {}, { ...club, aim: 7 }, { ...club, along: NaN }, { ...club, at: -1 }, { ...club, locked: undefined }]) expect(readClub(bad)).toBeNull();
   });
 });
 
-describe('practice', () => {
-  it('is every swing without the thumb, as often as somebody likes, and says how hard it was', () => {
-    const p = new Player().stay(600).swing(25, 350).swing(25, 350);
-    p.back(25).through(20, 350).back(25).through(20, 350);
-    expect(p.did).toBe('practice practice practice practice');
-    expect(p.swings[0]!.power).toBeCloseTo(ready().swing(25, 350).putt.power, 1);
+describe('a swing', () => {
+  it('is practice until the line is locked, then a putt, once', () => {
+    for (const how of STANCES) {
+      const p = addressed(how).swing().swing().tap().stay(200).swing().swing();
+      expect(p.did, JSON.stringify(how)).toBe('practice practice putt practice');
+      p.putter.turn(true);
+      expect(p.swing().tap().stay(200).swing().did).toBe('practice practice putt practice practice putt');
+    }
   });
 
-  it('is also a swing whose thumb came down on the way through, or went up before the ball', () => {
-    const late = new Player().stay(600).back(30).through(-20, 100).thumb().through(25, 350);
-    expect(late.did).not.toContain('swing');
-    expect(ready().back(30).thumb(false).through(25, 350).did).toBe('ready practice');
-    // On the way back is in time.
-    expect(new Player().stay(600).back(15, 250).thumb().back(30, 300).through(25, 350).did).toBe('ready swing');
+  it('is as hard every time as the hand was', () => {
+    for (const gyro of [true, false]) {
+      const powers = Array.from({ length: 20 }, (_, seed) => locked({ seed: seed + 1, gyro }).swing().putt.power);
+      // How far it rolls goes with the square.
+      expect((Math.max(...powers) / Math.min(...powers)) ** 2).toBeLessThan(gyro ? 1.1 : 1.6);
+    }
   });
 
-  it('is all there is while somebody else is up', () => {
-    expect(ready({ up: false }).swing(25, 350).did).toBe('practice');
+  it('is harder when it is longer or quicker, and can be very gentle', () => {
+    const power = (back: number, ms: number) => locked().swing(back, ms).putt.power;
+    expect(power(40, 350)).toBeGreaterThan(power(20, 350) * 1.4);
+    expect(power(20, 250)).toBeGreaterThan(power(20, 450) * 1.3);
+    expect(power(9, 500)).toBeLessThan(0.25);
+  });
+
+  it('strikes where the club hung when the line was locked', () => {
+    const p = locked();
+    const began = p.t;
+    p.swing(30, 400);
+    // 600 back, then 30 of the 54 degrees through.
+    expect(p.putt.t - began).toBeGreaterThan(780);
+    expect(p.putt.t - began).toBeLessThan(850);
+  });
+
+  it('may wait at the top, for a windmill', () => {
+    expect(locked().back(25).stay(2500).through(20).did).toBe('putt');
+  });
+
+  it('can still be called off with a tap at the top', () => {
+    expect(locked().back(25).tap().through(20).did).toBe('practice');
+  });
+
+  it('is only practice for somebody who isn’t up, and they can’t lock anything', () => {
+    const p = addressed({ up: false });
+    expect(p.putter.toggle(p.t)).toBe(false);
+    expect(p.swing().did).toBe('practice');
   });
 });
 
 describe('nothing is struck by', () => {
-  it('waiting, turning around, shifting about or a slow swing', () => {
-    expect(ready().stay(3000).did).toBe('ready');
-    expect(ready().face(25).face(-25).face(0).did).toBe('ready');
-    expect(ready().to([HANG + 5, 3, 4], 200).to([HANG, 0, 0], 200).did).toBe('ready');
-    const slow = ready().swing(12, 2800);
-    expect(slow.did).toBe('ready');
-    expect(slow.stay(1000).swing(25, 350).did).toBe('ready swing');
+  it('waiting, turning, or a very slow swing', () => {
+    expect(locked().stay(4000).did).toBe('');
+    expect(locked().to({ turn: 30 }, 500).to({ turn: -30 }, 900).to({ turn: 0 }, 500).did).toBe('');
+    expect(locked().swing(12, 3500).did).toBe('');
   });
 
-  it('lifting the phone to look at it, and lowering it again', () => {
-    const p = ready().to([40, 0, 0], 600).stay(500).to([HANG, 0, 0], 600).stay(600);
-    // Ready again, once it is back at the ball.
-    expect(p.did).toBe('ready ready');
-    expect(p.swing(25, 350).did).toBe('ready ready swing');
+  it('a push forward before the swing', () => {
+    const p = locked().to({ swing: 9 }, 250).back(28, 700);
+    expect(p.did).toBe('');
+    expect(p.through(20).did).toBe('putt');
   });
 
-  it('a push towards the hole before the swing', () => {
-    const p = ready().through(10, 250).back(30, 450);
-    expect(p.did).toBe('ready');
-    expect(p.through(25, 350).did).toBe('ready swing');
+  it('lifting the phone to look at it, which lets go of the line, and lowering it again', () => {
+    const p = locked().to({ lift: 130 }, 700);
+    expect(p.putter.locked).toBe(false);
+    expect(p.putter.toggle(p.t)).toBe(false);
+    p.stay(800).to({ lift: 0 }, 700).stay(1000);
+    expect(p.did).toBe('');
+    expect(p.tap().stay(200).swing().did).toBe('putt');
   });
 });
 
 describe('the line', () => {
-  it('turns with the phone while it hangs, whatever way it leans', () => {
-    for (const up of [HANG, -60]) {
-      const p = ready({ at: [up, 0, 0] });
-      for (const right of [30, -30, 16]) p.to([up, right, 0], 400);
-      p.stay(300);
-      expect(p.did).toBe('ready');
-      expect(p.putter.club.aim).toBeCloseTo(0.4, 1);
-      p.to([up, 16, -25], 500).to([up, 16, 20], 350);
-      expect(p.putt.aim).toBeCloseTo(0.4, 1);
+  it('starts straight ahead and turns with the phone, all the way round', () => {
+    const p = addressed();
+    expect(Math.abs(p.line)).toBeLessThan(3);
+    for (const turn of [20, -35, 110, 15]) expect(Math.abs(p.to({ turn }, 900).stay(400).line - turn)).toBeLessThan(4);
+  });
+
+  it('isn’t turned by a swing, but by turning in one', () => {
+    for (const how of STANCES) {
+      const p = addressed(how);
+      const was = p.line;
+      let worst = 0;
+      const watch = () => (worst = Math.max(worst, Math.abs(p.line - was)));
+      p.to({ swing: -25, roll: 5 }, 600, watch).to({ swing: 20, roll: 0 }, 350, watch);
+      expect(worst, JSON.stringify(how)).toBeLessThan(3);
     }
+    expect(addressed().to({ swing: -25, turn: 25 }, 700).to({ swing: 20 }, 350).swings[0]!.aim / rad).toBeGreaterThan(12);
   });
 
-  it('can be turned in the middle of a swing, but not by a little twist', () => {
-    const swing = (right: number) => ready().to([HANG, right, -25], 500).to([HANG, right, 20], 350).putt.aim * 40;
-    expect(swing(20)).toBeGreaterThan(12);
-    expect(swing(20)).toBeLessThan(20);
-    expect(swing(-20)).toBeLessThan(-12);
-    expect(Math.abs(swing(4))).toBeLessThan(1);
+  it('stays where it was locked, whatever the hand does, and follows again after another tap', () => {
+    const p = addressed().to({ turn: 18 }, 500).stay(400);
+    const was = p.line;
+    p.tap().stay(100).to({ turn: 45 }, 500).stay(300);
+    expect(Math.abs(p.line - was)).toBeLessThan(1);
+    p.tap().stay(700);
+    expect(Math.abs(p.line - 45)).toBeLessThan(4);
+    p.tap().stay(100).to({ roll: 12 }, 300).swing();
+    expect(Math.abs(p.putt.aim / rad - 45)).toBeLessThan(4);
   });
 
-  it('is straight ahead at first, and after a tap, but not after one in the middle of a swing', () => {
-    const p = new Player({ at: [HANG, 50, 0] }).stay(600);
-    expect(p.putter.club.aim).toBeCloseTo(0, 1);
-    expect(p.face(62).putter.club.aim).toBeCloseTo(0.3, 1);
-    expect(p.tap().stay(100).putter.club.aim).toBeCloseTo(0, 1);
-    p.face(74).back(25).tap().through(20, 350);
-    expect(p.swings[0]!.aim).toBeCloseTo(0.3, 1);
-  });
-
-  it('brings the view around for somebody who keeps turning, and starts from the front with the next putt', () => {
-    for (const way of [1, -1]) {
-      const p = ready().to([HANG, way * 100, 0], 2500).stay(400);
-      const turns = p.events.flatMap((e) => (e.k === 'turn' ? [e.way] : []));
-      expect(turns).toEqual([way, way, way]);
-      const all = (p.putter.club.aim * AIM_FULL + turns.length * way * TURN) / rad;
-      expect(Math.abs(all - way * 100)).toBeLessThan(2);
-      expect(p.swing(25, 350).putt.aim).toBeCloseTo(way * 0.25, 1);
-      // Facing the screen again is straight ahead again.
-      p.to([HANG, way * 12, 0], 1500).stay(300).putter.turn(true);
-      expect(p.stay(200).putter.club.aim).toBeCloseTo(way * 0.3, 1);
-    }
-  });
-
-  it('starts over for somebody who holds the phone another way', () => {
-    const p = ready({ up: false }).face(100);
+  it('keeps to the body from putt to putt, and starts over for somebody who stands elsewhere', () => {
+    const p = locked().swing().to({ turn: 15 }, 500);
     p.putter.turn(true);
-    expect(p.stay(400).putter.club.aim).toBeCloseTo(0, 1);
-    expect(p.did).toBe('');
-  });
-});
-
-describe('the club', () => {
-  const at = (p: Player) => {
-    const { along, across } = p.putter.club;
-    return [Math.round(along * 90) + 0, Math.round(across * 90) + 0];
-  };
-  it('goes where the phone goes, before anything has been learned about it', () => {
-    const near = (p: Player, to: number) => {
-      expect(Math.abs(at(p)[0]! - to)).toBeLessThan(2);
-      expect(Math.abs(at(p)[1]!)).toBeLessThan(2);
-    };
-    near(new Player().to([HANG - 24, 0, 0], 300), -20);
-    near(ready().back(30), -30);
-    near(ready().through(30, 400), 30);
-    expect(Math.abs(Math.abs(at(ready({ stance: 90 }).through(20, 400))[1]!) - 20)).toBeLessThan(2);
-    expect(ready().putter.club.ready).toBe(true);
+    expect(Math.abs(p.stay(400).line - 15)).toBeLessThan(4);
+    p.putter.turn(false);
+    p.to({ turn: 120 }, 900);
+    p.putter.turn(true);
+    expect(Math.abs(p.stay(600).line)).toBeLessThan(4);
   });
 
-  it('swings along the line, also after turning and after the phone’s north has drifted', () => {
-    expect(at(ready().face(20).to([HANG, 20, 0], 100)).map(Math.abs)).toEqual([0, 0]);
-    const p = new Player({ stance: 50 }).stay(600);
-    expect(Math.abs(at(p.back(30))[1]!)).toBeGreaterThan(15);
-    p.through(0, 400).stay(500);
-    for (let i = 0; i < 8; i++) p.swing(25, 350).through(0, 300).stay(400);
-    const [along, across] = at(p.back(30));
-    expect(along).toBeLessThan(-28);
-    expect(Math.abs(across!)).toBeLessThan(6);
-  });
-
-  it('finds the ball again where the phone hangs still for a while', () => {
-    const p = ready().to([HANG + 15, 0, 0], 400).stay(1300);
-    expect(at(p)).toEqual([0, 0]);
-    expect(p.did).toBe('ready');
-  });
-
-  it('is checked on arrival', () => {
-    expect(readClub(JSON.parse(JSON.stringify(ready().putter.club)))).toMatchObject({ ready: true });
-    for (const bad of [null, 3, {}, { aim: 2, along: 0, across: 0, ready: true }, { aim: 0, along: NaN, across: 0, ready: true }, { aim: 0, along: 0, across: 0 }]) expect(readClub(bad)).toBeNull();
+  it('is straight ahead from here when centred', () => {
+    const p = addressed().to({ turn: 25 }, 500).stay(300);
+    p.putter.centre();
+    expect(Math.abs(p.stay(200).line)).toBeLessThan(3);
   });
 });
 
 describe('fitPutter', () => {
-  const take = (back: number, ms: number) => new Player().stay(700).swing(back, ms).samples;
+  const take = (back: number, ms: number, seed = 1) => new Player({ seed }).stay(700).swing(back, ms).samples;
   it('makes somebody’s normal putt a middling one, whether they are gentle or strong', () => {
     for (const [back, ms] of [[14, 450], [25, 350], [55, 300]] as const) {
-      const { good, feel } = fitPutter([take(back, ms), take(back * 1.05, ms), take(back * 0.95, ms)]);
+      const { good, feel } = fitPutter([take(back, ms), take(back * 1.05, ms, 2), take(back * 0.95, ms, 3)]);
       expect(good).toBe(3);
-      const { power } = ready({ feel: feel! }).swing(back, ms).putt;
-      expect(power).toBeGreaterThan(0.35);
-      expect(power).toBeLessThan(0.56);
+      const { power } = locked({ feel: feel! }).swing(back, ms).putt;
+      expect(power).toBeGreaterThan(0.38);
+      expect(power).toBeLessThan(0.54);
     }
   });
   it('says what was missing', () => {
-    expect(fitPutter([new Player().swing(30, 300).samples])).toMatchObject({ good: 0, feel: null, hint: expect.stringContaining('still') });
-    expect(fitPutter([new Player().stay(800).samples])).toMatchObject({ good: 0, hint: expect.stringContaining('Swing back') });
+    expect(fitPutter([new Player().to({ swing: -40 }, 200).to({ swing: 30 }, 200).samples])).toMatchObject({ good: 0, feel: null, hint: expect.stringContaining('still') });
+    expect(fitPutter([addressed().samples])).toMatchObject({ good: 0, hint: expect.stringContaining('Swing back') });
   });
 });
 

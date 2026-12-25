@@ -7,13 +7,13 @@ Nine holes with phones as the putters, for up to eight. **Take turns:** one putt
 1. Open the page on a laptop or TV. Everyone scans the same code; the first phone is player 1.
 2. Tap **Pick up the putter**, allow motion, point the top edge at the screen and tap to centre.
 3. Wrap your whole hand around the phone. It never has to let go.
-4. **Aim:** let the phone hang like a putter. The club on the screen goes where the phone goes, so turn around to turn the dotted line. Keep turning, and the view comes around the ball with you. A tap anywhere on the phone makes this straight ahead.
+4. **Aim:** let the phone hang like a putter. The club on the screen goes where the phone goes, so turn around to turn the dotted line. Keep turning, and the view comes around the ball with you.
 5. **Practise:** swing as often as you like. The club is only a shade and goes through the ball, and the dots show how far that would have rolled.
-6. **Putt:** hold your thumb on the phone. It beeps and the club turns solid: the next swing counts. Lift the thumb and it is practice again, even halfway through a swing. Stand facing the screen or side-on, left- or right-handed.
+6. **Putt:** tap the phone to lock the line. The club turns solid, and the next swing counts. It only sets how hard, so there is no need to swing straight. Another tap unlocks the line, even halfway through a swing. Stand side-on or facing the screen, left- or right-handed.
 
 - **How hard** is how fast the phone comes back through the place it last hung still. That is where the ball is, so it leaves at that moment.
-- **The line is never locked.** Turning as you swing still turns it, apart from the first five degrees, which every swing has by itself.
-- **Every putt wants its own press.** A thumb that was down before your turn, or since the last putt, doesn't count.
+- **Line off to one side** although you face the screen? Tap **Re-centre** with the phone hanging.
+- **Lifting the phone** to look at it unlocks the line, so putting it down again can't putt.
 - **Turn left** and **Turn right** walk you around the ball, for bank shots and corners. After each putt you face the cup, or the way there if it is around a corner.
 - **Slopes:** the arrows on the green point downhill.
 - **Water** costs one putt, and the ball goes back. After six putts you pick up and write down seven.
@@ -28,7 +28,8 @@ Nine holes with phones as the putters, for up to eight. **Take turns:** one putt
 course.ts              the nine holes: a kerb, a height for every place, and what is in the way
 ball.ts                a ball on a green: slopes, kerbs, posts, sand, water, the cup
 game.ts                pure rules: (state, inputs) -> state at 120 Hz; whose turn, the card
-putter.ts              the live club, and what a swing with it does -> { power, aim }; pulling back on glass
+putter.ts              the live club, locking the line, and swings -> { power, aim }; pulling back on glass
+follow.ts              draws a live club where the hand is by now
 gamepad.ts             the same from a gamepad
 layout.ts, text.ts     how views share the screen; every word on the screen and the phones
 gl.ts, view.ts         a small WebGL painter, and the course drawn with it
@@ -43,9 +44,15 @@ Phones, clock and rollback come from [src/motion](../../src/motion/README.md).
 
 **The putt.** It starts from where the phone rested, which is what makes a gentle one readable. The push towards the hole that some people make before they swing back is ignored.
 
-**A live club.** The phone works out where the club is and sends that sixty times a second on the fast channel, so what is drawn and what strikes can't disagree. The ball is where the phone last hung still, and it moves there again if the phone hangs still somewhere else. Each movement is split in two: what it turns about "up" aims, and the rest swings. That is why turning back and forth over the ball never strikes it. Which way is ahead in the room is learned from the swings, because a phone's idea of north drifts.
+**A live club.** The phone works out where the club is and sends that sixty times a second on the fast channel, so what is drawn and what strikes can't disagree. The screen draws it up to 45 ms ahead of the last word, at the speed it had. The ball is where the phone hangs still, and goes along softly when that changes. Nothing about the club may jump.
 
-**The thumb** has to be down before the club comes forward. A hand that tightens its grip on the way through would otherwise turn practice into a putt. Fingers that reach around the edge of the glass don't count either.
+**Turning or swinging?** Hands swing a leaning shaft in a leaning plane. Read naively, every swing then also turns the phone about "up", and the line wanders. So a turn is only what rolls the shaft (`turned` in `putter.ts`), and the rest is the swing.
+
+**Which way is forward?** Some people stand side-on and swing towards the screen. Others face it and swing across. The club's plane follows the hand's, and what comes first from rest is the way back. A short push forward before that is ignored.
+
+**Power** comes from the gyroscope, averaged over the last twentieth of a second. It grows a little slower than the swing (`FORGIVING`), because a ball rolls as far as the square of its speed and hands aren't that exact.
+
+**The tests** in `putter.test.ts` have a made-up player with trembling hands, rolling wrists and uneven sensors. If something feels wrong on a real phone, teach it to that player first.
 
 **The windmill** is the only hole where timing matters. A blade fills the gate for about a third of the time. Putts allow for a slow TV (`screenDelay()`).
 

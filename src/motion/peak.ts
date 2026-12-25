@@ -8,6 +8,8 @@ export interface MotionSample {
   t: number;
   /** Rotation speed in degrees per second, any axis. */
   rate: number;
+  /** The same without rolling about its long axis: how fast its top edge sweeps. Straight from the gyroscope, so it is steadier than comparing attitudes. */
+  spin?: number;
   /** Phone attitude, device to world. */
   q: Quat;
   /** Metres per second it is being pushed along, apart from turning: east, north, up. Only short pushes show (push.ts). */

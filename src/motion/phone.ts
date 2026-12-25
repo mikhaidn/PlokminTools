@@ -182,7 +182,7 @@ export function startPhone(game: PhoneGame): Phone {
       const rate = Math.hypot(r.alpha, r.beta, r.gamma);
       const [own, all] = [three(e.acceleration), three(e.accelerationIncludingGravity)];
       const push = own && all ? pushes.feed({ t, rate, q, own, all }) : undefined;
-      const sample = { t, rate, q, push };
+      const sample = { t, rate, spin: Math.hypot(r.alpha, r.gamma), q, push };
       game.motion(sample);
       if (root.dataset.step === 'play' || root.dataset.step === 'tune') tuner?.feed(sample);
       if (now - lastPose < POSE_MS) return;
