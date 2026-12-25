@@ -396,15 +396,14 @@
 .phone:not([data-line='in'], [data-line='wait']) .phone-buttons {
   visibility: hidden;
 }
-.phone[data-pull='left'] #phone-detail::after,
-.phone[data-pull='right'] #phone-detail::before {
+.phone:is([data-pull='left'], [data-pull='right']) #phone-detail::after {
   display: block;
   font-size: 4rem;
   line-height: 1;
   color: var(--text);
   content: '→';
 }
-.phone[data-pull='right'] #phone-detail::before {
+.phone[data-pull='right'] #phone-detail::after {
   content: '←';
 }
 /* Without motion there is nothing to tip back or lean. */
