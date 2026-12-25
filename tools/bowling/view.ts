@@ -7,7 +7,7 @@
 import type { V3 } from '../../src/motion/quat.ts';
 import { CLEAR, feetOf, playerUp, TICKS_PER_SECOND, type GameState, type Lane } from './game.ts';
 import { gridFor, zoomFor } from './layout.ts';
-import { AIM_REACH, BALL_R, DECK_END, GUTTER, GUTTER_DEPTH, HEAD_PIN, LANE_HALF, PIN_H, PIN_LOW, PIT_END, rack, type Ball, type Pin } from './pins.ts';
+import { AIM_REACH, BALL_R, DECK_END, FASTEST, GUTTER, GUTTER_DEPTH, HEAD_PIN, LANE_HALF, PIN_H, PIN_LOW, PIT_END, rack, type Ball, type Pin } from './pins.ts';
 
 export interface LaneLook {
   /** Where the next ball is aimed, or null when nobody is there to bowl it. */
@@ -49,6 +49,11 @@ const PROFILE: readonly (readonly [h: number, r: number])[] = [
 ];
 const STRIPES = [[0.222, 0.238], [0.258, 0.274]] as const;
 
+/** The ball reaching the pins shakes the view by this share of its height, and it dies away in about this long. */
+const JOLT = 0.012;
+const JOLT_MS = 110;
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const COLORS = ['wall', 'wall-low', 'mask', 'band-1', 'band-2', 'band-3', 'letters', 'wood', 'wood-far', 'seam', 'approach', 'approach-seam', 'mark', 'gutter', 'gutter-edge', 'cap', 'glow', 'pit', 'curtain', 'pin', 'pin-shade', 'pin-line', 'pin-far', 'stripe', 'holes', 'bar', 'meter'] as const;
 type Colors = Record<(typeof COLORS)[number], string>;
 
@@ -70,6 +75,9 @@ export class AlleyView {
   private focal = 1;
   private eye = -BEHIND;
   private readonly eyes: number[] = [];
+  /** How hard each lane was hit and how long ago, and how far that moves the lane being drawn. */
+  private readonly jolts: ({ force: number; ms: number } | undefined)[] = [];
+  private shake = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -90,6 +98,19 @@ export class AlleyView {
     this.canvas.height = Math.round(this.h * this.ratio);
   }
 
+  /** A ball of this speed has just reached the pins. */
+  jolt(lane: number, speed: number): void {
+    if (!calm()) this.jolts[lane] = { force: speed / FASTEST, ms: 0 };
+  }
+
+  private shaken(lane: number, ms: number): number {
+    const j = this.jolts[lane];
+    if (!j) return 0;
+    j.ms += ms;
+    if (j.ms > JOLT_MS * 5) this.jolts[lane] = undefined;
+    return j.force * JOLT * this.box.h * Math.exp(-j.ms / JOLT_MS) * Math.sin(j.ms / 14);
+  }
+
   draw(f: Frame): void {
     const { ctx } = this;
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
@@ -102,6 +123,7 @@ export class AlleyView {
       const [w, h] = [this.w / cols, this.h / rows];
       this.box = { x: (i % cols) * w, y: Math.floor(i / cols) * h, w, h };
       this.focal = zoomFor(w, h);
+      this.shake = this.shaken(i, f.ms);
       this.eye = this.eyes[i] = this.follow(this.eyes[i] ?? -BEHIND, f.state, lane, f.ms);
       ctx.save();
       ctx.beginPath();
@@ -119,7 +141,7 @@ export class AlleyView {
   private follow(eye: number, s: GameState, lane: Lane, ms: number): number {
     const watching = lane.phase === 'rolling' || (lane.phase === 'clear' && s.tick - lane.since < CLEAR * 0.72);
     const target = watching ? Math.min(STOP, (lane.ball?.z ?? 0) - BEHIND) : -BEHIND;
-    if (watching && matchMedia('(prefers-reduced-motion: reduce)').matches) return target > STOP - 6 ? STOP : -BEHIND;
+    if (watching && calm()) return target > STOP - 6 ? STOP : -BEHIND;
     return eye + (target - eye) * (1 - Math.exp(-ms / (watching ? 90 : 160)));
   }
 
@@ -127,7 +149,7 @@ export class AlleyView {
 
   private at([x, y, z]: P3): { x: number; y: number; scale: number } {
     const scale = this.focal / Math.max(NEAR, z - this.eye);
-    return { x: this.box.x + this.box.w / 2 + x * scale, y: this.box.y + this.box.h * HORIZON - (y - EYE) * scale, scale };
+    return { x: this.box.x + this.box.w / 2 + x * scale, y: this.box.y + this.box.h * HORIZON - (y - EYE) * scale + this.shake, scale };
   }
 
   private shape(points: readonly P3[], fill: string | CanvasGradient): void {
