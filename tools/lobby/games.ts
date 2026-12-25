@@ -4,9 +4,10 @@ import crossed from './art/crossed-lines.webp';
 import holdem from './art/holdem.webp';
 import kendo from './art/kendo.webp';
 import tennis from './art/return-machine.webp';
+import shuriken from './art/shuriken.webp';
 
 /** What a figure waiting for this game holds. */
-export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil';
+export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star';
 
 export interface Game {
   /** Its folder under tools/. */
@@ -31,6 +32,7 @@ export const GAMES: readonly Game[] = [
   { slug: 'return-machine', name: 'Tennis', about: 'Your phone is a racket', fewest: 1, seats: 2, hash: 'racket', thing: 'racket', prop: 'racket', art: tennis, focus: '46%' },
   { slug: 'kendo', name: 'Kendo', about: 'Your phone is a sword', fewest: 1, seats: 2, hash: 'sword', thing: 'sword', prop: 'sword', art: kendo, focus: '40%' },
   { slug: 'bowling', name: 'Bowling', about: 'Your phone is the ball', fewest: 1, seats: 8, hash: 'ball', thing: 'bowling ball', prop: 'ball', art: bowling, focus: '64%' },
+  { slug: 'shuriken', name: 'Shuriken', about: 'Your phone throws stars', fewest: 1, seats: 8, hash: 'star', thing: 'throwing star', prop: 'star', art: shuriken, focus: '40%' },
   { slug: 'crossed-lines', name: 'Crossed Lines', about: 'Draw it, guess it, pass it on', fewest: 2, seats: 8, hash: 'play', thing: 'pencil', prop: 'pencil', art: crossed, focus: '50%' },
   { slug: 'holdem', name: 'Hold’em', about: 'Your phone hides your cards', fewest: 2, seats: 8, hash: 'hand', thing: 'cards', prop: 'cards', art: holdem, focus: '62%' },
 ];

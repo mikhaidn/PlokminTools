@@ -25,6 +25,8 @@ synth.ts           sound; motion.css styles both pages
 
 A game brings its rules as a pure `(state, inputs) -> state`, something that turns motion into its moves, and a page with the elements `phone.ts` looks for. Moves go as `act` messages with a name only the game understands, and a power, an aim and a curve if it wants them.
 
+**Two hands.** With `touchToo`, fingers on the phone reach the game while it is being moved, so one hand can point and the other swipe. A game with a mark on the screen works out where the phone points on the phone itself, and sends it as an `aim` message on the fast channel: then the throw and the mark can't disagree.
+
 **Games without motion** use `player.ts` on the phone instead of `phone.ts`, and say what they like in `game` messages: `Phones.tell(seat, data)` to one phone, `Player.tell(data)` to the screen, at most 16,000 characters each. The receiving side checks them. With `keepSeats`, a seat stays with its phone until the game releases it, even if the screen reloads, so a newcomer never sees what was meant for somebody whose phone went to sleep.
 
 **Tuning.** People swing at very different speeds, and every swing rolls the wrist and climbs a little. A game that sets `tuning` in `startPhone` gets a "Tune my swing" button: a few normal swings go to its `fit`, and the numbers that come back replace the standard ones (`SwingFeel`, `HandFeel`). They stay in this browser, by kind of movement, so they hold in the lobby and on the game's own page. The same step copies the last few movements as text, whether or not the game saw anything in them. `node scripts/read-swings.ts <code>` prints one and plays it through today's detectors.

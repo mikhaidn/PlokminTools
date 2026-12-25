@@ -50,6 +50,8 @@ describe('protocol', () => {
     expect(readToScreen(JSON.stringify(act))).toEqual(act);
     expect(readToScreen(JSON.stringify({ ...act, name: '<b>' }))).toBeNull();
     expect(readToScreen(JSON.stringify({ ...act, aim: 2 }))).toBeNull();
+    expect(readToScreen('{"t":"aim","x":-1,"y":0.5}')).toEqual({ t: 'aim', x: -1, y: 0.5 });
+    for (const x of [1.5, null, '0']) expect(readToScreen(JSON.stringify({ t: 'aim', x, y: 0 }))).toBeNull();
     // A page still open from before aim and curve existed leaves them out.
     expect(readToScreen('{"t":"act","seq":0,"at":10,"name":"cut-left","power":0}')).toMatchObject({ aim: 0, curve: 0 });
     expect(readToScreen('{')).toBeNull();

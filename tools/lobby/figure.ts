@@ -7,6 +7,7 @@ const PROPS: Record<Prop, string> = {
   ball: '<circle cx="92" cy="118" r="18" fill="#1d2350"/><g fill="#fff"><circle cx="86" cy="110" r="2.6"/><circle cx="94" cy="108" r="2.6"/><circle cx="91" cy="116" r="2.6"/></g>',
   cards: '<g stroke="#1b1f45" stroke-width="2.5" fill="#fbf7ec"><rect x="68" y="72" width="24" height="34" rx="3" transform="rotate(-16 80 100)"/><rect x="76" y="70" width="24" height="34" rx="3"/><rect x="84" y="72" width="24" height="34" rx="3" transform="rotate(16 96 100)"/></g>',
   pencil: '<g stroke="#1b1f45" stroke-width="3" stroke-linejoin="round"><path d="M80 112 84 98 112 58 122 65 94 105Z" fill="#fff3d6"/><path d="M80 112 84 98 94 105Z" fill="#1b1f45"/></g>',
+  star: '<path d="M92 72Q96 92 101 97Q106 102 126 106Q106 110 101 115Q96 120 92 140Q88 120 83 115Q78 110 58 106Q78 102 83 97Q88 92 92 72Z" fill="#c9cde6" stroke="#1b1f45" stroke-width="5" stroke-linejoin="round"/><circle cx="92" cy="106" r="5" fill="#1b1f45"/>',
 };
 
 /** Only fixed drawings go in here, never anything a person typed. The shirt takes the text colour. */

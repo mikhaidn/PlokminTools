@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Plokmin Shuriken",
+  "short_name": "Shuriken",
+  "description": "Up to eight people throw stars at the same targets against the clock. Your phones are the throwing stars.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e0e11",
+  "theme_color": "#251f56",
+  "icons": [
+    { "src": "../../icons/shuriken.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "../../icons/shuriken-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../../icons/shuriken-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
