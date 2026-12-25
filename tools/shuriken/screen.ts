@@ -239,7 +239,7 @@ export function startScreen(): void {
     const key = JSON.stringify([s.phase, s.game, call, clock, s.config, phones.taken, seats.map((n) => [playerName(n), s.players[n]!.score, bonus(s.players[n]!.streak)])]);
     if (key === shown) return;
     shown = key;
-    phones.report(on, finished(s) ? leaders(s) : []);
+    phones.report(on, finished(s) ? leaders(s) : [], s.players.map((p) => p?.score ?? 0));
     stage.dataset.phase = s.phase;
     $('#panel').hidden = on;
     $('#stop').hidden = !on;

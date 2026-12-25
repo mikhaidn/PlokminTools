@@ -16,7 +16,7 @@ import { HANDS, type Hand } from './gestures.ts';
 import { bit, MOST, MS_PER_TICK, REST, samePad, STOCKS, type FightEvent, type Input, type Kind, type Pad, type Player } from './rules.ts';
 import { TUNE } from './music.ts';
 import { buzz, play } from './sound.ts';
-import { callFor, deviceName, nameOf, panelFor, viewFor, type Names } from './text.ts';
+import { callFor, deviceName, lasted, nameOf, panelFor, viewFor, type Names } from './text.ts';
 import { clockText, howMany } from './targets.ts';
 import { choiceName, CHOICES, isChoice, mountStages, nextChoice, stageFor, type Choice } from './stages.ts';
 import { mountThumbs } from './thumbs.ts';
@@ -108,13 +108,13 @@ export function startScreen(): void {
   }
   const showChoice = mountStages($('#stages'), choose);
 
-  function begin(kinds: readonly Kind[], stage: StageId): void {
+  function begin(kinds: readonly Kind[], stage: StageId, stocks?: number): void {
     if (phones.inLobby) players.bySeat();
     if (!players.count) players.join(handheld ? 'touch' : 'keys');
-    now({ k: 'start', kinds, stage });
+    now({ k: 'start', kinds, stage, ...(stocks && { stocks }) });
     showPlayers();
   }
-  const start = (count = players.count, on = choice) => begin(count > 1 ? Array.from({ length: Math.min(count, MOST) }, (): Kind => 'rigger') : ['rigger', 'sandbag'], stageFor(on));
+  const start = (count = players.count, on = choice, stocks?: number) => begin(count > 1 ? Array.from({ length: Math.min(count, MOST) }, (): Kind => 'rigger') : ['rigger', 'sandbag'], stageFor(on), stocks);
 
   // ---------- Target test ----------
 
@@ -164,7 +164,7 @@ export function startScreen(): void {
     pad: riggerPad,
     ownPads: true,
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
-    play: (count, { stage, mode }) => (count < 2 && mode === 'targets' ? startTargets() : start(count, isChoice(stage) ? stage : 'slab')),
+    play: (count, { stage, mode, stocks }) => (count < 2 && mode === 'targets' ? startTargets() : start(count, isChoice(stage) ? stage : 'slab', stocks === '1' ? 1 : STOCKS)),
     action: (id) => id === 'delay' && void palette.exec('check-delay'),
   });
   const delay = delayCheck({
@@ -346,7 +346,12 @@ export function startScreen(): void {
     shown = key;
     const playing = s.phase !== 'idle';
     const winner = s.winner === null ? null : seatOf(players.who[s.winner]);
-    phones.report(playing, winner === null ? [] : [winner]);
+    const scores: number[] = [];
+    s.fighters.forEach((f, p) => {
+      const seat = seatOf(players.who[p]);
+      if (seat !== null) scores[seat] = s.practice ? 0 : lasted(f);
+    });
+    phones.report(playing, winner === null ? [] : [winner], scores);
     stage.dataset.phase = s.phase;
     $('#panel').hidden = playing;
     $('#stop').hidden = !playing;
@@ -384,7 +389,7 @@ export function startScreen(): void {
         if (f.damage) damage.animate([{ transform: 'translateY(-6px) scale(1.14)' }, { transform: 'none' }], { duration: 180, easing: 'ease-out' });
       }
       damage.style.setProperty('--hurt', String(Math.min(1, f.damage / 130)));
-      stocks.replaceChildren(...(s.practice ? [] : Array.from({ length: STOCKS }, (_, i) => h('i', { className: i < f.stocks ? 'is-left' : '' }))));
+      stocks.replaceChildren(...(s.practice ? [] : Array.from({ length: s.stocks }, (_, i) => h('i', { className: i < f.stocks ? 'is-left' : '' }))));
       stocks.ariaLabel = s.practice ? '' : `${f.stocks} left`;
     });
     if (!playing) {

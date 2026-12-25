@@ -152,6 +152,14 @@ export const tools: Tool[] = [
     tags: ['fencing', 'sword', 'duel', 'game', 'phone', 'keyboard', 'gamepad', 'multiplayer', 'practice', 'theatre', 'bear'],
     status: 'beta',
   },
+  {
+    slug: 'lamplighters',
+    name: 'Lamplighters',
+    description: 'A board game around the other games, for two to eight in the Game Lobby. Win matches in short rounds and light the most lamps before dawn.',
+    icon: '🏮',
+    tags: ['board', 'game', 'party', 'phone', 'multiplayer', 'dice', 'minigames', 'lobby'],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 

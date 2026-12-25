@@ -6,9 +6,9 @@ One room for every phone game. Open it on a TV or a computer. Everybody joins on
 
 **Posters.** They hang in a grid, up to four in a row and three rows. The one in front is larger. Every game has a poster, except that all card games share one. People vote for a poster. Which game on it is played is up to the host, on their phone, also while the vote is open. Until they say, it is the first one that enough people are here for.
 
-**The menu.** The host's phone has the same one in every game, so the big screen never needs a mouse. Opening it holds the game still for everybody. It has the game's settings, how loud the big screen is and whether with music, whatever only this game can do, starting over, picking another game, and the people.
+**The menu.** The host's phone has the same one in every game, so the big screen never needs a mouse. Opening it holds the game still for everybody. It has the game's settings, how loud the big screen is and whether with music, whatever only this game can do, starting over, picking another game, and the people. While a game is on between turns of Lamplighters, it can also skip that one.
 
-**Coming in late.** Whoever joins while phones are being picked up plays too, if there is room. Jigsaw, FreeCell, Shuriken, Fishing and Hold'em also take people in the middle of a game: they play at once, and at the poker table from the next hand. The others would be spoiled by it, so there people wait for the next game, or for the host to start over.
+**Coming in late.** Whoever joins while phones are being picked up plays too, if there is room. Jigsaw, FreeCell, Shuriken, Fishing, Hold'em and Lamplighters also take people in the middle of a game: they play at once, and at the poker table from the next hand. The others would be spoiled by it, so there people wait for the next game, or for the host to start over.
 
 **Music.** The lobby has a tune of its own, whenever no game is on, also before anybody has joined. Most browsers stay silent until the big screen has been clicked once or a key pressed, and until then **Click for sound** is beside the QR code. After that the same button stops the music and starts it again. It also stops while the page is in the background. It is softer while phones are being picked up, and gone once the game plays its own. **Music** and **TV sound** in the host's settings go for both.
 
@@ -33,10 +33,20 @@ phone.ts      the phone, served at /join
 
 **No connection.** After ten seconds a phone says what is wrong: it is offline, the screen doesn't answer, or the screen answers but the networks keep them apart. The big screen says so when it can't reach the pairing services itself.
 
+## A game inside a game
+
+A game can have the lobby put another one on over it, as [Lamplighters](../lamplighters/README.md) does between turns:
+
+```ts
+const result = await phones.aside({ game: 'bowling', seats: [0, 2], options: { frames: '1' } });
+```
+
+The lobby seats those players, starts the other game with these options, and shows who won. Then it goes back, and `result` has the `winners` and `scores` by the seats of the game that asked. It is null when the host skipped the game or fewer than two could play it. Meanwhile the first game stays loaded behind it. Phones open its page again afterwards, so it has to send them everything in `joined`. Whoever isn't in the other game watches, somebody new comes in when it is over, and only the outer game counts as a win.
+
 ## Add a game
 
 1. Give `Phones` a `play(players)` that starts a game for that many people at once. Seats are 0 to `players - 1`. If people can come in later as well, take them in `joined` and say `latecomers: true` in `games.ts`. They usually get the next seat, but a seat may stay empty.
-2. Call `phones.report(playing, winners)` whenever the game is drawn. When `playing` turns false the lobby takes over, and `winners` are the seats that won: several for a tie, none for a game without a winner. Without a winner the lobby shows only a strip at the bottom, so the game can have an ending of its own.
+2. Call `phones.report(playing, winners)` whenever the game is drawn. When `playing` turns false the lobby takes over, and `winners` are the seats that won: several for a tie, none for a game without a winner. A third argument has everybody's scores by seat, the higher the better, for a game that is played inside another. Without a winner the lobby shows only a strip at the bottom, so the game can have an ending of its own.
 3. Say people's names with `playerName(seat)` from `src/motion/names.ts`, and take their colours from `--player-1` to `--player-8` on `.stage`, read after creating `Phones`.
 4. Hide what the lobby does, such as "Play again", with `html[data-lobby]`. `.app-header`, `.panel`, `.pair` and the phone's Start button are hidden already.
 5. Never show a setup, a QR code or a start button of the game's own there. List what the host can choose under `options` in `games.ts`, and take it as the second argument of `play`: `{ frames: '5' }`. Something the host can do in the middle of the game, such as skipping somebody, goes under `actions` and arrives in the `action` option of `Phones`.

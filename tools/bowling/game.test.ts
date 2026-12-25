@@ -56,6 +56,17 @@ describe('a lane each', () => {
   });
 });
 
+describe('one frame', () => {
+  it('is over after two balls, or three with a strike', () => {
+    let s = started({ frames: 1 });
+    for (const b of [GUTTER, GUTTER]) s = play(s, 0, b);
+    expect(finished(s)).toBe(false);
+    s = play(play(s, 1), 1, GUTTER);
+    s = until(stepGame(s, [bowl(1, GUTTER)]), finished);
+    expect(s.rolls).toEqual([[0, 0], [10, 0, 0]]);
+  });
+});
+
 describe('taking turns', () => {
   it('passes the lane on after each frame', () => {
     let s = started({ mode: 'turns', players: 3 });

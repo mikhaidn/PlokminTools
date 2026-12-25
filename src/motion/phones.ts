@@ -4,7 +4,7 @@
  */
 import { helpLine, isPadId, ownPads, padId, padNumber, padOut, rumble, watchPads, type PadGame, type PadHand, type PadMoment, type PadSource } from './gamepad.ts';
 import { host, type Link, type LinkHandlers } from './link.ts';
-import { lobbyScreen, type GameOptions } from './lobby.ts';
+import { lobbyScreen, type Aside, type AsideResult, type GameOptions } from './lobby.ts';
 import { music, setMusic, type Mood } from './music.ts';
 import { setName } from './names.ts';
 import { PadFocus } from './pad-focus.ts';
@@ -278,15 +278,23 @@ export class Phones {
     return this.isPad(seat) ? 'A gamepad dropped out. Press a button on it to come back.' : 'A phone dropped out. It will reconnect by itself.';
   }
 
-  /** Call this whenever the game is drawn, so the lobby knows when one ends and who won it. */
-  report(playing: boolean, winners: readonly Seat[]): void {
-    if (this.playing && !playing) this.lobby?.finished(winners);
+  /** Call this whenever the game is drawn, so the lobby knows when one ends and who won it. `scores` are by seat, the higher the better. */
+  report(playing: boolean, winners: readonly Seat[], scores?: readonly number[]): void {
+    if (this.playing && !playing) this.lobby?.finished(winners, scores);
     this.playing = playing;
     this.retune();
   }
 
   private retune(): void {
     this.tune?.(!this.playing || this.hushed ? 'off' : this.held ? 'held' : 'on');
+  }
+
+  /** Has the lobby put another game on over this one, for some of its players. Null when it was called off, or there is no lobby. */
+  async aside(ask: Aside): Promise<AsideResult | null> {
+    this.hush(true);
+    const result = (await this.lobby?.aside(ask)) ?? null;
+    this.hush(false);
+    return result;
   }
 
   /** No music for now, although the game is on. */

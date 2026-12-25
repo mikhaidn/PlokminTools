@@ -4,7 +4,7 @@
  */
 import { tidyName } from '../../src/motion/protocol.ts';
 import { MOST_SEATS } from '../../src/motion/seats.ts';
-import type { Chosen, Person, Phase, Room } from './room.ts';
+import type { Chosen, Outer, Person, Phase, Room } from './room.ts';
 
 export type ToLobby =
   | { r: 'enter'; id: string; name: string }
@@ -98,6 +98,11 @@ function readOptions(v: unknown): Chosen {
   return Object.fromEntries(Object.entries(v).flatMap(([game, set]) => (slug(game) ? [[game, Object.fromEntries(chosen(set))]] : [])));
 }
 
+function readOuter(v: unknown): Outer | null {
+  const o = v as Outer | null | undefined;
+  return o && slug(o.pick) && places(o.seats) && places(o.chairs) ? { pick: o.pick, seats: o.seats, chairs: o.chairs } : null;
+}
+
 const PHASES: readonly Phase[] = ['choose', 'ready', 'play', 'over'];
 
 export function readRoom(v: unknown): Room | null {
@@ -109,7 +114,7 @@ export function readRoom(v: unknown): Room | null {
   const chairs = r.chairs ?? seats;
   const phase = PHASES.find((p) => p === r.phase);
   if (!phase || !people.every((p) => p !== null) || !(host === null || place(host)) || !slug(pick) || typeof voting !== 'boolean' || !Number.isInteger(round)) return null;
-  return places(line) && places(seats) && places(chairs) && places(ready) && places(winners) ? { people, host, phase, pick, voting, line, seats, chairs, ready, winners, round, owner: place(r.owner) ? r.owner : host, paused: r.paused === true, options: readOptions(r.options) } : null;
+  return places(line) && places(seats) && places(chairs) && places(ready) && places(winners) ? { people, host, phase, pick, voting, line, seats, chairs, ready, winners, round, owner: place(r.owner) ? r.owner : host, paused: r.paused === true, options: readOptions(r.options), outer: readOuter(r.outer) } : null;
 }
 
 export function readFromLobby(data: unknown): FromLobby | null {

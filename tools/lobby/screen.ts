@@ -2,7 +2,7 @@
 import { answerCode, isCode, newCode } from '../../src/motion/code.ts';
 import { helpLine, isPadId, ownPads, padId, Steps, watchPads, type PadGame, type PadMoment } from '../../src/motion/gamepad.ts';
 import { host, type Link, type LinkHandlers } from '../../src/motion/link.ts';
-import type { GameOptions, LobbyScreen } from '../../src/motion/lobby.ts';
+import type { Aside, AsideResult, GameOptions, LobbyScreen } from '../../src/motion/lobby.ts';
 import { music, setMusic } from '../../src/motion/music.ts';
 import { drawQr } from '../../src/motion/qr.ts';
 import { isSecret, newSecret } from '../../src/motion/room.ts';
@@ -18,7 +18,7 @@ import { TUNE } from './music.ts';
 import { keyTexts, padMenu, stepIn, type PadMenu } from './pads.ts';
 import { readRoom, readToLobby, type FromLobby, type ToLobby } from './protocol.ts';
 import * as R from './room.ts';
-import { alwaysNow, cardFor, floorText, menuFor, musicNow, optionsNow, pictureOf, shortOf, soundNow, waitingText, winsText, worldText } from './text.ts';
+import { alwaysNow, cardFor, floorText, menuFor, musicNow, optionsNow, pictureOf, shortOf, SKIP, soundNow, waitingText, winsText, worldText } from './text.ts';
 
 /** What can be picked: a poster, or one of several games on it. */
 const CHOICES = POSTERS.flatMap((p) => (p.which ? [p, ...p.games] : [p]));
@@ -41,6 +41,8 @@ const OWNER_GONE_MS = 30 * 60_000;
 const HELP_MS = 9000;
 /** A page that has only just got its sound needs a moment. */
 const DING_MS = 80;
+/** How a game within a game went is said for this long. */
+const ASIDE_MS = 4000;
 /** Longer than a click takes. */
 const CLICK_MS = 400;
 const NOTE_MS = 6000;
@@ -140,6 +142,7 @@ export function startLobby(): () => boolean {
     if (n === null) return;
     links.delete(n);
     quietSince.set(n, performance.now());
+    behind?.game.lost(n);
     game?.lost(n);
     set(R.setHere(room, n, false));
     playIfReady();
@@ -150,6 +153,7 @@ export function startLobby(): () => boolean {
     links.delete(n);
     ids.delete(n);
     quietSince.delete(n);
+    behind?.game.lost(n);
     game?.lost(n);
     if (link && tell) part(link, { r: 'out', why: 'removed' });
     set(R.leave(room, n));
@@ -161,7 +165,7 @@ export function startLobby(): () => boolean {
     const now = performance.now();
     for (const [n, since] of quietSince) {
       if (n === room.host && now - since > HOST_AWAY_MS) set(R.passHost(room));
-      if (now - since > (n === room.owner ? OWNER_GONE_MS : GONE_MS) && !room.seats.includes(n)) remove(n, false);
+      if (now - since > (n === room.owner ? OWNER_GONE_MS : GONE_MS) && !R.isPlaying(room, n)) remove(n, false);
     }
   }, BEAT_MS);
 
@@ -182,6 +186,8 @@ export function startLobby(): () => boolean {
     close(): void;
   }
   let game: Running | null = null;
+  /** The game that has put another one on, and waits for it. */
+  let behind: { game: Running; options: GameOptions; help: PadGame['help']; done(result: AsideResult | null): void } | null = null;
 
   /** What each gamepad's connection would be, if it needed one, by its number. */
   const padLinks = new Map<number, Link>();
@@ -201,6 +207,7 @@ export function startLobby(): () => boolean {
 
   /** Puts a game on. Its page meets the people who are playing as if each of their phones had just connected to it. */
   function run(): Running {
+    const place = $(behind ? '#aside' : '#frame');
     const chairs = room.chairs;
     let on: LinkHandlers | null = null;
     let start: ((players: number, options: GameOptions) => void) | null = null;
@@ -213,7 +220,8 @@ export function startLobby(): () => boolean {
     const lines = new Map<number, Link>();
     function seat(n: number): void {
       if (lines.has(n)) return;
-      lines.set(n, { send: (msg, delivery) => links.get(n)?.send(msg, delivery), close: () => undefined });
+      // While another game is on over this one, the phones are in that one.
+      lines.set(n, { send: (msg, delivery) => (game === running ? links.get(n)?.send(msg, delivery) : undefined), close: () => undefined });
       meet(n);
     }
     room.seats.forEach(seat);
@@ -251,11 +259,20 @@ export function startLobby(): () => boolean {
       onPause(pause) {
         hold = pause;
       },
-      finished(winners) {
+      finished(winners, scores = []) {
         if (over) return;
         calmAt = performance.now() + CALM_MS;
         set(R.finish(room, winners));
+        const { outer } = room;
+        if (!outer) return;
+        const seatIn = (n: number) => outer.chairs.indexOf(n);
+        const result: AsideResult = {
+          winners: room.winners.map(seatIn),
+          scores: new Map(room.seats.flatMap((n) => (scores[chairs.indexOf(n)] === undefined ? [] : [[seatIn(n), scores[chairs.indexOf(n)]!]]))),
+        };
+        setTimeout(() => game === running && endAside(result), ASIDE_MS);
       },
+      aside: (ask) => (game === running ? putAside(ask, chairs) : Promise.resolve(null)),
       pads: () => (!over && room.phase === 'play' && !room.paused ? ownPads() : []),
       padHelp(help) {
         if (over) return;
@@ -266,14 +283,15 @@ export function startLobby(): () => boolean {
     window.plokminLobby = { screen };
     padHelp = [];
     trouble = '';
-    openGame($('#frame'), gameBy(room.pick), {
+    openGame(place, gameBy(room.pick), {
       answered: () => on !== null,
       failed: () => {
+        if (behind) return endAside(null);
         trouble = `${gameBy(room.pick).name} didn’t open. Pick another game, or try again in a minute.`;
         draw();
       },
     });
-    return {
+    const running: Running = {
       seat,
       message: (n, data) => {
         const line = lines.get(n);
@@ -299,9 +317,38 @@ export function startLobby(): () => boolean {
         over = true;
         on = null;
         delete window.plokminLobby;
-        $('#frame').replaceChildren();
+        place.replaceChildren();
       },
     };
+    return running;
+  }
+
+  /** Puts another game on over the one that asks. */
+  function putAside(ask: Aside, chairs: readonly number[]): Promise<AsideResult | null> {
+    const next = GAMES.some((g) => g.slug === ask.game) ? R.aside(room, ask.game, ask.seats.flatMap((seat) => chairs[seat] ?? [])) : room;
+    if (next === room || !game) return Promise.resolve(null);
+    const from = game;
+    return new Promise((done) => {
+      behind = { game: from, options: ask.options, help: padHelp, done };
+      game = null;
+      set(next);
+      putOn();
+    });
+  }
+
+  function endAside(result: AsideResult | null): void {
+    if (!behind) return;
+    const { game: outer, help, done } = behind;
+    behind = null;
+    game?.close();
+    game = outer;
+    padHelp = help;
+    trouble = '';
+    set(R.resume(room));
+    // Phones open the game's page again and introduce themselves. Gamepads have no page.
+    for (const { n } of padsPlaying()) game.meet(n);
+    letIn();
+    done(result);
   }
 
   function begin(): void {
@@ -327,15 +374,17 @@ export function startLobby(): () => boolean {
     draw();
   }
 
+  /** Whoever had to wait. */
+  const letIn = () => set(R.present(room).reduce((r, p) => R.joinIn(r, p.n), room));
+
   function playNow(): void {
     if (room.phase !== 'ready' || !game?.loaded) return;
     set(R.play(room));
     sayButtons();
     for (const p of padsPlaying()) knows.add(`${p.n} ${room.pick}`);
     const settings = settingsFor(gameBy(room.pick), room.seats.length, room.options[room.pick]);
-    game.play(room.seats.length, Object.fromEntries(settings.map(({ option, value }) => [option.id, value])));
-    // Whoever had to wait for the start.
-    set(R.present(room).reduce((r, p) => R.joinIn(r, p.n), room));
+    game.play(room.seats.length, behind?.options ?? Object.fromEntries(settings.map(({ option, value }) => [option.id, value])));
+    letIn();
   }
   const playIfReady = () => R.allReady(room) && playNow();
 
@@ -356,6 +405,7 @@ export function startLobby(): () => boolean {
   }
 
   function doAction(id: string): void {
+    if (id === SKIP && behind) return endAside(null);
     const actions = room.phase === 'play' ? (gameBy(room.pick).actions ?? []) : [];
     if (!actions.some((a) => a.id === id)) throw new Error(actions.length ? `Choose one of: ${actions.map((a) => a.id).join(', ')}` : 'There is nothing like that to do now');
     setPaused(false);
@@ -381,6 +431,8 @@ export function startLobby(): () => boolean {
   }
 
   function goBack(): void {
+    behind?.game.close();
+    behind = null;
     game?.close();
     game = null;
     set(R.back(room));
@@ -556,7 +608,10 @@ export function startLobby(): () => boolean {
     const choosing = room.phase === 'choose';
     lobby.hidden = !choosing;
     $('#game').hidden = choosing;
-    $('#frame').inert = room.phase !== 'play';
+    $('#aside').hidden = !room.outer;
+    $('#frame').classList.toggle('is-behind', !!room.outer);
+    $('#frame').inert = room.phase !== 'play' || !!room.outer;
+    $('#aside').inert = room.phase !== 'play';
     lobby.toggleAttribute('data-voting', room.voting);
 
     const places = arrange(room, POSTERS);
@@ -654,7 +709,7 @@ export function startLobby(): () => boolean {
       } },
       { id: 'pause', title: 'Hold the game still, or let it go on', enabled: () => R.running(room), run: () => setPaused(!room.paused) },
       { id: 'start-over', title: 'Start the game over', enabled: () => R.running(room), run: startOver },
-      { id: 'do', title: 'Do something only this game has', args: '<action>', enabled: () => room.phase === 'play' && !!gameBy(room.pick).actions, run: (a) => doAction(a.trim()) },
+      { id: 'do', title: 'Do something only this game has', args: '<action>', enabled: () => !!behind || (room.phase === 'play' && !!gameBy(room.pick).actions), run: (a) => doAction(a.trim()) },
       { id: 'option', title: 'Change a setting of the game', args: '<option> <value>', run: (a) => {
         const now = [...(optionsNow(room) ?? []), ...alwaysNow(room)];
         const [id = '', value = ''] = a.trim().toLowerCase().split(/\s+/);

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import * as R from './room.ts';
 import { ANY_GAME, gameBy, optionOf, posterBy } from './games.ts';
-import { cardFor, floorText, menuFor, musicNow, optionsNow, phoneScreen, pictureOf, shortOf, soundNow, troubleText, waitingText, worldText } from './text.ts';
+import { cardFor, floorText, menuFor, musicNow, SKIP, optionsNow, phoneScreen, pictureOf, shortOf, soundNow, troubleText, waitingText, worldText } from './text.ts';
 
 const three = ['Ana', 'Ben', 'Cleo'].reduce((r, name, n) => R.enter(r, n, name), R.emptyRoom('kendo'));
 
@@ -126,4 +126,15 @@ it('gives different advice for a wrong code and for networks that keep devices a
   expect(troubleText('silent').detail).toContain('new code');
   expect(troubleText('blocked').detail).toContain('the code is right');
   expect(troubleText('offline').title).toContain('offline');
+});
+
+it('says that a game is a part of another, which the host can skip or end', () => {
+  const board = R.play(R.start(R.pick(three, 'lamplighters'), 8));
+  expect(menuFor(R.pause(board, true), 0)).toMatchObject({ back: 'Pick another game' });
+  const duel = R.play(R.aside(board, 'kendo', [1, 2]));
+  expect(phoneScreen(duel, 0)).toMatchObject({ view: 'wait', title: 'Watch Ben and Cleo', detail: 'They’re playing Kendo. Then Lamplighters goes on.' });
+  expect(menuFor(R.pause(duel, true), 0)).toMatchObject({ back: 'End Lamplighters', actions: [{ id: SKIP, name: 'Skip Kendo' }, { id: 'delay' }], note: '' });
+  const over = R.finish(duel, [1]);
+  expect(cardFor(over)).toEqual({ title: 'Cleo wins', detail: 'Back to Lamplighters' });
+  expect(phoneScreen(over, 0)).toMatchObject({ view: 'wait', start: null, back: false });
 });

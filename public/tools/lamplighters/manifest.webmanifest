@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Plokmin Lamplighters",
+  "short_name": "Lamplighters",
+  "description": "A board game for two to eight in the Game Lobby. Between turns everybody plays one of the other games, and matches from there light the town.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#141b3d",
+  "theme_color": "#24386b",
+  "icons": [
+    { "src": "../../icons/lamplighters.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "../../icons/lamplighters-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../../icons/lamplighters-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
