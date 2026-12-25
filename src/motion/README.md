@@ -29,7 +29,7 @@ synth.ts           sound; motion.css styles both pages
 
 A game brings its rules as a pure `(state, inputs) -> state`, something that turns motion into its moves, and a page with the elements `phone.ts` looks for. Moves go as `act` messages with a name only the game understands, and a power, an aim and a curve if it wants them.
 
-**Centring.** A game can centre in its own way with `centre`, such as for a phone that hangs down and points at nothing. A tap anywhere on the pad then does the same as the button.
+**Centring.** A game can centre in its own way with `centre`, such as for a phone that hangs down and points at nothing.
 
 **Two hands.** With `touchToo`, fingers on the phone reach the game while it is being moved, so one hand can point and the other swipe. A game with a mark on the screen works out where the phone points on the phone itself, and sends it as an `aim` message on the fast channel: then the throw and the mark can't disagree.
 

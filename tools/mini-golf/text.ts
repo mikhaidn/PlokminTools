@@ -1,5 +1,6 @@
 /** What the page and the phones say, and the settings it remembers. Pure. */
 import { playerName as seatName } from '../../src/motion/names.ts';
+import { reachOf } from './ball.ts';
 import { HOLES } from './course.ts';
 import { finished, holeNumber, holeOf, LENGTHS, mayPutt, MODES, MOST_PUTTS, overPar, PLAYERS, totalOf, type Config, type GameState } from './game.ts';
 import { STANDARD_PUTTER, type PutterFeel } from './putter.ts';
@@ -77,17 +78,25 @@ export const introFor = (s: GameState): { title: string; detail: string } => {
   return { title: hole.name, detail: `Hole ${holeNumber(s) + 1}, par ${hole.par}. ${hole.about}` };
 };
 
+/** What somebody does with a phone at the ball: whether the next swing counts, and how hard the last practice swing was, for a while. */
+export interface Hand {
+  ready: boolean;
+  practice: number | null;
+}
+const EMPTY: Hand = { ready: false, practice: null };
+const rolls = (power: number) => `about ${reachOf(power).toFixed(1)} m on the flat`;
+
 /** One line under a ball that is waiting: what to do, for whoever putts it. */
-export function hintFor(s: GameState, who: number, by: 'phone' | 'pad' | 'touch' | 'keys' | 'later', meter: boolean): string {
+export function hintFor(s: GameState, who: number, by: 'phone' | 'pad' | 'touch' | 'keys' | 'later', meter: boolean, hand: Hand = EMPTY): string {
   if (!mayPutt(s, who)) return '';
-  const g = s.golfers[who]!;
   const name = s.config.mode === 'turns' && s.config.players > 1 ? `${playerName(s, who)}: ` : '';
   if (by === 'later') return 'Up next';
   if (by === 'pad') return `${name}Stick to aim, LB RB turn, hold A and let go to putt`;
   if (by === 'touch') return `${name}Pull back anywhere and let go`;
   if (by === 'keys') return name + (meter ? 'Space to putt' : '← → aim, Q E turn, Space to swing');
-  if (g.resting) return `${name}Turn to aim, then swing back and through`;
-  return name + (g.held ? 'Let the phone hang, and hold still' : g.aimed ? 'Lower the phone to the ball' : 'Let the phone hang and tap it, or point where the ball should go');
+  if (hand.ready) return `${name}This one counts. Swing back and through`;
+  if (hand.practice !== null) return `${name}That was practice, ${rolls(hand.practice)}`;
+  return `${name}Practise freely. To putt, hold your thumb on the phone`;
 }
 
 export interface Panel {
@@ -123,11 +132,8 @@ function resultPanel(s: GameState): Panel {
   return { title: `${playerName(s, first!.who)} wins, ${par(first!.who)}`, text: list };
 }
 
-/** Two ways to begin a putt. */
-const ADDRESS = 'Let the phone hang and tap it. Or point where the ball should go, and hold still.';
-
 /** What the phone in someone's hand says, by its place and whose ball it putts now, if any. */
-export function phoneStatus(s: GameState, seat: number, who: number | null): { playing: boolean; title: string; detail: string } {
+export function phoneStatus(s: GameState, seat: number, who: number | null, hand: Hand = EMPTY): { playing: boolean; title: string; detail: string } {
   const playing = s.phase !== 'idle';
   if (!playing) return { playing, title: finished(s) ? resultPanel(s).title : 'Ready', detail: finished(s) ? '' : 'Start here or on the screen' };
   if (seat >= s.golfers.length && who === null) return { playing, title: 'Watching', detail: 'You’re in from the next game' };
@@ -139,11 +145,9 @@ export function phoneStatus(s: GameState, seat: number, who: number | null): { p
   }
   const g = s.golfers[who]!;
   if (g.phase === 'ready') {
-    if (g.resting) return { playing, title: 'Swing', detail: 'Turn around to aim, tap to centre. Then back and through.' };
-    if (g.held) return { playing, title: 'Hold still', detail: 'Let the phone hang like a putter until it beeps' };
-    if (g.aimed) return { playing, title: 'Down to the ball', detail: 'Lower the phone until it hangs, and hold still' };
-    if (g.dropped) return { playing, title: 'Aim again', detail: ADDRESS };
-    return { playing, title: s.config.mode === 'turns' && s.config.players > 1 ? `${seatName(who)}, putt ${g.putts + 1}` : `Putt ${g.putts + 1}`, detail: ADDRESS };
+    if (hand.ready) return { playing, title: 'Swing', detail: 'This one counts. Lift your thumb to practise again.' };
+    if (hand.practice !== null) return { playing, title: 'Practice', detail: `That rolls ${rolls(hand.practice)}. To putt, hold your thumb here.` };
+    return { playing, title: s.config.mode === 'turns' && s.config.players > 1 ? `${seatName(who)}, putt ${g.putts + 1}` : `Putt ${g.putts + 1}`, detail: 'Turn to aim, and swing to practise. To putt, hold your thumb here.' };
   }
   if (g.phase === 'rolling') return { playing, title: 'Rolling', detail: '' };
   const call = callFor(s, who)!;

@@ -17,7 +17,7 @@ import { PushMeter } from './push.ts';
 import type { SwipePoint } from './swing.ts';
 import { unlockSound } from './synth.ts';
 import { startTuning, type Tuning } from './tune.ts';
-import { isTap, watchStrokes } from './touch.ts';
+import { watchStrokes } from './touch.ts';
 
 type Step = 'pickup' | 'aim' | 'play' | 'tune' | 'taps';
 /** iOS asks before sharing motion; other browsers don't have these methods. */
@@ -49,8 +49,8 @@ export interface PhoneGame {
   message?(data: unknown): void;
   /** Every reading, with north turned towards the screen. */
   motion(s: MotionSample): void;
-  /** For a game that can centre in its own way: true when it has, so the phone needn't point at the screen. With it, a tap anywhere on the pad centres too (`tapped`). */
-  centre?(tapped: boolean): boolean;
+  /** For a game that can centre in its own way: true when it has, so the phone needn't point at the screen. */
+  centre?(): boolean;
   /** Fingers on the pad count while moving the phone as well: one hand points, the other swipes. */
   touchToo?: boolean;
   /** A finger on the pad when swiping: first touch, each move, and lifting off (`done`). */
@@ -252,16 +252,13 @@ export function startPhone(game: PhoneGame): Phone {
 
   const pad = $('#pad');
   watchStrokes(pad, {
-    wanted: (e) => (!useMotion || !!game.touchToo || !!game.centre) && !(e.target as Element).closest('button'),
-    stroke: (points, done) => {
-      if (!useMotion || game.touchToo) game.swipe(points, pad.getBoundingClientRect(), done);
-      else if (done && isTap(points)) centre(true);
-    },
+    wanted: (e) => (!useMotion || !!game.touchToo) && !(e.target as Element).closest('button'),
+    stroke: (points, done) => game.swipe(points, pad.getBoundingClientRect(), done),
   });
 
-  function centre(tapped = false): void {
+  function centre(): void {
     if (!attitude) throw new Error('This phone isn’t sharing its motion');
-    if (root.dataset.step === 'play' && game.centre?.(tapped)) return;
+    if (root.dataset.step === 'play' && game.centre?.()) return;
     turn = centering(attitude);
     play();
   }
