@@ -1,0 +1,24 @@
+# Motion games
+
+What a game needs to use phones as controllers for one big screen. Nothing here knows which game it is.
+
+```
+rollback.ts        snapshots, late inputs, replay
+clock.ts           the phone stamps moves on the screen's clock
+quat.ts, peak.ts   attitude maths; bursts of rotation and when each was fastest
+swing.ts           a burst or a swipe -> { when, power, lift, curve }
+stance.ts          which side of the body the phone is on
+seats.ts           which phone is which player
+protocol.ts        what a controller and a screen say; validated on arrival
+link.ts            WebRTC: a lossy channel for attitude, a reliable one for moves
+room.ts, mqtt.ts   pairing; qr.ts draws the code
+phone.ts           the phone's page: pair, allow motion, point at the screen, play
+phones.ts          the screen's side of that
+synth.ts           sound; motion.css styles both pages
+```
+
+A game brings its rules as a pure `(state, inputs) -> state`, something that turns motion into its moves, and a page with the elements `phone.ts` looks for. Moves go as `act` messages with a name only the game understands.
+
+**Pairing.** The code holds a random secret. Both devices derive a topic and an AES key from it and swap WebRTC offers through three public MQTT brokers at once. The brokers see a random topic, ciphertext and your IP address, as any website does. Google's public STUN server helps the devices find each other. After that everything runs directly between them. Pages in the same browser pair without the internet.
+
+**Limits.** There is no TURN relay: a phone on mobile data and a screen on a strict network may not connect. The same Wi-Fi is the intended setup. Motion sensors need HTTPS, so a phone can't use a plain `npm run dev` address on your network.
