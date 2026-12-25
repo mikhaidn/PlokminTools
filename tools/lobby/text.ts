@@ -37,7 +37,7 @@ export function floorText(r: Room): string {
   if (!here) return 'Whoever joins first is the host. Got a gamepad? Press any button.';
   if (!r.voting) return '';
   const cast = present(r).filter((p) => p.vote).length;
-  if (cast < here) return `${present(r).some((p) => p.pad) ? 'Pick a game on your phone, or with left and right' : 'Pick a game on your phone'}. ${cast} of ${here} have voted.`;
+  if (cast < here) return `${present(r).some((p) => p.pad) ? 'Pick a game on your phone, or with the stick' : 'Pick a game on your phone'}. ${cast} of ${here} have voted.`;
   const slug = ahead(r);
   const game = slug && gameBy(slug);
   return game ? `${game.name} it is. ${shortOf(r, game) || `${hostName(r)} can press Start`}.` : `It’s a tie. ${hostName(r)}’s vote decides.`;

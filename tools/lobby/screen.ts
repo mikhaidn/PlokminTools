@@ -182,6 +182,8 @@ export function startLobby(): () => boolean {
   const steps = new Map<number, Steps>();
   /** The row of the host's menu that is marked. */
   let row = 0;
+  /** Which host has the settings open in the lobby, with a gamepad. */
+  let settingsOf: number | null = null;
   let padHelp: PadGame['help'] = [];
   let helpUntil = 0;
   let calmAt = 0;
@@ -448,11 +450,15 @@ export function startLobby(): () => boolean {
   function padMoment(n: number, m: PadMoment): void {
     if (!steps.has(n)) steps.set(n, new Steps());
     const way = steps.get(n)!.feed(m);
-    const menu = padMenu(room, n);
+    const menu = padMenu(room, n, settingsOf === n);
     if (room.phase === 'over' && m.t < calmAt) return;
     const key = menu.keys.find((k) => m.pressed(k.key));
-    if (key) return heard(n, key.say);
-    if (!way || !menu.rows.length) return;
+    if (key) {
+      settingsOf = key.say || settingsOf === n ? null : n;
+      row = 0;
+      return key.say ? heard(n, key.say) : draw();
+    }
+    if (!way) return;
     const { at, say } = stepIn(menu, n === room.host ? row : 0, way);
     if (n === room.host) row = at;
     if (say) heard(n, say);
@@ -512,11 +518,11 @@ export function startLobby(): () => boolean {
   function drawPadMenu(into: HTMLElement, menu: PadMenu | null, note = ''): void {
     into.hidden = !menu?.keys.length && !menu?.rows.length;
     if (!menu || into.hidden) return into.replaceChildren();
-    const at = Math.min(row, menu.rows.length - 1);
+    const at = menu.poster === undefined ? Math.min(row, menu.rows.length - 1) : -1;
     into.replaceChildren(
       ...(menu.rows.length ? [h('ul', {}, ...menu.rows.map((r, i) => h('li', { className: i === at ? 'is-marked' : '' }, h('span', {}, r.name), h('strong', {}, r.value))))] : []),
       ...(note ? [h('p', {}, note)] : []),
-      h('p', { className: 'pad-keys' }, ...keyTexts(menu.keys).map((text) => h('span', {}, text))),
+      h('p', { className: 'pad-keys' }, ...keyTexts(menu).map((text) => h('span', {}, text))),
     );
   }
 
@@ -569,7 +575,7 @@ export function startLobby(): () => boolean {
     $('#card-title').textContent = card?.title ?? '';
     $('#card-detail').textContent = (room.phase === 'ready' && trouble) || card?.detail || '';
     const hostPad = R.person(room, room.host)?.pad ? room.host : null;
-    const menu = hostPad === null ? null : padMenu(room, hostPad);
+    const menu = hostPad === null ? null : padMenu(room, hostPad, settingsOf === hostPad);
     drawPadMenu($('#pad-menu'), choosing ? menu : null);
     // Anybody with a gamepad says when they are ready, with the same button as the host.
     const unready = room.phase === 'ready' && !room.paused ? padsPlaying().find((p) => !room.ready.includes(p.n)) : undefined;

@@ -55,14 +55,19 @@ test('two gamepads run the lobby without a phone: join, choose, fight, pause, an
 
   // Only the first one is the host.
   await press(page, 'right', 1);
-  await expect(marked(page)).toHaveText('PlayTennis');
-  await press(page, 'right');
-  await expect(marked(page)).toHaveText('PlayKendo');
-  await press(page, 'left');
-  await press(page, 'down');
+  const front = page.locator('.world.is-ahead');
+  await expect(front).toContainText('Tennis');
+  // The posters hang in a grid, and every side leads to the one there.
+  for (const [way, name] of [['down', 'Mini Golf'], ['right', 'Shuriken'], ['up', 'Kendo'], ['left', 'Tennis']] as const) {
+    await press(page, way);
+    await expect(front).toContainText(name);
+  }
+  await expect(marked(page)).toHaveCount(0);
+  await press(page, 'x');
   await press(page, 'right');
   await expect(marked(page)).toHaveText('SpeedClub');
-  await press(page, 'up');
+  await press(page, 'b');
+  await expect(marked(page)).toHaveCount(0);
   await press(page, 'right');
   await press(page, 'a');
 
@@ -97,7 +102,7 @@ test('two gamepads run the lobby without a phone: join, choose, fight, pause, an
   await expect(page.locator('#card')).toBeHidden({ timeout: 10_000 });
   await press(page, 'start');
   await press(page, 'b');
-  await expect(marked(page)).toHaveText('PlayKendo');
+  await expect(front).toContainText('Kendo');
 });
 
 test('a phone and a gamepad share the lobby, and games with something to hide are for phones', async ({ page, context }) => {
