@@ -10,8 +10,8 @@ import { join, type Link } from './link.ts';
 import { LONGEST_NAME, readToPhone, tidyName, type ToScreen } from './protocol.ts';
 import { unlockSound } from './synth.ts';
 
-/** `join` asks for a name, `full` waits for a place, and `moved` means another tab has taken over. */
-type Step = 'join' | 'play' | 'full' | 'moved';
+/** `join` asks for a name, `full` waits for a place, `moved` means another tab has taken over, and `left` is by choice. */
+type Step = 'join' | 'play' | 'full' | 'moved' | 'left';
 interface Me {
   secret: string;
   id: string;
@@ -23,6 +23,7 @@ const ME_KEY = 'plokmin:player';
 const PING_MS = 1000;
 /** A screen that says nothing for this long after the phone wakes up has let go of it. */
 const WAKE_MS = 1200;
+const PARTING_MS = 500;
 
 export interface PlayerGame {
   secret: string;
@@ -36,6 +37,8 @@ export interface PlayerGame {
 export interface Player {
   /** False when there is no screen to tell. */
   tell(data: unknown): boolean;
+  /** Gets up from the game, and stops reconnecting. Tell the screen first. */
+  leave(): void;
 }
 
 function readMe(store: Storage): Me | null {
@@ -59,6 +62,7 @@ export function startPlayer(game: PlayerGame): Player {
   let me: Me | null = null;
   let link: Link | null = null;
   let seated = false;
+  let hangUp: (() => void) | null = null;
   let heard = 0;
   const send = (msg: ToScreen, delivery?: 'fast' | 'sure') => link?.send(msg, delivery);
   const hello = () => me && send({ t: 'hello', id: me.id, name: me.name });
@@ -75,7 +79,7 @@ export function startPlayer(game: PlayerGame): Player {
     for (const store of [sessionStorage, localStorage]) store.setItem(ME_KEY, JSON.stringify(as));
     linkText.textContent = 'Looking for the screen…';
     go('play');
-    const leaving = join(as.secret, {
+    void join(as.secret, {
       open: (l) => {
         link = l;
         heard = performance.now();
@@ -97,13 +101,18 @@ export function startPlayer(game: PlayerGame): Player {
           connected(msg.player);
         } else if (msg?.t === 'full') go('full');
         else if (msg?.t === 'moved') {
-          void leaving.then((leave) => leave());
-          link = null;
-          connected(null);
-          go('moved');
+          part('moved');
         } else if (msg?.t === 'game') game.message(msg.data);
       },
-    });
+    }).then((stop) => (hangUp = stop));
+  }
+
+  function part(to: Step): void {
+    link = null;
+    connected(null);
+    go(to);
+    // Whatever was said last still has to get out.
+    setTimeout(() => hangUp?.(), PARTING_MS);
   }
 
   setInterval(() => {
@@ -158,6 +167,10 @@ export function startPlayer(game: PlayerGame): Player {
       if (!link || !seated) return false;
       send({ t: 'game', data });
       return true;
+    },
+    leave: () => {
+      sessionStorage.removeItem(ME_KEY);
+      part('left');
     },
   };
 }
