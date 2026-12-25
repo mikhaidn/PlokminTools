@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import * as R from './room.ts';
+
+const roomOf = (...people: string[]) => people.reduce((r, name, n) => R.enter(r, n, name), R.emptyRoom('kendo'));
+
+describe('the host', () => {
+  it('is whoever came first, and picks the game', () => {
+    const r = roomOf('Ana', 'Ben');
+    expect(r.host).toBe(0);
+    expect(R.choose(r, 0, 'bowling').pick).toBe('bowling');
+    expect(R.choose(r, 1, 'bowling').pick).toBe('kendo');
+  });
+
+  it('is passed on when they leave, or stay away, but not at the first dropped connection', () => {
+    let r = roomOf('Ana', 'Ben', 'Cleo');
+    expect(R.leave(r, 0).host).toBe(1);
+    r = R.setHere(r, 0, false);
+    expect(r.host).toBe(0);
+    expect(R.setHere(r, 0, true).host).toBe(0);
+    r = R.passHost(r);
+    expect(r.host).toBe(1);
+    // Coming back doesn't take it away again.
+    expect(R.setHere(r, 0, true).host).toBe(1);
+  });
+
+  it('can be handed to someone who is here', () => {
+    const r = roomOf('Ana', 'Ben');
+    expect(R.makeHost(r, 1).host).toBe(1);
+    expect(R.makeHost(R.setHere(r, 1, false), 1).host).toBe(0);
+    expect(R.makeHost(r, 5).host).toBe(0);
+  });
+});
+
+describe('a vote', () => {
+  const open = R.setVoting(roomOf('Ana', 'Ben', 'Cleo', 'Dev'), true);
+
+  it('goes to the game with the most people', () => {
+    expect(R.ahead(open)).toBeNull();
+    let r = R.choose(open, 1, 'bowling');
+    r = R.choose(r, 2, 'bowling');
+    r = R.choose(r, 0, 'kendo');
+    expect(R.ahead(r)).toBe('bowling');
+    expect(R.setVoting(r, false)).toMatchObject({ pick: 'bowling', voting: false });
+    // Someone who has gone doesn't count.
+    expect(R.leading(R.setHere(r, 2, false)).sort()).toEqual(['bowling', 'kendo']);
+  });
+
+  it('that is tied goes the way the host voted', () => {
+    const r = R.choose(R.choose(open, 1, 'bowling'), 2, 'kendo');
+    expect(R.ahead(r)).toBeNull();
+    expect(R.start(r, 2)).toBe(r);
+    expect(R.ahead(R.choose(R.choose(r, 3, 'tennis'), 0, 'tennis'))).toBe('tennis');
+    expect(R.ahead(R.choose(R.choose(R.choose(r, 3, 'bowling'), 0, 'kendo'), 1, 'bowling'))).toBe('kendo');
+  });
+});
+
+describe('a game', () => {
+  it('seats whoever has waited longest', () => {
+    let r = R.start(roomOf('Ana', 'Ben', 'Cleo'), 2);
+    expect(r).toMatchObject({ phase: 'ready', seats: [0, 1] });
+    expect(R.nextUp(r, 2)).toEqual([2]);
+    r = R.start(R.finish(R.play(r), [0]), 2);
+    expect(r.seats).toEqual([0, 2]);
+    r = R.start(R.finish(R.play(r), [0]), 2);
+    expect(r.seats).toEqual([1, 2]);
+  });
+
+  it('begins when every phone that is still here is ready', () => {
+    let r = R.start(roomOf('Ana', 'Ben'), 2);
+    expect(R.allReady(r)).toBe(false);
+    r = R.setReady(R.setReady(r, 0), 0);
+    expect(R.allReady(r)).toBe(false);
+    expect(R.allReady(R.setHere(r, 1, false))).toBe(true);
+    expect(R.allReady(R.setReady(r, 1))).toBe(true);
+  });
+
+  it('counts wins by person, not by seat, and none for playing alone', () => {
+    let r = R.start(roomOf('Ana', 'Ben', 'Cleo'), 2);
+    r = R.finish(R.play(r), [1]);
+    r = R.finish(R.play(R.start(r, 2)), [1]);
+    expect(r.winners).toEqual([2]);
+    expect(r.people.map((p) => p.wins)).toEqual([0, 1, 1]);
+    expect(R.names(r, r.winners)).toBe('Cleo');
+    const alone = R.finish(R.play(R.start(roomOf('Ana'), 2)), [0]);
+    expect(alone).toMatchObject({ phase: 'over', winners: [] });
+  });
+
+  it('keeps its seats when somebody leaves', () => {
+    const r = R.leave(R.play(R.start(roomOf('Ana', 'Ben', 'Cleo'), 2)), 0);
+    expect(r).toMatchObject({ seats: [0, 1], host: 1 });
+    expect(R.finish(r, [0]).people.map((p) => p.wins)).toEqual([0, 0]);
+  });
+});
+
+it('gives a newcomer a free place first, then that of someone who has gone', () => {
+  let r = roomOf('A', 'B', 'C', 'D', 'E', 'F', 'G');
+  expect(R.placeFor(r)).toBe(7);
+  r = R.enter(r, 7, 'H');
+  expect(R.placeFor(r)).toBeNull();
+  r = R.setHere(r, 3, false);
+  expect(R.placeFor(r)).toBe(3);
+  expect(R.enter(r, 3, 'I').people.map((p) => p.name)).toEqual(['A', 'B', 'C', 'E', 'F', 'G', 'H', 'I']);
+});

@@ -1,4 +1,5 @@
 /** What the page and the phones say, and the settings it remembers. Pure. */
+import { playerName as seatName } from '../../src/motion/names.ts';
 import { cardOf, finished, LENGTHS, MODES, playerUp, PLAYERS, type Config, type GameState, type Lane } from './game.ts';
 
 /** Best score alone, by length of game. */
@@ -32,7 +33,7 @@ export function newBest(s: GameState, best: Best): number | null {
   return total > (best[s.config.frames] ?? 0) ? total : null;
 }
 
-export const playerName = (s: GameState, player: number) => (s.config.players === 1 ? 'You' : `Player ${player + 1}`);
+export const playerName = (s: GameState, player: number) => (s.config.players === 1 ? 'You' : seatName(player));
 
 export interface Call {
   title: string;
@@ -80,6 +81,12 @@ export function panelFor(s: GameState, best: Best): Panel {
   return { title: 'One lane, taking turns', text: `Pass one phone around, or use one each. ${frames} frames, highest score wins.` };
 }
 
+/** Whoever has the most pins. More than one when it's a tie. */
+export function leaders(s: GameState): number[] {
+  const totals = s.rolls.map((_, player) => cardOf(s, player).total);
+  return totals.flatMap((n, player) => (n === Math.max(...totals) ? [player] : []));
+}
+
 function resultPanel(s: GameState, best: Best): Panel {
   const scores = s.rolls.map((_, player) => ({ player, total: cardOf(s, player).total })).sort((a, b) => b.total - a.total);
   const [first, second] = scores;
@@ -118,7 +125,7 @@ export function phoneStatus(s: GameState, seat: number, n: number | null): { pla
     case 'ready':
       if (lane.held || lane.aimed) return { playing, title: 'Swing', detail: 'Back past your leg, then forward. The ball leaves by itself.' };
       if (lane.dropped) return { playing, title: 'Not thrown', detail: 'Point at the pins again, then swing back and forward' };
-      return { playing, title: shared ? `Player ${playerUp(lane) + 1}’s ball` : 'Your ball', detail: 'Point at the pins and hold still' };
+      return { playing, title: shared ? `${seatName(playerUp(lane))}’s ball` : 'Your ball', detail: 'Point at the pins and hold still' };
     case 'rolling':
       return { playing, title: 'Rolling', detail: `${Math.round(lane.speed * 3.6)} km/h` };
     default: {

@@ -16,6 +16,8 @@ phone.ts           the phone's page: pair, allow motion, point at the screen, pl
 player.ts          the phone's page for a game without motion: a name, a seat, and the game's own messages
 touch.ts           fingers on the phone's pad, or on the game itself when there is only one device
 phones.ts          the screen's side of that
+code.ts            joining a room with four letters instead of the code
+lobby.ts, names.ts being played inside the lobby: its phones, its colours, and what people are called
 synth.ts           sound; motion.css styles both pages
 ```
 
@@ -24,5 +26,9 @@ A game brings its rules as a pure `(state, inputs) -> state`, something that tur
 **Games without motion** use `player.ts` on the phone instead of `phone.ts`, and say what they like in `game` messages: `Phones.tell(seat, data)` to one phone, `Player.tell(data)` to the screen, at most 16,000 characters each. The receiving side checks them. With `keepSeats`, a seat stays with its phone until the game releases it, even if the screen reloads, so a newcomer never sees what was meant for somebody whose phone went to sleep.
 
 **Pairing.** The code holds a random secret. Both devices derive a topic and an AES key from it and swap WebRTC offers through three public MQTT brokers at once. The brokers see a random topic, ciphertext and your IP address, as any website does. Google's public STUN server helps the devices find each other. After that everything runs directly between them. Pages in the same browser pair without the internet.
+
+**Four letters.** They are too few to be a secret, so they only name a place to ask. The phone sends a public key there, and the screen answers with the room's real secret, sealed for that phone alone. Anyone who guesses the letters can join, as anyone who sees the screen can, and the host can take them out.
+
+**In the lobby.** The [lobby](../../tools/lobby/) shows a game's own page in a frame, on the big screen and on each phone, and `Phones`, `startPhone` and `startPlayer` find it there by themselves. They take their connections from it instead of pairing, and set `<html data-lobby>`, which hides the setup panel and everything else the lobby does. [How to add a game](../../tools/lobby/README.md#add-a-game).
 
 **Limits.** There is no TURN relay: a phone on mobile data and a screen on a strict network may not connect. The same Wi-Fi is the intended setup. Motion sensors need HTTPS, so a phone can't use a plain `npm run dev` address on your network.

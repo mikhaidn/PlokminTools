@@ -9,6 +9,7 @@ import { handheld, playOn } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { CUTS, GUARDS, readMove, type Cut, type Move } from './blade.ts';
+import { matchOver } from './duel.ts';
 import { FingerSword } from './finger.ts';
 import { initialGame, stepGame, type GameState } from './game.ts';
 import { MS_PER_TICK, other, type Config, type GameEvent, type Input, type Player } from './rules.ts';
@@ -107,6 +108,10 @@ export function startScreen(): void {
       if (player !== null && m) move(player, source, msg.seq, msg.at, m, msg.power);
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
+    play: async (players) => {
+      await palette.exec(`mode ${players > 1 ? 'versus' : 'practice'}`);
+      await palette.exec('start');
+    },
   });
 
   // ---------- Commands ----------
@@ -227,6 +232,7 @@ export function startScreen(): void {
     if (key === shown) return;
     shown = key;
     const playing = s.phase !== 'idle';
+    phones.report(playing, s.game === 'duel' && matchOver(s) ? [s.score[0] > s.score[1] ? 0 : 1] : []);
     stage.dataset.phase = s.phase;
     $('#panel').hidden = playing;
     $('#stop').hidden = !playing;

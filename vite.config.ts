@@ -15,7 +15,7 @@ function listFiles(dir: string, prefix = ''): string[] {
 /** Every tools/<slug>/index.html becomes its own page. Folders starting with "_" are skipped. */
 function toolPages(): Record<string, string> {
   const dir = resolve(root, 'tools');
-  const pages: Record<string, string> = { main: resolve(root, 'index.html'), design: resolve(root, 'design/index.html') };
+  const pages: Record<string, string> = { main: resolve(root, 'index.html'), design: resolve(root, 'design/index.html'), join: resolve(root, 'join/index.html') };
   for (const slug of readdirSync(dir)) {
     const html = resolve(dir, slug, 'index.html');
     if (!slug.startsWith('_') && existsSync(html)) pages[slug] = html;

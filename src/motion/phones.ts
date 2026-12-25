@@ -2,7 +2,9 @@
  * The screen's half of pairing: shows the code, keeps track of which phone is which player,
  * and passes on what they say. What a swing or a button does is up to the game.
  */
-import { host, type Link } from './link.ts';
+import { host, type Link, type LinkHandlers } from './link.ts';
+import { lobbyScreen } from './lobby.ts';
+import { setName } from './names.ts';
 import { readToScreen, type ToPhone, type ToScreen } from './protocol.ts';
 import type { Quat } from './quat.ts';
 import { drawQr } from './qr.ts';
@@ -49,6 +51,8 @@ export interface PhonesOptions {
   /** The game's own messages. They come from another device, so check them. */
   game?(seat: Seat, data: unknown): void;
   brokers(joined: number): void;
+  /** Starts a game for this many players at once. The lobby calls it when everybody has sat down. */
+  play?(players: number): void;
 }
 
 export class Phones {
@@ -56,17 +60,21 @@ export class Phones {
   private readonly seats: Seats<Link>;
   private readonly names: (string | null)[];
   private readonly linkNumbers = new Map<Link, number>();
+  private readonly lobby = lobbyScreen();
+  private playing = false;
 
   /** Remembers whose seat is whose, where that matters. */
   private readonly remember: () => void;
 
   constructor(on: PhonesOptions) {
     const seatsKey = `${on.storageKey}:seats`;
-    const { ids, names } = on.keepSeats ? readSeats(sessionStorage.getItem(seatsKey)) : { ids: [], names: [] };
+    // In the lobby every game starts with new people, so there is nothing to remember.
+    const keep = on.keepSeats && !this.lobby;
+    const { ids, names } = keep ? readSeats(sessionStorage.getItem(seatsKey)) : { ids: [], names: [] };
     this.seats = new Seats(on.seats, on.keepSeats, ids);
     this.names = names;
     this.remember = () => {
-      if (on.keepSeats) sessionStorage.setItem(seatsKey, JSON.stringify({ ids: this.seats.ids, names: this.names }));
+      if (keep) sessionStorage.setItem(seatsKey, JSON.stringify({ ids: this.seats.ids, names: this.names }));
     };
     const stored = sessionStorage.getItem(on.storageKey);
     const secret = stored && isSecret(stored) ? stored : newSecret();
@@ -74,7 +82,7 @@ export class Phones {
     this.url = `${location.origin}${location.pathname}#${on.hash}=${secret}`;
     drawQr(on.qr, this.url);
 
-    void host(secret, {
+    const handlers: LinkHandlers = {
       open: () => undefined, // the phone introduces itself next
       close: (link) => {
         const seat = this.seats.leave(link);
@@ -89,6 +97,7 @@ export class Phones {
           if (seat === null) return link.send({ t: 'full' } satisfies ToPhone);
           if (replaced) part(replaced);
           this.names[seat] = msg.name ?? null;
+          setName(seat, this.names[seat]);
           this.remember();
           this.send(seat, { t: 'seat', player: seat });
           on.joined(seat);
@@ -100,8 +109,17 @@ export class Phones {
         else if (msg.t === 'swing' || msg.t === 'act') on.move?.(seat, `phone-${seat}-${this.linkNumber(link)}`, msg);
         else if (msg.t === 'game') on.game?.(seat, msg.data);
       },
-      brokers: on.brokers,
-    });
+    };
+    if (this.lobby) {
+      this.lobby.host(handlers);
+      if (on.play) this.lobby.onPlay(on.play);
+    } else void host(secret, { ...handlers, brokers: on.brokers });
+  }
+
+  /** Call this whenever the game is drawn, so the lobby knows when one ends and who won it. */
+  report(playing: boolean, winners: readonly Seat[]): void {
+    if (this.playing && !playing) this.lobby?.finished(winners);
+    this.playing = playing;
   }
 
   get taken(): Seat[] {
@@ -130,6 +148,7 @@ export class Phones {
   /** Lets someone else have a kept seat. */
   release(seat: Seat): void {
     this.names[seat] = null;
+    setName(seat, null);
     this.seats.release(seat);
     this.remember();
   }

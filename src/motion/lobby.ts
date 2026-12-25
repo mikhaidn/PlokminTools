@@ -1,0 +1,72 @@
+/**
+ * How a game finds out that it is being played inside the lobby. The lobby keeps everybody's
+ * connection open and shows each game, on the big screen and on every phone, in a frame. A page in
+ * such a frame gets its phones (or its screen) from the lobby around it, instead of pairing.
+ */
+import type { LinkHandlers } from './link.ts';
+import type { Quat } from './quat.ts';
+import type { Seat } from './seats.ts';
+
+/** What the lobby gives a game on the big screen. */
+export interface LobbyScreen {
+  /** The colour of each player, by seat. */
+  colours: readonly string[];
+  /** Hands over the phones that are playing. Seats follow the order in which they say hello. */
+  host(on: LinkHandlers): void;
+  /** How to start a game for this many players. The lobby calls it once everybody is ready. */
+  onPlay(play: (players: number) => void): void;
+  finished(winners: readonly Seat[]): void;
+}
+
+/** What the lobby gives a game on a phone. */
+export interface LobbyPhone {
+  /** Who this phone is, the same in every game. */
+  me: { id: string; name: string };
+  colours: readonly string[];
+  join(on: LinkHandlers): void;
+  /** How the phone was held in the last game, so nobody has to go through that again. Null the first time. */
+  held: Held | null;
+  /** Picked up and ready to play. */
+  ready(held: Held | null): void;
+}
+
+export interface Held {
+  /** False when playing by swiping. */
+  motion: boolean;
+  /** Turns the phone's own north towards the screen. */
+  turn: Quat;
+}
+
+declare global {
+  interface Window {
+    /** Set by the lobby's pages, for the frames inside them. */
+    plokminLobby?: { screen?: LobbyScreen; phone?: LobbyPhone };
+  }
+}
+
+function around(): Window['plokminLobby'] {
+  try {
+    return window.parent === window ? undefined : (window.parent as Window).plokminLobby;
+  } catch {
+    return undefined; // framed by another site
+  }
+}
+
+/** Marks the page for the shared CSS, and gives the players the colours they have in the lobby. */
+function dress(colours: readonly string[], page: HTMLElement): void {
+  document.documentElement.dataset.lobby = '';
+  colours.forEach((c, seat) => page.style.setProperty(`--player-${seat + 1}`, c));
+}
+
+export function lobbyScreen(): LobbyScreen | null {
+  const lobby = around()?.screen ?? null;
+  const stage = document.querySelector<HTMLElement>('.stage');
+  if (lobby && stage) dress(lobby.colours, stage);
+  return lobby;
+}
+
+export function lobbyPhone(page: HTMLElement): LobbyPhone | null {
+  const lobby = around()?.phone ?? null;
+  if (lobby) dress(lobby.colours, page);
+  return lobby;
+}

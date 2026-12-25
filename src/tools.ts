@@ -41,6 +41,14 @@ export const tools: Tool[] = [
     status: 'beta',
   },
   {
+    slug: 'lobby',
+    name: 'Game Lobby',
+    description: 'One room for every game. Everybody joins once with their phone, and the host picks what to play or puts it to a vote.',
+    icon: '🛋️',
+    tags: ['game', 'party', 'multiplayer', 'phone', 'host', 'room', 'tennis', 'kendo', 'bowling'],
+    status: 'beta',
+  },
+  {
     slug: 'return-machine',
     name: 'Return Machine',
     description: 'Return serves, or rally against a wall with a friend. Your phones are the rackets, or swipe on just one.',

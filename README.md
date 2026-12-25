@@ -1,12 +1,13 @@
 # Plokmin Tools
 
-Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine, Kendo, Bowling, Texas Hold’em and Crossed Lines are the ones that talk to another device: your phone, directly. On one phone alone, swipe to play the first three, or pass Crossed Lines around.)
+Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine, Kendo, Bowling, Texas Hold’em, Crossed Lines and the Game Lobby are the ones that talk to another device: your phone, directly. On one phone alone, swipe to play the first three, or pass Crossed Lines around.)
 
 **Live:** https://mikhaidn.github.io/PlokminTools/
 
 | Tool | What it does |
 | --- | --- |
 | [PDF Viewer](tools/pdf-viewer/) | Open PDFs (picker, drag & drop, or "Open with" once installed), multi-select pages with ⌘/Ctrl/Shift-click, open selections or ranges (`1-3, 8, 12-`) in split panes, compare documents side by side, pop a pane out to another window. Installable PWA. |
+| [Game Lobby](tools/lobby/) | One room for every phone game. Everybody joins once, by scanning or with four letters, and the host picks what to play or puts it to a vote. Whoever doesn't fit waits in line. |
 | [Return Machine](tools/return-machine/) | Return serves, or rally against a wall with a friend, with your phones as the rackets. Scan a code to pair; swings travel over WebRTC and land at the right moment thanks to rollback. |
 | [Kendo](tools/kendo/) | A sword duel for two on one screen, both moving at once, with your phones as the swords. Alone, spar with a practice opponent or time your reactions in Quick cuts. |
 | [Bowling](tools/bowling/) | Ten-pin bowling for up to eight phones at once on a lane each, or taking turns on one. Swing your phone underarm and the ball leaves by itself. |
@@ -22,6 +23,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | --- | --- |
 | Everywhere | `home`, `design`, `theme <light\|dark\|auto>`, `<tool-slug>` to open a tool |
 | PDF Viewer | `open`, `set-col <1-15\|auto\|stacked>`, `page-cols <1-15>`, `pop [range]`, `popout`, `close`, `close-all`, `zoom <in\|out\|fit\|150%>`, `goto <page>`, `select <range\|all\|none>`, `doc <name>` |
+| Game Lobby | `pick <game>`, `vote <on\|off>`, `start`, `back`, `host <name>`, `remove <name>`, `copy-link` |
 | Return Machine | `start`, `stop`, `game <return\|wall>`, `players <1\|2>`, `swing [flat\|topspin\|backspin\|left\|right]`, `level`, `spin`, `place`, `hand`, `screen-lag <ms\|auto>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
 | Kendo | `start`, `stop`, `mode <versus\|practice\|slice>`, `level`, `cut <down\|left\|right>`, `guard <head\|left\|right\|none>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
 | Bowling | `start`, `stop`, `mode <together\|turns>`, `players <1-8>`, `frames <3\|5\|10>`, `aim <left\|right\|-100 to 100>`, `step <left\|right> [lane]`, `hook <left\|right\|none>`, `bowl [power]`, `lag <ms>`, `stats`, `mute`, `copy-link` |
@@ -60,7 +62,7 @@ That copies `scripts/template/` to `tools/color-picker/` and registers it in `sr
 
 ## Add a motion game
 
-`src/motion/` has everything a phone-as-controller game needs and knows nothing about any particular one: pairing, a shared clock, swing detection and rollback, plus the phone's page (`phone.ts`) and the screen's side of it (`phones.ts`). [Return Machine](tools/return-machine/), [Kendo](tools/kendo/) and [Bowling](tools/bowling/) are the examples, and [Texas Hold’em](tools/holdem/) is the one for games without motion. [The notes](src/motion/README.md) explain how it fits together. For card games, `src/parlor/` has [The Parlor's cards and felt](src/parlor/README.md).
+`src/motion/` has everything a phone-as-controller game needs and knows nothing about any particular one: pairing, a shared clock, swing detection and rollback, plus the phone's page (`phone.ts`) and the screen's side of it (`phones.ts`). [Return Machine](tools/return-machine/), [Kendo](tools/kendo/) and [Bowling](tools/bowling/) are the examples, and [Texas Hold’em](tools/holdem/) is the one for games without motion. [The notes](src/motion/README.md) explain how it fits together. To put a game in the lobby as well, see [Add a game](tools/lobby/README.md#add-a-game). For card games, `src/parlor/` has [The Parlor's cards and felt](src/parlor/README.md).
 
 ## Add a Dojo challenge
 

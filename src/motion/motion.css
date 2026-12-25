@@ -333,3 +333,9 @@
 .phone[data-player='8'] {
   border-top: 10px solid var(--player-8);
 }
+
+/* ---------- Inside the lobby ---------- */
+/* It has done the pairing, and it starts the games, says who won and who is connected. */
+html[data-lobby] :is(.app-header, .panel, .pair, #phone-start, #phone-link, #player-link) {
+  display: none;
+}

@@ -6,7 +6,8 @@
 import { $ } from '../shared/dom.ts';
 import type { Command } from '../shared/commands.ts';
 import { installPalette } from '../shared/palette.ts';
-import { join, type Link } from './link.ts';
+import { join, type Link, type LinkHandlers } from './link.ts';
+import { lobbyPhone } from './lobby.ts';
 import { LONGEST_NAME, readToPhone, tidyName, type ToScreen } from './protocol.ts';
 import { unlockSound } from './synth.ts';
 
@@ -57,6 +58,7 @@ export function startPlayer(game: PlayerGame): Player {
   const back = $('#player-back');
   root.hidden = false;
   nameBox.maxLength = LONGEST_NAME;
+  const lobby = lobbyPhone(root);
   const go = (to: Step) => (root.dataset.step = to);
 
   let me: Me | null = null;
@@ -76,10 +78,10 @@ export function startPlayer(game: PlayerGame): Player {
 
   function enter(as: Me): void {
     me = as;
-    for (const store of [sessionStorage, localStorage]) store.setItem(ME_KEY, JSON.stringify(as));
+    if (!lobby) for (const store of [sessionStorage, localStorage]) store.setItem(ME_KEY, JSON.stringify(as));
     linkText.textContent = 'Looking for the screen…';
     go('play');
-    void join(as.secret, {
+    const handlers: LinkHandlers = {
       open: (l) => {
         link = l;
         heard = performance.now();
@@ -99,12 +101,15 @@ export function startPlayer(game: PlayerGame): Player {
           linkText.textContent = `Connected as ${as.name}`;
           go('play');
           connected(msg.player);
+          lobby?.ready(lobby.held);
         } else if (msg?.t === 'full') go('full');
         else if (msg?.t === 'moved') {
           part('moved');
         } else if (msg?.t === 'game') game.message(msg.data);
       },
-    }).then((stop) => (hangUp = stop));
+    };
+    if (lobby) lobby.join(handlers);
+    else void join(as.secret, handlers).then((stop) => (hangUp = stop));
   }
 
   function part(to: Step): void {
@@ -154,7 +159,10 @@ export function startPlayer(game: PlayerGame): Player {
   const mine = readMe(sessionStorage);
   const last = readMe(localStorage);
   const old = last?.secret === game.secret ? last : null;
-  if (mine?.secret === game.secret) enter(mine);
+  if (lobby) {
+    document.addEventListener('pointerup', unlockSound); // there was no tap on Join to do it
+    enter({ secret: game.secret, ...lobby.me });
+  } else if (mine?.secret === game.secret) enter(mine);
   else {
     nameBox.value = last?.name ?? '';
     back.hidden = !old;

@@ -1,0 +1,20 @@
+/** The little people who stand in the lobby. The same build as the tennis player. */
+import type { Prop } from './games.ts';
+
+const PROPS: Record<Prop, string> = {
+  sword: '<path d="M88 104 112 18" stroke="#ecd9a0" stroke-width="8"/><path d="M83 122 90 97" stroke="#fffdf6" stroke-width="10"/>',
+  racket: '<path d="M86 108 95 76" stroke="#1b1f45" stroke-width="7"/><ellipse cx="101" cy="54" rx="15" ry="21" transform="rotate(16 101 54)" fill="#4a3f9f" stroke="#fffdf6" stroke-width="5"/>',
+  ball: '<circle cx="92" cy="118" r="18" fill="#1d2350"/><g fill="#fff"><circle cx="86" cy="110" r="2.6"/><circle cx="94" cy="108" r="2.6"/><circle cx="91" cy="116" r="2.6"/></g>',
+  cards: '<g stroke="#1b1f45" stroke-width="2.5" fill="#fbf7ec"><rect x="68" y="72" width="24" height="34" rx="3" transform="rotate(-16 80 100)"/><rect x="76" y="70" width="24" height="34" rx="3"/><rect x="84" y="72" width="24" height="34" rx="3" transform="rotate(16 96 100)"/></g>',
+  pencil: '<g stroke="#1b1f45" stroke-width="3" stroke-linejoin="round"><path d="M80 112 84 98 112 58 122 65 94 105Z" fill="#fff3d6"/><path d="M80 112 84 98 94 105Z" fill="#1b1f45"/></g>',
+};
+
+/** Only fixed drawings go in here, never anything a person typed. The shirt takes the text colour. */
+export function drawFigure(into: HTMLElement, holding: Prop | null): void {
+  const prop = holding ? PROPS[holding] : '';
+  if (into.dataset.holding === String(holding)) return;
+  into.dataset.holding = String(holding);
+  into.innerHTML = `<svg viewBox="0 0 100 200" aria-hidden="true" fill="none" stroke-linecap="round"><path d="M41 118 37 186M59 118 63 186" stroke="#1c1f2b" stroke-width="17"/><path d="M27 66 15 104M73 66 86 104" stroke="#f4f2ff" stroke-width="12"/><path d="M29 62H71L68 122H32Z" fill="currentColor" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><circle cx="50" cy="29" r="21" fill="#1c1f2b"/>${prop}</svg>`;
+}
+
+export const CROWN = '<svg class="crown" viewBox="0 0 24 18" role="img" aria-label="Host"><path d="M2 16 1 4l6 5 5-8 5 8 6-5-1 12z" fill="#ffc93c"/></svg>';

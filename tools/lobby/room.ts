@@ -1,0 +1,156 @@
+/** Who is in the room, who decides, and who plays next. Pure: every change returns a new room. */
+import { MOST_SEATS } from '../../src/motion/seats.ts';
+
+export interface Person {
+  /** Their place in the room, from 0, which is also their colour. */
+  n: number;
+  name: string;
+  here: boolean;
+  wins: number;
+  /** The game they are standing at during a vote. */
+  vote: string | null;
+}
+
+export type Phase = 'choose' | 'ready' | 'play' | 'over';
+
+export interface Room {
+  /** In the order they came, which is the order the host's role is passed on. */
+  people: readonly Person[];
+  host: number | null;
+  phase: Phase;
+  /** What the host has picked, or what was played last. */
+  pick: string;
+  voting: boolean;
+  /** Whoever has waited longest is first. */
+  line: readonly number[];
+  /** Who plays, by seat. */
+  seats: readonly number[];
+  /** Who has their phone ready for the game. */
+  ready: readonly number[];
+  winners: readonly number[];
+  /** How many games have been started, so a phone can tell a second game from the first. */
+  round: number;
+}
+
+export const emptyRoom = (pick: string): Room => ({ people: [], host: null, phase: 'choose', pick, voting: false, line: [], seats: [], ready: [], winners: [], round: 0 });
+
+export const person = (r: Room, n: number | null): Person | undefined => r.people.find((p) => p.n === n);
+export const present = (r: Room): readonly Person[] => r.people.filter((p) => p.here);
+const change = (r: Room, n: number, to: Partial<Person>): Room => ({ ...r, people: r.people.map((p) => (p.n === n ? { ...p, ...to } : p)) });
+
+/** The place a newcomer would get, or null when the room is full. People who left for a moment keep theirs as long as there is room. */
+export function placeFor(r: Room): number | null {
+  const free = Array.from({ length: MOST_SEATS }, (_, n) => n).find((n) => !person(r, n));
+  return free ?? r.people.find((p) => !p.here && !r.seats.includes(p.n))?.n ?? null;
+}
+
+/** Somebody new. */
+export function enter(r: Room, n: number, name: string): Room {
+  const people = [...r.people.filter((p) => p.n !== n), { n, name, here: true, wins: 0, vote: null }];
+  return passHost({ ...r, people, line: [...r.line.filter((x) => x !== n), n] });
+}
+
+/** Somebody's phone went quiet, or came back. */
+export function setHere(r: Room, n: number, here: boolean): Room {
+  const next = change(r, n, { here });
+  return here ? passHost(next, false) : next;
+}
+
+/** Leaving for good. */
+export function leave(r: Room, n: number): Room {
+  const without = (list: readonly number[]) => list.filter((x) => x !== n);
+  // Their seat stays theirs until the game ends: seats are fixed while it runs.
+  return passHost({ ...r, people: r.people.filter((p) => p.n !== n), line: without(r.line) });
+}
+
+/** Gives the room a host if it needs one: whoever has been here longest. `away` also replaces one whose phone is quiet. */
+export function passHost(r: Room, away = true): Room {
+  const host = person(r, r.host);
+  if (host && (host.here || !away)) return r;
+  return { ...r, host: present(r)[0]?.n ?? host?.n ?? null };
+}
+
+export const makeHost = (r: Room, n: number): Room => (person(r, n)?.here ? { ...r, host: n } : r);
+
+// ---------- Choosing a game ----------
+
+export function choose(r: Room, by: number, slug: string): Room {
+  if (r.phase !== 'choose') return r;
+  if (r.voting) return change(r, by, { vote: slug });
+  return by === r.host ? { ...r, pick: slug } : r;
+}
+
+export function setVoting(r: Room, voting: boolean): Room {
+  if (r.phase !== 'choose' || r.voting === voting) return r;
+  // The game in front when a vote ends is the one that was picked.
+  const pick = voting ? r.pick : (ahead(r) ?? r.pick);
+  return { ...r, voting, pick, people: r.people.map((p) => ({ ...p, vote: null })) };
+}
+
+export function votes(r: Room): Map<string, number> {
+  const count = new Map<string, number>();
+  for (const { vote } of present(r)) if (vote) count.set(vote, (count.get(vote) ?? 0) + 1);
+  return count;
+}
+
+/** The games with the most votes. */
+export function leading(r: Room): string[] {
+  const count = votes(r);
+  const most = Math.max(0, ...count.values());
+  return [...count].flatMap(([slug, n]) => (n === most ? [slug] : []));
+}
+
+/** The game that would start now, or null while a vote is open or tied. The host's vote settles a tie. */
+export function ahead(r: Room): string | null {
+  if (!r.voting) return r.pick;
+  const tied = leading(r);
+  if (tied.length === 1) return tied[0]!;
+  return tied.find((slug) => slug === person(r, r.host)?.vote) ?? null;
+}
+
+// ---------- Playing ----------
+
+/** How many more people have to join before a game for at least this many can start. */
+export const missing = (r: Room, fewest: number): number => Math.max(0, fewest - present(r).length);
+
+const waiting = (r: Room): number[] => r.line.filter((n) => person(r, n)?.here);
+/** Who gets the next go, or nobody when there is room for all. During a game, that is somebody who isn't in it. */
+export function nextUp(r: Room, seats: number): number[] {
+  if (seats >= present(r).length) return [];
+  const busy = r.phase === 'ready' || r.phase === 'play';
+  return waiting(r).filter((n) => !busy || !r.seats.includes(n)).slice(0, seats);
+}
+
+/** Seats whoever has waited longest, and sends them to the back of the line. */
+export function start(r: Room, seats: number): Room {
+  const pick = ahead(r);
+  const playing = waiting(r).slice(0, seats);
+  if (!pick || !playing.length || r.phase === 'ready' || r.phase === 'play') return r;
+  // Everyone keeps their side of the screen from game to game.
+  const order = [...playing].sort((a, b) => a - b);
+  return { ...setVoting(r, false), pick, phase: 'ready', seats: order, ready: [], winners: [], round: r.round + 1, line: [...r.line.filter((n) => !playing.includes(n)), ...playing] };
+}
+
+export function setReady(r: Room, n: number): Room {
+  return r.phase === 'ready' && r.seats.includes(n) && !r.ready.includes(n) ? { ...r, ready: [...r.ready, n] } : r;
+}
+
+/** Everyone who is playing has their phone ready. Nobody waits for a phone that has gone. */
+export const allReady = (r: Room): boolean => r.phase === 'ready' && r.ready.length > 0 && r.seats.every((n) => r.ready.includes(n) || !person(r, n)?.here);
+
+export const play = (r: Room): Room => (r.phase === 'ready' ? { ...r, phase: 'play' } : r);
+
+/** `winningSeats` counts places in this game. Beating nobody isn't a win. */
+export function finish(r: Room, winningSeats: readonly number[]): Room {
+  if (r.phase !== 'play') return r;
+  const winners = r.seats.length > 1 ? winningSeats.flatMap((seat) => r.seats[seat] ?? []) : [];
+  return { ...r, phase: 'over', winners, people: r.people.map((p) => (winners.includes(p.n) ? { ...p, wins: p.wins + 1 } : p)) };
+}
+
+export const back = (r: Room): Room => ({ ...r, phase: 'choose', seats: [], ready: [], winners: [] });
+
+/** "Ana", "Ana and Ben", "Ana, Ben and Cleo". */
+export function names(r: Room, list: readonly number[]): string {
+  const all = list.flatMap((n) => person(r, n)?.name ?? []);
+  return all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
+}

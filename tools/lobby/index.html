@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#ffc93c" />
+    <meta name="description" content="Everybody joins once with their phone, then plays every game together on one big screen." />
+    <title>Game Lobby · Plokmin Tools</title>
+    <link rel="icon" href="/icons/lobby.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/lobby-192.png" />
+    <link rel="manifest" href="/tools/lobby/manifest.webmanifest" />
+  </head>
+  <body class="tv">
+    <main id="lobby" class="lobby" data-phase="choose">
+      <h1 class="visually-hidden">Game Lobby</h1>
+      <div class="scene">
+        <header class="way-in">
+          <canvas id="qr" role="img" aria-label="QR code for joining this room"></canvas>
+          <div class="way-in-text">
+            <p>Scan to join, or open this on your phone</p>
+            <p id="address" class="address"></p>
+            <p>and type these four letters<button id="sound" class="sound" type="button" data-cmd="sound" hidden>Click for sound</button></p>
+          </div>
+          <div id="code" class="code" role="img"></div>
+        </header>
+        <div id="worlds"></div>
+        <div class="door" aria-hidden="true"><span id="door-text">Just in</span></div>
+        <div id="folk"></div>
+        <p id="floor" class="floor-text" role="status"></p>
+      </div>
+    </main>
+
+    <section id="game" class="game" aria-label="The game" hidden>
+      <div id="frame" class="frame"></div>
+      <div id="card" class="card" role="status" hidden>
+        <strong id="card-title"></strong>
+        <ul id="card-people"></ul>
+        <span id="card-detail"></span>
+      </div>
+      <p id="next" class="pill next" hidden></p>
+      <p id="join" class="pill join"></p>
+    </section>
+
+    <section class="too-small">
+      <h2>This is the big screen</h2>
+      <p>Open this page on a TV or a computer, so everyone can see it. Phones join it.</p>
+      <a class="big-button" href="../../join/">Join a room with this phone</a>
+    </section>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

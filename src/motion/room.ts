@@ -14,7 +14,10 @@ const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884
 export type RoomMsg =
   /** Phone to screen: "here is how to reach me". Sent again until answered. */
   | { t: 'offer'; id: string; sdp: string }
-  | { t: 'answer'; id: string; sdp: string };
+  | { t: 'answer'; id: string; sdp: string }
+  /** In the small room behind a short code (code.ts): a phone's public key, and the real secret sealed for it. */
+  | { t: 'ask'; id: string; key: string }
+  | { t: 'tell'; id: string; key: string; box: string };
 
 export function newSecret(): string {
   return base64url(crypto.getRandomValues(new Uint8Array(16)));
@@ -22,7 +25,7 @@ export function newSecret(): string {
 
 export const isSecret = (s: string) => /^[A-Za-z0-9_-]{22}$/.test(s);
 
-function base64url(bytes: Uint8Array): string {
+export function base64url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
@@ -54,7 +57,10 @@ export async function unseal(key: CryptoKey, payload: Uint8Array<ArrayBuffer>): 
   try {
     const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: payload.slice(0, 12) }, key, payload.slice(12));
     const msg = JSON.parse(new TextDecoder().decode(data)) as Partial<RoomMsg> | null;
-    if ((msg?.t === 'offer' || msg?.t === 'answer') && typeof msg.id === 'string' && typeof msg.sdp === 'string') return msg as RoomMsg;
+    const has = (...fields: string[]) => fields.every((f) => typeof (msg as Record<string, unknown>)[f] === 'string');
+    if ((msg?.t === 'offer' || msg?.t === 'answer') && has('id', 'sdp')) return msg as RoomMsg;
+    if (msg?.t === 'ask' && has('id', 'key')) return msg as RoomMsg;
+    if (msg?.t === 'tell' && has('id', 'key', 'box')) return msg as RoomMsg;
   } catch {
     // Someone else's message, or a damaged one.
   }

@@ -1,4 +1,5 @@
 /** What the page and the phones say, and the settings it remembers. Pure. */
+import { playerName } from '../../src/motion/names.ts';
 import type { Cut } from './blade.ts';
 import { isOpen, matchOver, WIN_AT, type DuelState } from './duel.ts';
 import type { GameState } from './game.ts';
@@ -59,7 +60,7 @@ export function hudFor(s: GameState, best: Best): Hud {
 
 // ---------- Duel ----------
 
-const name = (s: DuelState, p: Player) => (s.config.mode === 'practice' ? ['You', 'Sensei'][p]! : `Player ${p + 1}`);
+const name = (s: DuelState, p: Player) => (s.config.mode === 'practice' ? ['You', 'Sensei'][p]! : playerName(p));
 /** "Player 1 wins", "You win". */
 const does = (s: DuelState, p: Player, verb: string) => `${name(s, p)} ${verb}${name(s, p) === 'You' ? '' : 's'}`;
 const WHERE: Record<Cut, string> = { down: 'to the head', left: 'across the body', right: 'across the body' };
