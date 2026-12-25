@@ -20,6 +20,8 @@ const KEY = 'plokmin:lobby';
 const BEAT_MS = 1000;
 /** Long enough for a last message to get out before the connection closes. */
 const PARTING_MS = 500;
+/** Pairing services are tried for this long before the screen says that phones can't get in. */
+const OFFLINE_MS = 10_000;
 /** How long the host's phone may be quiet before somebody stands in as host. */
 const HOST_AWAY_MS = 8000;
 /** Then their figure leaves too. Their place is still theirs if they come back while nobody else has it. */
@@ -73,11 +75,15 @@ export function startLobby(): () => boolean {
   }
   const placeOf = (link: Link) => [...links].find(([, l]) => l === link)?.[0] ?? null;
 
+  const keep = () => sessionStorage.setItem(KEY, JSON.stringify({ secret, code, ids: [...ids], room } satisfies Saved));
+  // Before anybody is in, too: this page may reload itself just after somebody has scanned the code.
+  keep();
+
   /** Every change goes through here: it is kept, drawn, and told to every phone. */
   function set(next: R.Room): void {
     if (next === room) return;
     room = next;
-    sessionStorage.setItem(KEY, JSON.stringify({ secret, code, ids: [...ids], room } satisfies Saved));
+    keep();
     for (const [me, link] of links) send(link, { r: 'room', me, room });
     game?.pause(room.paused);
     draw();
@@ -320,7 +326,15 @@ export function startLobby(): () => boolean {
       else game?.message(n, data);
     },
   };
-  void host(secret, { ...handlers, brokers: () => undefined });
+  const wayIn = $('#way-in').textContent;
+  let offline: ReturnType<typeof setTimeout> | undefined;
+  function reachable(brokers: number): void {
+    clearTimeout(offline);
+    if (brokers) $('#way-in').textContent = wayIn;
+    else offline = setTimeout(() => ($('#way-in').textContent = 'Phones can’t join: this screen seems offline'), OFFLINE_MS);
+  }
+  reachable(0);
+  void host(secret, { ...handlers, brokers: reachable });
   void answerCode(code, secret);
 
   // ---------- Drawing ----------

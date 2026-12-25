@@ -88,6 +88,10 @@ export async function openRoom(secret: string, on: { message(msg: RoomMsg): void
       status: (up) => on.brokers((joined += up ? 1 : -1)),
     }),
   );
+  // A sleeping device loses its connections without being told.
+  const wake = () => document.visibilityState === 'visible' && brokers.forEach((b) => b.wake());
+  document.addEventListener('visibilitychange', wake);
+  window.addEventListener('online', wake);
   return {
     send: async (msg) => {
       const payload = await seal(key, msg);
@@ -95,6 +99,8 @@ export async function openRoom(secret: string, on: { message(msg: RoomMsg): void
       for (const b of brokers) b.publish(payload);
     },
     close: () => {
+      document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('online', wake);
       local.close();
       for (const b of brokers) b.close();
     },

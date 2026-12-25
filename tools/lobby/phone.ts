@@ -2,7 +2,7 @@
 import '../../src/design/index.css';
 import './style.css';
 import { CODE_LENGTH, findRoom, isCode, tidyCode } from '../../src/motion/code.ts';
-import { join, type Link, type LinkHandlers } from '../../src/motion/link.ts';
+import { join, type Link, type LinkHandlers, type Progress } from '../../src/motion/link.ts';
 import type { Held } from '../../src/motion/lobby.ts';
 import { LONGEST_NAME, tidyName } from '../../src/motion/protocol.ts';
 import { isSecret } from '../../src/motion/room.ts';
@@ -16,20 +16,22 @@ import { openGame } from './frame.ts';
 import { gameBy, GAMES } from './games.ts';
 import { readFromLobby, type ToLobby } from './protocol.ts';
 import { person, running, type Room } from './room.ts';
-import { menuFor, optionsNow, phoneScreen, winsText } from './text.ts';
+import { menuFor, optionsNow, phoneScreen, troubleText, winsText } from './text.ts';
 
 /** Per tab, so two tabs can be two people, and in this browser, for when a new tab wants its old place. */
 const ME_KEY = 'plokmin:lobby:me';
 const BEAT_MS = 1000;
 /** A screen that says nothing for this long after the phone wakes up has let go of it. */
 const WAKE_MS = 1500;
+/** Connecting takes a second or two. After this long, something is wrong and the page says what. */
+const STUCK_MS = 10_000;
 
 interface Me {
   secret: string;
   id: string;
   name: string;
 }
-type View = 'join' | 'room' | 'people' | 'menu' | 'game' | 'out';
+type View = 'join' | 'wait' | 'room' | 'people' | 'menu' | 'game' | 'out';
 
 function readMe(store: Storage): Me | null {
   try {
@@ -243,7 +245,29 @@ function peopleRows(now: Room, host: boolean): HTMLElement[] {
 
 // ---------- Coming and going ----------
 
+/** Why there is no connection, as far as is known. */
+let why: Progress = 'offline';
+let stuck: ReturnType<typeof setTimeout> | undefined;
+
+function drawWait(isStuck: boolean): void {
+  const text = isStuck ? troubleText(why) : { title: 'Finding the room…', detail: '' };
+  $('#wait-title').textContent = text.title;
+  $('#wait-detail').textContent = text.detail;
+  $('#other-room').hidden = !isStuck;
+  $('[data-for=game]').inert = true;
+  show('wait');
+}
+/** Until the screen has told this phone about the room again. */
+function expectRoom(): void {
+  clearTimeout(stuck);
+  stuck = setTimeout(() => {
+    linkText('');
+    drawWait(true);
+  }, STUCK_MS);
+}
+
 function out(title: string, detail: string): void {
+  clearTimeout(stuck);
   leave?.();
   leave = null;
   link = null;
@@ -260,12 +284,14 @@ function enter(as: Me): void {
   for (const store of [sessionStorage, localStorage]) store.setItem(ME_KEY, JSON.stringify(as));
   // So that a reload comes back here, and the address can be passed on.
   history.replaceState(null, '', `#room=${as.secret}`);
-  $('#my-name').textContent = as.name;
-  $('#room-title').textContent = 'Finding the room…';
-  linkText('Connecting to the big screen…');
-  show('room');
+  drawWait(false);
+  expectRoom();
   void stayAwake();
   const gone = join(as.secret, {
+    progress: (now) => {
+      why = now;
+      if (page.dataset.view === 'wait' && !$('#other-room').hidden) drawWait(true);
+    },
     open: (l) => {
       link = l;
       heard = performance.now();
@@ -276,6 +302,7 @@ function enter(as: Me): void {
       link = null;
       page.classList.remove('is-linked');
       linkText('Lost the big screen. Reconnecting…');
+      expectRoom();
       game?.on?.close(l);
     },
     message: (data, l) => {
@@ -293,6 +320,7 @@ function enter(as: Me): void {
         room = msg.room;
         place = msg.me;
         page.classList.add('is-linked');
+        clearTimeout(stuck);
         linkText('');
         draw();
         // A game that was on when the connection dropped picks up where it was.
@@ -358,6 +386,11 @@ const palette = installPalette([
   { id: 'rejoin', title: 'Take your old place back', enabled: () => page.dataset.view === 'join' && old !== null, run: () => {
     unlockSound();
     enter(old!);
+  } },
+  { id: 'other-room', title: 'Join with the four letters instead', enabled: () => page.dataset.view === 'wait', run: () => {
+    sessionStorage.removeItem(ME_KEY);
+    history.replaceState(null, '', location.pathname);
+    location.reload();
   } },
   { id: 'choose', title: 'Choose a game', args: `<${GAMES.map((g) => g.slug).join(' | ')}>`, enabled: inRoom, run: (a) => {
     if (!GAMES.some((g) => g.slug === a)) throw new Error(`Choose one of: ${GAMES.map((g) => g.slug).join(', ')}`);
@@ -432,4 +465,4 @@ if (secretInLink && mine?.secret === secretInLink) enter(mine);
 // Scanning a new code while the page is open only changes the hash.
 window.addEventListener('hashchange', () => location.reload());
 // Reloading keeps your place, but not what you were typing, and not the hold a game had on the phone's sensors.
-registerServiceWorker(() => page.dataset.view === 'out' || (page.dataset.view === 'join' ? !codeBox.value : page.dataset.view === 'room' && room?.phase === 'choose'));
+registerServiceWorker(() => page.dataset.view === 'out' || (page.dataset.view === 'wait' && !room) || (page.dataset.view === 'join' ? !codeBox.value : page.dataset.view === 'room' && room?.phase === 'choose'));

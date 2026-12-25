@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import * as R from './room.ts';
 import { gameBy } from './games.ts';
-import { cardFor, floorText, menuFor, optionsNow, phoneScreen, shortOf, waitingText } from './text.ts';
+import { cardFor, floorText, menuFor, optionsNow, phoneScreen, shortOf, troubleText, waitingText } from './text.ts';
 
 const three = ['Ana', 'Ben', 'Cleo'].reduce((r, name, n) => R.enter(r, n, name), R.emptyRoom('kendo'));
 
@@ -76,4 +76,10 @@ it('offers the options that matter for this many players', () => {
   expect(ids(three)).toEqual([]);
   expect(ids(R.setOption({ ...three, pick: 'bowling' }, 'bowling', 'frames', '99'))).toEqual([['frames', '3']]);
   expect(optionsNow(R.setVoting(three, true))).toBeNull();
+});
+
+it('gives different advice for a wrong code and for networks that keep devices apart', () => {
+  expect(troubleText('silent').detail).toContain('new code');
+  expect(troubleText('blocked').detail).toContain('the code is right');
+  expect(troubleText('offline').title).toContain('offline');
 });

@@ -4,6 +4,17 @@ import { expect, test } from './fixtures.ts';
 // As in kendo.spec.ts: no internet, phones pair over a BroadcastChannel and then real WebRTC.
 test.beforeEach(({ context }) => context.routeWebSocket(/^wss:/, () => {}));
 
+/** Brokers that let everybody in and pass nothing on, which is enough to be online. */
+const connectBrokers = (context: BrowserContext) =>
+  context.routeWebSocket(/^wss:/, (ws) =>
+    ws.onMessage((data) => {
+      const type = (data as Buffer)[0]! >> 4;
+      if (type === 1) ws.send(Buffer.from([0x20, 2, 0, 0]));
+      if (type === 8) ws.send(Buffer.from([0x90, 3, 0, 1, 0]));
+      if (type === 12) ws.send(Buffer.from([0xd0, 0]));
+    }),
+  );
+
 const game = (page: Page) => page.frameLocator('#frame iframe');
 const person = (tv: Page, name: string) => tv.locator('.person', { hasText: name });
 
@@ -273,6 +284,43 @@ test('a game’s page from before the lobby is opened again', async ({ page, con
   await pickUp(ana);
   await expect(page.locator('#card')).toBeHidden({ timeout: 15_000 });
   await expect(game(page).locator('#lane-1')).toBeVisible();
+});
+
+test('the big screen keeps its room when it reloads before anybody has joined', async ({ page, context }) => {
+  const code = await openLobby(page);
+  await page.reload();
+  await expect(page.locator('#code')).toHaveAttribute('aria-label', `Room code ${[...code].join(' ')}`);
+  await joinWith(context, code, 'Ana');
+});
+
+test('a phone with an old code says so, and gets in with the letters', async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await connectBrokers(context);
+  const code = await openLobby(page);
+  const phone = await context.newPage();
+  await phone.setViewportSize({ width: 390, height: 780 });
+  await phone.goto('./join/#room=AAAAAAAAAAAAAAAAAAAAAA');
+  await phone.getByLabel('Your name').fill('Ana');
+  await phone.getByRole('button', { name: 'Join' }).click();
+  await expect(phone.getByRole('heading', { name: 'Finding the room…' })).toBeVisible();
+  await expect(phone.getByRole('button')).toHaveCount(0);
+  await expect(phone.getByRole('heading', { name: 'No answer from the big screen' })).toBeVisible({ timeout: 15_000 });
+  await phone.getByRole('button', { name: 'Type the four letters' }).click();
+  await phone.getByLabel('Letters on the big screen').fill(code);
+  await phone.getByRole('button', { name: 'Join' }).click();
+  await expect(phone.locator('#phone')).toHaveClass(/is-linked/, { timeout: 15_000 });
+  await expect(phone.getByRole('heading', { name: 'Pick a game' })).toBeVisible();
+});
+
+test('without internet both sides say so', async ({ page, context }) => {
+  test.setTimeout(45_000);
+  await openLobby(page);
+  const phone = await context.newPage();
+  await phone.goto('./join/#room=AAAAAAAAAAAAAAAAAAAAAA');
+  await phone.getByLabel('Your name').fill('Ana');
+  await phone.getByRole('button', { name: 'Join' }).click();
+  await expect(phone.getByRole('heading', { name: 'This phone seems offline' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('#way-in')).toHaveText('Phones can’t join: this screen seems offline', { timeout: 15_000 });
 });
 
 test('after a deploy the big screen reloads itself, but never during a game', async ({ page, context }) => {
