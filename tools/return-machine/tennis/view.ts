@@ -1,9 +1,9 @@
 /** Draws either game on a canvas from just behind the players. Reads state, never changes it. */
-import { axisAngle, mul, rotate, type Quat } from '../../../src/motion/quat.ts';
+import { axisAngle, IDENTITY, mul, rotate, type Quat } from '../../../src/motion/quat.ts';
 import { COURT, netHeight, type Vec } from './physics.ts';
 import type { GameState } from './game.ts';
-import { ARM, STRIKE_Z, ZONES, type SimState, type Swing } from './sim.ts';
-import { WALL, type WallState } from './wall.ts';
+import { ARM, STRIKE_Z, ZONES, type Contact, type SimState, type Swing } from './sim.ts';
+import { alone, WALL, type WallState } from './wall.ts';
 
 export interface Frame {
   state: GameState;
@@ -35,6 +35,20 @@ interface Palette {
 }
 
 const NEAR = 0.3;
+/** Ticks a dent in the ball, a jolt of the view and a ring on the ground last. */
+const DENT = 9;
+const JOLT = 10;
+const RING = 34;
+/** How long a swing takes to finish after the ball has gone. */
+const FOLLOW_THROUGH = 45;
+/** The ball turns this much slower than it really does, or it would only flicker. */
+const SEEN_SPIN = 0.09;
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** The seam of a tennis ball, on a ball of radius 1. */
+const SEAM: readonly [number, number, number][] = Array.from({ length: 41 }, (_, i) => {
+  const a = (i / 20) * Math.PI;
+  return [0.75 * Math.cos(a) + 0.25 * Math.cos(3 * a), 0.75 * Math.sin(a) - 0.25 * Math.sin(3 * a), 0.866 * Math.sin(2 * a)];
+});
 const v = (x: number, y: number, z: number): Vec => ({ x, y, z });
 
 export class CourtView {
@@ -47,6 +61,12 @@ export class CourtView {
   private aimX = 0;
   private focal = 1;
   private readonly tilt = 0.17;
+  /** How the ball has turned so far, and when it was last drawn. */
+  private turned: Quat = IDENTITY;
+  private turnedAt = 0;
+  private jolt = 0;
+  /** Where the view stands when it follows somebody playing alone. */
+  private follow = { x: 0, z: 9.9, at: 0 };
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -84,7 +104,7 @@ export class CourtView {
   }
 
   private toScreen(e: Vec): [number, number] {
-    return [this.w / 2 + (e.x / e.z) * this.focal, this.h * 0.41 - (e.y / e.z) * this.focal];
+    return [this.w / 2 + (e.x / e.z) * this.focal, this.h * 0.41 - (e.y / e.z) * this.focal + this.jolt];
   }
 
   private point(p: Vec): { x: number; y: number; scale: number } | null {
@@ -135,13 +155,40 @@ export class CourtView {
     return Array.from({ length: 28 }, (_, i) => v(x + Math.cos((i / 14) * Math.PI) * r, 0.005, z + Math.sin((i / 14) * Math.PI) * r));
   }
 
+  /** The same, standing up against the wall. */
+  private upright(x: number, y: number, r: number): Vec[] {
+    return Array.from({ length: 24 }, (_, i) => v(x + Math.cos((i / 12) * Math.PI) * r, y + Math.sin((i / 12) * Math.PI) * r, 0.01));
+  }
+
+  /** Spreads from where the ball struck the floor or the wall, wider for a harder ball. Backspin that bites leaves a mark of its own. */
+  private ring(contact: Contact | null, tick: number): void {
+    const age = contact ? (tick - contact.tick) / RING : 1;
+    if (!contact || contact.on === 'strings' || age < 0 || age >= 1) return;
+    const { at, force, bite } = contact;
+    const r = 0.1 + (0.2 + 0.7 * force) * (1 - (1 - age) ** 3);
+    const color = bite ? this.colors.backspin! : this.colors.line!;
+    this.ctx.globalAlpha = (1 - age) * (bite ? 0.95 : 0.3 + 0.5 * force);
+    this.stroke(contact.on === 'wall' ? this.upright(at.x, at.y, r) : this.disc(at.x, at.z, r), color, 0.05, true);
+    // Scuffed towards the player: where it was going before it was held back.
+    if (bite) for (const dx of [-0.12, 0, 0.12]) this.stroke([v(at.x + dx, 0.005, at.z + 0.1), v(at.x + dx * 1.6, 0.005, at.z + 0.35 + 0.5 * age)], color, 0.05);
+    this.ctx.globalAlpha = 1;
+  }
+
   // ---------- Scene ----------
 
   draw(f: Frame): void {
     this.ctx.lineCap = 'round';
     this.ctx.lineJoin = 'round';
-    if (f.state.game === 'wall') this.drawWall(f, f.state);
-    else this.drawReturn(f, f.state);
+    this.jolt = this.jolted(f.state);
+    if (f.state.game === 'return') this.drawReturn(f, f.state);
+    else this.drawWall(f, f.state);
+  }
+
+  /** A hit, and the ball against the wall, knock the view a little. Harder is more. */
+  private jolted({ contact, tick, phase }: GameState): number {
+    if (!contact || contact.on === 'floor' || phase === 'idle' || calm()) return 0;
+    const age = tick - contact.tick;
+    return age < 0 || age > JOLT * 4 ? 0 : this.h * 0.009 * contact.force ** 2 * Math.exp(-age / JOLT) * Math.cos(age * 0.8);
   }
 
   private drawReturn(f: Frame, s: SimState): void {
@@ -151,6 +198,7 @@ export class CourtView {
     this.sign(v(-9, 2.1, -COURT.halfLength - 6.5), 1.6, this.colors['wall-text']!);
     this.courtLines();
     this.marks(s);
+    this.ring(s.contact, s.tick + f.part);
     this.machine(s);
     const waiting = s.phase !== 'serve' && s.phase !== 'return';
     const hand = s.config.hand === 'right' ? 1 : -1;
@@ -162,10 +210,22 @@ export class CourtView {
     if (s.phase === 'serve' && s.serve && !s.crossing && s.config.level !== 'tour') this.arrival(s.serve.arrives.at, s.serve.arrives.tick - s.tick - f.part, this.colors.line!);
   }
 
+  /** One player can have the view to themselves: close behind them, and closer to the ball. */
+  private walkAlong(p: { x: number; z: number }, tick: number): void {
+    const c = this.follow;
+    const part = 1 - Math.exp(-Math.min(30, Math.abs(tick - c.at)) / 22);
+    this.follow = { x: c.x + (p.x - c.x) * part, z: c.z + (p.z - c.z) * part, at: tick };
+    this.eye = v(this.follow.x * 0.6, 3.3, this.follow.z + 5.6);
+    this.aimX = this.follow.x * 0.4;
+  }
+
   private drawWall(f: Frame, s: WallState): void {
     const { colors: c } = this;
-    this.eye = v(0, 3.9, 17.6);
-    this.aimX = 0;
+    if (alone(s)) this.walkAlong(s.players[0], s.tick + f.part);
+    else {
+      this.eye = v(0, 3.9, 17.6);
+      this.aimX = 0;
+    }
     this.backdrop();
     const { halfWidth: W, back: B, top: T, line: L } = WALL;
     this.ground(-W, 0, W, B, c.court!);
@@ -177,14 +237,22 @@ export class CourtView {
     this.stroke([v(-W, L, 0), v(W, L, 0)], c.p1!, 0.08);
     this.stroke([v(-W, 0, 0), v(-W, T, 0), v(W, T, 0), v(W, 0, 0)], c.line!, 0.07);
 
-    const people = s.config.players === 1 ? ([0] as const) : ([0, 1] as const);
+    for (const [i, m] of s.marks.entries()) {
+      this.ctx.globalAlpha = 0.12 + (0.4 * (i + 1)) / s.marks.length;
+      this.fill(this.upright(m.x, m.y, 0.09), c.ball!);
+    }
+    this.ctx.globalAlpha = 1;
+    this.ring(s.contact, s.tick + f.part);
+
+    const people = alone(s) ? ([0] as const) : ([0, 1] as const);
     const hand = s.config.hand === 'right' ? 1 : -1;
     this.inDepthOrder([
       ...this.ballItem(f),
       ...people.map((p) => {
         const me = s.players[p];
         const due = s.arrival && s.turn === p;
-        return this.figureItem({ x: me.x, z: me.z, side: due ? s.arrival!.side : hand, hand, pose: f.poses[p], swing: me.swing, waiting: !due, color: p ? c.p2! : c.p1! }, s.tick);
+        const struck = s.lastHit?.player === p && s.tick - s.lastHit.tick < FOLLOW_THROUGH ? s.lastHit.side : null;
+        return this.figureItem({ x: me.x, z: me.z, side: struck ?? (due ? s.arrival!.side : hand), hand, pose: f.poses[p], swing: me.swing, waiting: !due && struck === null, color: p ? c.p2! : c.p1! }, s.tick);
       }),
     ]);
     if (s.phase === 'rally' && s.arrival) this.arrival(s.arrival.at, s.arrival.tick - s.tick - f.part, s.turn ? c.p2! : c.p1!);
@@ -325,12 +393,15 @@ export class CourtView {
     if (!at) return;
     const shadow = this.point(v(p.x, 0, p.z));
     // Drawn larger than life: a real ball at the far end would be two pixels wide.
-    const r = Math.max(3, 0.062 * at.scale);
+    const r = Math.max(this.h * 0.0075, 0.098 * at.scale);
+    const high = Math.max(0, p.y);
     if (shadow) {
-      ctx.globalAlpha = 0.3;
+      // Small and dark when it is about to land, wide and faint when it is high.
+      ctx.globalAlpha = 0.5 / (1 + high * 0.6);
       ctx.fillStyle = '#000';
       ctx.beginPath();
-      ctx.ellipse(shadow.x, shadow.y, r * 1.1, r * 0.4, 0, 0, 7);
+      const wide = r * (1.05 + high * 0.18);
+      ctx.ellipse(shadow.x, shadow.y, wide, wide * 0.38, 0, 0, 7);
       ctx.fill();
     }
     const trail = this.spinColor(f);
@@ -351,18 +422,53 @@ export class CourtView {
     });
     ctx.lineCap = 'round';
     ctx.globalAlpha = 1;
-    ctx.fillStyle = c.ball!;
-    ctx.strokeStyle = c['ball-edge']!;
-    ctx.lineWidth = Math.max(0.75, r * 0.12);
+    ctx.save();
+    ctx.translate(at.x, at.y);
+    this.dent(f.state, f.part, r);
+    const light = ctx.createRadialGradient(-r * 0.35, -r * 0.45, r * 0.1, 0, 0, r * 1.05);
+    light.addColorStop(0, c.ball!);
+    light.addColorStop(0.6, c.ball!);
+    light.addColorStop(1, c['ball-edge']!);
+    ctx.fillStyle = light;
     ctx.beginPath();
-    ctx.arc(at.x, at.y, r, 0, 7);
+    ctx.arc(0, 0, r, 0, 7);
     ctx.fill();
-    ctx.stroke();
-    if (r > 6) {
-      ctx.beginPath();
-      ctx.arc(at.x - r * 1.15, at.y, r * 0.95, -0.75, 0.75);
-      ctx.stroke();
+    this.seam(f, r);
+    ctx.restore();
+  }
+
+  /** Pressed flat against whatever it has just struck, and springing back. */
+  private dent({ contact, tick }: GameState, part: number, r: number): void {
+    const age = contact ? tick + part - contact.tick : DENT;
+    if (!contact || age < 0 || age >= DENT) return;
+    const flat = (0.15 + 0.35 * contact.force) * (1 - age / DENT);
+    // The floor flattens it from below. The wall and the strings do so along the line of sight, which looks like spreading.
+    if (contact.on === 'floor') {
+      this.ctx.translate(0, r * flat);
+      this.ctx.scale(1 + flat * 0.6, 1 - flat);
+    } else this.ctx.scale(1 + flat * 0.7, 1 + flat * 0.7);
+  }
+
+  /** The seam turns the way the ball does, slowly enough to follow. */
+  private seam(f: Frame, r: number): void {
+    const { ctx } = this;
+    const { w } = f.state.ball!;
+    const now = f.state.tick + f.part;
+    const spin = Math.hypot(w.x, w.y, w.z);
+    const angle = ((spin * SEEN_SPIN) / 120) * Math.min(20, Math.max(0, now - this.turnedAt));
+    this.turnedAt = now;
+    if (angle > 1e-6) this.turned = mul(axisAngle([w.x / spin, w.y / spin, w.z / spin], angle), this.turned);
+    if (r < 5) return;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = Math.max(1.2, r * 0.17);
+    ctx.beginPath();
+    let down = false;
+    for (const s of SEAM) {
+      const [x, y, z] = rotate(this.turned, [...s]);
+      if (z > 0.08) ctx[down ? 'lineTo' : 'moveTo'](x * r, -y * r);
+      down = z > 0.08;
     }
+    ctx.stroke();
   }
 
   /** The trail shows the spin: which way the ball will bend, dip or bite. */

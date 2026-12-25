@@ -49,7 +49,11 @@ export interface Game {
 export const GAMES: readonly Game[] = [
   {
     slug: 'return-machine', name: 'Tennis', about: 'Your phone is a racket', fewest: 1, seats: 2, hash: 'racket', thing: 'racket', prop: 'racket', art: tennis, focus: '46%',
-    options: [{ id: 'level', name: 'Speed', values: [{ value: 'rally', name: 'Rally' }, { value: 'club', name: 'Club' }, { value: 'tour', name: 'Tour' }], usual: 'rally' }],
+    options: [
+      { id: 'mode', name: 'On your own', values: [{ value: 'return', name: 'Serves' }, { value: 'practice', name: 'Wall practice' }, { value: 'wall', name: 'Three lives' }], usual: 'return', alone: true },
+      { id: 'level', name: 'Speed', values: [{ value: 'rally', name: 'Rally' }, { value: 'club', name: 'Club' }, { value: 'tour', name: 'Tour' }], usual: 'rally' },
+    ],
+    actions: [{ id: 'delay', name: 'Check the TV’s delay' }],
   },
   {
     slug: 'kendo', name: 'Kendo', about: 'Your phone is a sword', fewest: 1, seats: 2, hash: 'sword', thing: 'sword', prop: 'sword', art: kendo, focus: '40%',

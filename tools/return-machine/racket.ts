@@ -31,10 +31,10 @@ export function startRacket(secret: string): void {
       learned: (feel) => learned(feel as SwingFeel),
       outcome: swingOutcome,
     },
-    cue: (kind) => {
+    cue: (kind, force) => {
       if (kind !== 'hit' && kind !== 'net' && kind !== 'miss') return;
-      play(kind);
-      buzz(kind);
+      play(kind, force);
+      buzz(kind, force);
     },
     motion: (s) => {
       const swing = detector.feed(s);

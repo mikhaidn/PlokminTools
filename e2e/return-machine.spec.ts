@@ -93,6 +93,72 @@ test('a phone that won’t share its motion swipes instead', async ({ page, cont
   await expect(page.locator('#call-detail')).toHaveText(/early|late|perfect/, { timeout: 8000 });
 });
 
+test('practice against the wall goes on after a miss, with nothing to lose', async ({ page }) => {
+  await page.goto(PAGE);
+  await page.getByRole('button', { name: 'Wall practice' }).click();
+  await expect(page.getByRole('heading', { name: 'Hit against the wall' })).toBeVisible();
+  await page.getByRole('button', { name: 'Start' }).click();
+  const stage = page.locator('.stage');
+  for (let ball = 0; ball < 4; ball++) {
+    await expect(stage).toHaveAttribute('data-phase', 'rally', { timeout: 8000 });
+    await expect(stage).toHaveAttribute('data-phase', 'over', { timeout: 8000 });
+  }
+  await expect(page.locator('#score')).toContainText('Last hit');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#panel')).toBeVisible();
+});
+
+/** Taps each time the ball in the check has been on the line for `late` ms, as somebody does who sees it that much later. */
+const tapAlong = (page: Page, late: number, tap: () => Promise<unknown>) =>
+  test.step(`tap ${late} ms late`, async () => {
+    for (let i = 0; i < 14 && !(await page.getByText(/ms behind|keeps up/).isVisible()); i++) {
+      await page.evaluate(
+        (ms) =>
+          new Promise<void>((done) => {
+            const ball = document.querySelector<HTMLElement>('.delay-ball')!;
+            const height = () => -Number(/, (-?[\d.e-]+)cqh/.exec(ball.style.transform)?.[1] ?? 0);
+            let last = height();
+            let falling = false;
+            const look = () => {
+              const now = height();
+              if (falling && now > last) return void setTimeout(done, ms);
+              falling = now < last;
+              last = now;
+              requestAnimationFrame(look);
+            };
+            look();
+          }),
+        late,
+      );
+      await tap();
+    }
+  });
+
+test('the TV’s delay is measured by tapping a phone along with a ball, and kept', async ({ page, context }) => {
+  await page.goto(PAGE);
+  const phone = await context.newPage();
+  await phone.goto(await racketUrl(page));
+  await expect(phone.locator('#phone-link')).toContainText('Connected', { timeout: 15_000 });
+  await phone.getByRole('button', { name: 'Pick up the racket' }).click();
+  await expect(phone.locator('#phone')).toHaveAttribute('data-step', 'play', { timeout: 5000 });
+  await page.bringToFront();
+  await page.getByRole('button', { name: 'Check this TV’s delay' }).click();
+  await expect(phone.getByRole('heading', { name: 'Tap when the ball lands' })).toBeVisible();
+
+  const pad = phone.locator('.phone-taps');
+  await tapAlong(page, 120, () => pad.dispatchEvent('pointerdown'));
+  await expect(page.getByRole('heading', { name: /This screen is \d+ ms behind/ })).toBeVisible();
+  await expect(phone.locator('#phone')).toHaveAttribute('data-step', 'play');
+  await expect(page.locator('.delay-check')).toHaveCount(0, { timeout: 6000 });
+  const ms = Number(/\d+/.exec(await page.locator('#delay-text').innerText())![0]);
+  expect(ms).toBeGreaterThan(80);
+  expect(ms).toBeLessThan(230);
+
+  // It belongs to the screen, so it is still there the next time.
+  await page.reload();
+  await expect(page.locator('#delay-text')).toHaveText(`Allowing for ${ms} ms.`);
+});
+
 test('two phones play the wall game as two players', async ({ page, context }) => {
   await context.grantPermissions(['accelerometer', 'gyroscope']);
   await page.goto(PAGE);

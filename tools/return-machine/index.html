@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#4a3f9f" />
-    <meta name="description" content="Tennis return practice against a serve machine. Your phone is the racket." />
+    <meta name="description" content="Return serves, or hit against a wall. Your phone is the racket." />
     <title>Return Machine · Plokmin Tools</title>
     <link rel="icon" href="/icons/return.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/return-192.png" />
@@ -42,10 +42,11 @@
             <div class="row" role="group" aria-label="Game">
               <button class="btn" type="button" data-cmd="game return" data-game-choice="return">Return serves</button>
               <button class="btn" type="button" data-cmd="game wall" data-game-choice="wall">Wall rally</button>
+              <button class="btn" type="button" data-cmd="game practice" data-game-choice="practice">Wall practice</button>
             </div>
             <h2 id="panel-title"></h2>
             <p id="panel-text" class="muted"></p>
-            <button id="allow-lag" class="btn" type="button" data-cmd="screen-lag auto" hidden></button>
+            <button id="allow-lag" class="btn" type="button" data-cmd="screen-delay 0" hidden></button>
             <div class="fields">
               <label>Pace
                 <select id="level" class="input" data-cmd="level">
@@ -82,6 +83,10 @@
                   <option value="left">Left</option>
                 </select>
               </label>
+            </div>
+            <div class="row for-motion">
+              <button class="btn btn-sm" type="button" data-cmd="check-delay">Check this TV’s delay</button>
+              <span id="delay-text" class="text-sm muted"></span>
             </div>
             <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Start <kbd>↵</kbd></button>
             <ul class="tips text-sm muted">

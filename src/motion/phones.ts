@@ -69,6 +69,7 @@ export class Phones {
   private readonly lobby = lobbyScreen();
   private playing = false;
   private held = false;
+  private onTap: ((seat: Seat, at: number) => void) | null = null;
 
   /** Remembers whose seat is whose, where that matters. */
   private readonly remember: () => void;
@@ -109,6 +110,7 @@ export class Phones {
           this.remember();
           this.send(seat, { t: 'seat', player: seat });
           on.joined(seat);
+          if (this.onTap) this.send(seat, { t: 'taps', on: true });
         }
         const seat = this.seats.seatOf(link);
         if (seat === null) return;
@@ -116,6 +118,7 @@ export class Phones {
         else if (msg.t === 'aim') on.aim?.(seat, msg.x, msg.y);
         else if (msg.t === 'game') on.game?.(seat, msg.data);
         else if (this.held) return;
+        else if (msg.t === 'tap') this.onTap?.(seat, msg.at);
         else if (msg.t === 'press') on.press?.(msg.button);
         else if (msg.t === 'swing' || msg.t === 'act') on.move?.(seat, `phone-${seat}-${this.linkNumber(link)}`, msg);
       },
@@ -153,6 +156,13 @@ export class Phones {
   /** Says something only this seat's phone can read. */
   tell(seat: Seat, data: unknown): void {
     this.send(seat, { t: 'game', data });
+  }
+
+  /** Turns every phone into something to tap, for as long as somebody listens. For delay-check.ts. */
+  hearTaps(hear: ((seat: Seat, at: number) => void) | null): void {
+    if (!hear && !this.onTap) return;
+    this.onTap = hear;
+    for (const seat of this.taken) this.send(seat, { t: 'taps', on: hear !== null });
   }
 
   /** What the player called themselves, if their phone asked. */

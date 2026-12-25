@@ -3,7 +3,7 @@
  * and the three steps everyone goes through (pick it up, point it at the screen, play).
  * The page supplies the elements (#phone and friends) and the game says what a movement means.
  */
-import { $ } from '../shared/dom.ts';
+import { $, h } from '../shared/dom.ts';
 import type { Command } from '../shared/commands.ts';
 import { installPalette } from '../shared/palette.ts';
 import { ClockSync } from './clock.ts';
@@ -17,7 +17,7 @@ import { unlockSound } from './synth.ts';
 import { startTuning, type Tuning } from './tune.ts';
 import { watchStrokes } from './touch.ts';
 
-type Step = 'pickup' | 'aim' | 'play' | 'tune';
+type Step = 'pickup' | 'aim' | 'play' | 'tune' | 'taps';
 /** iOS asks before sharing motion; other browsers don't have these methods. */
 type NeedsPermission = { requestPermission?: () => Promise<PermissionState> };
 
@@ -40,7 +40,7 @@ export interface PhoneGame {
   tuning?: Tuning;
   /** Anything else its buttons do. */
   commands?: Command[];
-  cue(kind: CueKind): void;
+  cue(kind: CueKind, force?: number): void;
   /** The game's own messages from the screen. Check them. */
   message?(data: unknown): void;
   /** Every reading, with north turned towards the screen. */
@@ -65,6 +65,24 @@ export function startPhone(game: PhoneGame): Phone {
   const lobby = lobbyPhone(root);
   const go = (to: Step) => (root.dataset.step = to);
   const tuner = game.tuning && startTuning(game.tuning, root, () => go('tune'), () => go('play'));
+
+  // ---------- Tapping along, to measure the screen's delay ----------
+
+  let before: Step = 'play';
+  function tapAlong(on: boolean): void {
+    const step = root.dataset.step as Step;
+    if (on === (step === 'taps')) return;
+    if (on) before = step;
+    go(on ? 'taps' : before);
+  }
+  const tapPad = h('section', { className: 'phone-step phone-taps', dataset: { for: 'taps' } }, h('h1', {}, 'Tap when the ball lands'), h('p', {}, 'Look at the big screen, and tap anywhere here each time the ball touches the line.'), h('span', { className: 'tap-mark', ariaHidden: 'true' }));
+  root.append(tapPad);
+  tapPad.addEventListener('pointerdown', (e) => {
+    const now = performance.now();
+    const at = clock.ready ? clock.toRemote(Math.abs(now - e.timeStamp) < 500 ? e.timeStamp : now) : null;
+    if (at !== null) send({ t: 'tap', at });
+    tapPad.lastElementChild!.animate([{ transform: 'scale(0.8)', opacity: 1 }, { transform: 'scale(1)', opacity: 0.35 }], 250);
+  });
 
   // ---------- Link and clock ----------
 
@@ -94,6 +112,7 @@ export function startPhone(game: PhoneGame): Phone {
       link = null;
       linkText.textContent = 'Lost the screen. Reconnecting…';
       root.classList.remove('is-linked');
+      tapAlong(false);
     },
     message: (data) => {
       const received = performance.now();
@@ -104,7 +123,8 @@ export function startPhone(game: PhoneGame): Phone {
       } else if (msg?.t === 'seat') {
         who = ` as player ${msg.player + 1}`;
         root.dataset.player = String(msg.player + 1);
-      } else if (msg?.t === 'cue') game.cue(msg.kind);
+      } else if (msg?.t === 'cue') game.cue(msg.kind, msg.force);
+      else if (msg?.t === 'taps') tapAlong(msg.on);
       else if (msg?.t === 'game') game.message?.(msg.data);
       else if (msg?.t === 'status') {
         $('#phone-title').textContent = msg.title;
@@ -197,7 +217,8 @@ export function startPhone(game: PhoneGame): Phone {
   }
 
   function play(): void {
-    go('play');
+    if (root.dataset.step === 'taps') before = 'play';
+    else go('play');
     lobby?.ready({ motion: useMotion, turn });
   }
 

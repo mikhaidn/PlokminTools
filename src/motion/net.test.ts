@@ -50,6 +50,11 @@ describe('protocol', () => {
     expect(readToScreen(JSON.stringify(act))).toEqual(act);
     expect(readToScreen(JSON.stringify({ ...act, name: '<b>' }))).toBeNull();
     expect(readToScreen(JSON.stringify({ ...act, aim: 2 }))).toBeNull();
+    expect(readToScreen('{"t":"tap","at":12.5}')).toEqual({ t: 'tap', at: 12.5 });
+    expect(readToScreen('{"t":"tap"}')).toBeNull();
+    expect(readToPhone('{"t":"taps","on":true}')).toEqual({ t: 'taps', on: true });
+    expect(readToPhone('{"t":"cue","kind":"hit","force":0.4}')).toEqual({ t: 'cue', kind: 'hit', force: 0.4 });
+    expect(readToPhone('{"t":"cue","kind":"hit","force":7}')).toEqual({ t: 'cue', kind: 'hit' });
     expect(readToScreen('{"t":"aim","x":-1,"y":0.5}')).toEqual({ t: 'aim', x: -1, y: 0.5 });
     for (const x of [1.5, null, '0']) expect(readToScreen(JSON.stringify({ t: 'aim', x, y: 0 }))).toBeNull();
     // A page still open from before aim and curve existed leaves them out.

@@ -112,7 +112,8 @@
   margin-top: var(--space-1);
   font-size: var(--text-xs);
 }
-.stage[data-game='wall'] .for-return,
+.stage:not([data-game='return']) .for-return,
+.stage[data-game='practice'] .for-wall,
 .stage[data-game='return'] .for-wall {
   display: none;
 }
