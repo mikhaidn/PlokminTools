@@ -1,0 +1,51 @@
+/* A sheet of paper to draw on, and its pens. The page says what colour the paper is (--page) and what marks a chosen pen (--chosen). */
+.paper {
+  display: block;
+  aspect-ratio: 1;
+  background: var(--page);
+}
+/* The biggest square there is room for. */
+.paper-room {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  container-type: size;
+}
+.paper-room .paper {
+  width: min(100cqw, 100cqh);
+  border-radius: 3px;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.25);
+  touch-action: none;
+}
+.pots {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: var(--space-2);
+}
+.pots .pot {
+  background: var(--ink) !important;
+}
+.pots .pot.is-eraser {
+  background: var(--page) linear-gradient(to top right, transparent 47%, #c62f2a 47% 53%, transparent 53%) !important;
+}
+:is(.pots .pot, .nibs .nib)[aria-pressed='true'] {
+  outline: 3px solid var(--chosen);
+  outline-offset: 2px;
+}
+.nibs {
+  display: flex;
+  gap: var(--space-2);
+}
+.nibs .btn.nib {
+  width: 48px;
+  height: 52px;
+  padding: 0;
+}
+.nib::before {
+  content: '';
+  width: var(--nib);
+  height: var(--nib);
+  background: currentColor;
+  border-radius: 50%;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MOST_GAME_DATA } from '../../src/motion/protocol.ts';
+import { MOST_GAME_DATA } from '../motion/protocol.ts';
 import { change, changes, COLOURS, decode, encode, hasRoom, isBlank, PAPER, readChange, simplify, type Ink, type Stroke } from './ink.ts';
 
 const stroke = (points = 2, c = 0): Stroke => ({ c, w: 1, p: encode(Array.from({ length: points }, (_, i) => ({ x: i * 7, y: (i * i) % PAPER }))) });

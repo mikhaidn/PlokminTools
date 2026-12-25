@@ -1,6 +1,6 @@
 /** What the screen and a phone say to each other. A phone hears only what its own player may see. Pure. */
 import { canStart, here, kindOf, LONGEST_WORDS, lineIsOver, lineOf, pageShown, presenter, STAMPS, waitingFor, type Kind, type Stamp, type State } from './game.ts';
-import { readChange, type Ink, type InkChange } from './ink.ts';
+import { readChange, type Ink, type InkChange } from '../../src/drawing/ink.ts';
 
 export interface Task {
   k: 'task';

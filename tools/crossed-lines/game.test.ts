@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { abandoned, canStart, favourite, gotThrough, holder, initial, kindOf, lineOf, pageShown, presenter, reduce, stepsFor, waitingFor, wordsAt, type Config, type Event, type Page, type State } from './game.ts';
 import { IDEAS } from './ideas.ts';
-import { encode, type Stroke } from './ink.ts';
+import { encode, type Stroke } from '../../src/drawing/ink.ts';
 import { LONGEST_WORDS } from './game.ts';
 
 const CONFIG: Config = { way: 'each', start: 'write', pace: 'normal', people: 3 };

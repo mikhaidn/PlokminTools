@@ -1,0 +1,521 @@
+/* An old fight poster: three inks run together on the background, black wood type over it, paper figures in front. */
+@font-face {
+  font-family: 'League Gothic';
+  src: url('./font/league-gothic.woff2') format('woff2');
+  font-display: swap;
+}
+:is(.stage, .phone) {
+  --pink: #ff4f79;
+  --orange: #ff8a3c;
+  --yellow: #ffd64a;
+  --press: #1a1022;
+  --card: #fff6e0;
+  --blue: #2338d6;
+  --red: #d3122f;
+  --page: #fffdf7;
+  --chosen: var(--press);
+  --line: var(--player-1);
+  color: var(--press);
+}
+:is(.stage, .phone) [data-player='1'] { --line: var(--player-1); }
+:is(.stage, .phone) [data-player='2'] { --line: var(--player-2); }
+:is(.stage, .phone) [data-player='3'] { --line: var(--player-3); }
+:is(.stage, .phone) [data-player='4'] { --line: var(--player-4); }
+:is(.stage, .phone) [data-player='5'] { --line: var(--player-5); }
+:is(.stage, .phone) [data-player='6'] { --line: var(--player-6); }
+:is(.stage, .phone) [data-player='7'] { --line: var(--player-7); }
+:is(.stage, .phone) [data-player='8'] { --line: var(--player-8); }
+
+.stage {
+  background: linear-gradient(var(--pink), var(--orange) 45%, var(--yellow) 82%);
+  container-type: size;
+}
+/* A 1600 × 900 picture, like the ring, as large as fits. */
+.stage > * {
+  --u: min(100cqw / 1600, 100cqh / 900);
+}
+.loud {
+  margin: 0;
+  font-family: 'League Gothic', Impact, sans-serif;
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: 0.005em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.kicker {
+  margin: 0;
+  font-weight: 750;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Setup ---------- */
+.panel {
+  color: var(--text);
+}
+.joined {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.joined:empty {
+  display: none;
+}
+.joined li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  font-weight: 600;
+  background: var(--surface-2);
+  border-radius: 999px;
+}
+.joined li::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background: var(--line);
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+}
+.joined .is-gone {
+  opacity: 0.5;
+}
+
+/* ---------- Over the ring ---------- */
+.work,
+.bout {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: calc(8 * var(--u));
+  padding: calc(34 * var(--u)) calc(60 * var(--u)) 0;
+  text-align: center;
+}
+.work p,
+.bout p {
+  margin: 0;
+  font-size: calc(32 * var(--u));
+  line-height: 1.25;
+}
+.work .loud {
+  font-size: calc(170 * var(--u));
+}
+.work p:not(.kicker) {
+  max-width: calc(900 * var(--u));
+}
+.bout .loud {
+  max-width: calc(1440 * var(--u));
+  font-size: calc(112 * var(--u));
+}
+/* First the title has the hall to itself. */
+.stage[data-beat='title'] .bout {
+  padding-top: calc(110 * var(--u));
+}
+.stage[data-beat='title'] .bout .loud {
+  font-size: calc(190 * var(--u));
+}
+.stage[data-beat='title'] .bout .kicker {
+  font-size: calc(44 * var(--u));
+}
+.stage[data-beat='title'] #bout-title,
+.stage[data-beat='result'] #bout-title {
+  animation: stamp 220ms ease-in;
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    scale: 1.5;
+  }
+}
+.name {
+  position: absolute;
+  top: calc(262 * var(--u));
+  left: calc(50% - 370 * var(--u));
+  max-width: calc(480 * var(--u));
+  margin: 0;
+  padding: calc(4 * var(--u)) calc(22 * var(--u)) calc(2 * var(--u));
+  overflow: hidden;
+  font-family: 'League Gothic', Impact, sans-serif;
+  font-size: calc(54 * var(--u));
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--card);
+  background: var(--blue);
+  border: calc(5 * var(--u)) solid var(--press);
+  transform: translateX(-50%) rotate(-1.5deg);
+}
+.name[data-corner='1'] {
+  left: calc(50% + 370 * var(--u));
+  background: var(--red);
+  transform: translateX(-50%) rotate(1.5deg);
+}
+.middle,
+.time {
+  position: absolute;
+  left: 50%;
+  margin: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.middle {
+  top: calc(372 * var(--u));
+  font-size: calc(30 * var(--u));
+  font-weight: 750;
+}
+.middle.is-score {
+  top: calc(248 * var(--u));
+  font-family: 'League Gothic', Impact, sans-serif;
+  font-size: calc(120 * var(--u));
+  font-weight: 400;
+  line-height: 1;
+}
+.time {
+  top: calc(248 * var(--u));
+  font-family: 'League Gothic', Impact, sans-serif;
+  font-size: calc(124 * var(--u));
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+/* While everybody draws, the clock is the only one in the ring. */
+.stage:not([data-phase='bout']) .time {
+  top: calc(520 * var(--u));
+  padding: calc(18 * var(--u)) calc(34 * var(--u)) calc(6 * var(--u));
+  font-size: calc(170 * var(--u));
+  background: var(--page);
+  border: calc(6 * var(--u)) solid var(--press);
+  transform: translateX(-50%) rotate(-2deg);
+}
+.stage .is-short {
+  color: var(--red);
+}
+
+/* ---------- The end ---------- */
+.end {
+  --accent: var(--press);
+  --accent-hover: #35223f;
+  --accent-text: var(--yellow);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: calc(20 * var(--u));
+  height: 100%;
+  padding: calc(34 * var(--u)) calc(50 * var(--u));
+}
+.end > .loud {
+  font-size: calc(120 * var(--u));
+  text-align: center;
+}
+.end-room {
+  display: flex;
+  gap: calc(50 * var(--u));
+  min-height: 0;
+}
+.champions {
+  display: flex;
+  flex: none;
+  gap: calc(16 * var(--u));
+}
+.champions:empty {
+  display: none;
+}
+.champions figure {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: calc(10 * var(--u));
+  width: calc(370 * var(--u));
+  margin: 0;
+  text-align: center;
+}
+.champions figure:not(:only-child) {
+  width: calc(270 * var(--u));
+}
+.champions figcaption {
+  display: grid;
+  padding: calc(8 * var(--u));
+  color: var(--press);
+  background: #ffd21e;
+  border: calc(5 * var(--u)) solid var(--press);
+}
+.champions strong {
+  font-size: calc(54 * var(--u));
+}
+.portrait {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+.portrait canvas {
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+}
+.end :is(figcaption, li) strong {
+  overflow: hidden;
+  font-family: 'League Gothic', Impact, sans-serif;
+  font-weight: 400;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.end :is(figcaption, li) span {
+  font-size: calc(20 * var(--u));
+}
+.card-list {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: calc(200 * var(--u));
+  gap: calc(14 * var(--u)) calc(16 * var(--u));
+  align-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card-list li {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  min-width: 0;
+  text-align: center;
+}
+.card-list strong {
+  font-size: calc(29 * var(--u));
+}
+.end-buttons {
+  justify-content: center;
+}
+
+/* ---------- A player's phone ---------- */
+.phone {
+  --text-muted: #5b3c1c;
+  --accent: var(--press);
+  --accent-hover: #35223f;
+  --accent-text: var(--yellow);
+  gap: var(--space-2);
+  padding-top: calc(var(--space-2) + env(safe-area-inset-top));
+  background: var(--yellow);
+  /* Some players are yellow too. */
+  box-shadow: inset 0 3px var(--press);
+}
+.phone[data-step='join'] [data-for='join'],
+.phone[data-step='full'] [data-for='full'],
+.phone[data-step='moved'] [data-for='moved'] {
+  display: flex;
+}
+.phone.is-linked .phone-link {
+  color: var(--text-muted);
+}
+.phone .phone-step:not(.phone-desk) h1 {
+  font-family: 'League Gothic', Impact, sans-serif;
+  font-size: 4rem;
+  font-weight: 400;
+  line-height: 0.95;
+  text-transform: uppercase;
+}
+.phone .input-lg {
+  height: 48px;
+  font-size: var(--text-lg);
+  color: var(--press);
+  background: var(--page);
+  border: 2px solid var(--press);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.phone .input-lg::placeholder {
+  color: #7a6d62;
+}
+.phone .btn:not(.btn-primary) {
+  color: var(--press);
+  background: var(--card);
+  border: 2px solid var(--press);
+}
+.phone-desk {
+  min-height: 0;
+  justify-content: stretch;
+}
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 0;
+}
+.page [hidden] {
+  display: none;
+}
+.page-head {
+  display: flex;
+  justify-content: space-between;
+  min-height: 1.4em;
+  font-size: var(--text-md);
+  color: var(--text-muted);
+}
+.page-time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.page .is-short {
+  color: var(--red);
+}
+.page .kicker {
+  font-size: var(--text-md);
+  color: var(--press);
+}
+.page .kicker:empty {
+  display: none;
+}
+.page .kicker + .loud {
+  margin-top: calc(-1 * var(--space-2));
+}
+.page .loud {
+  font-size: 2.5rem;
+}
+.page[data-view='note'] {
+  justify-content: center;
+}
+.page[data-view='note'] .page-head {
+  display: none;
+}
+.page[data-view='note'] .loud {
+  font-size: 4rem;
+}
+.page[data-view='write'] .loud {
+  display: none;
+}
+.page[data-view='write'] .kicker {
+  font-family: 'League Gothic', Impact, sans-serif;
+  font-size: 3rem;
+  font-weight: 400;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.page[data-view='write'] .input-lg {
+  height: 60px;
+}
+.page .input-lg[data-aside] {
+  opacity: 0.6;
+}
+.page-text {
+  min-height: 3em;
+}
+.offer {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  font: inherit;
+  text-align: left;
+  color: var(--press);
+  background: var(--card);
+  border: 2px dashed var(--press);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.offer span {
+  font-size: var(--text-sm);
+}
+.offer strong {
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+.offer[aria-pressed='true'] {
+  background: var(--page);
+  outline: 4px solid var(--press);
+}
+.foot {
+  display: flex;
+  gap: var(--space-3);
+}
+.phone .foot .btn-primary {
+  flex: 1;
+  height: 52px;
+  font-size: var(--text-lg);
+}
+.phone .pots .btn {
+  height: 42px;
+}
+.ballot {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  align-content: center;
+}
+.choice {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  text-align: center;
+  color: var(--press);
+  background: var(--card);
+  border: 3px solid var(--press);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  --corner: var(--blue);
+}
+.choice[data-corner='1'] {
+  --corner: var(--red);
+}
+.choice .paper {
+  width: 100%;
+}
+.choice strong {
+  display: grid;
+  place-items: center;
+  min-height: 3.6rem;
+  padding: var(--space-1) var(--space-2);
+  font-family: 'League Gothic', Impact, sans-serif;
+  font-size: 1.6rem;
+  font-weight: 400;
+  line-height: 1.05;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.choice-mark {
+  padding: var(--space-3) 0;
+  font-weight: 700;
+  color: var(--card);
+  background: var(--corner);
+}
+.choice[aria-pressed='true'] {
+  outline: 5px solid var(--press);
+}
+.choice[aria-pressed='true'] .choice-mark {
+  background: var(--press);
+}
+
+/* ---------- Inside the lobby ---------- */
+/* It says who won over the top of this, has its code in the corner, and starts the next game. */
+html[data-lobby] :is(.phone .phone-main[data-cmd='start'], .end-buttons, #end-title) {
+  display: none;
+}
+html[data-lobby] .end {
+  grid-template-rows: minmax(0, 1fr);
+  padding: calc(230 * var(--u)) calc(50 * var(--u)) calc(30 * var(--u));
+}
+html[data-lobby] .card-list {
+  align-content: start;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage #bout-title {
+    animation: none !important;
+  }
+}

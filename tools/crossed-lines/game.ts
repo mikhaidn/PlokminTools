@@ -6,7 +6,7 @@
 import { random } from '../../src/motion/random.ts';
 import { MOST_SEATS, type Seat } from '../../src/motion/seats.ts';
 import { IDEAS } from './ideas.ts';
-import { change, isBlank, type Ink, type InkChange } from './ink.ts';
+import { change, isBlank, type Ink, type InkChange } from '../../src/drawing/ink.ts';
 
 /** A phone each, or one device that goes around. */
 export const WAYS = ['each', 'around'] as const;

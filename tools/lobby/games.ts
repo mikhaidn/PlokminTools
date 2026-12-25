@@ -2,6 +2,7 @@
 import bowling from './art/bowling.webp';
 import cards from './art/cards.webp';
 import crossed from './art/crossed-lines.webp';
+import drawing from './art/drawing.webp';
 import exit from './art/exit-pursued.webp';
 import fishing from './art/fishing.webp';
 import freecell from './art/freecell.webp';
@@ -9,6 +10,7 @@ import holdem from './art/holdem.webp';
 import jigsaw from './art/jigsaw.webp';
 import kendo from './art/kendo.webp';
 import golf from './art/mini-golf.webp';
+import paperweight from './art/paperweight.webp';
 import tennis from './art/return-machine.webp';
 import shuriken from './art/shuriken.webp';
 import topping from './art/topping-out.webp';
@@ -65,7 +67,10 @@ export interface Poster extends Pick<Game, 'slug' | 'name' | 'about' | 'prop' | 
 }
 
 /** One poster for all games with this slug as their `kind`. */
-const KINDS: readonly Pick<Game, 'slug' | 'name' | 'prop' | 'art' | 'focus'>[] = [{ slug: 'cards', name: 'Cards', prop: 'cards', art: cards, focus: '50%' }];
+const KINDS: readonly Pick<Game, 'slug' | 'name' | 'prop' | 'art' | 'focus'>[] = [
+  { slug: 'drawing', name: 'Drawing', prop: 'pencil', art: drawing, focus: '50%' },
+  { slug: 'cards', name: 'Cards', prop: 'cards', art: cards, focus: '50%' },
+];
 
 /** For games where people answer what they see. The game's page runs its `check-delay`. */
 const DELAY = { id: 'delay', name: 'Check the TV’s delay' };
@@ -124,7 +129,15 @@ export const GAMES: readonly Game[] = [
     actions: [DELAY],
   },
   {
-    slug: 'crossed-lines', phoneOnly: true, name: 'Crossed Lines', about: 'Draw it, guess it, pass it on', fewest: 2, seats: 8, hash: 'play', thing: 'pencil', prop: 'pencil', art: crossed, focus: '50%',
+    slug: 'paperweight', phoneOnly: true, kind: 'drawing', name: 'Paperweight', about: 'Draw a fighter, judge the rest', fewest: 3, seats: 8, latecomers: true, hash: 'draw', thing: 'pencil', prop: 'pencil', art: paperweight, focus: '58%',
+    options: [
+      { id: 'titles', name: 'Titles', values: [{ value: 'write', name: 'Your own' }, { value: 'deal', name: 'Dealt' }], usual: 'write' },
+      { id: 'pace', name: 'Clock', values: [{ value: 'quick', name: 'Quick' }, { value: 'normal', name: 'Normal' }, { value: 'slow', name: 'Slow' }, { value: 'off', name: 'Off' }], usual: 'normal' },
+    ],
+    actions: [{ id: 'hurry', name: 'Don’t wait any longer' }],
+  },
+  {
+    slug: 'crossed-lines', phoneOnly: true, kind: 'drawing', name: 'Crossed Lines', about: 'Draw it, guess it, pass it on', fewest: 2, seats: 8, hash: 'play', thing: 'pencil', prop: 'pencil', art: crossed, focus: '50%',
     options: [
       { id: 'first', name: 'First words', values: [{ value: 'write', name: 'Your own' }, { value: 'deal', name: 'Dealt' }], usual: 'write' },
       { id: 'pace', name: 'Clock', values: [{ value: 'quick', name: 'Quick' }, { value: 'normal', name: 'Normal' }, { value: 'slow', name: 'Slow' }, { value: 'off', name: 'Off' }], usual: 'normal' },
