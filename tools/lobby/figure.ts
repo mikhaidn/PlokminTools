@@ -9,6 +9,7 @@ const PROPS: Record<Prop, string> = {
   pencil: '<g stroke="#1b1f45" stroke-width="3" stroke-linejoin="round"><path d="M80 112 84 98 112 58 122 65 94 105Z" fill="#fff3d6"/><path d="M80 112 84 98 94 105Z" fill="#1b1f45"/></g>',
   star: '<path d="M92 72Q96 92 101 97Q106 102 126 106Q106 110 101 115Q96 120 92 140Q88 120 83 115Q78 110 58 106Q78 102 83 97Q88 92 92 72Z" fill="#c9cde6" stroke="#1b1f45" stroke-width="5" stroke-linejoin="round"/><circle cx="92" cy="106" r="5" fill="#1b1f45"/>',
   putter: '<path d="M84 96 104 180" stroke="#fffdf6" stroke-width="5"/><path d="M82 88 88 114" stroke="#1b1f45" stroke-width="9"/><path d="M100 183H122" stroke="#1b1f45" stroke-width="10"/>',
+  piece: '<path d="M72 84H86C89 84 88 80 87 78A8 8 0 1 1 101 78C100 80 99 84 102 84H116V98C116 101 112 100 110 99A8 8 0 1 0 110 113C112 112 116 111 116 114V128H72Z" fill="#ffd23f" stroke="#1b1f45" stroke-width="5" stroke-linejoin="round"/>',
   rod: '<path d="M83 116Q100 60 118 12" stroke="#f2c063" stroke-width="5"/><path d="M80 126 88 100" stroke="#1b1f45" stroke-width="9"/><circle cx="93" cy="106" r="7" fill="#fffdf6" stroke="#1b1f45" stroke-width="4"/><path d="M118 12V44" stroke="#fffdf6" stroke-width="2"/><circle cx="118" cy="49" r="6" fill="#ff6a2b" stroke="#1b1f45" stroke-width="3"/>',
 };
 

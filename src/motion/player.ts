@@ -36,8 +36,8 @@ export interface PlayerGame {
 }
 
 export interface Player {
-  /** False when there is no screen to tell. */
-  tell(data: unknown): boolean;
+  /** False when there is no screen to tell. 'fast' for what the next one replaces anyway, such as where a finger is. */
+  tell(data: unknown, delivery?: 'fast' | 'sure'): boolean;
   /** Gets up from the game, and stops reconnecting. Tell the screen first. */
   leave(): void;
 }
@@ -171,9 +171,9 @@ export function startPlayer(game: PlayerGame): Player {
   }
 
   return {
-    tell: (data) => {
+    tell: (data, delivery) => {
       if (!link || !seated) return false;
-      send({ t: 'game', data });
+      send({ t: 'game', data }, delivery);
       return true;
     },
     leave: () => {

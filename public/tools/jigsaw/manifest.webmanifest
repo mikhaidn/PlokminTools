@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Jigsaw",
+  "short_name": "Jigsaw",
+  "description": "One jigsaw for up to eight. The table is on the big screen and on every phone, and you see who is moving what.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e0e11",
+  "theme_color": "#45302a",
+  "icons": [
+    { "src": "../../icons/jigsaw.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "../../icons/jigsaw-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../../icons/jigsaw-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#45302a" />
+    <meta name="description" content="One jigsaw for up to eight. The table is on the big screen and on every phone, and you see who is moving what." />
+    <title>Jigsaw · Plokmin Tools</title>
+    <link rel="icon" href="/icons/jigsaw.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/jigsaw-192.png" />
+    <link rel="manifest" href="/tools/jigsaw/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- The big screen. Shown unless the link carries a code. -->
+    <div id="screen" class="app" hidden>
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Jigsaw</h1>
+        <span class="spacer"></span>
+        <span id="phone-state" class="badge" role="status">No phones yet</span>
+        <button id="tidy" class="btn btn-sm" type="button" data-cmd="tidy" hidden>Tidy up</button>
+        <button id="invite" class="btn btn-sm" type="button" data-cmd="invite" hidden>Add a phone</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main stage">
+        <canvas id="table" role="img" aria-label="The table with the puzzle"></canvas>
+        <div id="hud" class="hud" hidden>
+          <p id="progress" class="progress" role="status"></p>
+          <ul id="crew" class="crew" aria-label="Who is at the table, and how many pieces they made fit"></ul>
+        </div>
+        <button id="zoom" class="btn zoom" type="button" data-cmd="zoom" hidden>Closer or further</button>
+        <button id="again" class="btn btn-primary again" type="button" data-cmd="start" hidden>Another one</button>
+
+        <section id="panel" class="panel" aria-labelledby="panel-title">
+          <div class="pair">
+            <canvas id="qr" class="qr" role="img" aria-label="QR code that brings a phone to the table"></canvas>
+            <p class="text-sm">Everyone scans this same code.</p>
+            <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
+          </div>
+          <div class="setup stack">
+            <h2 id="panel-title">One puzzle, all of you</h2>
+            <p id="panel-text" class="muted" role="status"></p>
+            <div class="fields">
+              <label>Size
+                <select id="pieces" class="input" data-cmd="pieces"></select>
+              </label>
+              <label>Picture
+                <select id="picture" class="input" data-cmd="picture"></select>
+              </label>
+              <label class="wide">On the board
+                <select id="guide" class="input" data-cmd="guide">
+                  <option value="on">The picture, faintly</option>
+                  <option value="off">Nothing, find it out</option>
+                </select>
+              </label>
+            </div>
+            <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Start <kbd>↵</kbd></button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- A phone at the table, after scanning the code. -->
+    <main id="player" class="phone" data-step="join" hidden>
+      <p id="player-link" class="phone-link" role="status">Not joined yet</p>
+      <section class="phone-step" data-for="join">
+        <h1>Jigsaw</h1>
+        <p>One puzzle, all of you. Your name shows next to whatever you move.</p>
+        <form class="stack" data-cmd="join">
+          <label for="player-name">Your name</label>
+          <input id="player-name" class="input input-lg" type="text" autocomplete="given-name" autocapitalize="words" enterkeyhint="go" />
+          <button class="btn btn-primary phone-main" type="submit">Join</button>
+        </form>
+        <button id="player-back" class="btn" type="button" data-cmd="rejoin" hidden></button>
+      </section>
+      <section class="phone-step" data-for="moved">
+        <h1>You’re playing in another tab</h1>
+        <button class="btn btn-primary phone-main" type="button" data-cmd="play-here">Play here instead</button>
+      </section>
+      <section class="phone-step" data-for="left">
+        <h1>You left the table</h1>
+        <button class="btn btn-primary phone-main" type="button" data-cmd="play-here">Come back</button>
+      </section>
+      <section class="phone-step phone-table" data-for="play" id="phone-table">
+        <div class="phone-bar">
+          <p id="phone-progress" class="progress" role="status"></p>
+          <button id="phone-lid" class="btn" type="button" data-cmd="lid" hidden>Picture</button>
+          <button id="phone-zoom" class="btn" type="button" data-cmd="zoom" hidden>Whole table</button>
+        </div>
+        <div class="phone-view">
+          <canvas id="phone-canvas" role="img" aria-label="The table with the puzzle"></canvas>
+          <button id="lid" class="lid" type="button" data-cmd="lid" aria-label="Put the picture away" hidden></button>
+          <button id="phone-start" class="btn btn-primary" type="button" data-cmd="start" hidden>Start</button>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
