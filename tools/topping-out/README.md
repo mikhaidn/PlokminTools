@@ -27,7 +27,7 @@ It is in the [Game Lobby](../lobby/README.md) too, for the next two in line.
 - **Holding somebody,** Hit is a knee, and Heavy or any direction throws them.
 - **On a phone,** the direction is where you swipe the button. The left thumb is free to go somewhere else.
 - **Special** fires a rivet. Sideways it is a charge, up is the winch, which flies the way the stick points, and down is a flash of the welder.
-- **Getting back.** One more jump in the air, then the winch. The edges with stripes can be caught, once you are falling. The winch takes hold of one that is near, unless you hold down.
+- **Getting back.** One more jump in the air, then the winch. The edges with stripes can be caught, once you are falling. The winch takes hold of one as far away as it flies, wherever it is aimed. Hold down if you would rather it did not.
 - **Shield** wears down, and breaks. With the stick it rolls or dodges. In the air it is a dodge in any direction.
 
 A gamepad can be paired with the big screen's device or with a phone. In the [lobby](../lobby/README.md), both work too.
