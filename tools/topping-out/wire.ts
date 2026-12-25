@@ -9,6 +9,8 @@ export type FromPhone =
   | { k: 'start' }
   | { k: 'reset' }
   | { k: 'targets' }
+  /** On to the next stage. */
+  | { k: 'stage' }
   /** A finger landing during the check of the TV's delay. */
   | { k: 'tap'; at: number };
 
@@ -22,6 +24,8 @@ export interface PhoneView {
   /** Null in target test, where there is none. */
   damage: number | null;
   stocks: number;
+  /** What the next fight's stage is called. */
+  stage: string;
   title: string;
   detail: string;
 }
@@ -51,6 +55,7 @@ export function readFromPhone(data: unknown): FromPhone | null {
     case 'start':
     case 'reset':
     case 'targets':
+    case 'stage':
       return { k: m.k };
     default:
       return null;
@@ -61,9 +66,9 @@ export function readToPhone(data: unknown): ToPhone | null {
   const m = fields(data);
   switch (m?.k) {
     case 'view': {
-      const { player, playing, practice, damage, stocks, title, detail } = m;
+      const { player, playing, practice, damage, stocks, stage, title, detail } = m;
       if (!(player === null || (num(player, 0, MOST - 1) && Number.isInteger(player))) || typeof playing !== 'boolean' || typeof practice !== 'boolean') return null;
-      return (damage === null || num(damage, 0, 999)) && num(stocks, 0, STOCKS) && words(title) && words(detail) ? { k: 'view', player, playing, practice, damage, stocks, title, detail } : null;
+      return (damage === null || num(damage, 0, 999)) && num(stocks, 0, STOCKS) && words(stage) && words(title) && words(detail) ? { k: 'view', player, playing, practice, damage, stocks, stage, title, detail } : null;
     }
     case 'pong':
       return time(m.at) && time(m.now) ? { k: 'pong', at: m.at, now: m.now } : null;

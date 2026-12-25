@@ -40,7 +40,7 @@
             <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
             <ul class="tips text-sm muted">
               <li><strong>Left thumb.</strong> Slide to walk, flick to dash, swipe up to hop or jump. Diagonally down slides, further when it is flatter.</li>
-              <li><strong>Right thumb.</strong> Tap or swipe: every button does something else in each direction. A tap on Heavy grabs: then Hit knees them, and any direction throws.</li>
+              <li><strong>Right thumb.</strong> Tap or swipe: every button does something else in each direction. A tap on Heavy grabs: tap again to knee them, and go any direction to throw.</li>
               <li><strong>Getting back.</strong> Jump again in the air, then Special upwards. It takes hold of an edge nearby.</li>
             </ul>
           </div>
@@ -52,6 +52,7 @@
               <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Practise <kbd>↵</kbd></button>
               <button class="btn start" type="button" data-cmd="targets">Target test <kbd>T</kbd></button>
             </div>
+            <fieldset id="stages" class="stages"><legend>Stage</legend></fieldset>
             <p id="best" class="text-sm muted" hidden></p>
             <table class="controls text-sm">
               <thead>
@@ -104,6 +105,7 @@
           </div>
           <button id="pad-start" class="btn btn-primary" type="button" data-cmd="start" hidden>Start</button>
           <button id="pad-targets" class="btn" type="button" data-cmd="targets" hidden>Target test</button>
+          <button id="pad-stage" class="btn" type="button" data-cmd="stage" hidden></button>
           <button id="pad-reset" class="btn" type="button" data-cmd="reset" hidden>Reset Sandbag</button>
         </div>
         <div id="pad-thumbs" class="thumbs"></div>

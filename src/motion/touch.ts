@@ -6,12 +6,6 @@ export const handheld = matchMedia('(pointer: coarse)').matches;
 
 export type Area = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
 
-/** A finger that came and went in one place. One that rests on the glass, or was taken away, isn't a tap. */
-export function isTap(points: readonly SwipePoint[]): boolean {
-  const [a, b] = [points[0]!, points.at(-1)!];
-  return points.length > 1 && b.t - a.t < 350 && Math.hypot(b.x - a.x, b.y - a.y) < 16;
-}
-
 export interface StrokeWatcher {
   /** Whether a finger put down here counts. */
   wanted(e: PointerEvent): boolean;

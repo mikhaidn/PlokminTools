@@ -125,6 +125,23 @@ test('a third one waits for the next fight, and then it is everybody for themsel
   await expect(page.locator('#call-title')).toHaveText('Ana wins', { timeout: 40_000 });
 });
 
+test('player 1 chooses the stage, on the page or on the phone, and it is remembered', async ({ page, context }) => {
+  await page.goto(PAGE);
+  await expect(page.getByRole('radio', { name: 'Slab' })).toBeChecked();
+  await page.locator('#stages label', { hasText: 'Span' }).click();
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'Span' })).toBeChecked();
+  await expect(page.locator('#site')).toHaveAttribute('data-stage', 'span');
+  const ana = await join(page, context, 'Ana');
+  await ana.getByRole('button', { name: 'Stage: Span' }).click();
+  await expect(ana.getByRole('button', { name: 'Stage: Lifts' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Lifts' })).toBeChecked();
+  await ana.getByRole('button', { name: 'Start' }).click();
+  await expect(stage(page)).toHaveAttribute('data-phase', 'play');
+  await expect(ana.getByRole('button', { name: /^Stage/ })).toBeHidden();
+  await expect(page.locator('#site')).toHaveAttribute('data-stage', 'lifts');
+});
+
 test('two people share a keyboard', async ({ page }) => {
   await page.goto(PAGE);
   await page.keyboard.press('w');
@@ -176,11 +193,11 @@ test.describe('on one phone alone', () => {
   });
 });
 
-test('the lobby puts two on the slab, and hears who won', async ({ page, context }) => {
-  test.setTimeout(90_000);
+/** Opens the lobby, and returns how to come in with a phone. */
+async function openLobby(page: Page, context: BrowserContext): Promise<(name: string) => Promise<Page>> {
   await page.goto('./tools/lobby/');
   const code = (await page.locator('#code').innerText()).replace(/\s/g, '');
-  const enter = async (name: string) => {
+  return async (name) => {
     const phone = await context.newPage();
     await phone.setViewportSize({ width: 390, height: 780 });
     await phone.goto('./join/');
@@ -190,15 +207,36 @@ test('the lobby puts two on the slab, and hears who won', async ({ page, context
     await expect(phone.locator('#phone')).toHaveClass(/is-linked/, { timeout: 15_000 });
     return phone;
   };
+}
+
+test('alone in the lobby, target test is one of the choices', async ({ page, context }) => {
+  test.setTimeout(60_000);
+  const ana = await (await openLobby(page, context))('Ana');
+  await ana.getByRole('button', { name: 'Topping Out Up to 8 people' }).click();
+  await ana.getByRole('button', { name: 'Target test' }).click();
+  await ana.getByRole('button', { name: 'Start Topping Out' }).click();
+  const run = page.frameLocator('#frame iframe');
+  await expect(run.locator('.stage')).toHaveAttribute('data-phase', 'play', { timeout: 20_000 });
+  await expect(run.locator('.card').first()).toContainText('10 left');
+  const pad = ana.frameLocator('#frame iframe');
+  await expect(pad.locator('#pad-title')).toHaveText('10 left');
+  await expect(pad.getByRole('button', { name: 'Start over' })).toBeVisible();
+});
+
+test('the lobby puts two on the slab, and hears who won', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const enter = await openLobby(page, context);
   const ana = await enter('Ana');
   const ben = await enter('Ben');
   await ana.getByRole('button', { name: 'Topping Out Up to 8 people' }).click();
   await expect(page.locator('.world.is-ahead')).toContainText('Topping Out');
+  await ana.getByRole('button', { name: 'Lifts' }).click();
   await ana.getByRole('button', { name: 'Start Topping Out' }).click();
 
   const fight = page.frameLocator('#frame iframe');
   await expect(fight.locator('.stage')).toHaveAttribute('data-phase', 'play', { timeout: 20_000 });
   await expect(fight.locator('.card').nth(0)).toContainText('Ana');
+  await expect(fight.locator('#site')).toHaveAttribute('data-stage', 'lifts');
   const pad = ben.frameLocator('#frame iframe');
   await expect(pad.locator('#pad-start')).toBeHidden();
 

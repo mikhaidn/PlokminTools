@@ -1,3 +1,5 @@
+import type { StageId } from './site.ts';
+
 /** What every part of the fight agrees on. One tick is one frame, 60 a second; one unit is about a tenth of a fighter's reach. */
 export const TICKS_PER_SECOND = 60;
 export const MS_PER_TICK = 1000 / TICKS_PER_SECOND;
@@ -28,7 +30,9 @@ export const REST: Pad = { x: 0, y: 0, cx: 0, cy: 0, b: 0 };
 export const samePad = (a: Pad, b: Pad): boolean => a.x === b.x && a.y === b.y && a.cx === b.cx && a.cy === b.cy && a.b === b.b;
 
 export type Input =
-  | { k: 'start'; kinds: readonly Kind[] }
+  | { k: 'start'; kinds: readonly Kind[]; stage?: StageId }
+  /** Between fights: goes and stands somewhere else. */
+  | { k: 'stage'; stage: StageId }
   | { k: 'stop' }
   /** Puts the Sandbag back in the middle, unhurt. In target test, starts the run again. */
   | { k: 'reset' }

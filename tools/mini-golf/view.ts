@@ -49,6 +49,7 @@ const SUN: V3 = [-0.55, 1, -0.35];
 /** The eye behind a ball: how far back, how high, and how far past the ball it looks. Close to the cup it looks between the two. */
 const NEAR_BALL = { back: 1.85, up: 1.25, past: 1.45 };
 const NEAR_CUP = { back: 1.45, up: 1.1 };
+const ASIDE = 0.4;
 
 /** From the hands to the club's head, in metres. */
 const REACH = 0.9;
@@ -205,7 +206,7 @@ export class CourseView {
 
   // ---------- The eye ----------
 
-  private follow(was: { eye: V3; at: V3 } | undefined, { state: s, ms }: Frame, who: number, tall: number, aspect: number): { eye: V3; at: V3 } {
+  private follow(was: { eye: V3; at: V3 } | undefined, { state: s, looks, ms }: Frame, who: number, tall: number, aspect: number): { eye: V3; at: V3 } {
     const { middle, wide, long, hole } = this.built!;
     const g = s.golfers[who]!;
     let to: { eye: V3; at: V3 };
@@ -221,7 +222,10 @@ export class CourseView {
       const cup = Math.hypot(x - hole.cup[0], z - hole.cup[1]);
       const close = g.phase === 'rolling' || g.phase === 'read' ? 1 - ease((cup - 0.4) / 1.4) : 0;
       const [back, up, past] = [mix(NEAR_BALL.back, NEAR_CUP.back, close), mix(NEAR_BALL.up, NEAR_CUP.up, close), NEAR_BALL.past];
-      const [sin, cos] = [Math.sin(g.heading), Math.cos(g.heading)];
+      // The line may go a little to the side. Beyond that the eye comes around with it.
+      const aside = g.phase === 'ready' ? (looks[who]?.aim ?? 0) * AIM_FULL : 0;
+      const facing = g.heading + Math.sign(aside) * Math.max(0, Math.abs(aside) - ASIDE);
+      const [sin, cos] = [Math.sin(facing), Math.cos(facing)];
       const y = hole.height(x, z);
       to = { eye: [x - sin * back, y + up, z - cos * back], at: [mix(x + sin * past, (x + hole.cup[0]) / 2, close), y, mix(z + cos * past, (z + hole.cup[1]) / 2, close)] };
     }
@@ -290,7 +294,7 @@ export class CourseView {
       const r = 0.017 * (1 - (0.5 * i) / count);
       return { mesh: this.dot, at: place(this.on(hole, p, 0.008), r, r, r), paint: 'glow', tint: sure ? this.players[who]! : this.c.aim, alpha: 1 - (0.75 * i) / count, light: true };
     });
-    return [...line, club(at, angle, look.swing, look.across, look.live && !look.ready ? 0.45 : 1)];
+    return [...line, club(at, angle, look.swing, look.across, look.live && !look.ready ? 0.55 : 1)];
   }
 
   private ground(b: Built, s: GameState, part: number): Thing[] {

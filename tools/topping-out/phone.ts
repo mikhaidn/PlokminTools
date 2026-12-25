@@ -40,6 +40,8 @@ export function startPad(secret: string): void {
     $('#pad-detail').textContent = v.detail;
     $('#pad-start').hidden = v.playing || v.player === null;
     $('#pad-targets').hidden = v.playing || v.player !== 0;
+    $('#pad-stage').hidden = v.playing || v.player !== 0;
+    $('#pad-stage').textContent = `Stage: ${v.stage}`;
     $('#pad-reset').hidden = !v.playing || !v.practice || v.player !== 0;
     $('#pad-reset').textContent = v.damage === null ? 'Start over' : 'Reset Sandbag';
     $('#pad-damage').textContent = v.playing && v.damage !== null ? `${v.damage}%` : '';
@@ -69,6 +71,7 @@ export function startPad(secret: string): void {
     commands: [
       { id: 'start', title: 'Start', run: () => void tell({ k: 'start' }) },
       { id: 'targets', title: 'Target test', run: () => void tell({ k: 'targets' }) },
+      { id: 'stage', title: 'Next stage', run: () => void tell({ k: 'stage' }) },
       { id: 'reset', title: 'Put the Sandbag back, or start target test over', run: () => void tell({ k: 'reset' }) },
     ],
     linked: (seat) => {

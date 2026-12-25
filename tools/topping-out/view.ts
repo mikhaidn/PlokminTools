@@ -4,7 +4,7 @@ import { MOVES, SHOT, WINCH } from './moves.ts';
 import { blend, joints, poseOf, STREAKS, type Joints, type Pose } from './rig.ts';
 import { clamp, mix, MOST, type FightEvent, type Player } from './rules.ts';
 import { isUp, spotOf, TARGET_SIZE, TARGETS } from './targets.ts';
-import { centreOf, DEPTH, SITES, SLAB, type Site } from './site.ts';
+import { centreOf, DEPTH, heightOf, siteFor, SLAB, STAGE_IDS, topOf, type Site, type StageId } from './site.ts';
 
 type P = readonly [x: number, y: number];
 
@@ -61,7 +61,10 @@ const SKINS = ['skin-1', 'skin-2', 'skin-3', 'skin-4'] as const;
 export class SiteView {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
-  private readonly c: Colors;
+  /** Every stage has its own hour of the day. */
+  private readonly hours: Record<StageId, Colors>;
+  private stage: StageId = 'slab';
+  private c: Colors;
   private readonly players: readonly string[];
   private w = 0;
   private h = 0;
@@ -70,7 +73,7 @@ export class SiteView {
   floor = 0;
   /** Shows this much more of the site, where thumbs cover its sides. */
   room = 1;
-  private edge = SITES[0].edge;
+  private edge = siteFor(2).edge;
   private cam = { x: 0, y: 26, wide: 230 };
   private scale = 1;
   private shake = 0;
@@ -87,7 +90,14 @@ export class SiteView {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false })!;
     const css = getComputedStyle(canvas);
-    this.c = Object.fromEntries(COLORS.map((n) => [n, css.getPropertyValue(`--to-${n}`).trim()])) as Colors;
+    this.hours = Object.fromEntries(
+      STAGE_IDS.map((stage) => {
+        canvas.dataset.stage = stage;
+        return [stage, Object.fromEntries(COLORS.map((n) => [n, css.getPropertyValue(`--to-${n}`).trim()]))];
+      }),
+    ) as Record<StageId, Colors>;
+    this.c = this.hours[this.stage];
+    canvas.dataset.stage = this.stage;
     this.players = Array.from({ length: MOST }, (_, p) => css.getPropertyValue(`--player-${p + 1}`).trim());
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
@@ -154,6 +164,12 @@ export class SiteView {
     const { ctx } = this;
     const time = mix(f.from.tick, f.to.tick, f.part);
     this.edge = f.to.site.edge;
+    if (this.stage !== f.to.site.stage) {
+      this.stage = f.to.site.stage;
+      this.canvas.dataset.stage = this.stage;
+      this.c = this.hours[this.stage];
+      this.layers = this.paintCity();
+    }
     const spots = f.to.fighters.map((b, p): P => {
       const a = f.from.fighters[p] ?? b;
       const same = Math.hypot(a.x - b.x, a.y - b.y) < 12;
@@ -194,7 +210,7 @@ export class SiteView {
     const { edge, floors } = f.to.site;
     const { half } = floors[SLAB]!;
     const aspect = this.w / Math.max(1, this.h - this.floor);
-    const top = Math.max(...floors.map((floor) => floor.y)) + STRAY.up;
+    const top = topOf(f.to.site) + STRAY.up;
     const seen = (f.to.phase === 'idle' ? [] : spots.filter((_, p) => f.to.fighters[p]!.act !== 'out')).map(([x, y]): P => (spots.length > 2 ? [clamp(x, -half - STRAY.side, half + STRAY.side), clamp(y, STRAY.down, top)] : [x, y]));
     // Wherever they are, the middle of the slab stays part of the picture.
     const xs = [...seen.map(([x]) => x), seen.length ? clamp(seen.reduce((sum, [x]) => sum + x, 0) / Math.max(2, seen.length), -30, 30) : 0];
@@ -214,7 +230,8 @@ export class SiteView {
   /** The city never changes, so each layer is painted once and slid along. */
   private paintCity(): HTMLCanvasElement[] {
     const { w, h, c } = this;
-    let seed = 7;
+    // Another part of town for each.
+    let seed = 7 + STAGE_IDS.indexOf(this.stage) * 1000;
     const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
     const layer = (paint: (g: CanvasRenderingContext2D, wide: number) => void) => {
       const el = document.createElement('canvas');
@@ -307,8 +324,9 @@ export class SiteView {
       ctx.fillRect(x, y, w, h);
     };
     const { half } = site.floors[SLAB]!;
-    const above = site.floors.map((floor, i) => ({ ...floor, x: centreOf(site, i, time) })).slice(1);
-    const planks = above.filter((floor) => !floor.sway);
+    const above = site.floors.map((floor, i) => ({ ...floor, x: centreOf(site, i, time), y: heightOf(site, i, time) })).slice(1);
+    const planks = above.filter((floor) => !floor.sway && !floor.rise);
+    const lifts = above.filter((floor) => floor.rise);
     const beams = above.filter((floor) => floor.sway);
 
     // What it all hangs from.
@@ -323,6 +341,13 @@ export class SiteView {
       line(x + r - 4, y, x, y + 14, c.rope, 0.45);
       line(x, y + 14, x, 300, c.rope, 0.7);
       box(x - 1.6, y + 13, 3.2, 3.4, c.warn);
+    }
+
+    // Lifts run between two rails.
+    for (const { x, y, half: r } of lifts) {
+      for (const side of [-1, 1]) line(x + side * (r - 5), 0, x + side * (r - 5), 300, c.rope, 0.8);
+      for (let rung = 8; rung < 200; rung += 12) line(x - r + 5, rung, x + r - 5, rung, c.rope, 0.35);
+      line(x, y, x, 300, c.warn, 0.6);
     }
 
     // The slab: concrete on two girders, with a warning on each edge where hands can hold on.
@@ -355,6 +380,12 @@ export class SiteView {
       box(x - r, y - 2.2, r * 2, 2.2, c['timber-low']);
       box(x - r, y - 1.1, r * 2, 1.1, c.timber);
       for (const at of [4 - r, r - 4]) box(x + at - 0.5, y - 2.2, 1, 2.2, c.ink);
+    }
+    for (const { x, y, half: r } of lifts) {
+      ctx.strokeRect(x - r, y - 3.6, r * 2, 3.6);
+      box(x - r, y - 3.6, r * 2, 3.6, c.warn);
+      box(x - r, y - 1.1, r * 2, 1.1, c.metal);
+      for (let at = -r + 3; at < r - 2; at += 5) line(x + at, y - 3, x + at + 1.6, y - 1.7, c.ink, 1.1);
     }
     for (const { x, y, half: r } of beams) {
       ctx.strokeRect(x - r, y - 3.4, r * 2, 3.4);

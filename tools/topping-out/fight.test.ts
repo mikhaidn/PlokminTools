@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Rollback } from '../../src/motion/rollback.ts';
+import { GAMES } from '../lobby/games.ts';
 import { bend, HANG, initialFight, knockback, SHIELD, stepFight, type Fight, type Fighter } from './fight.ts';
 import { MOVES } from './moves.ts';
 import { bit, REST, STOCKS, type Button, type Input, type Kind, type Pad, type Player } from './rules.ts';
-import { SITES, siteFor, SLAB } from './site.ts';
+import { heightOf, over, siteFor, SLAB, STAGE_IDS, topOf, type StageId } from './site.ts';
+import { CHOICES, choiceName, stageFor } from './stages.ts';
 
-const { floors: FLOORS, edge: EDGE } = SITES[0];
+const { floors: FLOORS, edge: EDGE } = siteFor(2);
 
 const riggers = (count: number) => Array.from({ length: count }, (): Kind => 'rigger');
 const pad = (x = 0, y = 0, ...buttons: Button[]): Pad => ({ ...REST, x, y, b: buttons.reduce((b, name) => b | bit(name), 0) });
@@ -344,12 +346,16 @@ describe('not getting hit', () => {
     expect(r.foe.x).toBeLessThan(r.me.x);
   });
 
-  it('Hit is a knee while holding somebody, as often as there is time for', () => {
+  it('any tap is a knee while holding somebody, as often as there is time for', () => {
     const r = versus().put(1, { x: 9 }).hold(pad(0, 0, 'grab'), 2).hold(REST, 14);
-    r.tap('hit').hold(REST, 16).tap('hit').hold(REST, 16);
-    expect([r.me.act, r.foe.act, r.foe.damage]).toEqual(['holding', 'held', 4]);
-    r.tap('heavy').hold(REST, 20);
-    expect(r.foe.damage).toBe(12);
+    for (const button of ['hit', 'grab', 'heavy'] as const) r.tap(button).hold(REST, 14);
+    expect([r.me.act, r.foe.act, r.foe.damage]).toEqual(['holding', 'held', 6]);
+  });
+
+  it('a button swiped any way throws them that way', () => {
+    const r = versus().put(1, { x: 9 }).hold(pad(0, 0, 'grab'), 2).hold(REST, 14);
+    r.hold({ ...pad(0, 0, 'heavy'), cx: 1 }, 3).hold(REST, 20);
+    expect(r.foe.damage).toBe(8);
     expect(r.foe.x).toBeGreaterThan(r.me.x + 9);
   });
 
@@ -443,7 +449,7 @@ describe('a crowd', () => {
         expect(f.x * f.face).toBeLessThanOrEqual(0);
       });
     }
-    expect(floors[SLAB]!.half).toBeGreaterThan(SITES[1].floors[SLAB]!.half);
+    expect(floors[SLAB]!.half).toBeGreaterThan(siteFor(4).floors[SLAB]!.half);
   });
 
   it('one swing hits everybody in reach, once each, and says who', () => {
@@ -513,6 +519,65 @@ describe('a crowd', () => {
   });
 });
 
+describe('stages', () => {
+  const on = (stage: StageId, count = 2) => {
+    const r = new Ring();
+    r.step({ k: 'stop' }).step({ k: 'start', kinds: riggers(count), stage });
+    return r.until((q) => q.s.phase === 'play');
+  };
+
+  it('start everybody on solid ground, and let them down above it all', () => {
+    for (const stage of STAGE_IDS)
+      for (const count of [2, 3, 4, 5, 8]) {
+        const r = on(stage, count);
+        expect(r.s.site).toBe(siteFor(count, stage));
+        for (const f of r.s.fighters) expect(over(r.s.site, SLAB, f.x, r.s.tick)).toBe(true);
+        r.put(0, { x: r.s.site.edge.side + 1, floor: null, act: 'air' }).until((q) => q.me.act === 'ride' && q.me.t > 45);
+        expect(r.me.y).toBeGreaterThan(topOf(r.s.site) + 16);
+      }
+  });
+
+  it('a lift carries whoever stands on it, all the way up and down', () => {
+    const r = on('lifts');
+    const at = () => heightOf(r.s.site, 1, r.s.tick);
+    r.put(0, { x: r.s.site.floors[1]!.x, y: at() + 6, floor: null, act: 'air' }).until((q) => q.me.floor === 1);
+    let [low, high] = [Infinity, -Infinity];
+    for (let i = 0; i < 700; i++) {
+      r.step();
+      expect(r.me.floor).toBe(1);
+      expect(r.me.y).toBeCloseTo(at());
+      [low, high] = [Math.min(low, r.me.y), Math.max(high, r.me.y)];
+    }
+    expect([Math.round(low), Math.round(high)]).toEqual([13, 63]);
+    // Down drops through it, whichever way it is going.
+    expect(r.hold(pad(0, -1), 12).me.floor).toBeNull();
+  });
+
+  it('nobody falls through a lift that comes up to meet them', () => {
+    const r = on('lifts');
+    for (let i = 0; i < 640; i += 16) {
+      const lift = heightOf(r.s.site, 1, r.s.tick);
+      r.put(0, { x: r.s.site.floors[1]!.x, y: lift + 0.05, vy: 0.15, floor: null, act: 'air' });
+      for (let t = 0; t < 16; t++) r.step();
+      expect(r.me.floor, `${i}`).toBe(1);
+    }
+  });
+
+  it('can be looked at between fights, and not during one', () => {
+    const r = on('span', 3).step({ k: 'stage', stage: 'lifts' });
+    expect(r.s.site.stage).toBe('span');
+    r.step({ k: 'stop' }).step({ k: 'stage', stage: 'lifts' });
+    expect(r.s).toMatchObject({ phase: 'idle', site: siteFor(3, 'lifts') });
+  });
+
+  it('are found in the lobby by the same names', () => {
+    const { values } = GAMES.find((g) => g.slug === 'topping-out')!.options.find((o) => o.id === 'stage')!;
+    expect(values).toEqual(CHOICES.map((value) => ({ value, name: choiceName(value) })));
+    expect([0, 0.5, 0.99].map((n) => stageFor('any', () => n))).toEqual(STAGE_IDS);
+    expect(stageFor('span')).toBe('span');
+  });
+});
+
 describe('late inputs', () => {
   /** Nobody in particular, pressing whatever. */
   function masher(seed: number, count = 2): { tick: number; player: Player; pad: Pad }[] {
@@ -524,9 +589,9 @@ describe('late inputs', () => {
       pad: { x: Math.round(random() * 2 - 1), y: Math.round(random() * 2 - 1), cx: 0, cy: 0, b: Math.floor(random() * 64) },
     }));
   }
-  const run = (late: number, seed: number, count = 2) => {
+  const run = (late: number, seed: number, count = 2, stage: StageId = 'slab') => {
     const sim = new Rollback<Fight, Input>(initialFight(), stepFight, 30);
-    sim.add({ tick: 0, source: 'screen', seq: 0, data: { k: 'start', kinds: riggers(count) } });
+    sim.add({ tick: 0, source: 'screen', seq: 0, data: { k: 'start', kinds: riggers(count), stage } });
     const presses = masher(seed, count);
     for (let t = 0; t < 2000; t++) {
       presses.forEach((p, seq) => p.tick + (late ? (seq * 7) % late : 0) === t && sim.add({ tick: p.tick, source: `p${p.player}`, seq, data: { k: 'pad', player: p.player, pad: p.pad } }));
@@ -536,9 +601,9 @@ describe('late inputs', () => {
   };
 
   it('end in the same fight as ones on time, and nothing goes missing or mad', () => {
-    for (const [seed, count] of [[11, 2], [202, 2], [3003, 2], [44, 8], [55, 5]] as const) {
-      const onTime = run(0, seed, count);
-      expect(run(20, seed, count)).toEqual(onTime);
+    for (const [seed, count, stage] of [[11, 2, 'slab'], [202, 2, 'span'], [3003, 2, 'lifts'], [44, 8, 'lifts'], [55, 5, 'slab']] as const) {
+      const onTime = run(0, seed, count, stage);
+      expect(run(20, seed, count, stage)).toEqual(onTime);
       expect(onTime.fighters.reduce((sum, f) => sum + f.damage + (STOCKS - f.stocks), 0)).toBeGreaterThan(0);
       for (const f of onTime.fighters) for (const v of [f.x, f.y, f.vx, f.vy, f.kx, f.ky, f.damage]) expect(Number.isFinite(v)).toBe(true);
     }

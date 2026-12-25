@@ -59,13 +59,15 @@ export function murmur(speed: number): void {
 }
 
 /** What the hand feels. Not every phone can buzz, so what asks for an answer is heard as well. */
-export function feel(kind: CueKind | 'tap' | 'turn' | 'ready' | 'putt'): void {
+export function feel(kind: CueKind | 'tap' | 'turn' | 'lock' | 'unlock' | 'no' | 'putt'): void {
   if (kind === 'turn') [659, 880].forEach((f, i) => setTimeout(() => tone(f, f, 0.14, 0.3, 'triangle'), i * 110));
-  if (kind === 'ready') tone(1175, 1170, 0.14, 0.35, 'triangle');
+  if (kind === 'unlock') tone(784, 700, 0.12, 0.3, 'triangle');
+  if (kind === 'no') tone(196, 180, 0.16, 0.35, 'triangle');
+  if (kind === 'lock') tone(1175, 1170, 0.14, 0.35, 'triangle');
   if (kind === 'putt') {
     noise(1500, 0.03, 0.8);
     thud(0.5);
   }
-  const buzz: Partial<Record<typeof kind, number | number[]>> = { tap: 12, turn: [30, 60, 30], ready: [25, 40, 25], putt: 40, hit: 20, miss: 150, strike: [60, 50, 60, 50, 180] };
+  const buzz: Partial<Record<typeof kind, number | number[]>> = { tap: 12, turn: [30, 60, 30], lock: [25, 40, 25], unlock: 25, no: 90, putt: 40, hit: 20, miss: 150, strike: [60, 50, 60, 50, 180] };
   if (buzz[kind]) navigator.vibrate?.(buzz[kind]);
 }
