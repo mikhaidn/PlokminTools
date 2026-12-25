@@ -10,6 +10,9 @@ const COLUMNS = 4;
 const AHEAD = 1.35;
 /** People stand this far apart, so eight fit side by side. */
 const ELBOW = 170;
+/** The middle of the floor, and what is left of it beside the menu of a host with a gamepad. */
+const FLOOR = { middle: 800, width: 8 * ELBOW };
+const BESIDE = { middle: 1000, width: 1120 };
 
 export interface Box {
   x: number;
@@ -55,7 +58,9 @@ export function arrange(r: Room, posters: readonly Pick<Poster, 'slug'>[]): Plac
     shareOut(row.map(share), WALL.x, WALL.width).forEach(({ at: x, size: width }, j) => worlds.set(row[j]!, { x, y, width, height }));
   });
 
-  const first = 800 - ((r.people.length - 1) * ELBOW) / 2;
-  const folk = new Map(r.people.map((p, i) => [p.n, { x: first + i * ELBOW, at: r.voting ? (person(r, p.n)?.vote ?? null) : posterSlug(r.pick) }]));
+  const floor = person(r, r.host)?.pad ? BESIDE : FLOOR;
+  const elbow = Math.min(ELBOW, floor.width / r.people.length);
+  const first = floor.middle - ((r.people.length - 1) * elbow) / 2;
+  const folk = new Map(r.people.map((p, i) => [p.n, { x: first + i * elbow, at: r.voting ? (person(r, p.n)?.vote ?? null) : posterSlug(r.pick) }]));
   return { ahead: front, worlds, folk };
 }

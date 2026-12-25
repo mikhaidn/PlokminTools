@@ -1,5 +1,7 @@
 /** What people play with: which keys and gamepad buttons do what, and which device is which player. Knows nothing of the page. */
-import { bit, clamp, REST, type Button, type Pad, type Player } from './rules.ts';
+import type { PadGame } from '../../src/motion/gamepad.ts';
+import { bit, clamp, REST, samePad, type Button, type Pad, type Player } from './rules.ts';
+import { readToPhone, type ToPhone } from './wire.ts';
 
 /** `keys` is the left half of a keyboard (or all of it, for one), `arrows` the right half, `touch` this very screen. */
 export type Device = 'keys' | 'arrows' | 'touch' | `pad-${number}` | `phone-${number}`;
@@ -44,6 +46,37 @@ export function padOfGamepad(g: { axes: readonly number[]; buttons: readonly { p
   if (Math.max(Math.abs(cx), Math.abs(cy)) > 0.5) b |= bit('heavy');
   return { x: cross.x || live(g.axes[0] ?? 0), y: cross.y || -live(g.axes[1] ?? 0) || 0, cx, cy: cy || 0, b };
 }
+
+/** How much of what happens to you is felt. */
+export const SHAKES: Record<Extract<ToPhone, { k: 'feel' }>['what'], number> = { hit: 0.5, struck: 1, out: 1 };
+
+/** In the lobby, a gamepad at the big screen says the same things as a phone. */
+export const riggerPad: PadGame = {
+  help: [['A', 'hit'], ['B', 'special'], ['X or Y', 'jump'], ['LB, LT, RT', 'shield'], ['RB', 'grab'], ['Right stick', 'heavy hit']],
+  hand: (out) => {
+    let pad = REST;
+    let seq = 0;
+    let tapping = false;
+    let stale = 0;
+    return {
+      moment: (m) => {
+        if (tapping) return void (m.pressed('a') && out.tell({ k: 'tap', at: m.t }));
+        const next = padOfGamepad(m.raw);
+        // The button that closed the menu isn't a hit.
+        stale = m.fresh ? next.b : stale & next.b;
+        next.b &= ~stale;
+        if (samePad(next, pad)) return;
+        pad = next;
+        out.tell({ k: 'pad', seq: seq++, at: m.t, ...pad });
+      },
+      message: (data) => {
+        const msg = readToPhone(data);
+        if (msg?.k === 'feel') out.shake(SHAKES[msg.what] * (0.4 + 0.6 * msg.force));
+        else if (msg?.k === 'taps') tapping = msg.on;
+      },
+    };
+  },
+};
 
 /** Which device is which player. First come, first served. */
 export class Players {

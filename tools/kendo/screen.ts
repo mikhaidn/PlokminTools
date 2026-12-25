@@ -14,6 +14,7 @@ import { CUTS, GUARDS, readMove, type Cut, type Move } from './blade.ts';
 import { matchOver } from './duel.ts';
 import { FingerSword } from './finger.ts';
 import { initialGame, stepGame, type GameState } from './game.ts';
+import { swordPad } from './gamepad.ts';
 import { MS_PER_TICK, other, type Config, type GameEvent, type Input, type Player } from './rules.ts';
 import { buzz, play } from './sound.ts';
 import { hudFor, newBest, phoneStatus, readSettings, type Chip } from './text.ts';
@@ -80,7 +81,7 @@ export function startScreen(): void {
   function showPhones(): void {
     const n = phones.taken.length;
     stage.toggleAttribute('data-touch', swiping());
-    phoneState.textContent = [swiping() ? 'Swipe to play' : 'No phone yet', 'Phone connected', 'Two phones connected'][n]!;
+    phoneState.textContent = phones.crew ?? [swiping() ? 'Swipe to play' : 'No phone yet', 'Phone connected', 'Two phones connected'][n]!;
     phoneState.classList.toggle('badge-accent', n > 0);
     const versus = settings.config.mode === 'versus';
     $('#pair-text').textContent = swiping() ? 'You can play right here. Another phone can scan this to become a sword.' : (versus ? ['Both scan this with your phones. They become the swords.', 'One sword ready. The other player scans the same code.', 'Both swords are ready.'] : ['Scan this with your phone. It becomes the sword.', 'Your sword is ready.', 'Your sword is ready.'])[n]!;
@@ -91,6 +92,7 @@ export function startScreen(): void {
     storageKey: 'plokmin:kendo:room',
     hash: 'sword',
     qr: $<HTMLCanvasElement>('#qr'),
+    pad: swordPad,
     joined: () => {
       showPhones();
       sendStatus();
@@ -100,7 +102,7 @@ export function startScreen(): void {
       poses[seat] = null;
       if (player !== null) now({ k: 'guard', player, guard: null });
       showPhones();
-      if (sim.state.phase !== 'idle') toast('A phone dropped out. It will reconnect by itself.');
+      if (sim.state.phase !== 'idle') toast(phones.dropText(seat));
     },
     pose: (seat, q) => (poses[seat] = { q, at: performance.now() }),
     press: (button) => void palette.exec(button),

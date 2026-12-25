@@ -9,6 +9,7 @@ import { handheld, playOn } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { kilos } from './fish.ts';
+import { METER_MS, rodPad } from './gamepad.ts';
 import { finished, initialLake, LENGTHS, MS_PER_TICK, ranking, stepLake, totalOf, type GameEvent, type Input, type LakeState } from './lake.ts';
 import { makeReel } from './reel.ts';
 import { aimFromSwipe, aimOf, castFromSwipe, leanFrom, type Lean } from './rod.ts';
@@ -23,8 +24,6 @@ const WINDOW = 45;
 const MAX_CATCH_UP = 20;
 /** A phone that stopped saying where it points is being swiped instead. */
 const POSE_LIFE_MS = 600;
-/** The keyboard's meter fills and empties in this long. */
-const METER_MS = 1900;
 const HELD_MS = 250;
 /** How far one press of the arrow turns the reel. Held down, it repeats. */
 const NOTCH = 0.12;
@@ -75,6 +74,8 @@ export function startScreen(): void {
   const pointing: { arm: V3; at: number }[] = [];
   /** Where each rod points. */
   const aims = Array.from({ length: MOST_SEATS }, () => 0);
+  /** The power that each gamepad has wound up, if it is casting. */
+  const windups: (number | null)[] = [];
   let hereLean: Lean = 0;
   let meter: { seat: Seat; at: number } | null = null;
   const meterPower = (time: number) => (1 - Math.cos(((time - meter!.at) / METER_MS) * 2 * Math.PI)) / 2;
@@ -87,7 +88,7 @@ export function startScreen(): void {
     const n = phones.taken.length;
     const swiping = handheld && !n;
     stage.toggleAttribute('data-touch', swiping);
-    phoneState.textContent = [swiping ? 'Swipe to play' : 'No phone yet', '1 phone connected'][n] ?? `${n} phones connected`;
+    phoneState.textContent = phones.crew ?? ([swiping ? 'Swipe to play' : 'No phone yet', '1 phone connected'][n] ?? `${n} phones connected`);
     phoneState.classList.toggle('badge-accent', n > 0);
     $('#pair-text').textContent = swiping ? 'You can play right here. Other phones can scan this to become rods.' : n ? `${n === 1 ? '1 rod is' : `${n} rods are`} ready. Up to 8 can fish.` : 'Everyone scans this same code. Their phones become the rods.';
   }
@@ -115,18 +116,24 @@ export function startScreen(): void {
     hash: 'rod',
     seats: MOST_SEATS,
     qr: $<HTMLCanvasElement>('#qr'),
+    pad: rodPad,
     joined: (seat) => {
       delete told[seat];
       if (!idle() && !sim.state.lines[seat]) now({ k: 'join', seat });
       showPhones();
     },
-    left: () => {
+    left: (seat) => {
+      windups[seat] = null;
       showPhones();
-      if (!idle()) toast('A phone dropped out. It will reconnect by itself.');
+      if (!idle()) toast(phones.dropText(seat));
     },
     pose: (seat, q) => {
       pointing[seat] = { arm: headDirection(q), at: performance.now() };
       aims[seat] = aimOf(q) ?? aims[seat]!;
+    },
+    aim: (seat, x, y) => {
+      aims[seat] = x;
+      windups[seat] = y < 0 ? null : y;
     },
     press: (button) => void palette.exec(button),
     move: (seat, source, msg) => {
@@ -155,6 +162,7 @@ export function startScreen(): void {
   }
   function begin(players: number): void {
     aims.fill(0);
+    windups.length = 0;
     hereLean = 0;
     meter = null;
     now({ k: 'start', players, seed: Math.floor(Math.random() * 2 ** 31) });
@@ -367,7 +375,7 @@ export function startScreen(): void {
 
   function look(seat: Seat, time: number): RodLook {
     const phone = pointing[seat] && time - pointing[seat].at < POSE_LIFE_MS ? pointing[seat] : null;
-    return { arm: phone?.arm ?? null, aim: aims[seat]!, meter: meter?.seat === seat ? meterPower(time) : null };
+    return { arm: phone?.arm ?? null, aim: aims[seat]!, meter: meter?.seat === seat ? meterPower(time) : (windups[seat] ?? null) };
   }
 
   function frame(): void {

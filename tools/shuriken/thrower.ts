@@ -1,6 +1,7 @@
 /** The phone: pointing it moves the mark on the screen, and swiping up on it throws. */
 import { startPhone } from '../../src/motion/phone.ts';
 import { $ } from '../../src/shared/dom.ts';
+import { starPad } from './gamepad.ts';
 import { Pointer, swipedUp, type Aim } from './pointer.ts';
 import { feel } from './sound.ts';
 
@@ -44,6 +45,7 @@ export function startThrower(secret: string): void {
   const phone = startPhone({
     secret,
     prop: 'star',
+    pad: starPad,
     swipeHelp: 'use your finger. Slide to aim, and lift it to throw.',
     modes: { motion: 'Aim by pointing', swipe: 'Aim with a finger' },
     touchToo: true,

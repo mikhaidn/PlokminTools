@@ -385,3 +385,11 @@ kbd,
 .palette-status.is-error {
   color: var(--danger);
 }
+
+/* Where somebody is on the page with a gamepad (src/motion/pad-focus.ts). A light ring between dark ones shows on any colour. */
+.pad-focus,
+.pad-focus:focus-visible {
+  outline: 4px solid Canvas;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px CanvasText, 0 0 0 9px CanvasText;
+}

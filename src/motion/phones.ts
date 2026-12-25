@@ -2,14 +2,17 @@
  * The screen's half of pairing: shows the code, keeps track of which phone is which player,
  * and passes on what they say. What a swing or a button does is up to the game.
  */
+import { helpLine, isPadId, ownPads, padId, padNumber, padOut, rumble, watchPads, type PadGame, type PadHand, type PadMoment, type PadSource } from './gamepad.ts';
 import { host, type Link, type LinkHandlers } from './link.ts';
 import { lobbyScreen, type GameOptions } from './lobby.ts';
 import { setName } from './names.ts';
-import { readToScreen, type ToPhone, type ToScreen } from './protocol.ts';
+import { PadFocus } from './pad-focus.ts';
+import { readToScreen, type CueKind, type ToPhone, type ToScreen } from './protocol.ts';
 import type { Quat, V3 } from './quat.ts';
 import { drawQr } from './qr.ts';
 import { isSecret, newSecret } from './room.ts';
 import { Seats, type Seat } from './seats.ts';
+import { h } from '../shared/dom.ts';
 
 type Move = Extract<ToScreen, { t: 'swing' | 'act' }>;
 
@@ -20,6 +23,40 @@ const PARTING_MS = 500;
 function part(link: Link): void {
   link.send({ t: 'moved' } satisfies ToPhone);
   setTimeout(() => link.close(), PARTING_MS);
+}
+
+/** How hard each thing that happens shakes a gamepad. */
+const SHAKES: Record<CueKind, number> = { hit: 0.5, net: 0.3, miss: 0.25, block: 0.6, clash: 0.8, struck: 1, strike: 0.9 };
+
+/** A gamepad that is a player here. To the game it is one more phone. */
+class PadPlayer {
+  private readonly hand: PadHand;
+  private tapping = false;
+
+  constructor(
+    game: PadGame,
+    private readonly source: PadSource,
+    private readonly index: number,
+    private readonly say: (msg: ToScreen) => void,
+    seat: () => Seat | null,
+  ) {
+    this.hand = game.hand(padOut(say, () => performance.now(), (force) => this.shake(force)), seat);
+  }
+
+  private shake(force: number): void {
+    rumble(this.source, this.index, force);
+  }
+
+  moment(m: PadMoment): void {
+    if (!this.tapping) this.hand.moment(m);
+    else if (m.pressed('a')) this.say({ t: 'tap', at: m.t });
+  }
+
+  hear(msg: ToPhone): void {
+    if (msg.t === 'cue') this.shake(SHAKES[msg.kind] * (msg.force === undefined ? 1 : 0.4 + 0.6 * msg.force));
+    else if (msg.t === 'taps') this.tapping = msg.on;
+    else if (msg.t === 'game') this.hand.message?.(msg.data);
+  }
 }
 
 function readSeats(stored: string | null): { ids: (string | null)[]; names: (string | null)[] } {
@@ -51,6 +88,10 @@ export interface PhonesOptions {
   press?(button: 'start' | 'stop'): void;
   /** `source` and `msg.seq` together name this move and no other, even after the phone reloads. */
   move?(seat: Seat, source: string, msg: Move): void;
+  /** Lets a gamepad paired with this screen play, in place of a phone. */
+  pad?: PadGame;
+  /** This page looks at gamepads by itself, so `pad` is only for the lobby. */
+  ownPads?: true;
   /** The game's own messages. They come from another device, so check them. */
   game?(seat: Seat, data: unknown): void;
   brokers(joined: number): void;
@@ -71,6 +112,7 @@ export class Phones {
   private playing = false;
   private held = false;
   private onTap: ((seat: Seat, at: number) => void) | null = null;
+  private readonly pads = new Map<Link, PadPlayer>();
 
   /** Remembers whose seat is whose, where that matters. */
   private readonly remember: () => void;
@@ -95,6 +137,7 @@ export class Phones {
     const handlers: LinkHandlers = {
       open: () => undefined, // the phone introduces itself next
       close: (link) => {
+        this.pads.delete(link);
         const seat = this.seats.leave(link);
         if (seat !== null) on.left(seat);
       },
@@ -103,6 +146,8 @@ export class Phones {
         if (!msg) return;
         if (msg.t === 'ping') link.send({ t: 'pong', at: msg.at, now: performance.now() } satisfies ToPhone, 'fast');
         if (msg.t === 'hello') {
+          const pad = this.lobby && on.pad ? padNumber(msg.id) : null;
+          if (pad !== null) this.addPad(on.pad!, this.lobby!.pads, pad, link, handlers);
           const { seat, replaced } = this.seats.sit(msg.id, link, this.lobby?.seatOf(link));
           if (seat === null) return link.send({ t: 'full' } satisfies ToPhone);
           if (replaced) part(replaced);
@@ -132,7 +177,87 @@ export class Phones {
         this.held = held;
         on.pause?.(held);
       });
-    } else void host(secret, { ...handlers, brokers: on.brokers });
+      if (on.pad) {
+        this.lobby.padHelp(on.pad.help);
+        watchPads(this.lobby.pads, { moment: (index, m) => this.padAt(index)?.moment(m) });
+      }
+    } else {
+      void host(secret, { ...handlers, brokers: on.brokers });
+      if (on.pad && !on.ownPads) this.welcomePads(on.pad, handlers);
+    }
+  }
+
+  // ---------- Gamepads at this screen ----------
+
+  private addPad(game: PadGame, source: PadSource, index: number, link: Link, handlers: LinkHandlers): void {
+    this.pads.set(link, new PadPlayer(game, source, index, (msg) => handlers.message(JSON.stringify(msg), link), () => this.seats.seatOf(link)));
+  }
+
+  private padAt(index: number): PadPlayer | undefined {
+    const seat = this.seats.ids.indexOf(padId(index));
+    const link = seat < 0 ? null : this.seats.at(seat);
+    return link ? this.pads.get(link) : undefined;
+  }
+
+  /** Without the lobby, any button joins. Between games the cross and A work the page, and Start starts. */
+  private welcomePads(game: PadGame, handlers: LinkHandlers): void {
+    document.querySelector('.tips')?.append(h('li', { className: 'tip-pad' }, h('strong', {}, 'Gamepad?'), ` Press any of its buttons to join. ${helpLine(game.help)}. Start and Back start and stop.`));
+    const links = new Map<number, Link>();
+    const focus = new PadFocus(() => document.querySelector('.panel'));
+    const press = (id: string) => {
+      const button = document.querySelector<HTMLButtonElement>(id);
+      if (button && !button.disabled) button.click();
+    };
+    const join = (index: number) => {
+      // A gamepad never takes somebody's place.
+      if (this.seats.taken.length >= this.seats.ids.length) return;
+      const link: Link = { send: () => undefined, close: () => links.delete(index) };
+      links.set(index, link);
+      this.addPad(game, ownPads, index, link, handlers);
+      handlers.open(link);
+      handlers.message(JSON.stringify({ t: 'hello', id: padId(index) } satisfies ToScreen), link);
+    };
+    watchPads(ownPads, {
+      moment: (index, m) => {
+        const link = links.get(index);
+        if (!link) return void (m.down.size && join(index));
+        if (this.playing || this.onTap) {
+          focus.leave();
+          this.pads.get(link)?.moment(m);
+          if (this.playing && m.pressed('back')) press('#stop');
+        } else {
+          focus.moment(m);
+          if (m.pressed('start')) press('#start');
+        }
+      },
+      gone: (index) => {
+        const link = links.get(index);
+        links.delete(index);
+        if (link) handlers.close(link);
+      },
+    });
+  }
+
+  get inLobby(): boolean {
+    return this.lobby !== null;
+  }
+
+  /** Whether this player holds a gamepad at this screen, rather than a phone. */
+  isPad(seat: Seat): boolean {
+    return isPadId(this.seats.ids[seat] ?? '');
+  }
+
+  /** How many are connected, once not all of them are phones. */
+  get crew(): string | null {
+    const [all, pads] = [this.taken.length, this.taken.filter((seat) => this.isPad(seat)).length];
+    if (!pads) return null;
+    const thing = pads === all ? 'gamepad' : 'controller';
+    return `${all} ${thing}${all === 1 ? '' : 's'} connected`;
+  }
+
+  /** For when somebody has dropped out of a game. */
+  dropText(seat: Seat): string {
+    return this.isPad(seat) ? 'A gamepad dropped out. Press a button on it to come back.' : 'A phone dropped out. It will reconnect by itself.';
   }
 
   /** Call this whenever the game is drawn, so the lobby knows when one ends and who won it. */
@@ -151,7 +276,10 @@ export class Phones {
   }
 
   send(seat: Seat, msg: ToPhone, delivery?: 'fast' | 'sure'): void {
-    this.seats.at(seat)?.send(msg, delivery);
+    const link = this.seats.at(seat);
+    const pad = link && this.pads.get(link);
+    if (pad) pad.hear(msg);
+    else link?.send(msg, delivery);
   }
 
   /** Says something only this seat's phone can read. 'fast' for what the next one replaces anyway. */

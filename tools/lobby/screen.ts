@@ -1,5 +1,6 @@
 /** The big screen: keeps everybody's connection, shows the room, and puts the games on. */
 import { answerCode, isCode, newCode } from '../../src/motion/code.ts';
+import { helpLine, isPadId, ownPads, padId, Steps, watchPads, type PadGame, type PadMoment } from '../../src/motion/gamepad.ts';
 import { host, type Link, type LinkHandlers } from '../../src/motion/link.ts';
 import type { GameOptions, LobbyScreen } from '../../src/motion/lobby.ts';
 import { drawQr } from '../../src/motion/qr.ts';
@@ -11,9 +12,10 @@ import { CROWN, drawFigure, drawHeads } from './figure.ts';
 import { openGame } from './frame.ts';
 import { gameBy, GAMES, optionOf, posterBy, POSTERS, settingsFor } from './games.ts';
 import { arrange } from './layout.ts';
+import { keyTexts, padMenu, stepIn, type PadMenu } from './pads.ts';
 import { readRoom, readToLobby, type FromLobby, type ToLobby } from './protocol.ts';
 import * as R from './room.ts';
-import { cardFor, floorText, optionsNow, pictureOf, shortOf, waitingText, winsText, worldText } from './text.ts';
+import { cardFor, floorText, menuFor, optionsNow, pictureOf, shortOf, waitingText, winsText, worldText } from './text.ts';
 
 /** What can be picked: a poster, or one of several games on it. */
 const CHOICES = POSTERS.flatMap((p) => (p.which ? [p, ...p.games] : [p]));
@@ -32,6 +34,10 @@ const HOST_AWAY_MS = 8000;
 const GONE_MS = 120_000;
 /** Whoever owns the host's role is given longer, so a phone in a pocket doesn't cost them the role. */
 const OWNER_GONE_MS = 30 * 60_000;
+/** What a game's buttons do is said for this long once it has started. */
+const HELP_MS = 9000;
+/** Buttons that were still being hammered when a game ended don't start the next one. */
+const CALM_MS = 1500;
 
 interface Saved {
   secret: string;
@@ -97,18 +103,24 @@ export function startLobby(): () => boolean {
   // ---------- People ----------
 
   function enter(link: Link, id: string, name: string): void {
-    const known = [...ids].find(([n, x]) => x === id && R.person(room, n))?.[0] ?? R.comingBack(room, name) ?? undefined;
+    const pad = isPadId(id);
+    const known = [...ids].find(([n, x]) => x === id && R.person(room, n))?.[0] ?? (pad ? null : R.comingBack(room, name)) ?? undefined;
     const n = known ?? R.placeFor(room);
     if (n === null) return send(link, { r: 'full' });
+    const playing = room.seats.includes(n);
     const before = links.get(n);
     links.set(n, link);
     ids.set(n, id);
     quietSince.delete(n);
     if (before && before !== link) part(before, { r: 'out', why: 'moved' });
-    const next = known === undefined ? R.enter(room, n, name) : R.setHere(room, n, true);
+    const next = known === undefined ? R.enter(room, n, name, pad) : R.setHere(room, n, true);
     // The same room again is news to a phone that has just come back.
     if (next === room) send(link, { r: 'room', me: n, room });
     else set(R.joinIn(next, n));
+    if (!pad) return;
+    // A phone says hello to the game by itself.
+    if (playing) game?.meet(n);
+    else if (room.phase === 'play' && room.seats.includes(n)) sayButtons();
   }
 
   function quiet(link: Link): void {
@@ -148,6 +160,8 @@ export function startLobby(): () => boolean {
     seat(n: number): void;
     message(n: number, data: unknown): void;
     lost(n: number): void;
+    /** Somebody without a page of their own is back. */
+    meet(n: number): void;
     play(players: number, options: GameOptions): void;
     pause(on: boolean): void;
     act(id: string): void;
@@ -155,6 +169,18 @@ export function startLobby(): () => boolean {
     close(): void;
   }
   let game: Running | null = null;
+
+  /** What each gamepad's connection would be, if it needed one, by its number. */
+  const padLinks = new Map<number, Link>();
+  const steps = new Map<number, Steps>();
+  /** The row of the host's menu that is marked. */
+  let row = 0;
+  let padHelp: PadGame['help'] = [];
+  let helpUntil = 0;
+  let calmAt = 0;
+  /** Who has played what with a gamepad. */
+  const knows = new Set<string>();
+  const padsPlaying = () => room.seats.flatMap((n) => (R.person(room, n)?.pad ? [R.person(room, n)!] : []));
   /** Said on the big screen when a game's page doesn't open. */
   let trouble = '';
 
@@ -171,18 +197,19 @@ export function startLobby(): () => boolean {
     const lines = new Map<number, Link>();
     function seat(n: number): void {
       if (lines.has(n)) return;
-      const line: Link = { send: (msg, delivery) => links.get(n)?.send(msg, delivery), close: () => undefined };
-      lines.set(n, line);
-      introduce(n, line);
-    }
-    function introduce(n: number, line: Link): void {
-      if (!on) return;
-      on.open(line);
-      on.message(JSON.stringify({ t: 'hello', id: ids.get(n) ?? `gone-place-${n}`, name: R.person(room, n)?.name }), line);
-      if (!links.has(n)) on.close(line);
+      lines.set(n, { send: (msg, delivery) => links.get(n)?.send(msg, delivery), close: () => undefined });
+      meet(n);
     }
     room.seats.forEach(seat);
     const colours = chairs.map((n) => COLOURS[n]!);
+    function meet(n: number): void {
+      const line = lines.get(n);
+      if (!on || !line) return;
+      const hello = { t: 'hello', id: ids.get(n) ?? `gone-place-${n}`, name: R.person(room, n)?.name };
+      on.open(line);
+      on.message(JSON.stringify(hello), line);
+      if (!links.has(n)) on.close(line);
+    }
     const screen: LobbyScreen = {
       colours,
       host(handlers) {
@@ -190,7 +217,7 @@ export function startLobby(): () => boolean {
         queueMicrotask(() => {
           if (over) return;
           on = handlers;
-          for (const [n, line] of lines) introduce(n, line);
+          for (const n of lines.keys()) meet(n);
           playIfReady();
         });
       },
@@ -205,10 +232,19 @@ export function startLobby(): () => boolean {
         hold = pause;
       },
       finished(winners) {
-        if (!over) set(R.finish(room, winners));
+        if (over) return;
+        calmAt = performance.now() + CALM_MS;
+        set(R.finish(room, winners));
+      },
+      pads: () => (!over && room.phase === 'play' && !room.paused ? ownPads() : []),
+      padHelp(help) {
+        if (over) return;
+        padHelp = help;
+        draw();
       },
     };
     window.plokminLobby = { screen };
+    padHelp = [];
     trouble = '';
     openGame($('#frame'), gameBy(room.pick), {
       answered: () => on !== null,
@@ -227,6 +263,7 @@ export function startLobby(): () => boolean {
         const line = lines.get(n);
         if (line) on?.close(line);
       },
+      meet,
       play: (players, options) => start?.(players, options),
       pause: (on) => {
         // Until it starts there is nothing to hold still, but the start waits.
@@ -253,12 +290,27 @@ export function startLobby(): () => boolean {
     if (next === room) throw new Error(R.present(room).length ? (R.leading(room).length ? 'It’s a tie. The host’s vote decides.' : 'Nobody has voted yet') : 'Nobody has joined yet');
     game?.close();
     set(next);
+    putOn();
+  }
+
+  function putOn(): void {
     game = run();
+    // Whoever has played it knows the buttons already.
+    set(padsPlaying().filter(({ n }) => knows.has(`${n} ${room.pick}`)).reduce((r, { n }) => R.setReady(r, n), room));
+  }
+
+  /** What the buttons of gamepads do in this game, for a while. */
+  function sayButtons(): void {
+    helpUntil = performance.now() + HELP_MS;
+    setTimeout(draw, HELP_MS + 50);
+    draw();
   }
 
   function playNow(): void {
     if (room.phase !== 'ready' || !game?.loaded) return;
     set(R.play(room));
+    sayButtons();
+    for (const p of padsPlaying()) knows.add(`${p.n} ${room.pick}`);
     const settings = settingsFor(gameBy(room.pick), room.seats.length, room.options[room.pick]);
     game.play(room.seats.length, Object.fromEntries(settings.map(({ option, value }) => [option.id, value])));
     // Whoever had to wait for the start.
@@ -274,7 +326,7 @@ export function startLobby(): () => boolean {
     game?.close();
     game = null;
     set(next);
-    game = run();
+    putOn();
   }
 
   function setPaused(on: boolean): void {
@@ -338,13 +390,51 @@ export function startLobby(): () => boolean {
     close: quiet,
     message: (data, link) => {
       const msg = readToLobby(data);
-      if (msg?.r === 'enter') return enter(link, msg.id, msg.name);
+      if (msg?.r === 'enter') return isPadId(msg.id) ? undefined : enter(link, msg.id, msg.name);
       const n = placeOf(link);
       if (n === null) return;
       if (msg) heard(n, msg);
       else game?.message(n, data);
     },
   };
+  // ---------- Gamepads at this screen ----------
+
+  watchPads(ownPads, {
+    moment(index, m) {
+      const link = padLinks.get(index);
+      const n = link && placeOf(link);
+      if (n === undefined || n === null) {
+        if (m.down.size) padIn(index);
+      } else padMoment(n, m);
+    },
+    gone(index) {
+      const link = padLinks.get(index);
+      padLinks.delete(index);
+      if (link) quiet(link);
+    },
+  });
+
+  /** Nobody asks for its name: there is nothing to type it with. */
+  function padIn(index: number): void {
+    const link: Link = { send: () => undefined, close: () => undefined };
+    padLinks.set(index, link);
+    enter(link, padId(index), `Pad ${index + 1}`);
+  }
+
+  function padMoment(n: number, m: PadMoment): void {
+    if (!steps.has(n)) steps.set(n, new Steps());
+    const way = steps.get(n)!.feed(m);
+    const menu = padMenu(room, n);
+    if (room.phase === 'over' && m.t < calmAt) return;
+    const key = menu.keys.find((k) => m.pressed(k.key));
+    if (key) return heard(n, key.say);
+    if (!way || !menu.rows.length) return;
+    const { at, say } = stepIn(menu, n === room.host ? row : 0, way);
+    if (n === room.host) row = at;
+    if (say) heard(n, say);
+    draw();
+  }
+
   const wayIn = $('#way-in').textContent;
   let offline: ReturnType<typeof setTimeout> | undefined;
   function reachable(brokers: number): void {
@@ -392,6 +482,18 @@ export function startLobby(): () => boolean {
     $('#folk').append(el);
     el.getBoundingClientRect(); // so that they walk in
     return { el, body, name, wins };
+  }
+
+  /** The menu of whoever holds a gamepad, on the big screen because they have no other. */
+  function drawPadMenu(into: HTMLElement, menu: PadMenu | null, note = ''): void {
+    into.hidden = !menu?.keys.length && !menu?.rows.length;
+    if (!menu || into.hidden) return into.replaceChildren();
+    const at = Math.min(row, menu.rows.length - 1);
+    into.replaceChildren(
+      ...(menu.rows.length ? [h('ul', {}, ...menu.rows.map((r, i) => h('li', { className: i === at ? 'is-marked' : '' }, h('span', {}, r.name), h('strong', {}, r.value))))] : []),
+      ...(note ? [h('p', {}, note)] : []),
+      h('p', { className: 'pad-keys' }, ...keyTexts(menu.keys).map((text) => h('span', {}, text))),
+    );
   }
 
   function draw(): void {
@@ -442,6 +544,15 @@ export function startLobby(): () => boolean {
     $('#card').classList.toggle('is-paused', room.phase === 'play');
     $('#card-title').textContent = card?.title ?? '';
     $('#card-detail').textContent = (room.phase === 'ready' && trouble) || card?.detail || '';
+    const hostPad = R.person(room, room.host)?.pad ? room.host : null;
+    const menu = hostPad === null ? null : padMenu(room, hostPad);
+    drawPadMenu($('#pad-menu'), choosing ? menu : null);
+    // Anybody with a gamepad says when they are ready, with the same button as the host.
+    const unready = room.phase === 'ready' && !room.paused ? padsPlaying().find((p) => !room.ready.includes(p.n)) : undefined;
+    drawPadMenu($('#card-pads'), unready ? padMenu(room, unready.n) : card ? menu : null, hostPad === null ? '' : menuFor(room, hostPad)?.note);
+    const help = padsPlaying().length > 0 && (room.phase === 'ready' || (room.phase === 'play' && (room.paused || performance.now() < helpUntil)));
+    $('#pad-help').hidden = !help || !padHelp.length;
+    $('#pad-help').textContent = `${helpLine(padHelp)}${hostPad !== null && room.phase === 'play' ? ' · Start: menu' : ''}`;
     const shown = room.phase === 'ready' ? room.seats : [];
     $('#card-people').replaceChildren(
       ...shown.flatMap((n) => {

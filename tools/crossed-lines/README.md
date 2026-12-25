@@ -16,6 +16,7 @@ Everyone writes something, or takes the words the box offers them. The next play
 - **Time's up?** Whatever is on the page goes on. If it's empty, the next player gets the page before it and does the job that was left out.
 - **Dropped out?** Your phone gets its seat, your page and your unfinished drawing back. The others wait 15 seconds at most. The clock stops if everyone is gone or the screen was asleep.
 - **Joined late?** You're in the next game.
+- **Gamepad?** It takes a finger to draw, so it only works the buttons of a phone it is paired with.
 
 ## How it fits together
 

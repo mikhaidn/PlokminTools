@@ -16,6 +16,7 @@ A prototype of phone-as-controller sports: one big screen, a phone each as the r
 - **Swinging up** the back of the ball gives topspin, down gives backspin, which floats, digs in where it lands and sits up.
 - **Rolling your wrist** through the swing curves the ball that way.
 - No motion sensors, or permission declined? The phone becomes a swipe pad; bend the swipe to curve the ball. No phone? Swipe or click on the court, or <kbd>Space</kbd> and the arrow keys.
+- **Gamepad?** <kbd>A</kbd> swings, <kbd>B</kbd> swings hard, <kbd>Y</kbd> is topspin and <kbd>X</kbd> backspin, and the left stick curves the ball. Or flick the right stick: up for topspin, down for backspin, and faster is harder.
 - **Feels off?** Tap **Tune my swing** on the phone and make four normal swings. They become medium, flat and straight, and taking the racket back stops counting. If it is still off, **Copy my last swings** gives a text to paste into a chat.
 - **On a TV,** use **Check this TV’s delay** once: tap your phone each time a ball lands on a line. Swings then count from what you saw. In the lobby it is in the host’s menu. If you know the number, run `screen-delay 80`.
 

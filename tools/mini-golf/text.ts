@@ -78,11 +78,12 @@ export const introFor = (s: GameState): { title: string; detail: string } => {
 };
 
 /** One line under a ball that is waiting: what to do, for whoever putts it. */
-export function hintFor(s: GameState, who: number, by: 'phone' | 'touch' | 'keys' | 'later', meter: boolean): string {
+export function hintFor(s: GameState, who: number, by: 'phone' | 'pad' | 'touch' | 'keys' | 'later', meter: boolean): string {
   if (!mayPutt(s, who)) return '';
   const g = s.golfers[who]!;
   const name = s.config.mode === 'turns' && s.config.players > 1 ? `${playerName(s, who)}: ` : '';
   if (by === 'later') return 'Up next';
+  if (by === 'pad') return `${name}Stick to aim, LB RB turn, hold A and let go to putt`;
   if (by === 'touch') return `${name}Pull back anywhere and let go`;
   if (by === 'keys') return name + (meter ? 'Space to putt' : '← → aim, Q E turn, Space to swing');
   if (g.resting) return `${name}Turn to aim, then swing back and through`;

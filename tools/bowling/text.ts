@@ -105,10 +105,11 @@ export const HOOKS = { left: -0.6, none: 0, right: 0.6 } as const;
 export type HookName = keyof typeof HOOKS;
 
 /** One line under a lane whose ball is waiting: what to do, for whoever bowls there. */
-export function laneHint(s: GameState, lane: Lane, by: 'phone' | 'touch' | 'keys' | 'later', hook: HookName, meter: boolean): string {
+export function laneHint(s: GameState, lane: Lane, by: 'phone' | 'pad' | 'touch' | 'keys' | 'later', hook: HookName, meter: boolean): string {
   if (s.phase !== 'playing' || lane.phase !== 'ready') return '';
   const who = lane.roster.length > 1 ? `${playerName(s, playerUp(lane))}: ` : '';
   if (by === 'later') return 'Up next';
+  if (by === 'pad') return who + (lane.held ? 'Let go of A to bowl, lean the stick to hook' : 'Stick to aim, LB RB step, hold A to bowl');
   if (by === 'touch') return `${who}Flick up the lane to bowl`;
   if (by === 'keys') return who + (meter ? 'Space to let go' : `← → aim, Q E step, A D hook${hook === 'none' ? '' : ` (${hook})`}, Space to bowl`);
   return who + (lane.held || lane.aimed ? 'Swing back, then forward' : 'Point at the pins and hold still');

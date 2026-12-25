@@ -9,6 +9,7 @@ import { handheld, playOn } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { cardOf, finished, initialGame, LENGTHS, MODES, MS_PER_TICK, playerUp, PLAYERS, stepGame, type Config, type GameEvent, type GameState, type Input } from './game.ts';
+import { ballPad, METER_MS } from './gamepad.ts';
 import { aimFromSwipe, aimOf, throwFromSwipe } from './hand.ts';
 import { framesShown, gridFor } from './layout.ts';
 import { feel, play } from './sound.ts';
@@ -22,8 +23,6 @@ const WINDOW = 90;
 const MAX_CATCH_UP = 30;
 /** A phone that stopped saying where it points is being swiped instead. */
 const POSE_LIFE_MS = 600;
-/** The keyboard's meter fills and empties in this long. */
-const METER_MS = 1700;
 /** Space held this long throws when it comes up; a shorter tap leaves the meter running. */
 const HELD_MS = 250;
 
@@ -90,6 +89,8 @@ export function startScreen(): void {
   const aims = Array.from({ length: MOST_SEATS }, () => 0);
   let hook: HookName = 'none';
   let meter: { lane: number; at: number } | null = null;
+  /** The power that each lane's gamepad has wound up, if it is doing that. */
+  const windups: (number | null)[] = [];
   const meterPower = (time: number) => (1 - Math.cos(((time - meter!.at) / METER_MS) * 2 * Math.PI)) / 2;
 
   // ---------- Phones ----------
@@ -98,10 +99,10 @@ export function startScreen(): void {
   function showPhones(): void {
     const n = phones.taken.length;
     stage.toggleAttribute('data-touch', swiping());
-    phoneState.textContent = [swiping() ? 'Swipe to play' : 'No phone yet', '1 phone connected'][n] ?? `${n} phones connected`;
+    phoneState.textContent = phones.crew ?? ([swiping() ? 'Swipe to play' : 'No phone yet', '1 phone connected'][n] ?? `${n} phones connected`);
     phoneState.classList.toggle('badge-accent', n > 0);
     const { players } = settings.config;
-    $('#pair-text').textContent = swiping() ? 'You can play right here. Other phones can scan this to become the balls.' : n < players ? (players === 1 ? 'Scan this with your phone. It becomes the ball. More people can scan it too, up to 8.' : 'Everyone scans this same code, up to 8 phones.') : players === 1 ? 'Your phone is ready.' : `All ${players} phones are ready.`;
+    $('#pair-text').textContent = swiping() ? 'You can play right here. Other phones can scan this to become the balls.' : n < players ? (players === 1 ? 'Scan this with your phone. It becomes the ball. More people can scan it too, up to 8.' : 'Everyone scans this same code, up to 8 phones.') : players === 1 ? 'You’re in.' : `All ${players} are in.`;
     const joined = $('#joined');
     joined.replaceChildren(...Array.from({ length: players }, (_, i) => h('li', { className: phones.taken.includes(i) ? 'is-here' : '', dataset: { player: String(i + 1) } }, String(i + 1))));
   }
@@ -122,6 +123,7 @@ export function startScreen(): void {
     hash: 'ball',
     seats: MOST_SEATS,
     qr: $<HTMLCanvasElement>('#qr'),
+    pad: ballPad,
     joined: () => {
       if (idle() && !finished(sim.state)) makeRoom();
       else latecomers = true;
@@ -130,15 +132,24 @@ export function startScreen(): void {
     },
     left: (seat) => {
       const lane = laneAt(seat);
-      if (lane !== null) now({ k: 'drop', lane });
+      if (lane !== null) {
+        now({ k: 'drop', lane });
+        windups[lane] = null;
+      }
       showPhones();
-      if (sim.state.phase !== 'idle') toast('A phone dropped out. It will reconnect by itself.');
+      if (sim.state.phase !== 'idle') toast(phones.dropText(seat));
     },
     pose: (seat, q) => {
       const lane = laneAt(seat);
       if (lane === null) return;
       pointing[lane] = { arm: headDirection(q), at: performance.now() };
       if (!sim.state.lanes[lane]?.held) aims[lane] = aimOf(q) ?? aims[lane]!;
+    },
+    aim: (seat, x, y) => {
+      const lane = laneAt(seat);
+      if (lane === null) return;
+      aims[lane] = x;
+      windups[lane] = y < 0 ? null : y;
     },
     press: (button) => void palette.exec(button),
     move: (seat, source, msg) => {
@@ -197,6 +208,7 @@ export function startScreen(): void {
         if (latecomers) makeRoom();
         unlockSound();
         aims.fill(0);
+        windups.length = 0;
         now({ k: 'start' });
       } },
       { id: 'stop', title: 'Stop playing', enabled: () => !idle(), run: () => {
@@ -355,8 +367,8 @@ export function startScreen(): void {
     const lanes = boxes.map((_, i) => {
       const lane = s.lanes[i];
       if (!lane || !playing) return null;
-      const phone = phones.taken.some((seat) => !together() || seat === i);
-      return { call: laneCall(s, lane), hint: laneHint(s, lane, phone ? 'phone' : swiping() ? 'touch' : keys === i ? 'keys' : 'later', hook, meter?.lane === i) };
+      const seat = phones.taken.find((n) => laneAt(n) === i) ?? phones.taken.find((n) => !together() || n === i);
+      return { call: laneCall(s, lane), hint: laneHint(s, lane, seat !== undefined ? (phones.isPad(seat) ? 'pad' : 'phone') : swiping() ? 'touch' : keys === i ? 'keys' : 'later', hook, meter?.lane === i) };
     });
     const place = places(s);
     const key = JSON.stringify([place, s.phase, s.rolls, s.config, lanes, s.lanes.map((l) => [l.phase, l.up, l.aimed, l.held !== null, l.dropped]), phones.taken]);
@@ -424,7 +436,7 @@ export function startScreen(): void {
     const phone = pointing[n] && time - pointing[n].at < POSE_LIFE_MS ? pointing[n] : null;
     const mine = keyboardLane() === n || swiping();
     const anyone = mine || phones.taken.some((seat) => laneAt(seat) === n);
-    return { aim: anyone ? (sim.state.lanes[n]!.held?.aim ?? aims[n]!) : null, meter: meter?.lane === n ? meterPower(time) : null, arm: phone?.arm ?? null };
+    return { aim: anyone ? (sim.state.lanes[n]!.held?.aim ?? aims[n]!) : null, meter: meter?.lane === n ? meterPower(time) : (windups[n] ?? null), arm: phone?.arm ?? null };
   }
 
   function frame(): void {

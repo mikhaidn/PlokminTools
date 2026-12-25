@@ -1,7 +1,7 @@
 /** What the big screen and the phones say. Pure. */
 import type { Progress } from '../../src/motion/link.ts';
 import { gameBy, posterBy, posterSlug, settingsFor, type Game, type Option, type Poster } from './games.ts';
-import { ahead, leading, names, nextUp, person, present, running, votes, type Room } from './room.ts';
+import { able, ahead, leading, names, nextUp, person, present, running, votes, type Room } from './room.ts';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const winsText = (n: number) => (n ? plural(n, 'win') : '');
@@ -9,8 +9,9 @@ const hostName = (r: Room) => person(r, r.host)?.name ?? 'The host';
 const wins = (r: Room) => `${names(r, r.winners)} ${!r.winners.length ? '' : (gameBy(r.pick).together ?? (r.winners.length > 1 ? 'tie' : 'wins'))}`.trim();
 
 /** "Needs 2 more people", or nothing when there are enough. */
-export function shortOf(r: Room, game: Game, people = present(r).length): string {
+export function shortOf(r: Room, game: Game, people = able(r, game).length): string {
   const more = Math.max(0, game.fewest - people);
+  if (more && game.phoneOnly && present(r).some((p) => p.pad)) return `Needs ${plural(more, 'more phone')}`;
   return more ? `Needs ${more} more ${more === 1 ? 'person' : 'people'}` : '';
 }
 
@@ -33,10 +34,10 @@ export function pictureOf(r: Room, poster: Poster): Pick<Poster, 'art' | 'focus'
 
 export function floorText(r: Room): string {
   const here = present(r).length;
-  if (!here) return 'Whoever joins first is the host';
+  if (!here) return 'Whoever joins first is the host. Got a gamepad? Press any button.';
   if (!r.voting) return '';
   const cast = present(r).filter((p) => p.vote).length;
-  if (cast < here) return `Pick a game on your phone. ${cast} of ${here} have voted.`;
+  if (cast < here) return `${present(r).some((p) => p.pad) ? 'Pick a game on your phone, or with left and right' : 'Pick a game on your phone'}. ${cast} of ${here} have voted.`;
   const slug = ahead(r);
   const game = slug && gameBy(slug);
   return game ? `${game.name} it is. ${shortOf(r, game) || `${hostName(r)} can press Start`}.` : `It’s a tie. ${hostName(r)}’s vote decides.`;
@@ -114,7 +115,7 @@ export function optionsNow(r: Room): { of: string; option: Option; value: string
   // During a vote the rest can wait: people are still changing their minds.
   if (r.phase === 'choose' && r.voting) return which;
   const game = gameBy(slug);
-  const players = running(r) ? r.seats.length : Math.min(game.seats, present(r).length);
+  const players = running(r) ? r.seats.length : Math.min(game.seats, able(r, game).length);
   return [...which, ...settingsFor(game, players, r.options[slug]).map((o) => ({ of: slug, ...o }))];
 }
 

@@ -7,6 +7,7 @@ import { $, h } from '../shared/dom.ts';
 import type { Command } from '../shared/commands.ts';
 import { installPalette } from '../shared/palette.ts';
 import { ClockSync } from './clock.ts';
+import { helpLine, ownPads, padOut, rumble, watchPads, type PadGame } from './gamepad.ts';
 import { join, type Link, type LinkHandlers } from './link.ts';
 import { lobbyPhone, type Held } from './lobby.ts';
 import type { MotionSample } from './peak.ts';
@@ -39,6 +40,8 @@ export interface PhoneGame {
   modes: { motion: string; swipe: string };
   /** For a game that can learn how somebody moves. It gets a button for that. */
   tuning?: Tuning;
+  /** Lets a gamepad paired with this phone play instead. */
+  pad?: PadGame;
   /** Anything else its buttons do. */
   commands?: Command[];
   cue(kind: CueKind, force?: number): void;
@@ -126,10 +129,15 @@ export function startPhone(game: PhoneGame): Phone {
       } else if (msg?.t === 'seat') {
         who = ` as player ${msg.player + 1}`;
         root.dataset.player = String(msg.player + 1);
-      } else if (msg?.t === 'cue') game.cue(msg.kind, msg.force);
-      else if (msg?.t === 'taps') tapAlong(msg.on);
-      else if (msg?.t === 'game') game.message?.(msg.data);
-      else if (msg?.t === 'status') {
+      } else if (msg?.t === 'cue') {
+        game.cue(msg.kind, msg.force);
+        shake(msg.force ?? 0.6);
+      } else if (msg?.t === 'taps') tapAlong(msg.on);
+      else if (msg?.t === 'game') {
+        game.message?.(msg.data);
+        padHand?.message?.(msg.data);
+      } else if (msg?.t === 'status') {
+        started = msg.playing;
         $('#phone-title').textContent = msg.title;
         $('#phone-detail').textContent = msg.detail;
         $('#phone-start').hidden = msg.playing;
@@ -146,6 +154,12 @@ export function startPhone(game: PhoneGame): Phone {
   let lastPose = 0;
   let motionWorks = false;
   let useMotion = true;
+  /** The number of the gamepad that is played with, or null for the phone itself. */
+  let usingPad: number | null = null;
+  /** Whether a game is on. */
+  let started = false;
+  const pads = lobby?.pads ?? ownPads;
+  const shake = (force: number) => usingPad !== null && rumble(pads, usingPad, force);
 
   const pushes = new PushMeter();
   const three = (a: DeviceMotionEventAcceleration | null): V3 | null => (a?.x == null || a.y == null || a.z == null ? null : [a.x, a.y, a.z]);
@@ -178,11 +192,12 @@ export function startPhone(game: PhoneGame): Phone {
     });
   }
 
-  function setMode(motion: boolean): void {
+  function setMode(motion: boolean, pad: number | null = null): void {
     useMotion = motion;
-    root.dataset.input = motion ? 'motion' : 'swipe';
-    $('#phone-mode').textContent = motion ? game.modes.swipe : game.modes.motion;
-    $('#phone-mode').hidden = !motionWorks;
+    usingPad = pad;
+    root.dataset.input = pad !== null ? 'pad' : motion ? 'motion' : 'swipe';
+    $('#phone-mode').textContent = pad !== null ? 'Use the phone instead' : motion ? game.modes.swipe : game.modes.motion;
+    $('#phone-mode').hidden = !motionWorks && pad === null;
     $('#phone-centre').hidden = !motion;
     tuner?.offer(motion);
   }
@@ -251,6 +266,30 @@ export function startPhone(game: PhoneGame): Phone {
     play();
   }
 
+  // ---------- A gamepad paired with this phone ----------
+
+  const padHand = game.pad?.hand(padOut((msg, delivery) => root.dataset.step === 'play' && send(msg, delivery), () => (clock.ready ? clock.toRemote(performance.now()) : null), shake), () => null);
+  if (game.pad) {
+    $('.phone-call').append(h('p', { className: 'phone-pad' }, helpLine(game.pad.help)));
+    watchPads(pads, {
+      moment: (index, m) => {
+        if (root.dataset.step === 'taps') {
+          if (m.pressed('a') && clock.ready) send({ t: 'tap', at: clock.toRemote(m.t) });
+          return;
+        }
+        // Whatever else the phone was doing, somebody has picked up the gamepad.
+        if (usingPad !== index) {
+          if (!m.down.size) return;
+          setMode(false, index);
+          return play();
+        }
+        if (!lobby && !started && m.pressed('start')) send({ t: 'press', button: 'start' });
+        else if (!lobby && started && m.pressed('back')) send({ t: 'press', button: 'stop' });
+        else padHand!.moment(m);
+      },
+    });
+  }
+
   // ---------- Buttons ----------
 
   installPalette([
@@ -262,6 +301,10 @@ export function startPhone(game: PhoneGame): Phone {
     { id: 'stop', title: 'Stop playing', run: () => send({ t: 'press', button: 'stop' }) },
     { id: 'centre', title: 'Point the phone at the screen, then centre it', run: () => centre() },
     { id: 'input', title: 'Switch between moving the phone and swiping', run: () => {
+      if (usingPad !== null && !motionWorks) {
+        usingPad = null;
+        return go('pickup');
+      }
       if (!motionWorks) throw new Error('This phone isn’t sharing its motion');
       setMode(!useMotion);
       lobby?.ready({ motion: useMotion, turn });

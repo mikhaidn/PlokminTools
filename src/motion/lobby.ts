@@ -3,6 +3,7 @@
  * connection open and shows each game, on the big screen and on every phone, in a frame. A page in
  * such a frame gets its phones (or its screen) from the lobby around it, instead of pairing.
  */
+import type { PadGame, PadSource } from './gamepad.ts';
 import type { Link, LinkHandlers } from './link.ts';
 import type { Quat } from './quat.ts';
 import type { Seat } from './seats.ts';
@@ -25,6 +26,10 @@ export interface LobbyScreen {
   /** Something only this game has, which the host picked from the menu. */
   onAction(act: (id: string) => void): void;
   finished(winners: readonly Seat[]): void;
+  /** Gamepads at the big screen. None while the lobby itself is listening to them. */
+  pads: PadSource;
+  /** What their buttons do in this game. */
+  padHelp(help: PadGame['help']): void;
 }
 
 /** What the lobby gives a game on a phone. */
@@ -37,6 +42,8 @@ export interface LobbyPhone {
   held: Held | null;
   /** Picked up and ready to play. */
   ready(held: Held | null): void;
+  /** Gamepads paired with this phone. None while the lobby itself is listening to them. */
+  pads: PadSource;
 }
 
 export interface Held {

@@ -26,6 +26,8 @@ It is in the [Game Lobby](../lobby/README.md) too, for the next two in line.
 - **Getting back.** One more jump in the air, then the winch. The edges with stripes can be caught, once you are falling.
 - **Shield** wears down, and breaks. With the stick it rolls or dodges. In the air it is a dodge in any direction.
 
+A gamepad can be paired with the big screen's device or with a phone. In the [lobby](../lobby/README.md), both work too.
+
 ### For people who have done this before
 
 - Tap jump for a hop, hold it for a jump. Down while falling falls faster. Down on a plank drops through it.

@@ -16,12 +16,14 @@ Two phones as swords in front of one screen, both moving at once. Three games: a
 - **Clash.** Cuts made within 83 ms of each other meet, and nobody scores. First to two.
 - **Quick cuts.** A bamboo pole springs up with an arrow. Cut the way it points. Your time runs from the pole appearing to the fastest moment of your cut, less the TV's delay if that has been checked.
 - No motion sensors? Swipe to cut and rest a finger at the top, left or right to guard. No phone? The arrow keys cut, <kbd>W</kbd> <kbd>A</kbd> <kbd>D</kbd> guard and <kbd>S</kbd> lowers. In a duel the keyboard plays whoever has no phone.
+- **Gamepad?** <kbd>A</kbd> cuts down, <kbd>X</kbd> left and <kbd>B</kbd> right, or flick the right stick the way to cut. The left stick or the cross guards: up for the head, left, right.
 
 ## How it fits together
 
 ```
 blade.ts           where the tip points -> cuts and guards
 finger.ts          the same from a finger, on a phone's pad or on the dojo
+gamepad.ts         the same from a gamepad, on the screen or on a phone
 rules.ts, game.ts  what the games share; whichever is on
 duel.ts, slice.ts  pure rules: (state, inputs) -> state at 120 Hz
 view.ts            canvas drawing, from each player's own eyes

@@ -364,6 +364,16 @@
   border: 2px dashed var(--border-strong);
   border-radius: var(--radius-lg);
 }
+/* Played with a gamepad: what its buttons do, in place of how to move the phone. */
+.phone .phone-pad,
+.phone[data-input='pad'] #phone-detail {
+  display: none;
+}
+.phone[data-input='pad'] .phone-pad {
+  display: block;
+  margin-top: var(--space-3);
+  line-height: 1.6;
+}
 .phone-buttons {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -88,7 +88,7 @@ function readPerson(v: unknown): Person | null {
   const p = v as Person | null;
   if (typeof p !== 'object' || p === null || !place(p.n) || typeof p.name !== 'string' || typeof p.here !== 'boolean') return null;
   if (!Number.isInteger(p.wins) || !(p.vote === null || slug(p.vote))) return null;
-  return { n: p.n, name: tidyName(p.name), here: p.here, wins: p.wins, vote: p.vote };
+  return { n: p.n, name: tidyName(p.name), here: p.here, wins: p.wins, vote: p.vote, ...(p.pad === true && { pad: true as const }) };
 }
 
 /** A page from before a game had options has none to tell. */

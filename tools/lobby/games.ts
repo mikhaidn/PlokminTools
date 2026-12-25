@@ -47,6 +47,8 @@ export interface Game {
   latecomers?: true;
   /** Everybody wins or nobody does. This is what they did: "solved it". */
   together?: string;
+  /** Can't be played with a gamepad at the big screen: there is something to hide, or to draw. */
+  phoneOnly?: true;
   /** Shares a poster with the others of its kind (KINDS). */
   kind?: string;
   options: readonly Option[];
@@ -110,7 +112,7 @@ export const GAMES: readonly Game[] = [
     options: [], actions: [DELAY],
   },
   {
-    slug: 'crossed-lines', name: 'Crossed Lines', about: 'Draw it, guess it, pass it on', fewest: 2, seats: 8, hash: 'play', thing: 'pencil', prop: 'pencil', art: crossed, focus: '50%',
+    slug: 'crossed-lines', phoneOnly: true, name: 'Crossed Lines', about: 'Draw it, guess it, pass it on', fewest: 2, seats: 8, hash: 'play', thing: 'pencil', prop: 'pencil', art: crossed, focus: '50%',
     options: [
       { id: 'first', name: 'First words', values: [{ value: 'write', name: 'Your own' }, { value: 'deal', name: 'Dealt' }], usual: 'write' },
       { id: 'pace', name: 'Clock', values: [{ value: 'quick', name: 'Quick' }, { value: 'normal', name: 'Normal' }, { value: 'slow', name: 'Slow' }, { value: 'off', name: 'Off' }], usual: 'normal' },
@@ -128,12 +130,12 @@ export const GAMES: readonly Game[] = [
     actions: [{ id: 'tidy', name: 'Lay loose pieces side by side' }],
   },
   {
-    slug: 'holdem', kind: 'cards', name: 'Hold’em', about: 'Your phone hides your cards', fewest: 2, seats: 8, latecomers: true, hash: 'hand', thing: 'cards', prop: 'cards', art: holdem, focus: '62%',
+    slug: 'holdem', phoneOnly: true, kind: 'cards', name: 'Hold’em', about: 'Your phone hides your cards', fewest: 2, seats: 8, latecomers: true, hash: 'hand', thing: 'cards', prop: 'cards', art: holdem, focus: '62%',
     options: [{ id: 'stack', name: 'Chips each', values: [{ value: '500', name: '500' }, { value: '1000', name: '1,000' }, { value: '2000', name: '2,000' }], usual: '500' }],
     actions: [{ id: 'skip', name: 'Skip a slow player' }],
   },
   {
-    slug: 'freecell', kind: 'cards', name: 'FreeCell', about: 'One table, solved together', fewest: 1, seats: 8, latecomers: true, hash: 'cards', thing: 'cards', prop: 'cards', art: freecell, focus: '66%',
+    slug: 'freecell', phoneOnly: true, kind: 'cards', name: 'FreeCell', about: 'One table, solved together', fewest: 1, seats: 8, latecomers: true, hash: 'cards', thing: 'cards', prop: 'cards', art: freecell, focus: '66%',
     together: 'solved it', options: [],
   },
 ];

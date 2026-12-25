@@ -10,11 +10,14 @@ One room for every phone game. Open it on a TV or a computer. Everybody joins on
 
 **Coming in late.** Whoever joins while phones are being picked up plays too, if there is room. Jigsaw, FreeCell, Shuriken, Fishing and Hold'em also take people in the middle of a game: they play at once, and at the poker table from the next hand. The others would be spoiled by it, so there people wait for the next game, or for the host to start over.
 
+**Gamepads.** One paired with the big screen's device joins with any button, as Pad 1, Pad 2 and so on, with no phone. Everybody else sees them as one more person, and the first one in is the host like anybody else. What that host can do is in the lower left corner: the cross goes through the games and their settings, <kbd>A</kbd> or <kbd>Start</kbd> starts, <kbd>Y</kbd> opens and ends a vote. In a game <kbd>Start</kbd> is the menu. The buttons of each game are on the screen until everybody has pressed <kbd>A</kbd>, and again in the menu. Texas Hold’em, Crossed Lines and FreeCell need a phone, so there whoever has a gamepad at the big screen watches. A gamepad paired with a phone works the lobby's pages there, and is the controller in that person's games. <kbd>Start</kbd> opens the host's menu.
+
 **The line.** When more people are here than a game has room for, whoever has waited longest plays next. Winning against somebody counts as a win, whichever game it was.
 
 ```
 room.ts       who is here, the host, votes, the line, wins (pure)
 text.ts       what the screen and the phones say about it (pure)
+pads.ts       what somebody with a gamepad at the big screen can do (pure)
 layout.ts     where the posters hang and everybody stands (pure)
 protocol.ts   what a phone and the lobby say to each other
 games.ts      the games on offer
@@ -38,5 +41,7 @@ phone.ts      the phone, served at /join
 6. Stand still while `phones.paused`. In a frame loop that is one line after the time has been read: `if (phones.paused) return void requestAnimationFrame(frame);`. `Phones` passes no swings or buttons on meanwhile, and the lobby covers the other phones. A game with a clock of its own uses the `pause` option too. Starting over loads the page again, so there is nothing to reset.
 7. Leave the lower right corner of the big screen free, 160 × 235 of 1600 × 900: the lobby shows the QR code, the address and the letters there. With six or more playing it shows only the letters.
 8. Add an entry to `games.ts`, with an upright picture of the game (720 × 900) in `art/`. `fewest` is how many people it needs: the lobby doesn't start it with less. If everybody wins or nobody does, say what they did in `together`: `'solved it'`. A card game gets `kind: 'cards'` and goes on the Cards poster by itself. Another kind of game that should share a poster needs a line in `KINDS` first.
+
+Give `Phones` a `pad` as well, or mark the game `phoneOnly` in `games.ts` if it has something to hide or to draw. See Gamepads in [the notes](../../src/motion/README.md).
 
 A game that isn't about motion uses `startPlayer` on the phone. In the lobby it skips the name and is ready at once.

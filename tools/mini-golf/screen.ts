@@ -11,6 +11,7 @@ import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { HOLES } from './course.ts';
 import { AIM_FULL, finished, holeNumber, holeOf, initialGame, LENGTHS, loudest, mayPutt, MODES, MOST_PUTTS, MS_PER_TICK, overPar, PLAYERS, stepGame, totalOf, type Config, type GameEvent, type GameState, type Input } from './game.ts';
+import { METER_MS, putterPad } from './gamepad.ts';
 import { gridFor } from './layout.ts';
 import { pullFrom } from './putter.ts';
 import { fanfare, feel, murmur, play } from './sound.ts';
@@ -22,8 +23,6 @@ const SETTINGS_KEY = 'plokmin:mini-golf';
 const WINDOW = 90;
 /** After a pause longer than this the game resumes where it was instead of catching up. */
 const MAX_CATCH_UP = 30;
-/** The keyboard's putter goes back and returns in this long. */
-const METER_MS = 2600;
 /** Space held this long putts when it comes up; a shorter tap leaves the putter swinging. */
 const HELD_MS = 250;
 /** One press of an arrow. */
@@ -102,10 +101,10 @@ export function startScreen(): void {
   function showPhones(): void {
     const n = phones.taken.length;
     stage.toggleAttribute('data-touch', pulling());
-    phoneState.textContent = [pulling() ? 'Pull to play' : 'No phone yet', '1 phone connected'][n] ?? `${n} phones connected`;
+    phoneState.textContent = phones.crew ?? ([pulling() ? 'Pull to play' : 'No phone yet', '1 phone connected'][n] ?? `${n} phones connected`);
     phoneState.classList.toggle('badge-accent', n > 0);
     const { players } = settings.config;
-    $('#pair-text').textContent = pulling() ? 'You can play right here. Other phones can scan this to become the putters.' : n < players ? (players === 1 ? 'Scan this with your phone. It becomes the putter. More people can scan it too, up to 8.' : 'Everyone scans this same code, up to 8 phones.') : players === 1 ? 'Your phone is ready.' : `All ${players} phones are ready.`;
+    $('#pair-text').textContent = pulling() ? 'You can play right here. Other phones can scan this to become the putters.' : n < players ? (players === 1 ? 'Scan this with your phone. It becomes the putter. More people can scan it too, up to 8.' : 'Everyone scans this same code, up to 8 phones.') : players === 1 ? 'You’re in.' : `All ${players} are in.`;
     $('#joined').replaceChildren(...Array.from({ length: players }, (_, i) => h('li', { className: phones.taken.includes(i) ? 'is-here' : '', dataset: { player: String(i + 1) } }, String(i + 1))));
   }
 
@@ -127,6 +126,7 @@ export function startScreen(): void {
     hash: 'putter',
     seats: MOST_SEATS,
     qr: $<HTMLCanvasElement>('#qr'),
+    pad: putterPad,
     joined: (seat) => {
       told[seat] = undefined;
       if (idle() && !finished(sim.state)) makeRoom();
@@ -138,11 +138,11 @@ export function startScreen(): void {
       const who = playerOf(seat);
       if (who !== null && mayPutt(sim.state, who)) now({ k: 'drop', who });
       showPhones();
-      if (!idle()) toast('A phone dropped out. It will reconnect by itself.');
+      if (!idle()) toast(phones.dropText(seat));
     },
     aim: (seat, x, y) => {
       const who = playerOf(seat);
-      if (who !== null && mayPutt(sim.state, who)) Object.assign(looks[who]!, { aim: x, back: -y });
+      if (who !== null && mayPutt(sim.state, who)) Object.assign(looks[who]!, { aim: x, back: -y, pull: phones.isPad(seat) && y < 0 });
     },
     press: (button) => void palette.exec(button),
     move: (seat, source, msg) => {
@@ -355,8 +355,8 @@ export function startScreen(): void {
     const playing = s.phase !== 'idle';
     const keys = playing ? keyboardPlayer() : null;
     const view = s.phase === 'playing' ? panes(s).map((who) => {
-      const phone = phones.taken.some((seat) => !together() || seat === who);
-      return { who, call: callFor(s, who), hint: hintFor(s, who, phone ? 'phone' : pulling() ? 'touch' : keys === who ? 'keys' : 'later', meter?.who === who), ready: mayPutt(s, who) };
+      const seat = phones.taken.find((n) => playerOf(n) === who) ?? phones.taken.find((n) => !together() || n === who);
+      return { who, call: callFor(s, who), hint: hintFor(s, who, seat !== undefined ? (phones.isPad(seat) ? 'pad' : 'phone') : pulling() ? 'touch' : keys === who ? 'keys' : 'later', meter?.who === who), ready: mayPutt(s, who) };
     }) : [];
     const { cols, rows } = gridFor(Math.max(1, view.length), stage.clientWidth, stage.clientHeight);
     const key = JSON.stringify([cols, rows, s.phase, s.cards, s.config, s.hole, s.up, view, s.golfers.map((g) => [g.phase, g.putts, g.aimed, g.held, g.resting, g.dropped]), phones.taken]);
