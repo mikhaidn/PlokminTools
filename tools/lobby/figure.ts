@@ -8,6 +8,7 @@ const PROPS: Record<Prop, string> = {
   cards: '<g stroke="#1b1f45" stroke-width="2.5" fill="#fbf7ec"><rect x="68" y="72" width="24" height="34" rx="3" transform="rotate(-16 80 100)"/><rect x="76" y="70" width="24" height="34" rx="3"/><rect x="84" y="72" width="24" height="34" rx="3" transform="rotate(16 96 100)"/></g>',
   pencil: '<g stroke="#1b1f45" stroke-width="3" stroke-linejoin="round"><path d="M80 112 84 98 112 58 122 65 94 105Z" fill="#fff3d6"/><path d="M80 112 84 98 94 105Z" fill="#1b1f45"/></g>',
   star: '<path d="M92 72Q96 92 101 97Q106 102 126 106Q106 110 101 115Q96 120 92 140Q88 120 83 115Q78 110 58 106Q78 102 83 97Q88 92 92 72Z" fill="#c9cde6" stroke="#1b1f45" stroke-width="5" stroke-linejoin="round"/><circle cx="92" cy="106" r="5" fill="#1b1f45"/>',
+  rod: '<path d="M83 116Q100 60 118 12" stroke="#f2c063" stroke-width="5"/><path d="M80 126 88 100" stroke="#1b1f45" stroke-width="9"/><circle cx="93" cy="106" r="7" fill="#fffdf6" stroke="#1b1f45" stroke-width="4"/><path d="M118 12V44" stroke="#fffdf6" stroke-width="2"/><circle cx="118" cy="49" r="6" fill="#ff6a2b" stroke="#1b1f45" stroke-width="3"/>',
 };
 
 /** Only fixed drawings go in here, never anything a person typed. The shirt takes the text colour. */

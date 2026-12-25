@@ -1,6 +1,6 @@
 # Plokmin Tools
 
-Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine, Kendo, Bowling, Shuriken, Texas Hold’em, Crossed Lines and the Game Lobby are the ones that talk to another device: your phone, directly. On one phone alone, swipe to play the first four, or pass Crossed Lines around.)
+Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine, Kendo, Bowling, Shuriken, Fishing, Texas Hold’em, Crossed Lines and the Game Lobby are the ones that talk to another device: your phone, directly. On one phone alone, swipe to play the first five, or pass Crossed Lines around.)
 
 **Live:** https://mikhaidn.github.io/PlokminTools/
 
@@ -12,6 +12,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | [Kendo](tools/kendo/) | A sword duel for two on one screen, both moving at once, with your phones as the swords. Alone, spar with a practice opponent or time your reactions in Quick cuts. |
 | [Bowling](tools/bowling/) | Ten-pin bowling for up to eight phones at once on a lane each, or taking turns on one. Swing your phone underarm and the ball leaves by itself. |
 | [Shuriken](tools/shuriken/) | Up to eight phones throw stars at the same targets against the clock. Point the phone to aim, swipe up on it to throw, and mind the cat. |
+| [Fishing](tools/fishing/) | One lake, one pier and up to eight rods at once. Cast by flicking your phone, pull it up when a fish bites, and wind the reel with your finger. The most kilos wins. |
 | [Texas Hold’em](tools/holdem/) | No-limit poker with play chips for up to eight. The table is on the big screen, and each player's cards are on their own phone. |
 | [Crossed Lines](tools/crossed-lines/) | Write it, draw it, guess it, pass it on. Two to eight phones, or one that goes around, and a shared screen that shows how every line went wrong. |
 | [Dojo](tools/dojo/) | Sixteen coding challenges in four levels: one thing at a time, things overlap, things fail, things die. Your code runs in a sealed box with its own clock and database. When an order of events breaks it, you see that order step by step. |
@@ -29,6 +30,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | Kendo | `start`, `stop`, `mode <versus\|practice\|slice>`, `level`, `cut <down\|left\|right>`, `guard <head\|left\|right\|none>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
 | Bowling | `start`, `stop`, `mode <together\|turns>`, `players <1-8>`, `frames <3\|5\|10>`, `aim <left\|right\|-100 to 100>`, `step <left\|right> [lane]`, `hook <left\|right\|none>`, `bowl [power]`, `lag <ms>`, `stats`, `mute`, `copy-link` |
 | Shuriken | `start`, `stop`, `seconds <30\|60\|90>`, `aim <left\|right\|up\|down\|x y>`, `throw [x y]`, `lag <ms>`, `stats`, `mute`, `copy-link` |
+| Fishing | `start`, `stop`, `minutes <1\|2\|3>`, `aim <left\|right\|-100 to 100>`, `cast [power]`, `reel [turns]`, `lag <ms>`, `stats`, `mute`, `copy-link` |
 | Texas Hold’em | `start`, `stop`, `deal`, `skip`, `pause`, `remove <name>`, `stack <500\|1000\|2000>`, `rise <0\|10\|5>`, `mute`, `copy-link` |
 | Crossed Lines | `start`, `stop`, `next`, `hurry`, `way <each\|around>`, `first-words <write\|deal>`, `pace <quick\|normal\|slow\|off>`, `people <2-8>`, `mute`, `copy-link`. On a player’s page: `send`, `change`, `undo`, `clear`, `ink <colour>`, `pen <thin\|medium\|thick>`, `idea`, `stamp <ha\|love\|what>` |
 | Dojo | `run`, `hint`, `next`, `levels`, `challenge <name>`, `line <n>`, `copy`, `start-over`, `bring-back` |
@@ -64,7 +66,7 @@ That copies `scripts/template/` to `tools/color-picker/` and registers it in `sr
 
 ## Add a motion game
 
-`src/motion/` has everything a phone-as-controller game needs and knows nothing about any particular one: pairing, a shared clock, swing detection and rollback, plus the phone's page (`phone.ts`) and the screen's side of it (`phones.ts`). [Return Machine](tools/return-machine/), [Kendo](tools/kendo/) and [Bowling](tools/bowling/) are the examples, and [Texas Hold’em](tools/holdem/) is the one for games without motion. [The notes](src/motion/README.md) explain how it fits together. To put a game in the lobby as well, see [Add a game](tools/lobby/README.md#add-a-game). For card games, `src/parlor/` has [The Parlor's cards and felt](src/parlor/README.md).
+`src/motion/` has everything a phone-as-controller game needs and knows nothing about any particular one: pairing, a shared clock, swing detection and rollback, plus the phone's page (`phone.ts`) and the screen's side of it (`phones.ts`). [Return Machine](tools/return-machine/), [Kendo](tools/kendo/), [Bowling](tools/bowling/) and [Fishing](tools/fishing/) are the examples, and [Texas Hold’em](tools/holdem/) is the one for games without motion. [The notes](src/motion/README.md) explain how it fits together. To put a game in the lobby as well, see [Add a game](tools/lobby/README.md#add-a-game). For card games, `src/parlor/` has [The Parlor's cards and felt](src/parlor/README.md).
 
 ## Add a Dojo challenge
 

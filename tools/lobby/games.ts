@@ -1,13 +1,14 @@
 /** The games the lobby offers. A game appears here once it can be played in a frame (src/motion/lobby.ts). */
 import bowling from './art/bowling.webp';
 import crossed from './art/crossed-lines.webp';
+import fishing from './art/fishing.webp';
 import holdem from './art/holdem.webp';
 import kendo from './art/kendo.webp';
 import tennis from './art/return-machine.webp';
 import shuriken from './art/shuriken.webp';
 
 /** What a figure waiting for this game holds. */
-export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star';
+export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod';
 
 /** Something the host can choose about a game. The game gets it in `play`. */
 export interface Option {
@@ -61,6 +62,10 @@ export const GAMES: readonly Game[] = [
   {
     slug: 'shuriken', name: 'Shuriken', about: 'Your phone throws stars', fewest: 1, seats: 8, hash: 'star', thing: 'throwing star', prop: 'star', art: shuriken, focus: '40%',
     options: [{ id: 'seconds', name: 'Seconds', values: [{ value: '30', name: '30' }, { value: '60', name: '60' }, { value: '90', name: '90' }], usual: '60' }],
+  },
+  {
+    slug: 'fishing', name: 'Fishing', about: 'Your phone is a rod', fewest: 1, seats: 8, hash: 'rod', thing: 'fishing rod', prop: 'rod', art: fishing, focus: '70%',
+    options: [{ id: 'minutes', name: 'Minutes', values: [{ value: '1', name: '1' }, { value: '2', name: '2' }, { value: '3', name: '3' }], usual: '2' }],
   },
   {
     slug: 'crossed-lines', name: 'Crossed Lines', about: 'Draw it, guess it, pass it on', fewest: 2, seats: 8, hash: 'play', thing: 'pencil', prop: 'pencil', art: crossed, focus: '50%',

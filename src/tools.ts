@@ -81,6 +81,14 @@ export const tools: Tool[] = [
     status: 'beta',
   },
   {
+    slug: 'fishing',
+    name: 'Fishing',
+    description: 'One lake, one pier and up to eight rods. Cast by flicking your phone, wind the reel with your finger, and catch the most.',
+    icon: '🎣',
+    tags: ['fishing', 'game', 'phone', 'gyro', 'multiplayer', 'party', 'relaxing'],
+    status: 'beta',
+  },
+  {
     slug: 'crossed-lines',
     name: 'Crossed Lines',
     description: 'Write it, draw it, guess it, pass it on, then see where it went wrong. For two to eight phones, or one that goes around.',

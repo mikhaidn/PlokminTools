@@ -1,0 +1,424 @@
+/* The lake keeps its own light in both themes; everything around it uses the tokens. */
+.stage {
+  --fi-sky: #f3a57c;
+  --fi-sky-low: #ffe3b5;
+  --fi-sun: #fff4cf;
+  --fi-hill-1: #c9a48f;
+  --fi-hill-2: #8f9a90;
+  --fi-hill-3: #4f7f7a;
+  --fi-tree: #2c5f5c;
+  --fi-bank: #214b4a;
+  --fi-water-far: #a9d3c3;
+  --fi-water: #48a5a4;
+  --fi-water-near: #1c7280;
+  --fi-glint: #dff5ea;
+  --fi-shadow: #0a3743;
+  --fi-foam: #f7fffb;
+  --fi-wood: #c98f5a;
+  --fi-wood-dark: #8a5a34;
+  --fi-seam: #9c683d;
+  --fi-post: #6f4629;
+  --fi-reed: #3f7a4b;
+  --fi-reed-head: #6b4226;
+  --fi-pad: #4f9a5c;
+  --fi-house: #a8442f;
+  --fi-roof: #4c2a2c;
+  --fi-letters: #fff3d6;
+  --fi-ink: #16303a;
+  --fi-skin: #b87a52;
+  --fi-sleeve: #fbf5e6;
+  --fi-trousers: #2a3a55;
+  --fi-hat: #f1d99a;
+  --fi-rod: #f2c063;
+  --fi-line: #f7fffb;
+  --fi-danger: #ff4b3a;
+  --fi-calm: #7de07a;
+  background: var(--fi-water);
+}
+
+/* ---------- Over the lake ---------- */
+.call {
+  text-align: center;
+}
+/* There is no score in the corner to stay clear of. */
+.stage .call {
+  top: var(--space-3);
+}
+.call strong {
+  font-variant-numeric: tabular-nums;
+}
+.call span:empty {
+  display: none;
+}
+/* In the sky beside the clock, so it never hides a fish. */
+.news {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  display: grid;
+  max-width: 40%;
+  padding: var(--space-2) var(--space-4);
+  color: var(--stage-on-glass);
+  background: var(--stage-glass);
+  border-radius: var(--radius-md);
+  pointer-events: none;
+}
+.news strong {
+  font-size: clamp(1.125rem, 2.2vw, 2.5rem);
+  line-height: 1.15;
+  color: #ffd34d;
+  letter-spacing: -0.02em;
+}
+.news span {
+  font-size: clamp(0.875rem, 1.3vw, 1.375rem);
+}
+@media (max-width: 720px) {
+  .news {
+    top: 116px;
+    max-width: calc(100% - 2 * var(--space-3));
+  }
+}
+.news[hidden],
+.call[hidden],
+.hint[hidden] {
+  display: none;
+}
+
+/* A creel at each person's feet. */
+.creels {
+  position: absolute;
+  inset: auto 0 var(--space-2);
+  height: clamp(44px, 9vh, 88px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+.creels li {
+  position: absolute;
+  bottom: 0;
+  left: var(--at);
+  display: grid;
+  box-sizing: border-box;
+  width: min(var(--room), 190px);
+  padding: var(--space-1) var(--space-2) var(--space-1);
+  color: var(--stage-on-glass);
+  text-align: center;
+  background: var(--stage-glass);
+  border-top: 5px solid var(--who);
+  border-radius: var(--radius-sm);
+  transform: translateX(-50%);
+}
+.creels span {
+  overflow: hidden;
+  font-size: clamp(0.75rem, 2vh, 1.375rem);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.creels b {
+  font-size: clamp(1rem, 3vh, 1.875rem);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.creels .is-ahead {
+  background: color-mix(in srgb, var(--who) 30%, rgb(16 19 28 / 0.88));
+}
+[data-player='1'] {
+  --who: var(--player-1);
+}
+[data-player='2'] {
+  --who: var(--player-2);
+}
+[data-player='3'] {
+  --who: var(--player-3);
+}
+[data-player='4'] {
+  --who: var(--player-4);
+}
+[data-player='5'] {
+  --who: var(--player-5);
+}
+[data-player='6'] {
+  --who: var(--player-6);
+}
+[data-player='7'] {
+  --who: var(--player-7);
+}
+[data-player='8'] {
+  --who: var(--player-8);
+}
+.hint {
+  position: absolute;
+  top: 74px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-3));
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-md);
+  color: var(--stage-on-glass);
+  text-align: center;
+  background: var(--stage-glass);
+  border-radius: var(--radius-sm);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* ---------- Results ---------- */
+.results {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.results[hidden] {
+  display: none;
+}
+.results li {
+  display: grid;
+  grid-template-columns: 1fr auto 9ch;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  background: var(--surface-2);
+  border-left: 5px solid var(--who);
+  border-radius: var(--radius-sm);
+}
+.results span {
+  color: var(--text-muted);
+}
+.results b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- The reel ---------- */
+.reel {
+  position: relative;
+  aspect-ratio: 1;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.reel-face {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 36% 30%, #4d6a78, #27404d 58%, #16303a);
+  border: 5px solid #f2c063;
+  border-radius: 50%;
+}
+.reel-spool,
+.reel-arm {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.reel-spool {
+  inset: 24%;
+  background: #f2c063;
+  border-radius: 50%;
+}
+.reel-spool i {
+  position: absolute;
+  top: 41%;
+  left: 41%;
+  width: 18%;
+  height: 18%;
+  background: #16303a;
+  border-radius: 50%;
+}
+.reel-spool i:nth-child(1) {
+  translate: 0 -170%;
+}
+.reel-spool i:nth-child(2) {
+  translate: 147% -85%;
+}
+.reel-spool i:nth-child(3) {
+  translate: 147% 85%;
+}
+.reel-spool i:nth-child(4) {
+  translate: 0 170%;
+}
+.reel-spool i:nth-child(5) {
+  translate: -147% 85%;
+}
+.reel-spool i:nth-child(6) {
+  translate: -147% -85%;
+}
+/* It points right at rest; reel.ts turns it. */
+.reel-arm::before {
+  position: absolute;
+  top: calc(50% - 7%);
+  left: 44%;
+  width: 40%;
+  height: 14%;
+  content: '';
+  background: #fbf5e6;
+  border-radius: 999px;
+}
+.reel-knob {
+  position: absolute;
+  top: 36%;
+  left: 68%;
+  width: 28%;
+  height: 28%;
+  background: radial-gradient(circle at 36% 30%, #ff8b5e, #d9481f);
+  border: 4px solid #16303a;
+  border-radius: 50%;
+}
+.is-turning .reel-knob {
+  scale: 1.12;
+}
+/* Beside whoever fishes, not over them. */
+.deck-dial {
+  position: absolute;
+  right: var(--space-1);
+  bottom: calc(clamp(44px, 9vh, 88px) + var(--space-5));
+  width: min(42vw, 46vh);
+}
+.deck-dial[hidden] {
+  display: none;
+}
+
+/* ---------- The phone: a rod to hold, then a reel to wind ---------- */
+.phone {
+  --cork: #d9a669;
+  transition: background var(--dur) var(--ease);
+}
+.phone-buttons {
+  margin-top: var(--space-3);
+}
+.phone-hands {
+  display: grid;
+  flex: 2.4;
+  place-items: center;
+  min-height: 0;
+}
+.phone-hands > * {
+  grid-area: 1 / 1;
+}
+.grip {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  width: min(74vw, 320px);
+  height: 100%;
+  font-size: var(--text-xl);
+  font-weight: 650;
+  color: #3a2410;
+  touch-action: none;
+  background:
+    repeating-linear-gradient(rgb(90 50 15 / 0.24) 0 3px, transparent 3px 44px),
+    linear-gradient(90deg, #b57f45, #ecc48b 34%, #d9a669 62%, #a26d38);
+  border-radius: 44px;
+  transition: scale var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+.grip-thumb {
+  width: 92px;
+  height: 116px;
+  background: rgb(58 36 16 / 0.2);
+  border: 3px dashed rgb(58 36 16 / 0.55);
+  border-radius: 50%;
+}
+.phone.is-held .grip {
+  box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
+  scale: 0.97;
+}
+/* A hand shifting its grip in a flick must not press anything. */
+.phone.is-held button {
+  pointer-events: none;
+}
+.phone[data-input='swipe'] .for-hold,
+.phone:not([data-input='swipe']) .for-swipe {
+  display: none;
+}
+#dial {
+  display: none;
+  width: min(86vw, 47vh);
+}
+.phone:is([data-line='air'], [data-line='out'], [data-line='bite'], [data-line='fight']) #dial {
+  display: block;
+}
+.phone:is([data-line='air'], [data-line='out'], [data-line='bite'], [data-line='fight']) .grip {
+  display: none;
+}
+.phone[data-line='wait'] .grip {
+  opacity: 0.45;
+}
+.phone[data-input='swipe'] .phone-call {
+  border: 0;
+}
+.phone-call strong {
+  font-size: 2.75rem;
+  color: var(--text);
+}
+.phone-tension {
+  height: 18px;
+  overflow: hidden;
+  visibility: hidden;
+  background: var(--surface-3);
+  border-radius: 999px;
+}
+.phone-tension i {
+  display: block;
+  width: calc(var(--tension, 0) * 100%);
+  height: 100%;
+  background: color-mix(in oklch, #2ea84f calc((1 - var(--tension, 0)) * 100%), #f0321e);
+  border-radius: 999px;
+  transition: width 90ms linear;
+}
+.phone[data-line='fight'] .phone-tension {
+  visibility: visible;
+}
+/* What to do now, readable from the corner of an eye. */
+.phone[data-step='play'][data-line='bite'] {
+  --text: #2c1a00;
+  --text-muted: #5c3a00;
+  background: #ffc93c;
+}
+.phone[data-step='play'][data-line='fight'] {
+  --text: #06301a;
+  --text-muted: #14532f;
+  background: #8fe3a4;
+}
+.phone[data-step='play'][data-line='fight']:is([data-pull='left'], [data-pull='right']) {
+  --text: #fff;
+  --text-muted: #ffe1da;
+  background: #c8321b;
+}
+.phone:is([data-line='bite'], [data-line='fight']) .phone-link {
+  color: var(--text-muted);
+}
+/* Out of the way of a hand that is busy winding. */
+.phone:not([data-line='in'], [data-line='wait']) .phone-buttons {
+  visibility: hidden;
+}
+.phone:is([data-pull='left'], [data-pull='right']) #phone-detail::after {
+  display: block;
+  font-size: 4rem;
+  line-height: 1;
+  color: var(--text);
+  content: '→';
+}
+.phone[data-pull='right'] #phone-detail::after {
+  content: '←';
+}
+/* Without motion there is nothing to tip back or lean. */
+.phone[data-input='swipe']:is([data-line='in'], [data-pull='left'], [data-pull='right']) #phone-detail {
+  display: none;
+}
+/* On its side, or very short. */
+@media (max-height: 520px) {
+  .phone-hands {
+    flex: 3;
+  }
+  .grip-thumb {
+    display: none;
+  }
+  .phone-call strong {
+    font-size: 1.75rem;
+  }
+}

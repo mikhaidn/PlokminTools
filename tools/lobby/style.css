@@ -148,7 +148,7 @@ body.hand {
   display: grid;
   max-width: 100%;
   box-sizing: border-box;
-  padding: calc(10 * var(--u)) calc(18 * var(--u)) calc(12 * var(--u)) calc(14 * var(--u));
+  padding: calc(10 * var(--u)) calc(10 * var(--u)) calc(12 * var(--u)) calc(14 * var(--u));
   color: var(--lb-cream);
   background: var(--lb-ink);
   border: solid var(--lb-ink);
@@ -158,12 +158,13 @@ body.hand {
 }
 .world-tag strong {
   font-family: var(--lb-loud);
-  font-size: calc(32 * var(--u));
+  /* As large as a narrow one has room for. */
+  font-size: calc(min(32, var(--w) * 0.142) * var(--u));
   font-weight: 400;
   line-height: 1.15;
 }
 .world-tag span {
-  font-size: calc(24 * var(--u));
+  font-size: calc(min(24, var(--w) * 0.125) * var(--u));
   line-height: 1.2;
 }
 .is-ahead .world-tag {

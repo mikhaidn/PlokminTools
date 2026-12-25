@@ -100,3 +100,20 @@ test('bowling: with a lane each, a finger bowls on the lane it touches', async (
   await expect(page.locator('#lane-2')).toHaveAttribute('data-phase', 'rolling');
   await expect(page.locator('#lane-1')).toHaveAttribute('data-phase', 'ready');
 });
+
+test('fishing: a swipe casts, and a finger winds the reel', async ({ page }) => {
+  await page.goto('./tools/fishing/');
+  await page.getByRole('button', { name: 'Start' }).tap();
+  const hint = page.locator('#hint');
+  await expect(hint).toHaveText('Pull down, then flick up to cast', { timeout: 10_000 });
+  await touch(page, [line([195, 420], [200, 200])]);
+  const creel = page.locator('#creel-1');
+  await expect(creel).toHaveAttribute('data-line', /out|bite|fight/, { timeout: 5000 });
+  const reel = (await page.locator('#deck-dial').boundingBox())!;
+  const r = reel.width / 2;
+  const round = Array.from({ length: 60 }, (_, i): XY => [reel.x + r + Math.cos(i * 0.7) * r * 0.7, reel.y + r + Math.sin(i * 0.7) * r * 0.7]);
+  await expect(async () => {
+    if ((await creel.getAttribute('data-line')) !== 'in') await touch(page, [round], 1500);
+    expect(await creel.getAttribute('data-line')).toBe('in');
+  }).toPass({ timeout: 25_000, intervals: [50] });
+});
