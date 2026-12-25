@@ -301,6 +301,15 @@ test('the host sets how loud the big screen is, in the lobby and in every game',
   await ben.getByRole('button', { name: 'Done' }).click();
   await ana.getByRole('button', { name: 'Done' }).click();
 
+  // The host can also mute it without looking for that, and gets back what it was.
+  const mute = ana.getByRole('button', { name: 'Mute the big screen', exact: true });
+  const unmute = ana.getByRole('button', { name: 'Unmute the big screen', exact: true });
+  await mute.click();
+  await expect.poll(async () => (await heardBy(page)).loudness).toBe(0);
+  await unmute.click();
+  await expect.poll(async () => (await heardBy(page)).loudness).toBeCloseTo(0.2);
+  await expect(ben.getByRole('button', { name: 'Mute the big screen' })).toBeHidden();
+
   // The game starts that loud, without anybody touching the big screen again.
   await ana.getByRole('button', { name: 'Cards' }).click();
   await ana.getByRole('button', { name: 'Hold’em', exact: true }).click();
@@ -308,6 +317,14 @@ test('the host sets how loud the big screen is, in the lobby and in every game',
   await expect(page.locator('#card')).toBeHidden({ timeout: 15_000 });
   await expect.poll(async () => (await heardBy(game(page))).count, { timeout: 15_000 }).toBeGreaterThan(0);
   expect((await heardBy(game(page))).loudness).toBeCloseTo(0.2);
+
+  // It can be muted without holding the game still.
+  await mute.click();
+  await expect.poll(async () => (await heardBy(game(page))).loudness).toBe(0);
+  await expect(page.locator('#card')).toBeHidden();
+  await expect(ben.getByRole('button', { name: 'Mute the big screen' })).toBeHidden();
+  await unmute.click();
+  await expect.poll(async () => (await heardBy(game(page))).loudness).toBeCloseTo(0.2);
 
   // And follows the menu during the game, where it is no reason to start over.
   await ana.getByRole('button', { name: 'Menu', exact: true }).click();
