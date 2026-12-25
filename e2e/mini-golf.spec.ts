@@ -6,20 +6,22 @@ const PAGE = './tools/mini-golf/';
 // As in return-machine.spec.ts: no internet, phones pair over a BroadcastChannel and then real WebRTC.
 test.beforeEach(({ context }) => context.routeWebSocket(/^wss:/, () => {}));
 
-/** Turns the phone from one height to another, in degrees above level, as its sensors would report it. */
-async function turn(phone: Page, from: number, to: number, ms: number): Promise<void> {
+/** Turns the phone from one height to another, in degrees above level, as its sensors would report it. `right` is how far it has turned about "up", from and to. */
+async function turn(phone: Page, from: number, to: number, ms: number, right: readonly [number, number] = [0, 0]): Promise<void> {
   await phone.evaluate(
-    async ([from, to, ms]) => {
+    async ([from, to, ms, right]) => {
       const start = performance.now();
       for (let now = start; now - start < ms + 40; now = performance.now()) {
         const x = Math.min(1, (now - start) / ms);
-        const up = from + (to - from) * x * x * (3 - 2 * x);
-        window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: up, gamma: 0 }));
+        const ease = x * x * (3 - 2 * x);
+        const up = from + (to - from) * ease;
+        const alpha = -(right[0] + (right[1] - right[0]) * ease);
+        window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha, beta: up, gamma: 0 }));
         window.dispatchEvent(new DeviceMotionEvent('devicemotion', { rotationRate: { alpha: (Math.abs(to - from) / ms) * 1500 * 4 * x * (1 - x), beta: 0, gamma: 0 }, interval: 16 }));
         await new Promise((r) => setTimeout(r, 10));
       }
     },
-    [from, to, ms] as const,
+    [from, to, ms, right] as const,
   );
 }
 
@@ -69,6 +71,30 @@ test('two phones take turns, and only the one that is up can putt', async ({ pag
   await expect(two.locator('#phone-title')).toHaveText('Player 2, putt 1', { timeout: 20_000 });
   await putt(two, 12);
   await expect(putts(page, 2)).toHaveText('1');
+});
+
+test('a tap centres a hanging phone, and turning it turns the line and then the view', async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await context.grantPermissions(['accelerometer', 'gyroscope']);
+  await page.goto(PAGE);
+  await page.getByLabel('Players').selectOption('1');
+  const phone = await pickUpPutter(page, context, 1);
+  await phone.getByRole('button', { name: 'Start' }).click();
+  await expect(phone.locator('#phone-title')).toHaveText('Putt 1', { timeout: 15_000 });
+  // Hanging is not enough: somebody may only be standing there.
+  await turn(phone, 10, -85, 400, [0, 25]);
+  await turn(phone, -85, -85, 600, [25, 25]);
+  await expect(phone.locator('#phone-title')).toHaveText('Putt 1');
+  await phone.locator('#phone-title').click();
+  await turn(phone, -85, -85, 600, [25, 25]);
+  await expect(phone.locator('#phone-title')).toHaveText('Swing');
+  await page.bringToFront();
+  await turn(phone, -85, -85, 600, [25, 50]);
+  await turn(phone, -85, -85, 600, [50, 85]);
+  await expect(putts(page, 1)).toHaveText('0');
+  await turn(phone, -85, -110, 400, [85, 85]);
+  await turn(phone, -110, -65, 350, [85, 85]);
+  await expect(putts(page, 1)).toHaveText('1');
 });
 
 test('a phone without motion pulls back and lets go', async ({ page, context }) => {

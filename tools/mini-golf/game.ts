@@ -38,8 +38,8 @@ export type Input =
   | { k: 'turn'; who: number; way: number }
   /** Aimed, and may take hold of the putter. */
   | { k: 'set'; who: number }
-  /** The putter goes down to the ball, on this line. */
-  | { k: 'grip'; who: number; aim: number }
+  /** The putter goes down to the ball. */
+  | { k: 'grip'; who: number }
   /** It rests behind the ball and may swing. */
   | { k: 'rest'; who: number }
   | { k: 'drop'; who: number }
@@ -65,7 +65,7 @@ export interface Golfer {
   /** Which way is ahead for them, in radians. */
   heading: number;
   aimed: boolean;
-  held: { aim: number } | null;
+  held: boolean;
   resting: boolean;
   /** The last thing they did was let go of the putter. */
   dropped: boolean;
@@ -108,7 +108,7 @@ export const overPar = (s: GameState, who: number): number => s.cards[who]!.redu
 /** Whether somebody may putt now. */
 export const mayPutt = (s: GameState, who: number): boolean => s.phase === 'playing' && s.golfers[who]?.phase === 'ready' && (s.config.mode === 'together' || s.up === who);
 
-const golferAt = (hole: Hole, since: number): Golfer => ({ ball: ballAt(hole.tee), phase: 'ready', since, putts: 0, heading: facing(hole, hole.tee), aimed: false, held: null, resting: false, dropped: false, from: hole.tee, result: null });
+const golferAt = (hole: Hole, since: number): Golfer => ({ ball: ballAt(hole.tee), phase: 'ready', since, putts: 0, heading: facing(hole, hole.tee), aimed: false, held: false, resting: false, dropped: false, from: hole.tee, result: null });
 
 export function initialGame(config: Config): GameState {
   const players = Array.from({ length: config.players }, (_, i) => i);
@@ -163,17 +163,17 @@ function applyInput(s: GameState, i: Input): GameState {
     case 'turn':
       return setGolfer(s, i.who, { heading: golfer.heading + Math.sign(i.way) * TURN });
     case 'set':
-      return setGolfer(s, i.who, { aimed: true, dropped: false });
+      return setGolfer(s, i.who, { aimed: true, held: false, resting: false, dropped: false });
     case 'grip':
-      return setGolfer(s, i.who, { held: { aim: i.aim }, dropped: false });
+      return setGolfer(s, i.who, { held: true, dropped: false });
     case 'rest':
       return setGolfer(s, i.who, { resting: true });
     case 'drop':
-      return setGolfer(s, i.who, { aimed: false, held: null, resting: false, dropped: true });
+      return setGolfer(s, i.who, { aimed: false, held: false, resting: false, dropped: true });
     case 'putt': {
       const heading = golfer.heading + i.aim * AIM_FULL;
       const { x, z } = golfer.ball;
-      return emit(setGolfer(s, i.who, { phase: 'rolling', since: s.tick, putts: golfer.putts + 1, heading, aimed: false, held: null, resting: false, dropped: false, from: [x, z], ball: putt(golfer.ball, i.power, heading), result: null }), 'putt', i.who, i.power);
+      return emit(setGolfer(s, i.who, { phase: 'rolling', since: s.tick, putts: golfer.putts + 1, heading, aimed: false, held: false, resting: false, dropped: false, from: [x, z], ball: putt(golfer.ball, i.power, heading), result: null }), 'putt', i.who, i.power);
     }
   }
 }

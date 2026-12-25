@@ -264,10 +264,10 @@ export class CourseView {
       return t < 1 ? [club(g.from, g.heading, behind - 0.34 * Math.sin((t * Math.PI) / 2), 0.02 + t * t * 0.3)] : [];
     }
     if (!mayPutt(s, who) || look.aim === null) return [];
-    const angle = g.heading + (g.held?.aim ?? look.aim) * AIM_FULL;
+    const angle = g.heading + look.aim * AIM_FULL;
     const at: P2 = [g.ball.x, g.ball.z];
     const reach = look.power === null ? 1.7 : clamp(reachOf(look.power), 0.15, 9);
-    const sure = g.aimed || g.held !== null || look.back > 0;
+    const sure = g.aimed || g.held || look.back > 0;
     const count = Math.ceil(reach / 0.16);
     const line = Array.from({ length: count }, (_, i): Thing => {
       const d = 0.13 + i * 0.16;
