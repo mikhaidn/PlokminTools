@@ -3,8 +3,8 @@ import { DECK, type Card } from './cards.ts';
 import { tidyBet } from './hand.ts';
 import { seatPlaces } from './layout.ts';
 import { dueFor, dueKey } from './pace.ts';
-import { newTable, step, type Move, type Table, type TableEvent } from './table.ts';
-import { panelText, resultText, seatText } from './text.ts';
+import { newTable, step, TOURNAMENT, type Move, type Table, type TableEvent } from './table.ts';
+import { afterText, handText, panelText, resultText, seatText } from './text.ts';
 import { faceUp, readAsk, readSeatView, seatView, winningCards } from './view.ts';
 
 const run = (t: Table, ...events: TableEvent[]) => events.reduce(step, t);
@@ -108,6 +108,35 @@ describe('words', () => {
     let t = toEnd(act(act(deal(people('Ana', 'Ben'), ['As Ah', '7c 2d'], 'Qd Jc 9s 5h 3c'), 'raise', 1000), 'call'));
     t = run(t, { k: 'rebuy', seat: 0 }, { k: 'end' });
     expect(panelText(t)).toMatchObject({ title: 'Ben finished ahead', standings: [{ name: 'Ben', net: '+1,000' }, { name: 'Ana', net: '−1,000' }] });
+  });
+});
+
+describe('in a knockout', () => {
+  const start = () => run(newTable(), { k: 'config', config: TOURNAMENT }, { k: 'sit', seat: 0, name: 'Ana' }, { k: 'sit', seat: 1, name: 'Ben' });
+  const allIn = () => toEnd(act(act(deal(start(), ['As Ah', '7c 2d'], 'Qd Jc 9s 5h 3c'), 'raise', 500), 'call'));
+
+  it('nobody has to press anything', () => {
+    expect(seatView(start(), 0)!.buttons.deal).toBe('');
+    expect(dueFor(start())?.k).toBe('deal');
+    expect(dueFor(step(start(), { k: 'away', seat: 1 }))).toBeNull();
+  });
+
+  it('the last hand stays up for a while, says who won, and offers no chips', () => {
+    const t = allIn();
+    expect(afterText(t)).toBe('Ben has all the chips.');
+    expect(seatView(t, 0)).toMatchObject({ detail: 'With a pair of aces. You’re out.', buttons: { rebuy: '', deal: '' } });
+    expect(dueFor(t)).toEqual({ k: 'finish', after: 9000 });
+    expect(dueFor(step(t, { k: 'finish' }))).toBeNull();
+  });
+
+  it('time running out is announced, and waiting for somebody doesn’t last for ever', () => {
+    let t = step(deal(start(), ['As Ah', '7c 2d']), { k: 'last' });
+    expect(handText(t)).toBe('Last hand · Blinds 10 and 20');
+    t = act(t, 'fold');
+    expect(afterText(t)).toBe('Time’s up, and Ben has the most chips.');
+    const gone = step({ ...t, last: false }, { k: 'away', seat: 0 });
+    expect(afterText(gone)).toBe('Waiting for someone to come back.');
+    expect(dueFor(gone)).toEqual({ k: 'finish', after: 15_000 });
   });
 });
 

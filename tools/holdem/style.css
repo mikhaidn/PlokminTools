@@ -551,3 +551,9 @@
     }
   }
 }
+
+/* ---------- Inside the lobby ---------- */
+/* Leaving is up to the lobby there, and it says who is connected. */
+html[data-lobby] .hand-link {
+  display: none;
+}

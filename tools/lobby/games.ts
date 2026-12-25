@@ -1,5 +1,6 @@
 /** The games the lobby offers. A game appears here once it can be played in a frame (src/motion/lobby.ts). */
 import bowling from './art/bowling.webp';
+import holdem from './art/holdem.webp';
 import kendo from './art/kendo.webp';
 import tennis from './art/return-machine.webp';
 
@@ -29,6 +30,7 @@ export const GAMES: readonly Game[] = [
   { slug: 'return-machine', name: 'Tennis', about: 'Your phone is a racket', fewest: 1, seats: 2, hash: 'racket', thing: 'racket', prop: 'racket', art: tennis, focus: '46%' },
   { slug: 'kendo', name: 'Kendo', about: 'Your phone is a sword', fewest: 1, seats: 2, hash: 'sword', thing: 'sword', prop: 'sword', art: kendo, focus: '40%' },
   { slug: 'bowling', name: 'Bowling', about: 'Your phone is the ball', fewest: 1, seats: 8, hash: 'ball', thing: 'bowling ball', prop: 'ball', art: bowling, focus: '64%' },
+  { slug: 'holdem', name: 'Hold’em', about: 'Your phone hides your cards', fewest: 2, seats: 8, hash: 'hand', thing: 'cards', prop: 'cards', art: holdem, focus: '62%' },
 ];
 
 export const gameBy = (slug: string): Game => GAMES.find((g) => g.slug === slug) ?? GAMES[0]!;

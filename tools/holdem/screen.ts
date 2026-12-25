@@ -9,8 +9,8 @@ import { faceOf, shuffled, type Card } from './cards.ts';
 import { seatPlaces } from './layout.ts';
 import { dueFor, dueKey } from './pace.ts';
 import { play, soundOf } from './sound.ts';
-import { canDeal, DEFAULTS, MOST_PLAYERS, newTable, playerAt, potsOf, potTotal, RISES, STACKS, step, type Config, type Table, type TableEvent } from './table.ts';
-import { chips, deedText, handText, panelText, resultText, winnersOf } from './text.ts';
+import { canDeal, DEFAULTS, leaders, MOST_PLAYERS, newTable, playerAt, potsOf, potTotal, RISES, STACKS, step, TOURNAMENT, type Config, type Table, type TableEvent } from './table.ts';
+import { afterText, chips, deedText, handText, panelText, resultText, winnersOf } from './text.ts';
 import { faceUp, readAsk, seatView, winningCards } from './view.ts';
 
 const SETTINGS_KEY = 'plokmin:holdem';
@@ -18,6 +18,8 @@ const SETTINGS_KEY = 'plokmin:holdem';
 const TABLE_KEY = 'plokmin:holdem:table';
 /** Ending a game takes two presses this close together. */
 const SURE_MS = 4000;
+/** A game in the lobby deals no new hand after this long. */
+const TIME_UP_MS = 10 * 60_000;
 
 const read = <T>(json: string | null): Partial<T> => {
   try {
@@ -31,8 +33,6 @@ export function startScreen(): void {
   $('#screen').hidden = false;
   const stage = $('.stage');
   const saved = read<Config>(localStorage.getItem(SETTINGS_KEY));
-  const config: Config = { stack: STACKS.find((s) => s === saved.stack) ?? DEFAULTS.stack, rise: RISES.find((r) => r === saved.rise) ?? DEFAULTS.rise };
-
   // ---------- Phones ----------
 
   const phones = new Phones({
@@ -53,7 +53,16 @@ export function startScreen(): void {
       void palette.exec(table.phase === 'lobby' ? 'start' : 'deal');
     },
     brokers: (joined) => ($('#phone-state').title = `Pairing services reachable: ${joined}`),
+    play: () => {
+      paused = false;
+      setTimeout(() => dispatch({ k: 'last' }), TIME_UP_MS);
+      schedule();
+      draw();
+    },
   });
+  /** Everyone sits down and gets up together there, for one tournament. */
+  const inLobby = 'lobby' in document.documentElement.dataset;
+  const config: Config = inLobby ? TOURNAMENT : { ...DEFAULTS, stack: STACKS.find((s) => s === saved.stack) ?? DEFAULTS.stack, rise: RISES.find((r) => r === saved.rise) ?? DEFAULTS.rise };
   drawQr($<HTMLCanvasElement>('#qr-small'), phones.url);
 
   const tell = (seat: number) => {
@@ -64,10 +73,10 @@ export function startScreen(): void {
   // ---------- The game ----------
 
   let table = restore();
-  let paused = false;
+  let paused = inLobby;
 
   function restore(): Table {
-    const old = read<Table>(sessionStorage.getItem(TABLE_KEY));
+    const old = inLobby ? {} : read<Table>(sessionStorage.getItem(TABLE_KEY));
     if (!old.players || !old.config) return newTable(config);
     // Every phone has to connect again, and a hand whose phone we'd no longer know is nobody's.
     return old.players.reduce<Table>((t, p, seat) => (p ? step(t, { k: phones.isKept(seat) ? 'away' : 'leave', seat }) : t), old as Table);
@@ -89,7 +98,7 @@ export function startScreen(): void {
     if (table === before) return;
     // An empty chair can be somebody else's, but not before their cards are off the table.
     before.players.forEach((p, seat) => p && !table.players[seat] && phones.release(seat));
-    sessionStorage.setItem(TABLE_KEY, JSON.stringify(table));
+    if (!inLobby) sessionStorage.setItem(TABLE_KEY, JSON.stringify(table));
     const sound = soundOf(before, table);
     if (sound) play(sound);
     schedule();
@@ -99,7 +108,8 @@ export function startScreen(): void {
 
   // ---------- Commands ----------
 
-  const lobby = () => table.phase === 'lobby';
+  /** Between games, with the panel up. */
+  const setup = () => table.phase === 'lobby' && !inLobby;
   function configure(change: Partial<Config>): void {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...table.config, ...change }));
     dispatch({ k: 'config', config: { ...table.config, ...change } });
@@ -109,7 +119,7 @@ export function startScreen(): void {
       id,
       title,
       args: `<${options.join(' | ')}>`,
-      enabled: lobby,
+      enabled: setup,
       run: (a: string) => {
         const value = options.find((o) => String(o) === a.replace(',', ''));
         if (value === undefined) throw new Error(`Choose ${options.join(', ')}`);
@@ -121,7 +131,7 @@ export function startScreen(): void {
 
   const palette = installPalette(
     [
-      { id: 'start', title: 'Start a game with fresh chips', enabled: lobby, run: () => {
+      { id: 'start', title: 'Start a game with fresh chips', enabled: setup, run: () => {
         if (!canDeal(table)) throw new Error('Two players are needed. Scan the code to sit down.');
         unlockSound();
         paused = false;
@@ -134,12 +144,12 @@ export function startScreen(): void {
         dispatch({ k: 'deal', deck: shuffled() });
       } },
       { id: 'skip', title: 'Skip a slow player: they check, or fold if they can’t', enabled: () => table.phase === 'betting', run: () => dispatch({ k: 'skip' }) },
-      { id: 'pause', title: 'Stop dealing for now, or carry on', enabled: () => !lobby(), run: () => {
+      { id: 'pause', title: 'Stop dealing for now, or carry on', enabled: () => !setup(), run: () => {
         paused = !paused;
         schedule();
         draw();
       } },
-      { id: 'stop', title: 'End the game and see how everyone did', enabled: () => !lobby(), run: () => {
+      { id: 'stop', title: 'End the game and see how everyone did', enabled: () => !setup() && !inLobby, run: () => {
         const now = performance.now();
         if (now - askedToStop > SURE_MS) {
           askedToStop = now;
@@ -161,7 +171,7 @@ export function startScreen(): void {
         return 'Link copied. Open it on your phone.';
       } },
     ],
-    { when: (c) => (c === 'lobby') === lobby(), keymap: [{ key: 'enter', run: 'start', when: 'lobby' }] },
+    { when: (c) => (c === 'setup') === setup(), keymap: [{ key: 'enter', run: 'start', when: 'setup' }] },
   );
 
   // ---------- Drawing ----------
@@ -238,16 +248,17 @@ export function startScreen(): void {
     const n = phones.taken.length;
     $('#phone-state').textContent = n === 0 ? 'No players yet' : n === 1 ? '1 player' : `${n} players`;
     $('#phone-state').classList.toggle('badge-accent', n > 0);
+    phones.report(t.phase !== 'lobby' && !t.done, t.done ? leaders(t) : []);
     stage.dataset.phase = t.phase;
-    $('#panel').hidden = !lobby();
-    $('#table').hidden = lobby();
-    $('#stop').hidden = $('#pause').hidden = lobby();
+    $('#panel').hidden = !setup();
+    $('#table').hidden = setup();
+    $('#stop').hidden = $('#pause').hidden = setup();
     $('#pause').textContent = paused ? 'Carry on' : 'Pause';
     $('#skip').hidden = t.phase !== 'betting';
-    $('#invite').hidden = lobby() || t.players.every(Boolean);
+    $('#invite').hidden = setup() || inLobby || t.players.every(Boolean);
     const line = $('#hand-text');
-    line.hidden = lobby();
-    if (lobby()) return drawPanel(t);
+    line.hidden = t.phase === 'lobby';
+    if (setup()) return drawPanel(t);
 
     line.textContent = paused ? `${handText(t)} · Paused` : handText(t);
     const won = winningCards(t);
@@ -272,12 +283,12 @@ export function startScreen(): void {
     const pots = t.phase === 'over' ? [] : potsOf(t).filter((p) => p.seats.length > 1 || t.phase === 'moving');
     const split = t.players.some((p) => p?.cards.length && p.stack === 0) && pots.length > 1;
     fill($('#pots'), [t.phase, split, pots, potTotal(t)], () =>
-      t.phase === 'over' ? [] : split ? pots.map((p, i) => h('span', {}, `${i ? 'Side pot' : 'Main pot'} `, h('b', {}, chips(p.amount)))) : [h('span', {}, 'Pot ', h('b', {}, chips(potTotal(t))))],
+      t.phase === 'over' || t.phase === 'lobby' ? [] : split ? pots.map((p, i) => h('span', {}, `${i ? 'Side pot' : 'Main pot'} `, h('b', {}, chips(p.amount)))) : [h('span', {}, 'Pot ', h('b', {}, chips(potTotal(t))))],
     );
     if (t.phase === 'over') {
       const { title, detail } = resultText(t);
       $('strong', call).textContent = title;
-      $('span', call).textContent = canDeal(t) ? detail : `${detail}. Waiting for another player with chips.`;
+      $('span', call).textContent = [detail, afterText(t)].filter(Boolean).join('. ');
     }
   }
 
@@ -286,5 +297,5 @@ export function startScreen(): void {
   if (table.phase === 'lobby') table = step(table, { k: 'config', config });
   schedule();
   draw();
-  if (!lobby()) toast('Picking up where you left off');
+  if (table.phase !== 'lobby') toast('Picking up where you left off');
 }

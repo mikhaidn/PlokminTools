@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DECK, shuffled, type Card } from './cards.ts';
-import { blindsAt, canDeal, liveSeats, newTable, optionsFor, potsOf, potTotal, step, type Move, type Table, type TableEvent } from './table.ts';
+import { blindsAt, canDeal, decided, leaders, liveSeats, newTable, optionsFor, potsOf, potTotal, step, TOURNAMENT, type Move, type Table, type TableEvent } from './table.ts';
 
 const run = (t: Table, ...events: TableEvent[]) => events.reduce(step, t);
 const chips = (t: Table) => t.players.reduce((sum, p) => sum + (p ? p.stack + (t.phase === 'betting' || t.phase === 'moving' ? p.put : 0) : 0), 0);
@@ -246,6 +246,53 @@ describe('people', () => {
   });
 });
 
+describe('a knockout', () => {
+  const knockout = (...given: number[]): Table => ({ ...seated(...given), config: TOURNAMENT });
+  const BOARD = 'Qd Jc 9s 5h 3c';
+
+  it('goes on without those who are out, who can’t buy back in, until one player has it all', () => {
+    let t = runOut(play(deal(knockout(500, 500, 500), deckOf(['As Ah', 'Ks Kh', '7c 2d'], BOARD)), 500, 'call', 'fold'));
+    expect(stacks(t)).toEqual([0, 1020, 480]);
+    expect(step(t, { k: 'rebuy', seat: 0 })).toBe(t);
+    expect([decided(t), canDeal(t)]).toEqual([false, true]);
+    expect(step(t, { k: 'finish' })).toBe(t);
+
+    // The aces are seat 2’s now, who doubles up, and then has the rest.
+    t = deal(t, deckOf(['As Ah', '7c 2d'], BOARD));
+    expect([t.button, ...liveSeats(t)]).toEqual([1, 1, 2]);
+    t = runOut(play(t, 480, 'call'));
+    expect([stacks(t), decided(t)]).toEqual([[0, 540, 960], false]);
+    t = runOut(play(deal(t, deckOf(['7c 2d', 'As Ah'], BOARD)), 540, 'call'));
+    expect([stacks(t), decided(t), canDeal(t)]).toEqual([[0, 0, 1500], true, false]);
+    expect(leaders(t)).toEqual([2]);
+  });
+
+  it('has a last hand when time is up, and the most chips win', () => {
+    let t = step(deal(knockout(500, 500, 500)), { k: 'last' });
+    expect([t.phase, decided(t)]).toEqual(['betting', false]);
+    t = play(t, 'fold', 'fold');
+    expect([decided(t), canDeal(t)]).toEqual([true, false]);
+    t = step(t, { k: 'finish' });
+    expect(t).toMatchObject({ done: true, phase: 'over' });
+    expect(leaders(t)).toEqual([2]);
+    expect(leaders(knockout(500, 700, 700))).toEqual([1, 2]);
+  });
+
+  it('is won by whoever is still here when everybody else has gone', () => {
+    let t = play(deal(knockout(300, 700)), 'fold');
+    t = step(t, { k: 'away', seat: 1 });
+    expect([decided(t), canDeal(t)]).toEqual([false, false]);
+    expect(leaders(step(t, { k: 'finish' }))).toEqual([0]);
+    expect(canDeal(step(t, { k: 'sit', seat: 1, name: 'P1' }))).toBe(true);
+  });
+
+  it('is only for knockouts', () => {
+    const t = play(deal(seated(1000, 20)), 'fold');
+    expect(step(t, { k: 'last' })).toBe(t);
+    expect(step(t, { k: 'finish' })).toBe(t);
+  });
+});
+
 describe('a game', () => {
   it('gives bets back when it is stopped in the middle, and fresh chips when it starts again', () => {
     let t = step(play(deal(seated(700, 1300)), 200), { k: 'end' });
@@ -256,8 +303,8 @@ describe('a game', () => {
   });
 
   it('raises the blinds if asked', () => {
-    expect(blindsAt({ stack: 1000, rise: 0 }, 99)).toEqual({ small: 10, big: 20 });
-    expect([1, 10, 11, 21, 500].map((h) => blindsAt({ stack: 1000, rise: 10 }, h).big)).toEqual([20, 20, 40, 60, 1000]);
+    expect(blindsAt({ stack: 1000, rise: 0, knockout: false }, 99)).toEqual({ small: 10, big: 20 });
+    expect([1, 10, 11, 21, 500].map((h) => blindsAt({ stack: 1000, rise: 10, knockout: false }, h).big)).toEqual([20, 20, 40, 60, 1000]);
   });
 
   it('never makes or loses a chip, or gets stuck, whatever people do', () => {

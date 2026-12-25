@@ -124,3 +124,50 @@ test('leaving frees the seat, and scanning again offers the old one back', async
   await expect(title(again)).toHaveText('You’re in', { timeout: 15_000 });
   await expect(page.locator('#people li')).toHaveCount(1);
 });
+
+test('in the lobby it is a short tournament that nobody has to set up', async ({ page, context }) => {
+  test.setTimeout(150_000);
+  await page.goto('./tools/lobby/');
+  await expect(page.locator('#code span')).toHaveCount(4);
+  const code = (await page.locator('#code').innerText()).replace(/\s/g, '');
+  const joinWith = async (name: string) => {
+    const phone = await context.newPage();
+    await phone.setViewportSize({ width: 390, height: 780 });
+    await phone.goto('./join/');
+    await phone.getByLabel('Letters on the big screen').fill(code);
+    await phone.getByLabel('Your name').fill(name);
+    await phone.getByRole('button', { name: 'Join' }).click();
+    await expect(phone.locator('#phone')).toHaveClass(/is-linked/, { timeout: 15_000 });
+    return phone;
+  };
+  const [ana, ben] = [await joinWith('Ana'), await joinWith('Ben')];
+  await ana.getByRole('button', { name: 'Hold’em' }).click();
+  await ana.getByRole('button', { name: 'Start Hold’em' }).click();
+
+  const game = (p: Page) => p.frameLocator('iframe');
+  await expect(game(page).locator('#hand-text')).toHaveText('Hand 1 · Blinds 10 and 20', { timeout: 15_000 });
+  await expect(page.locator('#card')).toBeHidden();
+  await expect(game(page).locator('#seat-1')).toContainText('Ana');
+  await expect(game(ana).locator('.hand-call h1')).toHaveText('Your turn');
+  await expect(game(ana).getByRole('button', { name: 'Leave' })).toBeHidden();
+  for (const phone of [ana, ben]) await expect(game(phone).locator('.hand-cards .pl-card')).toHaveCount(2);
+
+  // Everything goes in, hand after hand, until somebody has it all. Nobody is offered more chips.
+  const winner = page.locator('#card-title');
+  await expect(async () => {
+    for (const phone of [ana, ben]) {
+      const button = (name: string | RegExp) => game(phone).locator('.hand-actions').getByRole('button', { name });
+      if (await button('Fold').isVisible()) {
+        if (await button('Raise').isVisible()) {
+          await button('Raise').click({ timeout: 1000 });
+          await button('All in').first().click({ timeout: 1000 });
+          await button(/^All in, /).click({ timeout: 1000 });
+        } else await button(/^Call/).click({ timeout: 1000 });
+      }
+      await expect(button(/Take another/)).toHaveCount(0);
+    }
+    await expect(winner).toHaveText(/^(Ana|Ben) wins$/, { timeout: 500 });
+  }).toPass({ timeout: 120_000, intervals: [200] });
+  await expect(page.locator('.person .wins', { hasText: '1 win' })).toHaveCount(1);
+  expect(await page.evaluate(() => sessionStorage.getItem('plokmin:holdem:table'))).toBeNull();
+});
