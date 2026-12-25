@@ -169,7 +169,7 @@ export async function join(secret: string, on: LinkHandlers & { progress?(why: P
   });
 
   const tick = async () => {
-    if (left) return;
+    if (left || room.resting) return;
     if (attempt && !attempt.open && performance.now() - attempt.born > OFFER_LIFE_MS) {
       if (answers !== attempt.answered) {
         answers = attempt.answered;

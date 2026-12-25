@@ -11,6 +11,9 @@ import { joinTopic } from './mqtt.ts';
 /** Independent operators, all used at once, so one being down doesn't stop pairing. */
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 
+/** A page nobody looks at for this long leaves the brokers. Phones that are connected already stay so. */
+const REST_MS = 30_000;
+
 export type RoomMsg =
   /** Phone to screen: "here is how to reach me". Sent again until answered. */
   | { t: 'offer'; id: string; sdp: string }
@@ -69,6 +72,8 @@ export async function unseal(key: CryptoKey, payload: Uint8Array<ArrayBuffer>): 
 
 export interface Room {
   send(msg: RoomMsg): Promise<void>;
+  /** Nobody is looking at this page, so it has stopped looking for anybody. */
+  readonly resting: boolean;
   close(): void;
 }
 
@@ -82,24 +87,54 @@ export async function openRoom(secret: string, on: { message(msg: RoomMsg): void
   local.onmessage = (e) => void receive(e.data as Uint8Array);
 
   let joined = 0;
+  let resting = false;
+  let rest: ReturnType<typeof setTimeout> | undefined;
   const brokers = BROKERS.map((url) =>
     joinTopic(url, topic, {
       message: (payload) => void receive(payload),
-      status: (up) => on.brokers((joined += up ? 1 : -1)),
+      status: (up) => {
+        joined += up ? 1 : -1;
+        // Leaving on purpose is no trouble to tell anybody about.
+        if (!resting) on.brokers(joined);
+      },
     }),
   );
   // A sleeping device loses its connections without being told.
-  const wake = () => document.visibilityState === 'visible' && brokers.forEach((b) => b.wake());
-  document.addEventListener('visibilitychange', wake);
+  const wake = () => {
+    if (document.visibilityState !== 'visible') return;
+    clearTimeout(rest);
+    if (resting) {
+      resting = false;
+      on.brokers(joined);
+    }
+    brokers.forEach((b) => b.wake());
+  };
+  const look = () => {
+    wake();
+    if (document.visibilityState === 'visible') return;
+    clearTimeout(rest);
+    rest = setTimeout(() => {
+      if (document.visibilityState === 'visible') return;
+      resting = true;
+      brokers.forEach((b) => b.close());
+    }, REST_MS);
+  };
+  document.addEventListener('visibilitychange', look);
+  // Opened in a background tab, it may never be looked at.
+  if (document.visibilityState !== 'visible') look();
   window.addEventListener('online', wake);
   return {
+    get resting() {
+      return resting;
+    },
     send: async (msg) => {
       const payload = await seal(key, msg);
       local.postMessage(payload);
       for (const b of brokers) b.publish(payload);
     },
     close: () => {
-      document.removeEventListener('visibilitychange', wake);
+      clearTimeout(rest);
+      document.removeEventListener('visibilitychange', look);
       window.removeEventListener('online', wake);
       local.close();
       for (const b of brokers) b.close();
