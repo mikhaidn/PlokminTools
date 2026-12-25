@@ -1,0 +1,54 @@
+/** What every part of the fight agrees on. One tick is one frame, 60 a second; one unit is about a tenth of a fighter's reach. */
+export const TICKS_PER_SECOND = 60;
+export const MS_PER_TICK = 1000 / TICKS_PER_SECOND;
+export const STOCKS = 3;
+
+export type Player = 0 | 1;
+/** The Sandbag takes whatever is coming and does nothing back. */
+export type Kind = 'rigger' | 'sandbag';
+export const other = (p: Player): Player => (p === 0 ? 1 : 0);
+
+export const BUTTONS = ['hit', 'special', 'heavy', 'jump', 'shield', 'grab'] as const;
+export type Button = (typeof BUTTONS)[number];
+export const bit = (b: Button): number => 1 << BUTTONS.indexOf(b);
+export const ALL_BUTTONS = (1 << BUTTONS.length) - 1;
+
+/** Everything a controller says: a stick, a second stick that aims heavy hits, and which buttons are down. Up is positive. */
+export interface Pad {
+  x: number;
+  y: number;
+  cx: number;
+  cy: number;
+  b: number;
+}
+export const REST: Pad = { x: 0, y: 0, cx: 0, cy: 0, b: 0 };
+export const samePad = (a: Pad, b: Pad): boolean => a.x === b.x && a.y === b.y && a.cx === b.cx && a.cy === b.cy && a.b === b.b;
+
+export type Input =
+  | { k: 'start'; kinds: readonly [Kind, Kind] }
+  | { k: 'stop' }
+  /** Puts the Sandbag back in the middle, unhurt. */
+  | { k: 'reset' }
+  /** What a controller looks like from now on. */
+  | { k: 'pad'; player: Player; pad: Pad };
+
+export type EventKind = 'ready' | 'go' | 'jump' | 'land' | 'swing' | 'hit' | 'guard' | 'break' | 'clean' | 'shot' | 'weld' | 'grab' | 'throw' | 'ledge' | 'tech' | 'out' | 'over';
+
+export interface FightEvent {
+  /** The same event keeps its id when history is replayed, so it is heard once. */
+  id: string;
+  tick: number;
+  kind: EventKind;
+  player: Player;
+  x: number;
+  y: number;
+  /** How strong, 0 to 1. */
+  power: number;
+  /** Which way it goes, in radians. */
+  angle: number;
+}
+
+export const clamp = (v: number, lo = 0, hi = 1): number => Math.min(hi, Math.max(lo, v));
+export const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
+/** `v` moved towards `to` by no more than `by`. */
+export const ease = (v: number, to: number, by: number): number => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));

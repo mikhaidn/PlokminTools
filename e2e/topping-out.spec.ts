@@ -1,0 +1,115 @@
+import type { BrowserContext, Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
+
+const PAGE = './tools/topping-out/';
+
+// As in return-machine.spec.ts: no internet, phones pair over a BroadcastChannel and then real WebRTC.
+test.beforeEach(({ context }) => context.routeWebSocket(/^wss:/, () => {}));
+
+async function join(page: Page, context: BrowserContext, name: string): Promise<Page> {
+  const secret = await page.evaluate(() => sessionStorage.getItem('plokmin:topping-out:room'));
+  const phone = await context.newPage();
+  await phone.setViewportSize({ width: 844, height: 390 });
+  await phone.goto(`${page.url()}#pad=${secret}`);
+  await phone.getByLabel('Your name').fill(name);
+  await phone.getByRole('button', { name: 'Join' }).click();
+  await expect(phone.locator('#player-link')).toHaveText(`Connected as ${name}`, { timeout: 15_000 });
+  return phone;
+}
+const damage = (page: Page, player: 1 | 2) => page.locator(`.card[data-player="${player}"] .damage`);
+const stage = (page: Page) => page.locator('.stage');
+/** Presses a button on the phone's glass for a moment. */
+async function press(phone: Page, key: string, ms = 60): Promise<void> {
+  const box = (await phone.locator(`[data-key="${key}"]`).boundingBox())!;
+  await phone.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await phone.mouse.down();
+  await phone.waitForTimeout(ms);
+  await phone.mouse.up();
+}
+
+test('alone on the keyboard you get a Sandbag, which can be put back', async ({ page }) => {
+  await page.goto(PAGE);
+  await expect(page.locator('#who')).toContainText('Sandbag');
+  await page.keyboard.press('Enter');
+  await expect(stage(page)).toHaveAttribute('data-phase', 'play');
+  await expect(page.locator('.card').nth(1)).toContainText('Sandbag');
+  await page.keyboard.press('k', { delay: 50 });
+  await expect(damage(page, 2)).toHaveText('4%');
+  await expect(damage(page, 1)).toHaveText('0%');
+  await page.keyboard.press('r');
+  await expect(damage(page, 2)).toHaveText('0%');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#panel')).toBeVisible();
+});
+
+test('a phone plays the Sandbag until a second one joins, and then they fight', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await page.goto(PAGE);
+  const ana = await join(page, context, 'Ana');
+  await expect(page.locator('#who')).toContainText('Ana');
+  await expect(ana.locator('#pad-title')).toHaveText('You’re on the slab');
+  await ana.getByRole('button', { name: 'Start' }).click();
+  await expect(stage(page)).toHaveAttribute('data-phase', 'play');
+  await expect(page.locator('.card').nth(1)).toContainText('Sandbag');
+  // A rivet crosses the slab by itself.
+  await press(ana, 'special');
+  await expect(damage(page, 2)).toHaveText('4%');
+
+  const ben = await join(page, context, 'Ben');
+  await expect(page.locator('#call-detail')).toHaveText('Ana against Ben');
+  await expect(stage(page)).toHaveAttribute('data-phase', 'play', { timeout: 10_000 });
+  await expect(page.locator('.stocks .is-left')).toHaveCount(6);
+  await expect(ben.locator('#pad-stocks .is-left')).toHaveCount(3);
+  await press(ben, 'special');
+  await expect(damage(page, 1)).toHaveText('4%');
+  await expect(ana.locator('#pad-damage')).toHaveText('4%');
+
+  // Ben walks off the edge, three times over.
+  const zone = (await ben.locator('.stick').boundingBox())!;
+  await ben.mouse.move(zone.x + 200, zone.y + 200);
+  await ben.mouse.down();
+  await ben.mouse.move(zone.x + 300, zone.y + 200, { steps: 3 });
+  await expect(page.locator('#call-title')).toHaveText('Ana wins', { timeout: 40_000 });
+  await expect(ana.locator('#pad-title')).toHaveText('You win!');
+  await expect(page.getByRole('heading', { name: 'Ana won' })).toBeVisible({ timeout: 10_000 });
+  await expect(ana.getByRole('button', { name: 'Start' })).toBeVisible();
+});
+
+test('two people share a keyboard', async ({ page }) => {
+  await page.goto(PAGE);
+  await page.keyboard.press('w');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#who')).toContainText('arrow keys');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#call-title')).toHaveText('Ready');
+  await expect(stage(page)).toHaveAttribute('data-phase', 'play', { timeout: 10_000 });
+  await page.keyboard.press('.', { delay: 50 });
+  await expect(damage(page, 1)).toHaveText('4%');
+});
+
+test('phones tap along when the TV’s delay is checked', async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await page.goto(PAGE);
+  const ana = await join(page, context, 'Ana');
+  await page.bringToFront();
+  await page.getByRole('button', { name: 'Check this TV’s delay' }).click();
+  await expect(ana.getByRole('heading', { name: 'Tap when the ball lands' })).toBeVisible();
+  for (let i = 0; i < 3; i++) {
+    await ana.mouse.click(400, 200);
+    await ana.waitForTimeout(300);
+  }
+  await expect(page.locator('.delay-pips .is-on')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(ana.getByRole('heading', { name: 'Tap when the ball lands' })).toBeHidden();
+});
+
+test.describe('on one phone alone', () => {
+  test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+  test('the buttons are on the fight itself', async ({ page }) => {
+    await page.goto(PAGE);
+    await page.getByRole('button', { name: 'Practise' }).tap();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'play');
+    await page.locator('[data-key="special"]').tap();
+    await expect(damage(page, 2)).toHaveText('4%');
+  });
+});

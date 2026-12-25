@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { initialFight, stepFight } from './fight.ts';
+import { callFor, panelFor, viewFor } from './text.ts';
+import { readFromPhone, readToPhone } from './wire.ts';
+
+describe('messages from another device', () => {
+  it('a pad gets through as it was sent, and only what a phone has', () => {
+    expect(readFromPhone({ k: 'pad', seq: 3, at: 12.5, x: -1, y: 0.4, b: 17, cx: 1 })).toEqual({ k: 'pad', seq: 3, at: 12.5, pad: { x: -1, y: 0.4, cx: 0, cy: 0, b: 17 } });
+    expect(readFromPhone({ k: 'pad', seq: 3, at: null, x: 0, y: 0, b: 0 })).toMatchObject({ at: null });
+  });
+
+  it('nonsense doesn’t', () => {
+    for (const bad of [null, 7, 'pad', {}, { k: 'pad' }, { k: 'pad', seq: 0, at: 1, x: 2, y: 0, b: 0 }, { k: 'pad', seq: 0, at: 1, x: 0, y: 0, b: 1.5 }, { k: 'pad', seq: 0, at: 1, x: NaN, y: 0, b: 0 }, { k: 'pad', seq: 0, at: 1, x: 0, y: 0, b: 4096 }, { k: 'ping' }, { k: 'tap', at: 'x' }]) {
+      expect(readFromPhone(bad), JSON.stringify(bad)).toBeNull();
+    }
+    for (const bad of [null, { k: 'view' }, { k: 'feel', what: 'tickle', force: 1 }, { k: 'pong', at: 1 }, { k: 'taps' }]) expect(readToPhone(bad), JSON.stringify(bad)).toBeNull();
+  });
+
+  it('what a phone is shown survives the trip', () => {
+    const view = viewFor(initialFight(), 0, 2, ['Ana', 'Ben']);
+    expect(view.detail).toBe('Against Ben');
+    expect(readToPhone(JSON.parse(JSON.stringify(view)))).toEqual(view);
+  });
+});
+
+describe('words', () => {
+  const fight = stepFight(initialFight(), [{ k: 'start', kinds: ['rigger', 'rigger'] }]);
+  it('say who is up, and who won', () => {
+    expect(callFor(fight, ['Ana', null])).toEqual({ title: 'Ready', detail: 'Ana against Player 2' });
+    expect(callFor({ ...fight, phase: 'over', winner: 1 }, ['Ana', 'Ben'])).toEqual({ title: 'Ben wins', detail: 'Without losing a stock' });
+    expect(callFor({ ...fight, phase: 'over', winner: null }, ['Ana', 'Ben'])?.title).toBe('Both out!');
+    expect(panelFor({ ...fight, phase: 'idle', winner: 0 }, 2, ['Ana', 'Ben'])).toMatchObject({ title: 'Ana won', start: 'Rematch' });
+  });
+});

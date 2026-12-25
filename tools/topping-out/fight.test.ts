@@ -1,0 +1,357 @@
+import { describe, expect, it } from 'vitest';
+import { Rollback } from '../../src/motion/rollback.ts';
+import { bend, HANG, initialFight, knockback, SHIELD, stepFight, type Fight, type Fighter } from './fight.ts';
+import { MOVES } from './moves.ts';
+import { bit, REST, STOCKS, type Button, type Input, type Kind, type Pad, type Player } from './rules.ts';
+import { EDGE, FLOORS, SLAB } from './site.ts';
+
+const pad = (x = 0, y = 0, ...buttons: Button[]): Pad => ({ ...REST, x, y, b: buttons.reduce((b, name) => b | bit(name), 0) });
+
+/** A fight to poke at: hold a pad for some ticks, or put somebody somewhere. */
+class Ring {
+  s: Fight;
+  constructor(kinds: readonly [Kind, Kind] = ['rigger', 'sandbag']) {
+    this.s = stepFight(initialFight(), [{ k: 'start', kinds }]);
+    while (this.s.phase === 'ready') this.step();
+  }
+  get me(): Fighter {
+    return this.s.fighters[0];
+  }
+  get foe(): Fighter {
+    return this.s.fighters[1];
+  }
+  step(...inputs: Input[]): this {
+    this.s = stepFight(this.s, inputs);
+    return this;
+  }
+  hold(p: Pad, ticks = 1, player: Player = 0): this {
+    this.step({ k: 'pad', player, pad: p });
+    for (let i = 1; i < ticks; i++) this.step();
+    return this;
+  }
+  tap(...buttons: Button[]): this {
+    return this.hold(pad(0, 0, ...buttons), 2).hold(REST);
+  }
+  put(player: Player, change: Partial<Fighter>): this {
+    this.s = { ...this.s, fighters: this.s.fighters.map((f, p) => (p === player ? { ...f, ...change } : f)) as unknown as Fight['fighters'] };
+    return this;
+  }
+  /** Until it is so, or a few seconds have gone by. */
+  until(so: (r: Ring) => boolean, ticks = 400): this {
+    for (let i = 0; i < ticks && !so(this); i++) this.step();
+    expect(so(this)).toBe(true);
+    return this;
+  }
+}
+
+describe('getting around', () => {
+  it('dashes on a flick, runs on, and stops by itself', () => {
+    const r = new Ring().hold(pad(1), 5);
+    expect(r.me.act).toBe('dash');
+    r.hold(pad(1), 15);
+    expect(r.me.act).toBe('run');
+    r.hold(REST, 40);
+    expect(r.me.act).toBe('stand');
+    expect(r.me.vx).toBe(0);
+  });
+
+  it('walks when the stick goes over slowly', () => {
+    const r = new Ring().hold(pad(0.4), 10);
+    expect(r.me.act).toBe('walk');
+    expect(r.me.vx).toBeLessThan(0.6);
+  });
+
+  it('turns a dash round without stopping first', () => {
+    const r = new Ring().hold(pad(1), 5).hold(pad(-1), 2);
+    expect(r.me).toMatchObject({ act: 'dash', face: -1 });
+  });
+
+  const highest = (hold: number) => {
+    const r = new Ring().hold(pad(0, 0, 'jump'), hold).hold(REST);
+    let top = 0;
+    for (let i = 0; i < 80; i++) top = Math.max(top, r.step().me.y);
+    return top;
+  };
+  it('hops on a tap and jumps on a hold, high enough for the planks', () => {
+    expect(highest(2)).toBeLessThan(FLOORS[1]!.y - 5);
+    expect(highest(10)).toBeGreaterThan(FLOORS[1]!.y + 2);
+  });
+
+  it('lands on a plank from below, and drops through it', () => {
+    const r = new Ring().put(0, { x: -39 }).hold(pad(0, 0, 'jump'), 10).hold(REST, 60);
+    expect(r.me.floor).toBe(1);
+    r.hold(pad(0, -1), 12).hold(REST, 50);
+    expect(r.me.floor).toBe(SLAB);
+  });
+
+  it('jumps once more in the air, and only once', () => {
+    const r = new Ring().hold(pad(0, 0, 'jump'), 10).hold(REST, 10);
+    r.tap('jump');
+    expect(r.me.vy).toBeGreaterThan(2);
+    r.hold(REST, 15).tap('jump');
+    expect(r.me.vy).toBeLessThan(1);
+    expect(r.me.jumps).toBe(0);
+  });
+
+  it('slides along the ground out of an air dodge straight after a jump', () => {
+    const r = new Ring().put(0, { x: -50 }).hold(pad(1, -0.4, 'jump'), 3).hold(pad(1, -0.4, 'shield'), 6).hold(REST);
+    expect(r.me).toMatchObject({ act: 'land', floor: SLAB });
+    const from = r.me.x;
+    r.hold(REST, 25);
+    expect(r.me.x - from).toBeGreaterThan(8);
+    expect(r.me.act).toBe('stand');
+  });
+
+  it('halves a landing with shield just before the ground', () => {
+    const landing = (clean: boolean) => {
+      const r = new Ring().put(1, { x: 60 }).hold(pad(0, 0, 'jump'), 2).hold(REST, 8).hold(pad(0, 1, 'hit'), 2).hold(REST);
+      r.until((q) => q.me.y < 6 && q.me.vy < 0);
+      if (clean) r.hold(pad(0, 0, 'shield')).hold(REST);
+      return r.until((q) => q.me.act === 'land').me.wait;
+    };
+    expect(landing(false)).toBe(MOVES.airUp.lag);
+    expect(landing(true)).toBe(MOVES.airUp.lag! / 2);
+  });
+
+  it('rides the beam as it slides', () => {
+    const r = new Ring().put(0, { x: 0, y: 53, floor: null, act: 'air' }).step().step();
+    r.until((q) => q.me.floor === 3).hold(REST, 120);
+    expect(r.me.floor).toBe(3);
+    expect(r.me.x).not.toBe(0);
+  });
+});
+
+describe('two in one spot', () => {
+  it('shuffle apart, but not off the edge', () => {
+    const r = new Ring().put(0, { x: 67.5 }).put(1, { x: 67 }).hold(REST, 60);
+    expect(Math.abs(r.me.x - r.foe.x)).toBeGreaterThan(6);
+    expect([r.me.floor, r.foe.floor]).toEqual([SLAB, SLAB]);
+  });
+});
+
+describe('the edge', () => {
+  const hanging = () => new Ring().put(0, { x: 74, y: 8, floor: null, act: 'air', face: -1, jumps: 0 }).until((r) => r.me.act === 'hang', 60);
+
+  it('can be caught on the way down, and climbed', () => {
+    const r = hanging();
+    expect(r.me.y).toBe(-HANG.y);
+    expect(r.me.safe).toBeGreaterThan(0);
+    r.hold(REST, 10).hold(pad(0, 1), 40);
+    expect(r.me).toMatchObject({ act: 'stand', floor: SLAB });
+    expect(Math.abs(r.me.x)).toBeLessThan(FLOORS[SLAB]!.half);
+  });
+
+  it('gives the jump in the air back', () => {
+    expect(hanging().me.jumps).toBe(1);
+  });
+
+  it('is in reach of the winch from far below', () => {
+    const r = new Ring().put(0, { x: 95, y: -45, floor: null, act: 'air', jumps: 0 });
+    r.hold(pad(-0.6, 0.8, 'special'), 4).hold(pad(-0.6, 0.8));
+    r.until((q) => q.me.act === 'hang' || q.me.floor === SLAB, 90);
+  });
+
+  it('can’t be passed through from below', () => {
+    const r = new Ring().put(0, { x: 20, y: -45, floor: null, act: 'air' }).hold(pad(0, 1, 'special'), 4).hold(pad(0, 1), 36);
+    expect(r.me.y).toBeLessThan(-13);
+  });
+});
+
+describe('hitting', () => {
+  it('sends people further the more they have taken', () => {
+    const at = (damage: number) => knockback(MOVES.heavySide.hits[0]!, damage, 100);
+    expect(at(100)).toBeGreaterThan(at(0) * 2);
+    expect(at(0)).toBeGreaterThan(at(0) - 1);
+  });
+
+  it('bends the flight by 18 degrees at most, and only across it', () => {
+    expect(bend(0, { x: 1, y: 0 })).toBe(0);
+    expect(bend(0, { x: 0, y: 1 })).toBeCloseTo(Math.PI / 10);
+    expect(bend(Math.PI, { x: 0, y: 1 })).toBeCloseTo(Math.PI - Math.PI / 10);
+  });
+
+  it('lands once for each swing, and stops both for a moment', () => {
+    const r = new Ring().put(0, { x: 0 }).put(1, { x: 14 }).hold(pad(0.5, 0, 'hit'), 2).hold(REST);
+    r.until((q) => q.foe.damage > 0, 20);
+    expect(r.foe.damage).toBe(10);
+    expect(r.me.freeze).toBeGreaterThan(3);
+    expect(r.foe.freeze).toBeGreaterThan(3);
+    r.hold(REST, 60);
+    expect(r.foe.damage).toBe(10);
+  });
+
+  it('every move reaches a Sandbag that stands where it is aimed', () => {
+    for (const [name, m] of Object.entries(MOVES)) {
+      const hit = m.hits[0];
+      if (!hit) continue;
+      const air = name.startsWith('air');
+      const r = new Ring().put(0, { x: 0, y: air ? 30 : 0, floor: air ? null : SLAB, act: 'move', move: name as keyof typeof MOVES, t: 0 });
+      r.put(1, { x: hit.x + (name === 'dashing' ? 10 : name === 'heavySide' ? 3 : 0), y: Math.max(0, (air ? 30 : 0) + hit.y - 8), floor: hit.y > 14 || air ? null : SLAB, act: 'air' });
+      if (r.foe.floor === SLAB) r.put(1, { act: 'stand' });
+      for (let i = 0; i < 24; i++) {
+        if (r.foe.floor === null && !r.foe.damage) r.put(1, { vy: 0 });
+        r.step();
+      }
+      expect(r.foe.damage, name).toBeGreaterThan(0);
+    }
+  });
+
+  it('is stronger the longer a heavy hit is held', () => {
+    const hurt = (ticks: number) => {
+      const r = new Ring().put(0, { x: 0 }).put(1, { x: 16 }).hold(pad(0, 0, 'heavy'), ticks).hold(REST);
+      return r.until((q) => q.foe.damage > 0, 60).foe.damage;
+    };
+    expect(hurt(2)).toBe(18);
+    expect(hurt(120)).toBeCloseTo(18 * 1.4);
+  });
+
+  it('both get hurt when they hit at once', () => {
+    const r = new Ring(['rigger', 'rigger']).put(0, { x: -6 }).put(1, { x: 6 });
+    r.step({ k: 'pad', player: 0, pad: pad(0, 0, 'hit') }, { k: 'pad', player: 1, pad: pad(0, 0, 'hit') });
+    for (let i = 0; i < 8; i++) r.step();
+    expect([r.me.damage, r.foe.damage]).toEqual([3, 3]);
+  });
+
+  it('counts hits in a row that couldn’t be got out of', () => {
+    const r = new Ring().put(0, { x: 0 }).put(1, { x: 9 }).hold(pad(0, 0, 'hit'), 2).hold(REST, 9).hold(pad(0, 0, 'hit'), 2).hold(REST, 6);
+    expect(r.foe.combo).toEqual({ hits: 2, damage: 8 });
+  });
+
+  it('fires a rivet that stings from afar', () => {
+    const r = new Ring().put(0, { x: -40 }).put(1, { x: 40 }).tap('special');
+    r.until((q) => q.foe.damage > 0, 60);
+    expect(r.foe.damage).toBe(4);
+    expect(r.s.shots).toHaveLength(0);
+  });
+});
+
+describe('not getting hit', () => {
+  const versus = () => new Ring(['rigger', 'rigger']).put(0, { x: 0 }).put(1, { x: 14 });
+
+  it('a shield takes it instead, until it breaks', () => {
+    const r = versus().hold(pad(0, 0, 'shield'), 3, 1);
+    r.hold(pad(0.5, 0, 'hit'), 2).hold(REST, 14);
+    expect(r.foe.damage).toBe(0);
+    expect(r.foe.shield).toBeLessThan(SHIELD - 8);
+    r.put(1, { shield: 3 }).until((q) => q.foe.act === 'dazed', 30);
+  });
+
+  it('a grab gets past a shield, and throws', () => {
+    const r = versus().put(1, { x: 9 }).hold(pad(0, 0, 'shield'), 3, 1).hold(pad(0, 0, 'grab'), 2).hold(REST, 8);
+    expect([r.me.act, r.foe.act]).toEqual(['holding', 'held']);
+    r.hold(REST, 6).hold(pad(-1), 30);
+    expect(r.foe.damage).toBe(9);
+    expect(r.foe.x).toBeLessThan(r.me.x);
+  });
+
+  it('a roll gets out of the way', () => {
+    const r = versus().hold(pad(0, 0, 'shield'), 3, 1).hold(pad(1, 0, 'shield'), 2, 1).hold(REST, 6, 1);
+    expect(r.foe).toMatchObject({ act: 'roll' });
+    expect(r.foe.safe).toBeGreaterThan(0);
+    expect(r.foe.x).toBeGreaterThan(16);
+  });
+
+  it('shield just before the ground lands on your feet', () => {
+    const fall = (press: boolean) => {
+      const r = versus().put(0, { x: 0, y: 30, floor: null, act: 'tumble', wait: 12, t: 0 });
+      r.until((q) => q.me.y < 12);
+      if (press) r.hold(pad(0, 0, 'shield')).hold(REST);
+      return r.until((q) => q.me.floor !== null, 30).me.act;
+    };
+    expect(fall(false)).toBe('down');
+    expect(fall(true)).toBe('getUp');
+  });
+});
+
+describe('a match', () => {
+  const offTheSide = (r: Ring, p: Player) => r.put(p, { x: EDGE.side + 5, y: 0, floor: null, act: 'air' }).step();
+
+  it('takes a stock for going past the edge, and brings them back unhurt', () => {
+    const r = new Ring(['rigger', 'rigger']).put(1, { damage: 90 });
+    offTheSide(r, 1);
+    expect(r.foe).toMatchObject({ act: 'out', stocks: STOCKS - 1 });
+    r.until((q) => q.foe.act === 'ride').until((q) => q.foe.floor !== null, 600);
+    expect(r.foe.damage).toBe(0);
+    expect(r.s.phase).toBe('play');
+  });
+
+  it('is over with the last one, and stops by itself', () => {
+    const r = new Ring(['rigger', 'rigger']).put(0, { stocks: 1 });
+    offTheSide(r, 0);
+    expect(r.s).toMatchObject({ phase: 'over', winner: 1 });
+    r.until((q) => q.s.phase === 'idle');
+    expect(r.s.winner).toBe(1);
+  });
+
+  it('never ends against the Sandbag, which does nothing whatever its pad says', () => {
+    const r = new Ring();
+    for (let i = 0; i < 5; i++) {
+      offTheSide(r, 1).until((q) => q.foe.floor !== null, 600);
+      expect(r.foe.floor).toBe(SLAB);
+      offTheSide(r, 0).until((q) => q.me.floor !== null, 900);
+    }
+    expect(r.s.phase).toBe('play');
+    r.hold(pad(1, 0, 'hit', 'jump'), 60, 1);
+    expect(r.foe).toMatchObject({ act: 'stand', x: r.foe.x });
+  });
+
+  it('knocks a hurt Sandbag out with one heavy hit, and a fresh one not', () => {
+    const outAt = (damage: number) => {
+      const r = new Ring().put(0, { x: 0 }).put(1, { x: 16, damage }).tap('heavy');
+      let out = false;
+      for (let i = 0; i < 200; i++) out ||= r.step().foe.act === 'out';
+      return out;
+    };
+    expect(outAt(0)).toBe(false);
+    expect(outAt(120)).toBe(true);
+  });
+
+  it('puts the Sandbag back on demand', () => {
+    const r = new Ring().put(1, { x: 60, damage: 80 }).step({ k: 'reset' });
+    expect(r.foe).toMatchObject({ x: 0, damage: 0 });
+  });
+});
+
+describe('late inputs', () => {
+  /** Nobody in particular, pressing whatever. */
+  function masher(seed: number): { tick: number; player: Player; pad: Pad }[] {
+    let n = seed;
+    const random = () => (n = (n * 48271) % 2147483647) / 2147483647;
+    return Array.from({ length: 900 }, (_, i) => ({
+      tick: 5 + i * 2,
+      player: (random() < 0.5 ? 0 : 1) as Player,
+      pad: { x: Math.round(random() * 2 - 1), y: Math.round(random() * 2 - 1), cx: 0, cy: 0, b: Math.floor(random() * 64) },
+    }));
+  }
+  const run = (late: number, seed: number) => {
+    const sim = new Rollback<Fight, Input>(initialFight(), stepFight, 30);
+    sim.add({ tick: 0, source: 'screen', seq: 0, data: { k: 'start', kinds: ['rigger', 'rigger'] } });
+    const presses = masher(seed);
+    for (let t = 0; t < 2000; t++) {
+      presses.forEach((p, seq) => p.tick + (late ? (seq * 7) % late : 0) === t && sim.add({ tick: p.tick, source: `p${p.player}`, seq, data: { k: 'pad', player: p.player, pad: p.pad } }));
+      sim.advance();
+    }
+    return sim.state;
+  };
+
+  it('end in the same fight as ones on time, and nothing goes missing or mad', () => {
+    for (const seed of [11, 202, 3003]) {
+      const onTime = run(0, seed);
+      expect(run(20, seed)).toEqual(onTime);
+      expect(onTime.fighters[0].damage + onTime.fighters[1].damage + (6 - onTime.fighters[0].stocks - onTime.fighters[1].stocks)).toBeGreaterThan(0);
+      for (const f of onTime.fighters) for (const v of [f.x, f.y, f.vx, f.vy, f.kx, f.ky, f.damage]) expect(Number.isFinite(v)).toBe(true);
+    }
+  });
+
+  it('leaves the state it was given alone', () => {
+    const freeze = <T,>(v: T): T => {
+      if (v && typeof v === 'object' && !Object.isFrozen(v)) {
+        Object.freeze(v);
+        Object.values(v).forEach(freeze);
+      }
+      return v;
+    };
+    let s = freeze(stepFight(initialFight(), [{ k: 'start', kinds: ['rigger', 'rigger'] }]));
+    for (const p of masher(77)) s = freeze(stepFight(s, [{ k: 'pad', player: p.player, pad: p.pad }]));
+  });
+});

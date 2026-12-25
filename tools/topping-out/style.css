@@ -1,0 +1,464 @@
+@font-face {
+  font-family: 'Saira Stencil One';
+  src: url('./font/saira-stencil-one.woff2') format('woff2');
+  font-display: swap;
+}
+
+/* The site keeps its own light in both themes; everything around it uses the tokens. */
+.stage,
+.pad-page {
+  --to-sky: #6fa9cf;
+  --to-haze: #e6ece4;
+  --to-sun: #fff6d8;
+  --to-far: #b9d0d6;
+  --to-mid: #8fb0bb;
+  --to-near: #5f8493;
+  --to-glass: #dfeef0;
+  --to-concrete: #e4dfd2;
+  --to-concrete-low: #a9a497;
+  --to-steel: #7c3429;
+  --to-steel-low: #56221c;
+  --to-timber: #d9a75f;
+  --to-timber-low: #9a6c34;
+  --to-warn: #f7b91c;
+  --to-rope: #39424f;
+  --to-ink: #1c2230;
+  --to-denim: #34466f;
+  --to-denim-low: #26345a;
+  --to-boot: #7a4a28;
+  --to-glove: #f3dfa9;
+  --to-hat: #fffdf3;
+  --to-band: #f3f56b;
+  --to-metal: #c9d2da;
+  --to-skin-1: #8d5a3c;
+  --to-skin-2: #e3b189;
+  --to-sack: #d8c08d;
+  --to-sack-low: #b0935c;
+  --to-patch: #8b9c74;
+  --to-spark: #ffe14a;
+  --to-dust: #f3efe4;
+  --stencil: 'Saira Stencil One', var(--font-sans);
+}
+
+/* ---------- During a fight ---------- */
+.stage .call {
+  background: none;
+  color: var(--to-hat);
+  text-shadow: 0 2px 0 var(--to-ink), 0 0 14px rgb(28 34 48 / 0.55);
+}
+.stage .call strong {
+  font-family: var(--stencil);
+  font-size: clamp(2rem, 6vw, 4.5rem);
+  font-weight: 400;
+  line-height: 1;
+}
+.stage .call span {
+  font-size: clamp(1rem, 1.6vw, 1.5rem);
+  font-weight: 600;
+}
+.stage[data-phase='ready'] .call,
+.stage[data-phase='over'] .call {
+  top: 22%;
+}
+.cards {
+  position: absolute;
+  bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  gap: clamp(var(--space-4), 6vw, 120px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.card {
+  min-width: clamp(118px, 13vw, 230px);
+  padding: var(--space-2) var(--space-4) var(--space-1);
+  color: var(--to-hat);
+  background: rgb(28 34 48 / 0.86);
+  border-top: 6px solid var(--player-1);
+}
+.card[data-player='2'] {
+  border-color: var(--player-2);
+}
+.card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: clamp(0.8125rem, 1.1vw, 1.25rem);
+  font-weight: 600;
+}
+.damage {
+  --hurt: 0;
+  display: block;
+  font-family: var(--stencil);
+  font-size: clamp(2.25rem, 4.2vw, 4.75rem);
+  font-weight: 400;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in oklab, var(--to-hat), #ff5236 calc(var(--hurt) * 100%));
+}
+.stocks {
+  display: inline-flex;
+  gap: 5px;
+}
+/* A hard hat for each stock: a dome, and a peak to one side. */
+.stocks i {
+  position: relative;
+  width: 1em;
+  height: 0.62em;
+  margin-right: 0.2em;
+  background: currentColor;
+  border-radius: 1em 1em 0 0;
+  opacity: 0.22;
+}
+.stocks i::after {
+  content: '';
+  position: absolute;
+  right: -0.26em;
+  bottom: 0;
+  left: 0;
+  height: 0.17em;
+  background: currentColor;
+}
+.stocks .is-left {
+  opacity: 1;
+}
+.net-stats {
+  top: var(--space-3);
+  bottom: auto;
+}
+
+/* ---------- Between fights ---------- */
+.pair .tips {
+  margin-top: var(--space-3);
+  text-align: left;
+}
+.stage .panel {
+  grid-template-columns: auto minmax(0, 470px);
+}
+.who {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.who li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  background: var(--surface-2);
+  border-left: 6px solid var(--player-1);
+  border-radius: var(--radius-sm);
+}
+.who li[data-player='2'] {
+  border-color: var(--player-2);
+}
+.who .btn {
+  margin-left: auto;
+}
+.controls {
+  width: 100%;
+  border-collapse: collapse;
+}
+.controls :is(th, td) {
+  padding: 4px var(--space-2) 4px 0;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.controls thead th {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+@media (pointer: coarse) {
+  .stage .controls,
+  #reset kbd {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .stage .panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .controls :is(td, th):nth-child(3) {
+    display: none;
+  }
+}
+
+/* ---------- Thumbs: over the fight, or on the phone's page ---------- */
+.thumbs {
+  --u: clamp(38px, min(11.6vw, 17vh), 62px);
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: 1fr calc(var(--u) * 4.75);
+  height: calc(var(--u) * 4.7 + env(safe-area-inset-bottom));
+  color: var(--to-hat);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.thumbs[hidden] {
+  display: none;
+}
+.stick,
+.keys {
+  position: relative;
+  touch-action: none;
+}
+.ring {
+  --size: calc(var(--u) * 2.3);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2);
+  border: 3px solid rgb(255 253 243 / 0.55);
+  border-radius: 50%;
+  background: rgb(28 34 48 / 0.35);
+  pointer-events: none;
+}
+.stick:not(.is-held) .ring {
+  translate: calc(var(--u) * 2) calc(var(--u) * 2.5);
+}
+.knob {
+  position: absolute;
+  inset: 26%;
+  border-radius: 50%;
+  background: var(--to-hat);
+}
+.key {
+  --r: 0.64;
+  position: absolute;
+  left: calc((var(--x) - var(--r)) * var(--u));
+  bottom: calc((var(--y) - var(--r)) * var(--u) + env(safe-area-inset-bottom));
+  display: grid;
+  place-content: center;
+  width: calc(var(--r) * 2 * var(--u));
+  height: calc(var(--r) * 2 * var(--u));
+  font-family: var(--stencil);
+  font-size: calc(var(--u) * 0.29);
+  color: var(--to-ink);
+  background: var(--to-hat);
+  border-radius: 50%;
+  box-shadow: 0 4px 0 rgb(28 34 48 / 0.7);
+}
+.key.is-down {
+  translate: 0 4px;
+  box-shadow: none;
+  filter: brightness(0.82);
+}
+.key[data-key='hit'] {
+  --r: 1;
+  --x: 3.6;
+  --y: 1.25;
+  font-size: calc(var(--u) * 0.5);
+  background: var(--to-warn);
+}
+.key[data-key='shield'] {
+  --x: 1.3;
+  --y: 1.05;
+}
+.key[data-key='heavy'] {
+  --x: 1.6;
+  --y: 2.42;
+}
+.key[data-key='special'] {
+  --x: 2.52;
+  --y: 3.44;
+}
+.key[data-key='jump'] {
+  --x: 3.86;
+  --y: 3.72;
+}
+.stage .thumbs {
+  z-index: 1;
+}
+.stage .thumbs :is(.key, .ring) {
+  opacity: 0.86;
+}
+/* Upright, the thumbs get a floor of their own under the picture. */
+@media (orientation: portrait) {
+  .stage .thumbs {
+    background: var(--to-ink);
+  }
+  .stage:has(.thumbs:not([hidden])) .cards {
+    bottom: auto;
+    top: var(--space-3);
+  }
+  .stage:has(.thumbs:not([hidden])) .call {
+    top: 100px;
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .stage .cards {
+    top: var(--space-2);
+    bottom: auto;
+  }
+  .stage .card {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 0 var(--space-3);
+  }
+  .stage .card .damage {
+    font-size: 1.5rem;
+  }
+  .stage .call {
+    top: 48px;
+  }
+}
+
+/* ---------- The phone ---------- */
+.pad-page {
+  --player-1: #ff6a2b;
+  --player-2: #2fc4e0;
+  position: fixed;
+  inset: 0;
+  color: var(--to-hat);
+  background: var(--to-ink);
+  border-top: 10px solid var(--mine, #55607a);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.pad-page[data-side='1'] {
+  --mine: var(--player-1);
+}
+.pad-page[data-side='2'] {
+  --mine: var(--player-2);
+}
+.pad-link {
+  margin: 0;
+  padding: var(--space-2) max(var(--space-4), env(safe-area-inset-left));
+  font-size: var(--text-sm);
+  opacity: 0.75;
+}
+.pad-step,
+.pad-taps {
+  display: none;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 420px;
+  margin: 6vh auto 0;
+  padding: 0 var(--space-5);
+}
+.pad-page[data-step='join'] [data-for='join'],
+.pad-page[data-step='full'] [data-for='full'],
+.pad-page[data-step='moved'] [data-for='moved'],
+.pad-page[data-step='play'] [data-for='play'] {
+  display: flex;
+}
+.pad-page h1 {
+  margin: 0;
+  font-family: var(--stencil);
+  font-size: 2rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+.pad-page form {
+  display: grid;
+  gap: var(--space-3);
+}
+.pad-page .input {
+  height: 52px;
+  font-size: 1.125rem;
+}
+.pad-page .btn {
+  height: 44px;
+}
+.pad-page .pad-main {
+  height: 56px;
+  font-size: var(--text-lg);
+}
+.pad-page .btn-primary {
+  color: var(--to-ink);
+  background: var(--to-warn);
+  border-color: transparent;
+}
+.pad-page .pad-play {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.pad-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+  margin-top: 44px;
+  padding: 0 var(--space-4);
+  text-align: center;
+}
+.pad-top .damage {
+  font-size: 2.75rem;
+}
+.pad-top .damage:empty,
+.pad-top .stocks:empty,
+.pad-words:not(:has(:not(:empty))) {
+  display: none;
+}
+.pad-top .stocks {
+  font-size: 1.5rem;
+}
+.pad-top .btn-primary {
+  min-width: 132px;
+  font-size: var(--text-lg);
+}
+.pad-words {
+  display: grid;
+  flex-basis: 100%;
+}
+.pad-words strong {
+  font-family: var(--stencil);
+  font-size: 1.75rem;
+  font-weight: 400;
+}
+.pad-page .thumbs {
+  --u: clamp(38px, min(11.6vw, 19vh), 68px);
+  top: 0;
+  height: auto;
+  grid-template-rows: minmax(0, 1fr);
+}
+/* The thumbs reach over the whole page, but what is above them can still be tapped. */
+.pad-page .pad-top {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.pad-page .pad-top .btn {
+  pointer-events: auto;
+}
+.pad-page .stick:not(.is-held) .ring {
+  top: auto;
+  bottom: 0;
+  translate: calc(var(--u) * 2) calc(var(--u) * -2);
+  margin-bottom: calc(var(--size) / -2);
+}
+@media (orientation: landscape) {
+  .pad-top {
+    max-width: 46vw;
+    margin: 28px auto 0;
+  }
+}
+.pad-page[data-taps] .pad-taps {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  max-width: none;
+  margin: 0;
+  text-align: center;
+  background: var(--to-ink);
+}
