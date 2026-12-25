@@ -19,6 +19,7 @@ Nine holes with phones as the putters, for up to eight. **Take turns:** one putt
 - **Water** costs one putt, and the ball goes back. After six putts you pick up and write down seven.
 - **Feels off?** Tap **Tune my putt** on the phone and make three normal putts. They become medium ones, about four metres on the flat.
 - No motion sensors, or only one phone? Pull back on the screen like a catapult and let go. No phone? <kbd>←</kbd> <kbd>→</kbd> aim, <kbd>Q</kbd> <kbd>E</kbd> turn, and <kbd>Space</kbd> starts the swing and strikes.
+- **Gamepad?** The left stick or the cross aims, a little for a hair’s breadth, and <kbd>LB</kbd> and <kbd>RB</kbd> turn you around the ball. Hold <kbd>A</kbd> to swing back, let go to putt. <kbd>B</kbd> lets the putter hang again.
 - Somebody slow, or gone? `skip` picks up for whoever is up, and the lobby's host has it in the menu.
 
 ## How it fits together
@@ -28,6 +29,7 @@ course.ts              the nine holes: a kerb, a height for every place, and wha
 ball.ts                a ball on a green: slopes, kerbs, posts, sand, water, the cup
 game.ts                pure rules: (state, inputs) -> state at 120 Hz; whose turn, the card
 putter.ts              hang, turn, swing back, swing through -> { power, aim }; pulling back on glass
+gamepad.ts             the same from a gamepad
 layout.ts, text.ts     how views share the screen; every word on the screen and the phones
 gl.ts, view.ts         a small WebGL painter, and the course drawn with it
 screen.ts, golfer.ts   the two pages; main.ts picks one from the link

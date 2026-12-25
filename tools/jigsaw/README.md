@@ -11,11 +11,14 @@ mirror.ts      a phone's copy of the table, ahead of the big screen by its own m
 pictures.ts    the three pictures, drawn by code
 view.ts        draws the table, the same on every screen
 hands.ts       fingers and mice: moving pieces, moving the table, zooming
+gamepad.ts     a gamepad's hand on the table
 screen.ts      the big screen: its table is the one that counts
 phone-page.ts  a phone
 ```
 
 **Who is moving what.** A piece in somebody's hand is lifted, ringed in their colour, and has a pointing hand with their name at its lower edge. It leaves a trail while it moves. On a phone that is looking elsewhere, the name waits at the edge, on the side where the hand is. On the big screen their name at the top fills with their colour.
+
+**Gamepads.** Each has a hand on the table, with its owner's name when it is on the big screen. The left stick moves it, the cross moves it slowly, and <kbd>A</kbd> picks up and puts down. Holding <kbd>A</kbd> drags. On a phone <kbd>Y</kbd> goes closer or back, <kbd>X</kbd> shows the finished picture, and the table slides along with the hand.
 
 **Rules.** Pieces never turn. Let go of a piece close to where it fits, and it snaps to its neighbour, or onto the board for good. Everything that hangs together moves as one. So a group is one number pair, how far off it lies from where it belongs, and two neighbours fit when theirs are the same.
 

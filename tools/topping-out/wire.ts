@@ -2,7 +2,7 @@
 import { ALL_BUTTONS, STOCKS, type Pad } from './rules.ts';
 
 export type FromPhone =
-  /** The controller from `at` on, on the screen's clock. Without `at`, from now on. */
+  /** The controller from `at` on, on the screen's clock. Without `at`, from now on. Only a gamepad has a second stick. */
   | { k: 'pad'; seq: number; at: number | null; pad: Pad }
   | { k: 'ping'; at: number }
   | { k: 'start' }
@@ -38,9 +38,9 @@ export function readFromPhone(data: unknown): FromPhone | null {
   const m = fields(data);
   switch (m?.k) {
     case 'pad': {
-      const { seq, at, x, y, b } = m;
-      if (!time(seq) || !(at === null || time(at)) || !num(x, -1, 1) || !num(y, -1, 1) || !num(b, 0, ALL_BUTTONS) || !Number.isInteger(b)) return null;
-      return { k: 'pad', seq, at, pad: { x, y, cx: 0, cy: 0, b } };
+      const { seq, at, x, y, cx = 0, cy = 0, b } = m;
+      if (!time(seq) || !(at === null || time(at)) || ![x, y, cx, cy].every((v) => num(v, -1, 1)) || !num(b, 0, ALL_BUTTONS) || !Number.isInteger(b)) return null;
+      return { k: 'pad', seq, at, pad: { x, y, cx, cy, b } as Pad };
     }
     case 'ping':
     case 'tap':

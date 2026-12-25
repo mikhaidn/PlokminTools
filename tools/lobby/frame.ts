@@ -21,7 +21,7 @@ export function openGame(into: HTMLElement, game: Game, on: Opening): void {
   function open(version: string, last: boolean): void {
     const frame = h('iframe', {
       title: game.name,
-      allow: 'accelerometer; gyroscope; magnetometer; autoplay; screen-wake-lock; clipboard-write',
+      allow: 'gamepad; accelerometer; gyroscope; magnetometer; autoplay; screen-wake-lock; clipboard-write',
       src: `${toolHref(game.slug)}?v=${version}${on.secret ? `#${game.hash}=${on.secret}` : ''}`,
     });
     const check = () => {

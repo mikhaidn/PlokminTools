@@ -20,6 +20,7 @@ Ten-pin bowling with phones as the balls. **A lane each:** up to eight phones at
 - **Feels off?** Tap **Tune my throw** on the phone and make three normal throws. They become medium and straight, however your arm goes. If it is still off, **Copy my last throws** gives a text to paste into a chat.
 - Taking turns, if everybody has a phone, each bowls only its own player's balls. Otherwise any phone bowls for whoever is up.
 - No motion sensors? Flick the ball up the phone's screen: lean the flick to aim, bend it to hook. No phone? <kbd>←</kbd> <kbd>→</kbd> aim, <kbd>Q</kbd> <kbd>E</kbd> step aside, <kbd>A</kbd> <kbd>D</kbd> hook, and <kbd>Space</kbd> starts and stops the power meter. The keyboard bowls for whoever has no phone.
+- **Gamepad?** The left stick or the cross aims, <kbd>LB</kbd> and <kbd>RB</kbd> step aside. Hold <kbd>A</kbd> while the power meter climbs and falls, and let go to bowl. Lean the stick as you let go to hook, and <kbd>B</kbd> puts the ball back.
 - Joined in the middle of a game? You get a lane when the next one starts.
 
 ## How it fits together
@@ -29,6 +30,7 @@ score.ts               ten-pin scoring for any number of frames
 pins.ts                the ball, the pins and what happens when they meet
 game.ts                pure rules: (state, inputs) -> state at 120 Hz; whose turn, on which lane
 hand.ts                point, swing back, swing forward -> { power, aim, hook }
+gamepad.ts             the same from a gamepad
 layout.ts              how many rows and columns of lanes, and which frames fit
 view.ts                canvas drawing, one view per lane
 text.ts                every word on the screen and the phones

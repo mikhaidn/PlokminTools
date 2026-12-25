@@ -1,6 +1,7 @@
 /** The phone: turns a swing (or a flick) into a ball for the screen. */
 import { startPhone } from '../../src/motion/phone.ts';
 import { $ } from '../../src/shared/dom.ts';
+import { ballPad } from './gamepad.ts';
 import { fitHand, Hand, STANDARD_HAND, throwFromSwipe, type HandFeel, type Throw } from './hand.ts';
 import { feel } from './sound.ts';
 import { learned, throwOutcome } from './text.ts';
@@ -33,6 +34,7 @@ export function startThrower(secret: string): void {
   const phone = startPhone({
     secret,
     prop: 'ball',
+    pad: ballPad,
     swipeHelp: 'flick the ball up the screen. Lean the flick to aim, and bend it to hook.',
     modes: { motion: 'Swing instead', swipe: 'Swipe instead' },
     tuning: {

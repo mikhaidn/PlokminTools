@@ -1,6 +1,6 @@
 /** Who is in the room, who decides, and who plays next. Pure: every change returns a new room. */
 import { MOST_SEATS } from '../../src/motion/seats.ts';
-import { posterBy, posterSlug } from './games.ts';
+import { gameBy, posterBy, posterSlug, type Game } from './games.ts';
 
 export interface Person {
   /** Their place in the room, from 0, which is also their colour. */
@@ -10,6 +10,8 @@ export interface Person {
   wins: number;
   /** The poster they are standing at during a vote. */
   vote: string | null;
+  /** They have a gamepad at the big screen, and no phone. */
+  pad?: true;
 }
 
 export type Phase = 'choose' | 'ready' | 'play' | 'over';
@@ -45,6 +47,8 @@ export const emptyRoom = (pick: string): Room => ({ people: [], host: null, owne
 
 export const person = (r: Room, n: number | null): Person | undefined => r.people.find((p) => p.n === n);
 export const present = (r: Room): readonly Person[] => r.people.filter((p) => p.here);
+/** Whoever is here and has what the game needs. */
+export const able = (r: Room, game: Pick<Game, 'phoneOnly'>): readonly Person[] => present(r).filter((p) => !(p.pad && game.phoneOnly));
 const change = (r: Room, n: number, to: Partial<Person>): Room => ({ ...r, people: r.people.map((p) => (p.n === n ? { ...p, ...to } : p)) });
 
 /** The place a newcomer would get, or null when the room is full. People who left for a moment keep theirs as long as there is room. */
@@ -54,11 +58,11 @@ export function placeFor(r: Room): number | null {
 }
 
 /** Who a phone we don't know probably is: somebody by that name whose own phone has gone. They cleared their browser, or scanned the code with another app. */
-export const comingBack = (r: Room, name: string): number | null => r.people.find((p) => !p.here && p.name.toLowerCase() === name.toLowerCase())?.n ?? null;
+export const comingBack = (r: Room, name: string): number | null => r.people.find((p) => !p.here && !p.pad && p.name.toLowerCase() === name.toLowerCase())?.n ?? null;
 
 /** Somebody new. */
-export function enter(r: Room, n: number, name: string): Room {
-  const people = [...r.people.filter((p) => p.n !== n), { n, name, here: true, wins: 0, vote: null }];
+export function enter(r: Room, n: number, name: string, pad = false): Room {
+  const people = [...r.people.filter((p) => p.n !== n), { n, name, here: true, wins: 0, vote: null, ...(pad && { pad }) }];
   return passHost({ ...r, people, line: [...r.line.filter((x) => x !== n), n] });
 }
 
@@ -93,7 +97,7 @@ function gameOn(r: Room, slug: string): string {
   const poster = posterBy(slug);
   if (!poster?.which) return slug;
   const { games, which } = poster;
-  const chosen = games.find((g) => g.slug === r.options[poster.slug]?.[which.id]) ?? games.find((g) => g.fewest <= present(r).length);
+  const chosen = games.find((g) => g.slug === r.options[poster.slug]?.[which.id]) ?? games.find((g) => g.fewest <= able(r, g).length);
   return (chosen ?? games[0]!).slug;
 }
 
@@ -140,18 +144,21 @@ export function ahead(r: Room): string | null {
 
 // ---------- Playing ----------
 
-const waiting = (r: Room): number[] => r.line.filter((n) => person(r, n)?.here);
+const waiting = (r: Room, game: string): number[] => {
+  const can = able(r, gameBy(game));
+  return r.line.filter((n) => can.some((p) => p.n === n));
+};
 /** Who gets the next go, or nobody when there is room for all. During a game, that is somebody who isn't in it. */
 export function nextUp(r: Room, seats: number): number[] {
-  if (seats >= present(r).length) return [];
+  if (seats >= able(r, gameBy(r.pick)).length) return [];
   const busy = r.phase === 'ready' || r.phase === 'play';
-  return waiting(r).filter((n) => !busy || !r.seats.includes(n)).slice(0, seats);
+  return waiting(r, r.pick).filter((n) => !busy || !r.seats.includes(n)).slice(0, seats);
 }
 
 /** Seats whoever has waited longest, and sends them to the back of the line. */
 export function start(r: Room, seats: number): Room {
   const pick = ahead(r);
-  const playing = waiting(r).slice(0, seats);
+  const playing = pick ? waiting(r, pick).slice(0, seats) : [];
   if (!pick || !playing.length || r.phase === 'ready' || r.phase === 'play') return r;
   // Everyone keeps their side of the screen from game to game.
   const order = [...playing].sort((a, b) => a - b);

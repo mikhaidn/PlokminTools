@@ -11,6 +11,7 @@ import { Stance } from '../../src/motion/stance.ts';
 import { swingFromSwipe, tapFrom } from '../../src/motion/swing.ts';
 import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
 import { handheld, playOn } from '../../src/motion/touch.ts';
+import { racketPad } from './gamepad.ts';
 import { buzz, play } from './sound.ts';
 import { hudFor, phoneStatus, readSettings } from './text.ts';
 import type { Vec } from './tennis/physics.ts';
@@ -102,7 +103,7 @@ export function startScreen(): void {
   function showPhones(): void {
     const n = phones.taken.length;
     $('.stage').toggleAttribute('data-touch', swiping());
-    phoneState.textContent = [swiping() ? 'Swipe to play' : 'No phone yet', 'Phone connected', 'Two phones connected'][n]!;
+    phoneState.textContent = phones.crew ?? [swiping() ? 'Swipe to play' : 'No phone yet', 'Phone connected', 'Two phones connected'][n]!;
     phoneState.classList.toggle('badge-accent', n > 0);
     $('#pair-text').textContent = [swiping() ? 'You can play right here. Another phone can scan this to become a racket.' : 'Scan this with your phone. It becomes the racket.', 'You have a racket. A second player can scan the same code.', 'Both players have a racket.'][n]!;
   }
@@ -119,6 +120,7 @@ export function startScreen(): void {
     storageKey: SECRET_KEY,
     hash: 'racket',
     qr: $<HTMLCanvasElement>('#qr'),
+    pad: racketPad,
     joined: () => {
       syncStances();
       showPhones();
@@ -132,7 +134,7 @@ export function startScreen(): void {
       stances[seat] = new Stance();
       syncStances();
       showPhones();
-      if (sim.state.phase !== 'idle') toast('A phone dropped out. It will reconnect by itself.');
+      if (sim.state.phase !== 'idle') toast(phones.dropText(seat));
     },
     pose: (seat, q, at, push) => {
       poses[seat] = q;

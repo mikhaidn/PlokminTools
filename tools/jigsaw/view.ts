@@ -134,6 +134,7 @@ export class View {
   private shown: Shown[] = [];
   private readonly lifts = new Map<number, { up: number; held: Held | null }>();
   private readonly trails = new Map<Hand, { t: number; x: number; y: number }[]>();
+  private readonly pointers = new Map<Hand, { x: number; y: number }>();
   private glows: { since: number; fit: Fit }[] = [];
   private flight: { from: Camera; to: Camera; start: number } | null = null;
   private last = 0;
@@ -183,6 +184,24 @@ export class View {
     this.flight = glide ? { from: this.camera, to: camera, start: performance.now() } : null;
     if (!glide) this.camera = camera;
     this.wake();
+  }
+
+  /** An empty hand on the table, for those who point with a stick. Null when it has gone. */
+  point(hand: Hand, at: { x: number; y: number } | null): void {
+    if (at) this.pointers.set(hand, at);
+    else this.pointers.delete(hand);
+    this.wake();
+  }
+
+  /** Slides the table along so that a point stays well inside the screen. */
+  follow({ x, y }: { x: number; y: number }): void {
+    const { camera, box } = this;
+    const along = (at: number, from: number, size: number) => {
+      const [seen, edge] = [size / camera.scale, (size / camera.scale) * 0.25];
+      return at < from + edge ? at - edge : at > from + seen - edge ? at - seen + edge : from;
+    };
+    const to = keepIn({ scale: camera.scale, x: along(x, camera.x, box.w), y: along(y, camera.y, box.h) }, box);
+    if (!this.flight && (to.x !== camera.x || to.y !== camera.y)) this.look(to);
   }
 
   /** The table has changed. `fresh` is for one that has just been dealt. */
@@ -365,7 +384,14 @@ export class View {
 
     // Names stay the same size, however close the table is.
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
-    for (const held of t.held) if (held.hand !== this.me) this.drawHand(held);
+    const piece = gridOf(t.size);
+    for (const held of t.held) {
+      if (held.hand === this.me) continue;
+      // It holds the piece by its lower edge, so the picture on it stays in view.
+      const { x, y } = this.middle(held);
+      this.drawHand(held.hand, { x: x + piece.w * 0.12, y: y + piece.h * 0.4 });
+    }
+    for (const [hand, at] of this.pointers) if (!t.held.some((h) => h.hand === hand)) this.drawHand(hand, at);
   }
 
   private drawBoard(t: Table | null): void {
@@ -422,19 +448,16 @@ export class View {
   }
 
   /** A hand with its name. Outside the picture it waits at the edge, on the side where it is. */
-  private drawHand(held: Held): void {
+  private drawHand(hand: Hand, at: { x: number; y: number }): void {
     const { c, camera, box } = this;
-    const at = this.middle(held);
-    const piece = gridOf(this.table!.size);
     const size = Math.max(15, Math.min(30, box.h / 38));
-    // It holds the piece by its lower edge, so the picture on it stays in view.
-    const x = (at.x + piece.w * 0.12 - camera.x) * camera.scale;
-    const y = (at.y + piece.h * 0.4 - camera.y) * camera.scale;
+    const x = (at.x - camera.x) * camera.scale;
+    const y = (at.y - camera.y) * camera.scale;
     c.font = `700 ${size}px ui-sans-serif, system-ui, sans-serif`;
     c.textBaseline = 'middle';
     c.textAlign = 'center';
-    const name = this.on.name(held.hand);
-    const colour = this.on.colours[held.hand]!;
+    const name = this.on.name(hand);
+    const colour = this.on.colours[hand]!;
     const [w, h] = [c.measureText(name).width + size * 1.1, size * 1.55];
     const outside = x < 0 || y < 0 || x > box.w || y > box.h;
     const [px, py] = [Math.min(box.w - w / 2 - 6, Math.max(w / 2 + 6, x)), Math.min(box.h - h - 6, Math.max(6, outside ? y - h / 2 : y + size * 1.3))];
@@ -462,6 +485,7 @@ export class View {
       c.stroke(HAND);
       c.restore();
     }
+    if (hand === this.me) return;
     c.beginPath();
     c.roundRect(px - w / 2, py, w, h, h / 2);
     c.fill();

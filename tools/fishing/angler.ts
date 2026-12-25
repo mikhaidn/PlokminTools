@@ -2,6 +2,7 @@
 import type { MotionSample } from '../../src/motion/peak.ts';
 import { startPhone } from '../../src/motion/phone.ts';
 import { $ } from '../../src/shared/dom.ts';
+import { rodPad } from './gamepad.ts';
 import { makeReel } from './reel.ts';
 import { aimOf, castFromSwipe, fitRod, leanFrom, Pull, Rod, STANDARD_ROD, type Cast, type Lean, type RodEvent, type RodFeel } from './rod.ts';
 import { feel } from './sound.ts';
@@ -96,6 +97,7 @@ export function startAngler(secret: string): void {
   const phone = startPhone({
     secret,
     prop: 'rod',
+    pad: rodPad,
     swipeHelp: 'pull down on the screen and flick up to cast. Then wind the reel with a finger.',
     modes: { motion: 'Move the phone instead', swipe: 'Swipe instead' },
     tuning: {

@@ -2,8 +2,10 @@
 import '../../src/design/index.css';
 import './style.css';
 import { CODE_LENGTH, findRoom, isCode, tidyCode } from '../../src/motion/code.ts';
+import { ownPads, watchPads } from '../../src/motion/gamepad.ts';
 import { join, type Link, type LinkHandlers, type Progress } from '../../src/motion/link.ts';
 import type { Held } from '../../src/motion/lobby.ts';
+import { PadFocus } from '../../src/motion/pad-focus.ts';
 import { LONGEST_NAME, tidyName } from '../../src/motion/protocol.ts';
 import { isSecret } from '../../src/motion/room.ts';
 import { unlockSound } from '../../src/motion/synth.ts';
@@ -89,6 +91,7 @@ function openRound(now: Room): void {
     phone: {
       me: { id: me!.id, name: me!.name },
       colours: now.seats.map((n) => COLOURS[n]!),
+      pads: () => (game === mine && link && inPlay() ? ownPads() : []),
       get held() {
         return held;
       },
@@ -121,6 +124,20 @@ function closeRound(): void {
   delete window.plokminLobby;
   $('#frame').replaceChildren();
 }
+
+/** The game's own page is what this phone shows, with nothing over it. */
+const inPlay = () => page.dataset.view === 'game' && $('#held').hidden;
+
+// A gamepad paired with this phone works the lobby's pages, and the game's while there is one.
+const focus = new PadFocus(() => $(`[data-for~="${page.dataset.view}"]`));
+watchPads(ownPads, {
+  moment: (_, m) => {
+    // With a gamepad the menu is a button, not a corner of the screen to reach for.
+    if (m.pressed('start') && !$('#menu-button').hidden) void palette.exec(`menu ${page.dataset.view === 'menu' ? 'close' : 'open'}`);
+    else if (!inPlay()) return focus.moment(m);
+    focus.leave();
+  },
+});
 
 // ---------- The room ----------
 
@@ -236,7 +253,7 @@ function peopleRows(now: Room, host: boolean): HTMLElement[] {
         'li',
         { className: p.here ? '' : 'is-away' },
         h('span', { className: 'dot', style: `background: ${COLOURS[p.n]}` }),
-        h('span', { className: 'who-text' }, h('strong', {}, p.name), h('span', {}, [p.n === place ? 'You' : '', p.n === now.host ? 'Host' : '', p.here ? '' : 'Away', winsText(p.wins)].filter(Boolean).join(', '))),
+        h('span', { className: 'who-text' }, h('strong', {}, p.name), h('span', {}, [p.n === place ? 'You' : '', p.pad ? 'Gamepad' : '', p.n === now.host ? 'Host' : '', p.here ? '' : 'Away', winsText(p.wins)].filter(Boolean).join(', '))),
         ...(host && p.n !== place
           ? [
               h('button', { type: 'button', className: 'line-button', disabled: !p.here, dataset: { cmd: `host ${p.n + 1}` }, ariaLabel: `Make ${p.name} the host` }, 'Make host'),
