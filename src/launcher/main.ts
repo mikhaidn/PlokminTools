@@ -83,4 +83,4 @@ listEl.addEventListener('mousemove', (e) => {
 
 render();
 installPalette();
-registerServiceWorker();
+registerServiceWorker(() => !search.value && !document.querySelector('dialog[open]'));

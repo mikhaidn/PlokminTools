@@ -138,8 +138,8 @@ export function startScreen(): void {
       else if (msg.name === 'lean') move(source, seq, at, { k: 'lean', seat, way: Math.sign(aim) as Lean });
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
-    play: (players, options?: { minutes?: string }) => {
-      if (options?.minutes) setMinutes(options.minutes);
+    play: (players, { minutes }) => {
+      if (minutes) setMinutes(minutes);
       begin(players);
     },
   });
@@ -372,6 +372,7 @@ export function startScreen(): void {
 
   function frame(): void {
     const time = performance.now();
+    if (phones.paused) return void requestAnimationFrame(frame);
     const behind = Math.floor(tickAt(time)) - sim.tick;
     if (behind > MAX_CATCH_UP) origin += (behind - 1) * MS_PER_TICK;
     sim.advance(Math.max(0, Math.min(behind, behind > MAX_CATCH_UP ? 1 : behind)));

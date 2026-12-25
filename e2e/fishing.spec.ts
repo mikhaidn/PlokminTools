@@ -157,6 +157,7 @@ test('two people fish from the lobby', async ({ page, context }) => {
   }
   const [ana] = phones;
   await ana!.getByRole('button', { name: 'Fishing' }).click();
+  await ana!.getByRole('button', { name: '1', exact: true }).click();
   await ana!.getByRole('button', { name: 'Start Fishing' }).click();
   await expect(page.locator('#card-title')).toHaveText('Pick up your fishing rods');
   for (const phone of phones) await phone.frameLocator('#frame iframe').locator('#phone-pickup').click();
@@ -166,4 +167,16 @@ test('two people fish from the lobby', async ({ page, context }) => {
   await expect(lake.locator('#creel-2')).toContainText('Ben');
   await expect(lake.locator('#panel')).toBeHidden();
   await expect(ana!.frameLocator('#frame iframe').locator('#phone')).toHaveAttribute('data-line', 'in', { timeout: 10_000 });
+
+  // The length the host chose, and a clock that stands still while their menu is open.
+  const clock = lake.locator('#clock-title');
+  await page.bringToFront();
+  await expect(clock).toHaveText(/^0:5\d$/, { timeout: 10_000 });
+  await ana!.getByRole('button', { name: 'Menu', exact: true }).click();
+  await expect(page.locator('#card-title')).toHaveText('Paused');
+  const stopped = await clock.textContent();
+  await page.waitForTimeout(1500);
+  expect(await clock.textContent()).toBe(stopped);
+  await ana!.getByRole('button', { name: 'Carry on' }).click();
+  await expect(clock).not.toHaveText(stopped!);
 });

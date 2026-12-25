@@ -5,6 +5,7 @@ import { cpSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 const root = import.meta.dirname;
+const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 10);
 
 function listFiles(dir: string, prefix = ''): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -58,6 +59,7 @@ function serviceWorker(): Plugin {
       for (const f of publicFiles) hash.update(readFileSync(resolve(root, 'public', f)));
       const precache = ['./', ...[...files, ...publicFiles].map((f) => './' + f.replace(/index\.html$/, ''))];
       const source = readFileSync(resolve(root, 'src/sw.template.js'), 'utf8')
+        .replace('__BUILD__', JSON.stringify(BUILD))
         .replace('__VERSION__', hash.digest('hex').slice(0, 12))
         .replace('__PRECACHE__', JSON.stringify([...new Set(precache)], null, 2));
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });
@@ -97,6 +99,8 @@ function bundledText(): Plugin {
 export default defineConfig({
   // GitHub Pages serves project sites from /<repo>/; CI passes BASE_PATH. Local dev uses "/".
   base: process.env.BASE_PATH ?? '/',
+  // Which deploy this is. The lobby asks for a game's page by it, so it never gets an older one from a cache.
+  define: { __BUILD__: JSON.stringify(BUILD) },
   build: {
     target: 'es2022',
     rollupOptions: { input: toolPages() },

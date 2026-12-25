@@ -30,12 +30,16 @@
           <span class="who-text"><strong id="my-name"></strong><span id="my-wins"></span></span>
           <button id="people-button" class="line-button" type="button" data-cmd="people"></button>
         </header>
-        <h1 id="room-title" aria-live="polite"></h1>
+        <div class="title-row">
+          <h1 id="room-title" aria-live="polite"></h1>
+          <button id="vote" class="line-button" type="button"></button>
+        </div>
         <p id="room-detail"></p>
         <div id="choices" class="choices" role="group" aria-labelledby="room-title"></div>
         <div id="figure" class="figure"></div>
-        <button id="vote" class="line-button" type="button"></button>
-        <button id="back" class="line-button" type="button" data-cmd="back">Back to the lobby</button>
+        <div id="room-options" class="options"></div>
+        <button id="back" class="line-button" type="button" data-cmd="back">Pick another game</button>
+        <button id="menu-button" class="big-button" type="button" data-cmd="menu open">Menu</button>
         <button id="start" class="big-button" type="button" data-cmd="start"></button>
       </section>
 
@@ -50,9 +54,31 @@
         <header class="bar">
           <strong id="bar-name"></strong>
           <button id="bar-start" class="line-button" type="button" data-cmd="start"></button>
-          <button id="bar-back" class="line-button" type="button" data-cmd="back">Back to the lobby</button>
+          <button id="bar-people" class="line-button" type="button" data-cmd="people">Room</button>
+          <button id="bar-menu" class="line-button" type="button" data-cmd="menu open">Menu</button>
         </header>
-        <div id="frame" class="frame"></div>
+        <div class="table">
+          <div id="frame" class="frame"></div>
+          <div id="held" class="held" role="status" hidden>
+            <h1>Paused</h1>
+            <p id="held-text"></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" data-for="menu" aria-labelledby="menu-title">
+        <h1 id="menu-title"></h1>
+        <button id="menu-close" class="big-button" type="button" data-cmd="menu close"></button>
+        <button id="menu-start" class="line-button" type="button" data-cmd="start"></button>
+        <div id="menu-actions" class="options"></div>
+        <div id="menu-options" class="options"></div>
+        <p id="menu-note"></p>
+        <div class="pair-of-buttons">
+          <button id="menu-again" class="line-button" type="button" data-cmd="start-over"></button>
+          <button class="line-button" type="button" data-cmd="back">Pick another game</button>
+        </div>
+        <ul id="menu-people" class="people"></ul>
+        <button class="line-button" type="button" data-cmd="leave">Leave the room</button>
       </section>
 
       <section class="view" data-for="out">

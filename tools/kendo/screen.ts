@@ -108,8 +108,9 @@ export function startScreen(): void {
       if (player !== null && m) move(player, source, msg.seq, msg.at, m, msg.power);
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
-    play: async (players) => {
-      await palette.exec(`mode ${players > 1 ? 'versus' : 'practice'}`);
+    play: async (players, { mode = 'practice', level = settings.config.level }) => {
+      await palette.exec(`mode ${players > 1 ? 'versus' : mode}`);
+      await palette.exec(`level ${level}`);
       await palette.exec('start');
     },
   });
@@ -289,6 +290,7 @@ export function startScreen(): void {
     const time = performance.now();
     const elapsed = time - lastFrame;
     lastFrame = time;
+    if (phones.paused) return void requestAnimationFrame(frame);
     const behind = Math.floor(tickAt(time)) - sim.tick;
     if (behind > MAX_CATCH_UP) origin += (behind - 1) * MS_PER_TICK;
     sim.advance(Math.max(0, Math.min(behind, behind > MAX_CATCH_UP ? 1 : behind)));
