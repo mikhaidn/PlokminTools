@@ -59,10 +59,13 @@ test('kendo: two people share one phone, each on their own half', async ({ page 
   await touch(page, [line([100, 250], [100, 450]), line([290, 250], [290, 450])]);
   await expect(call).toHaveText('Clash');
   await expect(call).toBeHidden();
-  // Player 2's finger rests at the top of their half while player 1 cuts down.
+  // Player 2's finger rests at the top of their half while player 1 cuts down into it.
   const rest: XY = [290, 120];
-  await touch(page, [[...Array<XY>(6).fill([100, 250]), ...line([100, 250], [100, 450]), ...Array<XY>(6).fill([100, 450])], Array<XY>(19).fill(rest)], 900);
-  await expect(call).toHaveText('Blocked');
+  // Both fingers stay on the glass well after the swipe, which mustn't hold the cut back.
+  await Promise.all([
+    expect(call).toHaveText('Blocked'),
+    touch(page, [[...Array<XY>(6).fill([100, 250]), ...line([100, 250], [100, 450]), ...Array<XY>(12).fill([100, 450])], Array<XY>(25).fill(rest)], 1200),
+  ]);
 });
 
 test('bowling: flick up the lane, alone or passing the phone around', async ({ page }) => {
