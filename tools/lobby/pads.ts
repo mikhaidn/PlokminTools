@@ -1,6 +1,7 @@
 /** What a gamepad at the big screen does in the lobby. It says the same things as a phone, so everything a host can do works. Pure. */
 import type { PadKey, Way } from '../../src/motion/gamepad.ts';
-import { gameBy, POSTERS, posterBy, posterSlug } from './games.ts';
+import { gameBy, POSTERS, posterSlug } from './games.ts';
+import { beside } from './layout.ts';
 import type { ToLobby } from './protocol.ts';
 import { ahead, person, running, type Room } from './room.ts';
 import { menuFor, optionsNow, shortOf, soundNow } from './text.ts';
@@ -15,19 +16,25 @@ export interface Row {
 export interface Key {
   key: PadKey;
   does: string;
-  say: ToLobby;
+  /** Null opens or closes the settings, which only this gamepad has to know. */
+  say: ToLobby | null;
 }
 export interface PadMenu {
+  /** Set while the cross goes from poster to poster: the one they are at, or null before their vote. The rows are only for reading then. */
+  poster?: string | null;
   rows: readonly Row[];
   keys: readonly Key[];
 }
 
 const LETTERS: Partial<Record<PadKey, string>> = { a: 'A', b: 'B', x: 'X', y: 'Y', start: 'Start' };
-/** "A: Start Kendo". Start does the same as A, so it goes without saying. */
-export const keyTexts = (keys: readonly Key[]): string[] => keys.filter(({ key }) => key !== 'start' || !keys.some((k) => k.key === 'a')).map(({ key, does }) => `${LETTERS[key] ?? key}: ${does}`);
+/** "A: Start". When a second key does the same, it goes without saying. */
+export const keyTexts = ({ poster, keys }: PadMenu): string[] => [
+  ...(poster === undefined ? [] : ['Stick: Pick a game']),
+  ...keys.filter(({ does }, i) => keys.findIndex((k) => k.does === does) === i).map(({ key, does }) => `${LETTERS[key] ?? key}: ${does}`),
+];
 
 /** The one `by` places further, and round again at the end. */
-const next = <T>(list: readonly T[], now: number, by: number): T => list[(now < 0 ? (by > 0 ? 0 : list.length - 1) : now + by + list.length) % list.length]!;
+const next = <T>(list: readonly T[], now: number, by: number): T => list[(now + by + list.length) % list.length]!;
 
 const both = (does: string, say: ToLobby): Key[] => [{ key: 'a', does, say }, { key: 'start', does, say }];
 
@@ -38,20 +45,16 @@ function options(r: Room): Row[] {
   });
 }
 
-function posters(name: string, slug: string | null): Row {
-  const at = POSTERS.findIndex((p) => p.slug === slug);
-  return { name, value: POSTERS[at]?.name ?? 'Nothing yet', turn: (by) => ({ r: 'choose', game: next(POSTERS, at, by).slug }) };
-}
-
-/** What this person can do with their gamepad now. */
-export function padMenu(r: Room, n: number): PadMenu {
+/** What this person can do with their gamepad now. `settings` is whether they have opened those in the lobby. */
+export function padMenu(r: Room, n: number, settings = false): PadMenu {
   const host = r.host === n;
   const game = gameBy(ahead(r) ?? r.pick);
   const start = (does: string) => (ahead(r) && !shortOf(r, game) ? both(does, { r: 'start' }) : []);
   if (r.phase === 'choose') {
-    const mine = person(r, n)?.vote ?? null;
-    const rows = r.voting ? [posters('Your vote', mine && posterSlug(mine))] : host ? [posters('Play', posterBy(r.pick)?.slug ?? null), ...options(r)] : [];
-    return { rows, keys: host ? [...start('Start'), { key: 'y', does: r.voting ? 'End the vote' : 'Hold a vote', say: { r: 'voting', on: !r.voting } }] : [] };
+    const poster = r.voting ? (person(r, n)?.vote ?? null) : posterSlug(r.pick);
+    if (!host) return { ...(r.voting && { poster }), rows: [], keys: [] };
+    if (settings) return { rows: options(r), keys: [...start('Start'), { key: 'b', does: 'Done', say: null }, { key: 'x', does: 'Done', say: null }] };
+    return { poster, rows: options(r), keys: [...start('Start'), { key: 'x', does: 'Settings', say: null }, { key: 'y', does: r.voting ? 'End the vote' : 'Hold a vote', say: { r: 'voting', on: !r.voting } }] };
   }
   const back: Key = { key: 'b', does: 'Back to the lobby', say: { r: 'back' } };
   if (r.phase === 'over') return { rows: [], keys: host ? [...start('Play on'), back] : [] };
@@ -75,8 +78,14 @@ export function padMenu(r: Room, n: number): PadMenu {
   return { rows: [], keys: host && running(r) ? [{ key: 'start', does: 'Menu', say: { r: 'pause', on: true } }] : [] };
 }
 
-/** The cross, in a menu with its mark on row `at`: another row, or something to say. */
+const SLUGS = POSTERS.map((p) => p.slug);
+
+/** The cross: another poster, or in a menu with its mark on row `at`, another row or something to say. */
 export function stepIn(menu: PadMenu, at: number, way: Way): { at: number; say: ToLobby | null } {
+  if (menu.poster !== undefined) {
+    const to = menu.poster === null ? SLUGS[0]! : beside(SLUGS, menu.poster, way);
+    return { at, say: to === menu.poster ? null : { r: 'choose', game: to } };
+  }
   const last = menu.rows.length - 1;
   const row = Math.min(at, last);
   if (last < 0) return { at: 0, say: null };

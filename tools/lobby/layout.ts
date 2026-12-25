@@ -1,4 +1,5 @@
 /** Where everything is on the big screen, in units of a 1600 × 900 picture. Pure. */
+import type { Way } from '../../src/motion/gamepad.ts';
 import { posterSlug, type Poster } from './games.ts';
 import { ahead, person, type Room } from './room.ts';
 
@@ -44,6 +45,20 @@ function rowsOf<T>(list: readonly T[]): T[][] {
   const count = Math.ceil(list.length / COLUMNS);
   const start = (row: number) => Math.floor((row * list.length) / count);
   return Array.from({ length: count }, (_, row) => list.slice(start(row), start(row + 1)));
+}
+
+/** The poster on that side of this one. Left and right go on in the next row; up and down stop at the edge. */
+export function beside(posters: readonly string[], slug: string, way: Way): string {
+  const at = posters.indexOf(slug);
+  if (way === 'left' || way === 'right') return posters[(at + (way === 'left' ? -1 : 1) + posters.length) % posters.length]!;
+  const rows = rowsOf(posters);
+  const row = rows.findIndex((r) => r.includes(slug));
+  const to = rows[row + (way === 'up' ? -1 : 1)];
+  if (!to) return slug;
+  // How far along its row a poster hangs. Rows can differ in length.
+  const along = (r: readonly string[], x: string) => (r.indexOf(x) + 0.5) / r.length;
+  const from = along(rows[row]!, slug);
+  return to.reduce((a, b) => (Math.abs(along(to, b) - from) < Math.abs(along(to, a) - from) ? b : a));
 }
 
 export function arrange(r: Room, posters: readonly Pick<Poster, 'slug'>[]): Places {
