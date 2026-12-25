@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1c6b57" />
+    <meta name="description" content="Mini golf for up to eight: slopes, a windmill, a pond and a volcano. Your phones are the putters." />
+    <title>Mini Golf · Plokmin Tools</title>
+    <link rel="icon" href="/icons/mini-golf.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/mini-golf-192.png" />
+    <link rel="manifest" href="/tools/mini-golf/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- The screen: the course, scores and setup. Shown unless the link carries a putter code. -->
+    <div id="screen" class="app" hidden>
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Mini Golf</h1>
+        <span class="spacer"></span>
+        <span id="phone-state" class="badge" role="status">No phone yet</span>
+        <button id="stop" class="btn btn-sm" type="button" data-cmd="stop" hidden>Stop <kbd>Esc</kbd></button>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main stage" data-phase="idle">
+        <canvas id="green" aria-label="The mini golf course, seen from behind the ball" role="img"></canvas>
+        <p id="no-picture" class="no-picture" hidden>This browser can’t draw the course, because it has no WebGL. Try Chrome, Edge, Safari or Firefox.</p>
+
+        <div id="panes" class="panes"></div>
+        <table id="board" class="board" hidden></table>
+        <div id="intro" class="intro" role="status" hidden></div>
+        <div id="between" class="between" hidden></div>
+        <p id="net-stats" class="net-stats" hidden></p>
+
+        <section id="panel" class="panel" aria-labelledby="panel-title">
+          <div class="pair">
+            <canvas id="qr" class="qr" role="img" aria-label="QR code that turns a phone into a putter"></canvas>
+            <p id="pair-text" class="text-sm"></p>
+            <ol id="joined" class="joined" aria-label="Phones that have joined"></ol>
+            <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
+          </div>
+          <div class="setup stack">
+            <div class="row" role="group" aria-label="Game">
+              <button class="btn" type="button" data-cmd="mode turns" data-mode-choice="turns">Take turns</button>
+              <button class="btn" type="button" data-cmd="mode together" data-mode-choice="together">All at once</button>
+            </div>
+            <h2 id="panel-title"></h2>
+            <p id="panel-text" class="muted"></p>
+            <div id="final"></div>
+            <div class="fields">
+              <label>Holes
+                <select id="holes" class="input" data-cmd="holes">
+                  <option value="3">3, a quick one</option>
+                  <option value="6">6</option>
+                  <option value="9">9, the whole course</option>
+                </select>
+              </label>
+              <label>Players
+                <select id="players" class="input" data-cmd="players">
+                  <option value="1">1, just you</option>
+                  <option>2</option>
+                  <option>3</option>
+                  <option>4</option>
+                  <option>5</option>
+                  <option>6</option>
+                  <option>7</option>
+                  <option>8</option>
+                </select>
+              </label>
+            </div>
+            <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Start <kbd>↵</kbd></button>
+            <ul class="tips text-sm muted">
+              <li class="for-touch"><strong>Putt.</strong> Pull back anywhere on the green and let go. The further you pull, the harder it rolls, and the dots show how far that is on the flat.</li>
+              <li class="for-touch"><strong>Turn.</strong> ↺ and ↻ walk you around the ball.</li>
+              <li class="for-motion"><strong>Aim.</strong> Point the phone where the ball should go and hold still until it beeps.</li>
+              <li class="for-motion"><strong>Putt.</strong> Lower the phone until it hangs like a putter. After the second beep, swing back and through. A longer, quicker swing rolls further.</li>
+              <li class="for-motion"><strong>Slopes.</strong> The arrows on the green point downhill.</li>
+              <li class="for-motion"><strong>No phone?</strong> <kbd>←</kbd> <kbd>→</kbd> aim, <kbd>Q</kbd> <kbd>E</kbd> turn, <kbd>Space</kbd> swings back and <kbd>Space</kbd> again putts. Or pull back on the green with the mouse.</li>
+            </ul>
+            <div class="row">
+              <button class="btn btn-sm" type="button" data-cmd="check-delay">Check this TV’s delay</button>
+              <span id="delay-text" class="text-sm muted"></span>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- The putter: what the phone shows after scanning the code. -->
+    <main id="phone" class="phone" data-step="pickup" hidden>
+      <p id="phone-link" class="phone-link" role="status">Looking for the screen…</p>
+      <section class="phone-step" data-for="pickup">
+        <h1>Your phone is the putter</h1>
+        <p>Wrap your whole hand around the bottom half and never let go. The top edge is the end of the club. Leave a little room around you.</p>
+        <button id="phone-pickup" class="btn btn-primary phone-main" type="button" data-cmd="pick-up">Pick up the putter</button>
+      </section>
+      <section class="phone-step" data-for="aim">
+        <h1>Point it at the screen</h1>
+        <p>Aim the top edge of the phone at the middle of the screen, then tap.</p>
+        <button class="btn btn-primary phone-main" type="button" data-cmd="centre">It’s pointing at the screen</button>
+      </section>
+      <section class="phone-step phone-play" data-for="play" id="pad">
+        <!-- Buttons at the top: the hand holds the bottom. -->
+        <div class="phone-buttons">
+          <button id="phone-start" class="btn btn-primary phone-main" type="button" data-cmd="start">Start</button>
+          <button id="phone-centre" class="btn" type="button" data-cmd="centre">Re-centre</button>
+          <button id="phone-mode" class="btn" type="button" data-cmd="input"></button>
+        </div>
+        <div class="phone-turns">
+          <button class="btn" type="button" data-cmd="turn left">↺ Turn left</button>
+          <button class="btn" type="button" data-cmd="turn right">Turn right ↻</button>
+        </div>
+        <div class="phone-call" role="status" aria-live="polite">
+          <strong id="phone-title">Ready</strong>
+          <span id="phone-detail"></span>
+        </div>
+        <p class="phone-swipe-help">Pull back anywhere here and let go. The further you pull, the harder the putt.</p>
+        <svg class="phone-putter" viewBox="0 0 120 210" aria-hidden="true"><path d="M78 0v164" stroke="var(--border-strong)" stroke-width="7" /><path d="M78 0v52" stroke="var(--text)" stroke-width="15" /><path d="M24 164h62a8 8 0 0 1 8 8v14H32a14 14 0 0 1-14-14v-2a6 6 0 0 1 6-6z" fill="var(--text-muted)" /><circle class="phone-golf-ball" cx="50" cy="197" r="11" /></svg>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

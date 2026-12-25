@@ -23,6 +23,8 @@ export interface Tuning {
   many: string;
   /** How to make one, in a sentence or two. */
   how: string;
+  /** For movements that `TakeFinder` would be too coarse for: the speeds that begin and end one, in degrees per second. */
+  gentle?: { moving: number; quiet: number };
   /** Learns from everything that moved so far. `good` is how many were the real thing, and `hint` what was wrong with the last. */
   fit(takes: readonly Take[]): { good: number; feel: object | null; hint?: string };
   /** Go by these numbers from now on, or by the standard ones. Called with what is remembered as well. */
@@ -65,7 +67,7 @@ export function startTuning(tuning: Tuning, root: HTMLElement, open: () => void,
   offer.hidden = true;
   root.querySelector('.phone-buttons')!.append(offer);
 
-  const finder = new TakeFinder();
+  const finder = new TakeFinder(tuning.gentle?.moving, tuning.gentle?.quiet);
   const recorder = new Recorder();
   /** Everything that moved since it began, while it is measuring. */
   let takes: Take[] | null = null;

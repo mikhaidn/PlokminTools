@@ -1,0 +1,426 @@
+/* The course keeps its own afternoon light in both themes; everything around it uses the tokens. */
+.stage {
+  --mg-sky: #bfe6ea;
+  --mg-garden: #2f8f6b;
+  --mg-garden-2: #38996f;
+  --mg-hill: #3f9d76;
+  --mg-felt: #52c275;
+  --mg-felt-2: #48b56a;
+  --mg-line: #fffdf6;
+  --mg-arrow: #14643f;
+  --mg-kerb: #fff6e2;
+  --mg-kerb-2: #ff6b5e;
+  --mg-kerb-side: #b8453f;
+  --mg-sand: #e9d093;
+  --mg-sand-2: #d3b56c;
+  --mg-water: #2f9fe0;
+  --mg-cup: #14352c;
+  --mg-cup-lining: #fffdf6;
+  --mg-post: #ff6b5e;
+  --mg-post-ring: #fffdf6;
+  --mg-mill: #fffaf0;
+  --mg-mill-roof: #36408c;
+  --mg-blade: #ffc93c;
+  --mg-flag: #ff4f5e;
+  --mg-pole: #fffdf6;
+  --mg-steel: #3c4460;
+  --mg-grip: #1b1f35;
+  --mg-trunk: #8a5a3a;
+  --mg-leaf: #1f7a5a;
+  --mg-leaf-2: #62b86a;
+  --mg-flower: #ff9fb8;
+  --mg-aim: #fffdf6;
+  background: var(--mg-garden);
+}
+.no-picture {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(36ch, 80%);
+  height: fit-content;
+  text-align: center;
+  color: #fff;
+}
+.no-picture[hidden] {
+  display: none;
+}
+
+[data-player='1'] {
+  --who: var(--player-1);
+}
+[data-player='2'] {
+  --who: var(--player-2);
+}
+[data-player='3'] {
+  --who: var(--player-3);
+}
+[data-player='4'] {
+  --who: var(--player-4);
+}
+[data-player='5'] {
+  --who: var(--player-5);
+}
+[data-player='6'] {
+  --who: var(--player-6);
+}
+[data-player='7'] {
+  --who: var(--player-7);
+}
+[data-player='8'] {
+  --who: var(--player-8);
+}
+
+/* ---------- Over the course ---------- */
+.panes {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: repeat(var(--rows, 1), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  gap: 0;
+  pointer-events: none;
+}
+.pane {
+  position: relative;
+  min-width: 0;
+}
+.pane[hidden],
+.pane [hidden] {
+  display: none;
+}
+/* All at once: a line between the views, in the colour of whose it is. */
+.stage[data-mode='together'] .pane {
+  box-shadow: inset 0 5px 0 var(--who), inset 0 0 0 1.5px #143a30;
+}
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+.who::before {
+  content: '';
+  flex: none;
+  width: 0.8em;
+  height: 0.8em;
+  background: var(--who);
+  border-radius: 50%;
+}
+.tag {
+  position: absolute;
+  top: calc(var(--space-3) + 5px);
+  left: var(--space-3);
+  display: flex;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  color: var(--stage-on-glass);
+  font-size: var(--text-md);
+  background: var(--stage-glass);
+  border-radius: var(--radius-sm);
+  font-variant-numeric: tabular-nums;
+}
+.pane-call,
+.intro {
+  position: absolute;
+  top: 13%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-4));
+  padding: var(--space-2) var(--space-5) var(--space-3);
+  color: var(--stage-on-glass);
+  text-align: center;
+  background: var(--stage-glass);
+  border-radius: var(--radius-md);
+  transform: translateX(-50%);
+}
+.intro[hidden],
+.between[hidden] {
+  display: none;
+}
+:is(.pane-call, .intro) strong {
+  font-size: clamp(1.6rem, 4.2vw, 3.4rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+:is(.pane-call, .intro) span {
+  font-size: clamp(1rem, 1.7vw, 1.4rem);
+}
+.pane-call[data-tone='great'] strong {
+  color: #ffd34d;
+}
+.pane-hint {
+  position: absolute;
+  bottom: var(--space-4);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-3));
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  font-size: clamp(1rem, 1.6vw, 1.35rem);
+  color: var(--stage-on-glass);
+  text-align: center;
+  background: var(--stage-glass);
+  border-radius: var(--radius-sm);
+  transform: translateX(-50%);
+}
+/* Played with a finger: buttons either side of the hint, in reach of the thumbs. */
+.pane-turns {
+  position: absolute;
+  inset: auto var(--space-3) calc(var(--space-8) + var(--space-3));
+  display: flex;
+  justify-content: space-between;
+}
+.pane-turns .btn {
+  width: 52px;
+  height: 52px;
+  font-size: var(--text-xl);
+  color: var(--stage-on-glass);
+  pointer-events: auto;
+  touch-action: manipulation;
+  background: var(--stage-glass);
+  border-color: transparent;
+}
+.is-compact .tag {
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+.is-compact .pane-call {
+  top: 20%;
+  padding: var(--space-1) var(--space-4);
+}
+.is-compact .pane-call strong {
+  font-size: clamp(1.25rem, 2.2vw, 2.25rem);
+}
+.is-compact .pane-call span,
+.is-compact .pane-hint {
+  font-size: var(--text-sm);
+}
+.is-compact .pane-hint {
+  bottom: var(--space-2);
+}
+
+/* Beside the hole, which it introduces. */
+.intro {
+  top: auto;
+  right: 4%;
+  bottom: 9%;
+  left: auto;
+  justify-items: start;
+  width: auto;
+  max-width: 31%;
+  padding: var(--space-4) var(--space-5);
+  text-align: left;
+  transform: none;
+}
+
+/* ---------- Scores ---------- */
+.board {
+  position: absolute;
+  top: var(--space-4);
+  left: var(--space-4);
+  border-spacing: 0;
+  color: var(--stage-on-glass);
+  font-size: clamp(0.9375rem, 1.3vw, 1.25rem);
+  background: var(--stage-glass);
+  border-radius: var(--radius-md);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  overflow: hidden;
+}
+.board[hidden] {
+  display: none;
+}
+.board caption {
+  padding: var(--space-2) var(--space-4) var(--space-1);
+  color: var(--stage-on-glass);
+  font-weight: 650;
+  text-align: left;
+  white-space: nowrap;
+  background: var(--stage-glass);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.board:not([hidden]) {
+  border-start-start-radius: 0;
+}
+.board :is(th, td) {
+  padding: var(--space-1) var(--space-3);
+  text-align: right;
+}
+.board th {
+  padding-left: var(--space-4);
+  font-weight: 450;
+  text-align: left;
+}
+.board .putts {
+  font-weight: 650;
+}
+.board .total {
+  min-width: 2.6em;
+  padding-right: var(--space-4);
+  opacity: 0.8;
+}
+.board .is-up {
+  background: rgb(255 255 255 / 0.16);
+}
+.board .is-up th {
+  font-weight: 650;
+}
+.board .is-done .putts {
+  color: #ffd34d;
+}
+.between {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  pointer-events: none;
+}
+.card {
+  border-spacing: 0;
+  color: #1c2b33;
+  font-size: clamp(1rem, 1.9vw, 1.75rem);
+  background: #fffdf6;
+  border-radius: var(--radius-lg);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+.card :is(th, td) {
+  min-width: 2.4em;
+  padding: 0.32em 0.6em;
+  font-weight: 450;
+  text-align: center;
+  border-top: 1px solid #1c2b3322;
+}
+.card thead tr:first-child > * {
+  color: #fffdf6;
+  font-weight: 650;
+  background: #1c6b57;
+  border: 0;
+}
+.card .par {
+  color: #5b6a6f;
+  background: #eef3e6;
+}
+.card th:first-child {
+  padding-left: 1em;
+  text-align: left;
+}
+.card .is-under {
+  color: #c0322f;
+  font-weight: 650;
+}
+.card .is-best :is(th, .total) {
+  font-weight: 700;
+}
+.card small {
+  display: inline-block;
+  width: 2.4em;
+  margin-left: 0.3em;
+  color: #5b6a6f;
+  font-size: 0.75em;
+  font-weight: 450;
+}
+#final .card {
+  width: 100%;
+  font-size: var(--text-sm);
+}
+#final .card :is(th, td) {
+  min-width: 0;
+  padding-inline: 0.35em;
+}
+#final:empty {
+  display: none;
+}
+
+/* On a phone held upright the scores go small, and the results under them. */
+@media (max-width: 720px) {
+  .board {
+    top: var(--space-2);
+    left: var(--space-2);
+    font-size: var(--text-sm);
+  }
+  .board :is(th, td) {
+    padding-block: 1px;
+  }
+  .pane-call {
+    top: 27%;
+  }
+  .intro {
+    right: var(--space-3);
+    bottom: var(--space-3);
+    left: var(--space-3);
+    max-width: none;
+  }
+}
+
+/* ---------- Who has joined ---------- */
+.joined {
+  display: flex;
+  gap: var(--space-1);
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.joined li {
+  width: 24px;
+  height: 24px;
+  font-size: var(--text-sm);
+  font-weight: 650;
+  line-height: 20px;
+  color: var(--text-faint);
+  border: 2px dashed var(--border-strong);
+  border-radius: 50%;
+}
+.joined .is-here {
+  color: #14162a;
+  background: var(--who);
+  border: 2px solid color-mix(in srgb, var(--who) 70%, #14162a);
+}
+
+/* ---------- The phone: a putter to hold ---------- */
+.phone-buttons {
+  margin-top: var(--space-4);
+}
+.phone-turns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.phone .phone-turns .btn {
+  height: 56px;
+}
+.phone-putter {
+  flex: 0 1 34vh;
+  align-self: center;
+  min-height: 0;
+  transform-origin: 65% 0;
+  transition: transform var(--dur) var(--ease);
+}
+.phone-golf-ball {
+  fill: var(--who, var(--accent));
+}
+/* A hand shifting its grip in a swing must not press anything. */
+.phone.is-held button {
+  pointer-events: none;
+}
+.phone.is-held .phone-putter {
+  transform: rotate(12deg);
+}
+/* Pulling, the screen's advice about pointing and swinging is no use. */
+.phone-step .phone-swipe-help {
+  text-align: center;
+}
+.phone:not([data-input='swipe']) .phone-swipe-help,
+.phone[data-input='swipe'] :is(#phone-detail, .phone-putter) {
+  display: none;
+}
+@media (max-height: 560px) {
+  .phone-putter {
+    display: none;
+  }
+}

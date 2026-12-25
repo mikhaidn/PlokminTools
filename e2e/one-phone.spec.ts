@@ -117,3 +117,18 @@ test('fishing: a swipe casts, and a finger winds the reel', async ({ page }) => 
     expect(await creel.getAttribute('data-line')).toBe('in');
   }).toPass({ timeout: 25_000, intervals: [50] });
 });
+
+test('mini golf: pull back on the green, alone or passing the phone around', async ({ page }) => {
+  await page.goto('./tools/mini-golf/');
+  await expect(page.getByRole('heading', { name: 'Just you' })).toBeVisible();
+  await page.getByLabel('Players').selectOption('2');
+  await page.getByRole('button', { name: 'Start' }).tap();
+  await expect(page.locator('#hint-1')).toHaveText('Player 1: Pull back anywhere and let go', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Turn right' }).tap();
+  // Pushing isn't a putt. Pulling is.
+  await touch(page, [line([195, 400], [195, 250])]);
+  await expect(page.locator('#pane-1')).toHaveAttribute('data-phase', 'ready');
+  await touch(page, [line([195, 300], [195, 360])]);
+  await expect(page.locator('#board tr').first().locator('.putts')).toHaveText('1');
+  await expect(page.locator('#hint-1')).toContainText('Player 2:', { timeout: 15_000 });
+});

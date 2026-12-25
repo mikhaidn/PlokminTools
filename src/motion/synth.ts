@@ -55,3 +55,27 @@ export function rumble(frequency: number, seconds: number, volume: number, beats
   source.connect(filter).connect(new GainNode(ctx!, { gain: volume })).connect(ctx!.destination);
   source.start();
 }
+
+/**
+ * Something that keeps rolling for as long as it likes: low noise that is there all along. Call the
+ * result whenever its volume or pitch changes; it glides there.
+ */
+export function rolling(): (frequency: number, volume: number) => void {
+  let voice: { filter: BiquadFilterNode; gain: GainNode } | null = null;
+  return (frequency, volume) => {
+    if (!audible() && !voice) return;
+    if (!voice) {
+      if (!volume) return;
+      const rate = ctx!.sampleRate;
+      const buffer = ctx!.createBuffer(1, rate * 2, rate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      const source = new AudioBufferSourceNode(ctx!, { buffer, loop: true });
+      voice = { filter: new BiquadFilterNode(ctx!, { type: 'lowpass', frequency, Q: 0.7 }), gain: new GainNode(ctx!, { gain: 0 }) };
+      source.connect(voice.filter).connect(voice.gain).connect(ctx!.destination);
+      source.start();
+    }
+    voice.filter.frequency.setTargetAtTime(frequency, ctx!.currentTime, 0.04);
+    voice.gain.gain.setTargetAtTime(muted ? 0 : volume, ctx!.currentTime, 0.04);
+  };
+}
