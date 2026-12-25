@@ -252,8 +252,8 @@ test('every game takes every setting the lobby offers', async ({ page, context }
   const code = await openLobby(page);
   const ana = await joinWith(context, code, 'Ana');
   await joinWith(context, code, 'Ben');
-  const chosen: [string, string, string][] = [['Tennis', 'Tour', '#level'], ['Shuriken', '90', '#seconds'], ['Crossed Lines', 'Dealt', '#first'], ['Cards', '2,000', '#stack']];
-  const values = ['tour', '90', 'deal', '2000'];
+  const chosen: [string, string, string][] = [['Tennis', 'Tour', '#level'], ['Shuriken', '90', '#seconds'], ['Mini Golf', '6', '#holes'], ['Crossed Lines', 'Dealt', '#first'], ['Cards', '2,000', '#stack']];
+  const values = ['tour', '90', '6', 'deal', '2000'];
   for (const [i, [name, value, select]] of chosen.entries()) {
     await ana.locator('.choice', { hasText: name }).click();
     await ana.getByRole('button', { name: value, exact: true }).click();
