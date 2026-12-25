@@ -73,6 +73,14 @@ export const tools: Tool[] = [
     status: 'beta',
   },
   {
+    slug: 'shuriken',
+    name: 'Shuriken',
+    description: 'Up to eight people throw stars at the same targets against the clock. Point your phone to aim and swipe up on it to throw, or tap the targets on just one.',
+    icon: '🥷',
+    tags: ['shuriken', 'ninja', 'targets', 'game', 'phone', 'gyro', 'multiplayer', 'party'],
+    status: 'beta',
+  },
+  {
     slug: 'crossed-lines',
     name: 'Crossed Lines',
     description: 'Write it, draw it, guess it, pass it on, then see where it went wrong. For two to eight phones, or one that goes around.',

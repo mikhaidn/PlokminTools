@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#251f56" />
+    <meta name="description" content="Up to eight people throw stars at the same targets against the clock. Your phones are the throwing stars." />
+    <title>Shuriken · Plokmin Tools</title>
+    <link rel="icon" href="/icons/shuriken.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/shuriken-192.png" />
+    <link rel="manifest" href="/tools/shuriken/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- The screen: the courtyard, scores and setup. Shown unless the link carries a star code. -->
+    <div id="screen" class="app" hidden>
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Shuriken</h1>
+        <span class="spacer"></span>
+        <span id="phone-state" class="badge" role="status">No phone yet</span>
+        <button id="stop" class="btn btn-sm" type="button" data-cmd="stop" hidden>Stop <kbd>Esc</kbd></button>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main stage" data-phase="idle">
+        <canvas id="yard" aria-label="A courtyard at night, with targets on the roof, along the wall and behind the fence" role="img"></canvas>
+
+        <div id="board" class="board" hidden>
+          <ol id="scores-left" aria-label="Scores"></ol>
+          <div id="clock" class="clock" role="timer" aria-label="Seconds left"></div>
+          <ol id="scores-right" aria-label="More scores"></ol>
+        </div>
+        <p id="shout" class="shout" role="status" aria-live="polite" hidden></p>
+        <p id="net-stats" class="net-stats" hidden></p>
+
+        <section id="panel" class="panel" aria-labelledby="panel-title">
+          <div class="pair">
+            <canvas id="qr" class="qr" role="img" aria-label="QR code that turns a phone into a throwing star"></canvas>
+            <p id="pair-text" class="text-sm"></p>
+            <ol id="joined" class="joined" aria-label="Phones that have joined"></ol>
+            <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
+          </div>
+          <div class="setup stack">
+            <h2 id="panel-title"></h2>
+            <p id="panel-text" class="muted"></p>
+            <div class="fields">
+              <label>Length
+                <select id="seconds" class="input" data-cmd="seconds">
+                  <option value="30">30 seconds</option>
+                  <option value="60">60 seconds</option>
+                  <option value="90">90 seconds</option>
+                </select>
+              </label>
+            </div>
+            <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Start <kbd>↵</kbd></button>
+            <ul class="tips text-sm muted">
+              <li class="for-touch"><strong>Throw.</strong> Tap a target, or slide onto it and lift. The star takes a moment to get there, so aim ahead of the runners.</li>
+              <li class="for-motion"><strong>Aim.</strong> Hold the phone in one hand and point it at the screen. Your mark follows it.</li>
+              <li class="for-motion"><strong>Throw.</strong> Swipe up on the phone with your other hand. The star goes to your mark, and a faster swipe gets there sooner. Aim ahead of the runners.</li>
+              <li><strong>Points.</strong> Rounds are worth 1 to 3 by the ring, ninja 3, and little red darumas 5. The cat costs you 3.</li>
+              <li><strong>Streaks.</strong> Three hits in a row make each hit worth 1 more, six 2 more. The last ten seconds count double.</li>
+              <li class="for-motion"><strong>No phone?</strong> Click a target, or move your mark with <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> and throw with <kbd>Space</kbd>.</li>
+            </ul>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- The star: what the phone shows after scanning the code. -->
+    <main id="phone" class="phone" data-step="pickup" hidden>
+      <p id="phone-link" class="phone-link" role="status">Looking for the screen…</p>
+      <section class="phone-step" data-for="pickup">
+        <h1>Your phone is a throwing star</h1>
+        <p>Hold it in one hand and point it at the screen to aim. Swipe up on it with your other hand to throw.</p>
+        <button id="phone-pickup" class="btn btn-primary phone-main" type="button" data-cmd="pick-up">Pick up the star</button>
+      </section>
+      <section class="phone-step" data-for="aim">
+        <h1>Point it at the screen</h1>
+        <p>Aim the top edge of the phone at the middle of the screen, then tap.</p>
+        <button class="btn btn-primary phone-main" type="button" data-cmd="centre">It’s pointing at the screen</button>
+      </section>
+      <section class="phone-step phone-play" data-for="play" id="pad">
+        <!-- Buttons at the top, clear of the swipes. The star is where to swipe, well above the bottom edge, where phones have a swipe of their own. -->
+        <div class="phone-buttons">
+          <button id="phone-start" class="btn btn-primary phone-main" type="button" data-cmd="start">Start</button>
+          <button id="phone-centre" class="btn" type="button" data-cmd="centre">Re-centre</button>
+          <button id="phone-mode" class="btn" type="button" data-cmd="input"></button>
+        </div>
+        <div class="phone-call" role="status" aria-live="polite">
+          <strong id="phone-title">Ready</strong>
+          <span id="phone-detail"></span>
+        </div>
+        <p class="phone-swipe-help">This is the big screen, only smaller. Slide your finger to aim, and lift it to throw.</p>
+        <svg id="phone-star" class="phone-star" viewBox="-110 -110 220 220" aria-hidden="true">
+          <path d="M0-100Q14-40 30-30Q40-14 100 0Q40 14 30 30Q14 40 0 100Q-14 40-30 30Q-40 14-100 0Q-40-14-30-30Q-14-40 0-100Z" fill="currentColor" />
+          <path d="M0-100Q14-40 30-30L0 0ZM100 0Q40 14 30 30L0 0ZM0 100Q-14 40-30 30L0 0ZM-100 0Q-40-14-30-30L0 0Z" fill="#fff" fill-opacity=".45" />
+          <path d="M0-100Q14-40 30-30Q40-14 100 0Q40 14 30 30Q14 40 0 100Q-14 40-30 30Q-40 14-100 0Q-40-14-30-30Q-14-40 0-100Z" fill="none" stroke="#17122b" stroke-width="8" stroke-linejoin="round" />
+          <circle r="15" fill="#17122b" />
+        </svg>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
