@@ -20,12 +20,22 @@ function part(link: Link): void {
   setTimeout(() => link.close(), PARTING_MS);
 }
 
+function readSeats(stored: string | null): { ids: (string | null)[]; names: (string | null)[] } {
+  try {
+    const { ids, names } = JSON.parse(stored ?? '') as { ids: unknown[]; names: unknown[] };
+    const words = (list: unknown[]) => list.map((v) => (typeof v === 'string' ? v : null));
+    return { ids: words(ids), names: words(names) };
+  } catch {
+    return { ids: [], names: [] };
+  }
+}
+
 export interface PhonesOptions {
   /** Where this tab keeps its code, so a reload keeps the phones paired. */
   storageKey: string;
   /** How many phones can play. Two unless the game says otherwise. */
   seats?: number;
-  /** Nobody else gets a phone's seat until the game releases it. For games with something to hide. */
+  /** Nobody else gets a phone's seat until the game releases it, even if this page reloads. For games with something to hide. */
   keepSeats?: boolean;
   /** What the link calls a phone: "#racket=…". */
   hash: string;
@@ -44,11 +54,20 @@ export interface PhonesOptions {
 export class Phones {
   readonly url: string;
   private readonly seats: Seats<Link>;
-  private readonly names: (string | null)[] = [];
+  private readonly names: (string | null)[];
   private readonly linkNumbers = new Map<Link, number>();
 
+  /** Remembers whose seat is whose, where that matters. */
+  private readonly remember: () => void;
+
   constructor(on: PhonesOptions) {
-    this.seats = new Seats(on.seats, on.keepSeats);
+    const seatsKey = `${on.storageKey}:seats`;
+    const { ids, names } = on.keepSeats ? readSeats(sessionStorage.getItem(seatsKey)) : { ids: [], names: [] };
+    this.seats = new Seats(on.seats, on.keepSeats, ids);
+    this.names = names;
+    this.remember = () => {
+      if (on.keepSeats) sessionStorage.setItem(seatsKey, JSON.stringify({ ids: this.seats.ids, names: this.names }));
+    };
     const stored = sessionStorage.getItem(on.storageKey);
     const secret = stored && isSecret(stored) ? stored : newSecret();
     sessionStorage.setItem(on.storageKey, secret);
@@ -70,6 +89,7 @@ export class Phones {
           if (seat === null) return link.send({ t: 'full' } satisfies ToPhone);
           if (replaced) part(replaced);
           this.names[seat] = msg.name ?? null;
+          this.remember();
           this.send(seat, { t: 'seat', player: seat });
           on.joined(seat);
         }
@@ -102,10 +122,16 @@ export class Phones {
     return this.names[seat] ?? null;
   }
 
+  /** Whether a seat is somebody's, connected or not. */
+  isKept(seat: Seat): boolean {
+    return this.seats.ids[seat] != null;
+  }
+
   /** Lets someone else have a kept seat. */
   release(seat: Seat): void {
     this.names[seat] = null;
     this.seats.release(seat);
+    this.remember();
   }
 
   /** Keeps a reloaded phone, counting from 0 again, from looking like a repeat. */

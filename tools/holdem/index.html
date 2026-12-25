@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#17462f" />
+    <meta name="description" content="Play-chip poker for up to eight. The table is on the big screen, and your cards are on your own phone." />
+    <title>Texas Hold’em · Plokmin Tools</title>
+    <link rel="icon" href="/icons/holdem.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/holdem-192.png" />
+    <link rel="manifest" href="/tools/holdem/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- The screen: the table everybody sees. Shown unless the link carries a code. -->
+    <div id="screen" class="app" hidden>
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Texas Hold’em</h1>
+        <span class="spacer"></span>
+        <span id="phone-state" class="badge" role="status">No players yet</span>
+        <button id="skip" class="btn btn-sm" type="button" data-cmd="skip" title="Checks for whoever’s turn it is, or folds if they can’t" hidden>Skip turn</button>
+        <button id="pause" class="btn btn-sm" type="button" data-cmd="pause" hidden>Pause</button>
+        <button id="stop" class="btn btn-sm" type="button" data-cmd="stop" hidden>End game</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main stage parlor pl-large-index" data-phase="lobby">
+        <div id="table" class="table">
+          <div class="table-edge"></div>
+          <div id="seats"></div>
+          <div class="middle">
+            <div id="board" class="board" aria-label="Cards on the table"></div>
+            <div id="pots" class="pots"></div>
+            <div id="call" class="table-call" role="status" aria-live="polite" hidden><strong></strong><span></span></div>
+          </div>
+        </div>
+        <p id="hand-text" class="hand-text" hidden></p>
+        <div id="invite" class="invite" hidden>
+          <canvas id="qr-small" role="img" aria-label="QR code to join the table"></canvas>
+          <span>Scan to join</span>
+        </div>
+
+        <section id="panel" class="panel" aria-labelledby="panel-title">
+          <div class="pair">
+            <canvas id="qr" class="qr" role="img" aria-label="QR code that gives a phone a seat at the table"></canvas>
+            <p id="pair-text" class="text-sm">Everyone scans this same code, up to 8 phones.</p>
+            <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
+          </div>
+          <div class="setup stack">
+            <h2 id="panel-title"></h2>
+            <p id="panel-text" class="muted"></p>
+            <ol id="people" class="people" aria-label="Players"></ol>
+            <div class="fields">
+              <label>Chips each
+                <select id="stack" class="input" data-cmd="stack">
+                  <option value="500">500, a quick game</option>
+                  <option value="1000">1,000</option>
+                  <option value="2000">2,000, a long one</option>
+                </select>
+              </label>
+              <label>Blinds
+                <select id="rise" class="input" data-cmd="rise">
+                  <option value="0">Stay at 10 and 20</option>
+                  <option value="10">Go up every 10 hands</option>
+                  <option value="5">Go up every 5 hands</option>
+                </select>
+              </label>
+            </div>
+            <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Deal <kbd>↵</kbd></button>
+            <p class="text-sm muted">Play chips only, no money. Your cards never show up here until a showdown.</p>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- The phone: your own cards. -->
+    <main id="player" class="hand-page parlor" data-step="join" hidden>
+      <div class="hand-link"><p id="player-link" role="status"></p><button class="hand-leave" type="button" data-cmd="leave">Leave</button></div>
+      <section class="hand-step" data-for="join">
+        <h1>Take a seat</h1>
+        <button id="player-back" class="hand-btn is-main" type="button" data-cmd="rejoin" hidden></button>
+        <form data-cmd="join">
+          <label for="player-name">Your name</label>
+          <input id="player-name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" />
+          <button class="hand-btn is-main" type="submit">Sit down</button>
+        </form>
+        <p>Your cards show up on this phone, and only here.</p>
+      </section>
+      <section class="hand-step" data-for="full">
+        <h1>The table is full</h1>
+        <p>All eight seats are taken. Keep this open and you’ll get the first one that comes free.</p>
+      </section>
+      <section class="hand-step" data-for="moved">
+        <h1>You’re playing in another tab</h1>
+        <button class="hand-btn is-main" type="button" data-cmd="play-here">Play here instead</button>
+      </section>
+      <section class="hand-step" data-for="left">
+        <h1>You left the table</h1>
+        <button class="hand-btn is-main" type="button" data-cmd="play-here">Sit down again</button>
+      </section>
+      <section class="hand-step" data-for="play">
+        <div id="hand" class="hand" hidden></div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

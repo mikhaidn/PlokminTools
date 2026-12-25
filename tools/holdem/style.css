@@ -1,0 +1,553 @@
+/* The table on the big screen, then the phone. Colours and cards come from src/parlor/parlor.css. */
+
+/* The site's own panel, inputs and main button, in the table's colours. */
+.stage.parlor {
+  --accent: var(--brass);
+  --accent-hover: var(--brass);
+  --accent-text: var(--on-brass);
+}
+
+/* ---------- The table ---------- */
+.stage {
+  container-type: size;
+}
+/* One em is one eightieth of the width of a widescreen table, so everything on it grows together. */
+.table {
+  position: absolute;
+  inset: 0;
+  font-size: min(1.25cqw, 2.22cqh);
+  --reach-x: 41cqw;
+  --reach-y: 36.5cqh;
+}
+@container (max-aspect-ratio: 1 / 1) {
+  .table {
+    font-size: min(2.35cqw, 1.45cqh);
+    --reach-x: 37cqw;
+    --reach-y: 39cqh;
+  }
+}
+.table-edge {
+  position: absolute;
+  inset: 12cqh 9cqw;
+  background: var(--felt-deep);
+  border: 0.15em solid color-mix(in srgb, var(--felt-line) 45%, transparent);
+  border-radius: 50cqh;
+}
+.middle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 1em;
+  transform: translate(-50%, -50%);
+}
+.board {
+  --pl-w: 5.6em;
+  display: flex;
+  gap: 0.6em;
+}
+.board .pl-slot {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--felt-line) 35%, transparent);
+}
+.pots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.2em 1.2em;
+  color: var(--on-felt-muted);
+}
+.pots span {
+  font-size: 1.5em;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.pots:empty {
+  display: none;
+}
+.pots b {
+  color: var(--on-felt);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.table-call {
+  display: grid;
+  justify-items: center;
+  max-width: 44em;
+  text-align: center;
+  text-wrap: balance;
+}
+.table-call strong {
+  font-family: var(--font-display);
+  font-size: 2.4em;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.table-call span {
+  font-size: 1.35em;
+  line-height: 1.35;
+  color: var(--on-felt-muted);
+}
+
+/* ---------- People ---------- */
+.seat,
+.seat-bet {
+  position: absolute;
+  left: calc(50% + var(--x) * var(--reach-x) * var(--in, 1));
+  top: calc(50% + var(--y) * var(--reach-y) * var(--in, 1));
+  transform: translate(-50%, -50%);
+  transition:
+    left 300ms var(--ease),
+    top 300ms var(--ease);
+}
+.seat {
+  --who: var(--player-1);
+  display: grid;
+  justify-items: center;
+  width: 12em;
+}
+.seat-cards {
+  --pl-w: 4.4em;
+  display: flex;
+  gap: 0.25em;
+  height: calc(var(--pl-w) * 1.39);
+  margin-bottom: -1.1em;
+}
+.plate {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  min-width: 9.5em;
+  max-width: 13em;
+  padding: 0.35em 1em 0.45em;
+  background: #10271c;
+  border-top: 0.3em solid var(--who);
+  border-radius: 0.7em;
+  box-shadow: var(--shadow-card);
+}
+.plate b {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 1.25em;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat-stack {
+  font-size: 1.25em;
+  line-height: 1.25;
+  color: var(--on-felt-muted);
+  font-variant-numeric: tabular-nums;
+}
+.seat-deed {
+  height: 1.5em;
+  margin-top: 0.2em;
+  font-size: 1.1em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.dealer {
+  position: absolute;
+  top: -1.1em;
+  right: -0.9em;
+  display: grid;
+  place-content: center;
+  width: 1.9em;
+  height: 1.9em;
+  font-family: var(--font-display);
+  font-style: normal;
+  font-weight: 600;
+  color: var(--suit-black);
+  background: var(--card-face);
+  border-radius: 50%;
+  box-shadow: var(--shadow-card);
+}
+/* Chips pushed towards the middle, on a line from their owner. */
+.seat-bet {
+  --in: 0.58;
+  z-index: 1;
+  padding: 0.1em 0.7em;
+  font-size: 1.25em;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--on-felt);
+  background: var(--felt);
+  border: 1px solid var(--felt-line);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.is-turn .plate {
+  color: var(--suit-black);
+  background: var(--on-felt);
+}
+.is-turn .seat-stack {
+  color: inherit;
+}
+.is-out .plate {
+  opacity: 0.55;
+}
+.is-winner .plate {
+  color: var(--on-brass);
+  background: var(--brass);
+}
+.is-winner .seat-stack {
+  color: inherit;
+}
+.seat .is-won,
+.board .is-won {
+  box-shadow:
+    0 0 0 0.12em var(--felt-deep),
+    0 0 0 0.3em var(--brass),
+    var(--shadow-card);
+}
+.board.has-winner .pl-card:not(.is-won) {
+  opacity: 0.55;
+}
+.seat[data-player='2'] {
+  --who: var(--player-2);
+}
+.seat[data-player='3'] {
+  --who: var(--player-3);
+}
+.seat[data-player='4'] {
+  --who: var(--player-4);
+}
+.seat[data-player='5'] {
+  --who: var(--player-5);
+}
+.seat[data-player='6'] {
+  --who: var(--player-6);
+}
+.seat[data-player='7'] {
+  --who: var(--player-7);
+}
+.seat[data-player='8'] {
+  --who: var(--player-8);
+}
+
+/* ---------- Corners ---------- */
+.hand-text {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-4);
+  margin: 0;
+  font-size: var(--text-md);
+  color: var(--on-felt-muted);
+  font-variant-numeric: tabular-nums;
+}
+.invite {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--on-felt-muted);
+}
+.invite canvas {
+  width: 96px;
+  height: 96px;
+  border-radius: var(--radius-sm);
+  image-rendering: pixelated;
+}
+@media (max-width: 720px), (max-height: 520px) {
+  .invite {
+    display: none;
+  }
+}
+
+/* ---------- Between games ---------- */
+.panel {
+  color: var(--text);
+}
+.panel h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+.people {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.people:empty {
+  display: none;
+}
+.people li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--border);
+}
+.people b {
+  font-weight: 600;
+}
+.people span {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- The phone ---------- */
+.hand-page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--space-3) + env(safe-area-inset-top)) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.hand-page h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.hand-page p {
+  margin: 0;
+}
+.hand-page :focus-visible {
+  outline: 2px solid var(--focus-felt);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.hand-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  font-size: var(--text-sm);
+  color: var(--on-felt-muted);
+}
+.hand-leave {
+  height: 44px;
+  padding: 0 0 0 var(--space-4);
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+}
+.hand-page:not([data-step='play']) .hand-leave {
+  display: none;
+}
+.hand-step {
+  display: none;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-4);
+  min-height: 0;
+}
+.hand-page[data-step='join'] [data-for='join'],
+.hand-page[data-step='full'] [data-for='full'],
+.hand-page[data-step='moved'] [data-for='moved'],
+.hand-page[data-step='left'] [data-for='left'],
+.hand-page[data-step='play'] [data-for='play'] {
+  display: flex;
+}
+.hand-step form {
+  display: grid;
+  gap: var(--space-3);
+}
+.hand-step input:not([type='range']) {
+  height: 56px;
+  padding: 0 var(--space-4);
+  font: inherit;
+  font-size: 1.25rem;
+  color: var(--suit-black);
+  background: var(--card-face);
+  border: 0;
+  border-radius: var(--radius-md);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.hand-btn {
+  min-width: 0;
+  min-height: 60px;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--on-felt);
+  background: transparent;
+  border: 1.5px solid var(--felt-line);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.hand-btn.is-main {
+  color: var(--on-brass);
+  background: var(--brass);
+  border-color: var(--brass);
+}
+.hand-btn:disabled {
+  opacity: 0.5;
+}
+
+.hand {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+}
+.hand[inert] .hand-actions {
+  opacity: 0.4;
+}
+.hand-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+.hand-top strong {
+  font-weight: 600;
+}
+.hand-pot {
+  color: var(--on-felt-muted);
+}
+.hand-board {
+  --pl-w: min(15vw, 68px);
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-3);
+  background: var(--felt-deep);
+  border-radius: var(--radius-lg);
+}
+.hand-board .pl-slot {
+  border-color: color-mix(in srgb, var(--felt-line) 40%, transparent);
+}
+.hand-call {
+  min-height: 4.5rem;
+}
+.hand-call p {
+  margin-top: var(--space-1);
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  color: var(--on-felt-muted);
+}
+.hand-cards {
+  --pl-w: min(37vw, 23dvh, 180px);
+  display: flex;
+  justify-content: center;
+  gap: var(--space-3);
+  margin: auto 0 0;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.hand-cards.is-folded {
+  opacity: 0.45;
+}
+.hand-worth {
+  margin-bottom: auto;
+  font-size: 1.0625rem;
+  text-align: center;
+}
+.hand-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-height: 60px;
+  margin-top: auto;
+}
+.hand-actions.is-betting {
+  grid-auto-flow: row;
+  grid-auto-columns: auto;
+  gap: var(--space-3);
+}
+.bet-row,
+.bet-go,
+.bet-quick {
+  display: grid;
+  gap: var(--space-2);
+}
+.bet-row {
+  grid-template-columns: 60px 1fr 60px;
+  align-items: center;
+}
+.bet-amount {
+  font-family: var(--font-display);
+  font-size: 2.5rem;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.is-round {
+  font-size: 1.75rem;
+}
+.bet-quick {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.bet-quick .hand-btn {
+  min-height: 48px;
+  padding: 0 var(--space-1);
+  font-size: 0.9375rem;
+}
+.bet-quick .hand-btn[aria-pressed='true'] {
+  color: var(--suit-black);
+  background: var(--on-felt);
+}
+.bet-go {
+  grid-template-columns: 1fr 2fr;
+}
+.hand-actions input[type='range'] {
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  accent-color: var(--brass);
+}
+/* While a bet is being made, everything else gives way so the buttons stay in reach. */
+.hand:has(.is-betting) .hand-cards {
+  --pl-w: min(24vw, 12dvh);
+}
+.hand:has(.is-betting) :is(.hand-call, .hand-worth) {
+  display: none;
+}
+.hand-actions.is-betting {
+  margin-top: 0;
+}
+
+/* ---------- Movement ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .seat-cards .pl-card,
+  .board .pl-card {
+    animation: dealt 260ms cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+    animation-delay: calc(var(--nth, 0) * 120ms);
+  }
+  @keyframes dealt {
+    from {
+      opacity: 0;
+      transform: translateY(-1.6em) rotate(-5deg);
+    }
+  }
+  .hand-cards .pl-card {
+    animation: turned 180ms ease-out backwards;
+  }
+  @keyframes turned {
+    from {
+      transform: rotateY(80deg);
+    }
+  }
+}

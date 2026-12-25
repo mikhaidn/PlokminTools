@@ -118,7 +118,7 @@ test('three phones write, draw and guess, and the screen shows how every line we
 });
 
 test('two phones are dealt words, and a game waits for nobody who joins late', async ({ page, context }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   await page.goto(PAGE);
   const ana = await join(page, context, 'Ana');
   const bo = await join(page, context, 'Bo');
@@ -142,6 +142,13 @@ test('two phones are dealt words, and a game waits for nobody who joins late', a
   await expect(page.locator('#reveal')).toBeVisible();
   await page.getByRole('button', { name: 'Stop' }).click();
   await expect(cy.getByRole('button', { name: 'Everyone’s here, start' })).toBeVisible();
+
+  // The screen reloads while one phone is gone for good: the others come back, and that seat isn't lost.
+  await bo.close();
+  await page.reload();
+  await expect(page.locator('#phone-state')).toHaveText('2 phones connected', { timeout: 20_000 });
+  await expect(page.locator('#joined .is-gone')).toHaveText('Bo');
+  await expect(page.locator('#joined li')).toHaveText(['Ana', 'Cy'], { timeout: 30_000 });
 });
 
 test.describe('on one phone', () => {

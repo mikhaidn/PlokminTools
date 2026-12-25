@@ -85,6 +85,13 @@ export function startScreen(): void {
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
   });
 
+  // After a reload the seats are still taken, so expect their phones back, and free the seats of those that don't come.
+  for (let seat = 0; seat < MOST_SEATS; seat++) {
+    if (!phones.isKept(seat)) continue;
+    state = reduce(state, { k: 'join', seat, name: phones.nameOf(seat) ?? `Player ${seat + 1}` }, Date.now());
+    state = reduce(state, { k: 'leave', seat }, Date.now());
+  }
+
   function heard(seat: number, msg: FromPhone): void {
     if (around()) return;
     if (msg.k === 'start') return begin();

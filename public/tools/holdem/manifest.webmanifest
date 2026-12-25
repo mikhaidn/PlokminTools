@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Plokmin Texas Hold’em",
+  "short_name": "Hold’em",
+  "description": "Play-chip poker for up to eight. The table is on the big screen, and your cards are on your own phone.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#143a2b",
+  "theme_color": "#17462f",
+  "icons": [
+    { "src": "../../icons/holdem.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "../../icons/holdem-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../../icons/holdem-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -10,8 +10,10 @@ export class Seats<T> {
   constructor(
     size = 2,
     private readonly keep = false,
+    /** Whose place each was before a reload. */
+    ids: readonly (string | null)[] = [],
   ) {
-    this.places = Array.from({ length: size }, () => null);
+    this.places = Array.from({ length: size }, (_, i) => (ids[i] ? { id: ids[i], link: null } : null));
   }
 
   /**
@@ -48,6 +50,10 @@ export class Seats<T> {
 
   at(seat: Seat): T | null {
     return this.places[seat]?.link ?? null;
+  }
+
+  get ids(): (string | null)[] {
+    return this.places.map((p) => p?.id ?? null);
   }
 
   get taken(): Seat[] {
