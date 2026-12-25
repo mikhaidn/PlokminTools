@@ -1,6 +1,6 @@
 # Bowling
 
-Ten-pin bowling with phones as the balls. **A lane each:** up to eight phones at once, and nobody waits. **One lane:** one to eight players, taking turns with a phone each or passing one around. Games are 1, 3, 5 or 10 frames, and the last frame always has its extra balls.
+Ten-pin bowling with phones as the balls. **A lane each:** up to eight phones at once, and nobody waits. **One lane:** one to eight players, taking turns with a phone each or passing one around. Games are 3, 5 or 10 frames, and the last frame always has its extra balls.
 
 ## Play
 

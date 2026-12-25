@@ -77,10 +77,9 @@ export interface Panel {
 export function panelFor(s: GameState, best: Best): Panel {
   const { mode, players, frames } = s.config;
   if (finished(s)) return resultPanel(s, best);
-  const length = frames === 1 ? 'One frame' : `${frames} frames`;
-  if (players === 1) return { title: 'Just you', text: `${length}.${best[frames] ? ` Your best is ${best[frames]}.` : ''}` };
-  if (mode === 'together') return { title: 'A lane each', text: `${players} players, ${players} lanes, and nobody waits for a turn. ${length}, highest score wins.` };
-  return { title: 'One lane, taking turns', text: `Pass one phone around, or use one each. ${length}, highest score wins.` };
+  if (players === 1) return { title: 'Just you', text: `${frames} frames.${best[frames] ? ` Your best is ${best[frames]}.` : ''}` };
+  if (mode === 'together') return { title: 'A lane each', text: `${players} players, ${players} lanes, and nobody waits for a turn. ${frames} frames, highest score wins.` };
+  return { title: 'One lane, taking turns', text: `Pass one phone around, or use one each. ${frames} frames, highest score wins.` };
 }
 
 /** Whoever has the most pins. More than one when it's a tie. */
@@ -94,7 +93,7 @@ function resultPanel(s: GameState, best: Best): Panel {
   const [first, second] = scores;
   if (!second) {
     const record = best[s.config.frames];
-    return { title: `You scored ${first!.total}`, text: record ? `Your best over ${s.config.frames === 1 ? 'one frame' : `${s.config.frames} frames`} is ${record}.` : 'Again?' };
+    return { title: `You scored ${first!.total}`, text: record ? `Your best over ${s.config.frames} frames is ${record}.` : 'Again?' };
   }
   const list = scores.map((x) => `${playerName(s, x.player)}: ${x.total}`).join(', ');
   if (first!.total === second.total) return { title: `A tie at ${first!.total}`, text: scores.length > 2 ? list : 'Play again to settle it.' };

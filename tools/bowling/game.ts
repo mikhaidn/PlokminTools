@@ -12,8 +12,7 @@ export const MS_PER_TICK = 1000 / TICKS_PER_SECOND;
 /** A lane each and no waiting, or one lane, taking turns if there are more of you. */
 export const MODES = ['together', 'turns'] as const;
 export type Mode = (typeof MODES)[number];
-/** The usual one first. */
-export const LENGTHS = [3, 1, 5, 10] as const;
+export const LENGTHS = [3, 5, 10] as const;
 export const PLAYERS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 export interface Config {

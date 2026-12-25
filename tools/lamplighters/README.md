@@ -17,7 +17,7 @@ Six rounds take about a quarter of an hour. The host can choose four or eight.
 | **Door** | A matchbox (+8), a treat from everybody (2 each), a draught that puts out somebody's lamp, a tram to the cat, or changing places with somebody |
 | **Crossed poles** | A duel, for the first one to stop there, at most every other round |
 
-4. **A game between turns.** Bowling (one frame), Shuriken (30 seconds), Fishing (one minute) or Topping Out (one stock each). First gets 10 matches, second 6, third 4, everybody else 2. The last round pays double. With two players the duels are in the draw as well.
+4. **A game between turns.** Bowling (three frames, everybody at the same time on a lane of their own), Shuriken (30 seconds), Fishing (one minute) or Topping Out (one stock each). First gets 10 matches, second 6, third 4, everybody else 2. The last round pays double. With two players the duels are in the draw as well.
 5. **A duel** takes the place of that game. Whoever stopped there picks an opponent, and the two play Kendo, Tennis against the wall, or Exit, Pursued. The winner gets 6 matches and the loser loses up to 6. Everybody else bets on one of them, and a right guess is worth 3.
 6. **The cat** sits on another lamp every round. That lamp counts for two.
 
@@ -40,7 +40,7 @@ gamepad.ts     the same with a gamepad at the big screen
 
 **Games between turns.** `phones.aside(…)` asks the lobby for one and answers with who won and what everybody scored. See [A game inside a game](../lobby/README.md#a-game-inside-a-game). Skipping it from the host's menu pays nobody.
 
-**Add one.** It needs to be in the lobby already, to be over in about a minute, and to give `phones.report` its scores. Add a line to `TOGETHER` or `DUELS` in `minis.ts`, with the options that make it short. A test checks that the lobby knows them.
+**Add one.** It needs to be in the lobby already, to be over in a minute or two, and to give `phones.report` its scores. Add a line to `TOGETHER` or `DUELS` in `minis.ts`, with the options that make it short. A test checks that the lobby knows them.
 
 **Without the lobby** there is nothing to play between turns, so the page alone only shows the town and the way to the lobby.
 

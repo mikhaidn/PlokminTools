@@ -15,10 +15,10 @@ import { registerServiceWorker } from '../../src/shared/pwa.ts';
 import { COLOURS, inkOn } from './colours.ts';
 import { drawFigure } from './figure.ts';
 import { openGame } from './frame.ts';
-import { gameBy, optionOf, posterBy, POSTERS, posterSlug } from './games.ts';
+import { ANY_GAME, gameBy, optionOf, posterBy, POSTERS, posterSlug, SOUND } from './games.ts';
 import { readFromLobby, type ToLobby } from './protocol.ts';
 import { person, running, type Room } from './room.ts';
-import { alwaysNow, menuFor, optionsNow, phoneScreen, pictureOf, SKIP, troubleText, winsText, type Setting } from './text.ts';
+import { alwaysNow, menuFor, optionsNow, phoneScreen, pictureOf, SKIP, soundNow, troubleText, winsText, type Setting } from './text.ts';
 
 /** Per tab, so two tabs can be two people, and in this browser, for when a new tab wants its old place. */
 const ME_KEY = 'plokmin:lobby:me';
@@ -61,6 +61,8 @@ let room: Room | null = null;
 let place = 0;
 let showPeople = false;
 let heard = 0;
+/** How loud the big screen was before it was muted. */
+let loud = SOUND.usual;
 
 const say = (msg: ToLobby, delivery?: 'fast' | 'sure') => link?.send(msg, delivery);
 
@@ -182,6 +184,13 @@ function draw(): void {
   $('#my-wins').textContent = [host ? 'Host' : '', winsText(mine?.wins ?? 0)].filter(Boolean).join(', ');
   $('#people-button').textContent = `${now.people.length} here`;
   $('#people-button').setAttribute('aria-label', `See the ${now.people.length} people in the room`);
+  const sound = soundNow(now).value;
+  if (sound !== 'off') loud = sound;
+  for (const id of ['#mute', '#bar-mute']) {
+    $(id).hidden = !host;
+    $(id).textContent = sound === 'off' ? 'Unmute' : 'Mute';
+    $(id).setAttribute('aria-label', sound === 'off' ? 'Unmute the big screen' : 'Mute the big screen');
+  }
   $('#room-title').textContent = screen.title;
   $('#room-detail').textContent = screen.detail;
   $('#room-detail').hidden = !screen.detail;
@@ -444,6 +453,9 @@ const palette = installPalette([
     const option = optionOf(slug, id);
     if (!option?.values.some((v) => v.value === value)) throw new Error('That is not something to choose');
     say({ r: 'option', game: slug, id, value });
+  } },
+  { id: 'mute', title: 'Mute the big screen, or make it as loud as it was', enabled: hosting, run: () => {
+    say({ r: 'option', game: ANY_GAME, id: SOUND.id, value: soundNow(room!).value === 'off' ? loud : 'off' });
   } },
   { id: 'people', title: 'See who is in the room', enabled: inRoom, run: () => {
     showPeople = !showPeople;

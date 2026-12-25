@@ -153,6 +153,14 @@ export const tools: Tool[] = [
     status: 'beta',
   },
   {
+    slug: 'paperweight',
+    name: 'Paperweight',
+    description: 'Draw a fighter who deserves a silly title, and send it into the ring. Whoever didn’t draw either one votes, and every vote is a punch. For three to eight phones.',
+    icon: '🥊',
+    tags: ['drawing', 'fight', 'vote', 'game', 'phone', 'multiplayer', 'party'],
+    status: 'beta',
+  },
+  {
     slug: 'lamplighters',
     name: 'Lamplighters',
     description: 'A board game around the other games, for two to eight in the Game Lobby. Win matches in short rounds and light the most lamps before dawn.',

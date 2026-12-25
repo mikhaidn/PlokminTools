@@ -23,15 +23,13 @@ Everyone writes something, or takes the words the box offers them. The next play
 ```
 game.ts            pure rules: (state, event, now) -> state. Seats and pages, no phones and no canvas
 ideas.ts           the words in the box
-ink.ts             a drawing as strokes: encoding, simplifying, and sending only what changed
 wire.ts            what each phone may see, and checks on everything that arrives
 text.ts            the words on the screen and the phones
 pad.ts             one player's page, for any element: used by a phone and by the one that goes around
-paint.ts           strokes onto a canvas, or drawn again in order for the reveal
 screen.ts, phone.ts the two pages; main.ts picks one from the link
 ```
 
-Pairing, seats and names come from [src/motion](../../src/motion/README.md).
+Pairing, seats and names come from [src/motion](../../src/motion/README.md). Drawings as strokes, putting them on a canvas, and the sheet with its pens are in `src/drawing`, shared with [Paperweight](../paperweight/README.md).
 
 **Who gets what.** At step 0, 1, 2, 3, 4 a line is 0, 1, -1, 2, -2 places from where it began. Nobody sees a line twice, and you rarely follow the same person twice.
 
