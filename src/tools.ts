@@ -57,6 +57,14 @@ export const tools: Tool[] = [
     status: 'beta',
   },
   {
+    slug: 'bowling',
+    name: 'Bowling',
+    description: 'Ten-pin bowling for two at once, or up to four taking turns. Swing your phone and lift your thumb to let go.',
+    icon: '🎳',
+    tags: ['bowling', 'game', 'phone', 'gyro', 'multiplayer', 'party'],
+    status: 'beta',
+  },
+  {
     slug: 'dojo',
     name: 'Dojo',
     description: 'Coding challenges that get harder, in a sealed box. Overlaps, retries and crashes, replayed step by step.',

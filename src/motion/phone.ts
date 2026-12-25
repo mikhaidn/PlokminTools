@@ -37,6 +37,8 @@ export interface PhoneGame {
   motion(s: MotionSample): void;
   /** A finger on the pad when swiping: first touch, each move, and lifting off (`done`). */
   swipe(stroke: readonly SwipePoint[], pad: DOMRect, done: boolean): void;
+  /** A thumb on the pad while moving the phone: held down, lifted, or taken away by the system. */
+  grip?(what: 'hold' | 'release' | 'cancel', t: number): void;
 }
 
 export interface Phone {
@@ -166,9 +168,16 @@ export function startPhone(game: PhoneGame): Phone {
     go(motionWorks ? 'aim' : 'play');
   }
 
-  // ---------- Swipes ----------
+  // ---------- Fingers ----------
 
   const pad = $('#pad');
+  /** The finger holding on. A palm that touches as well is ignored. */
+  let thumb: number | null = null;
+  const letGo = (what: 'release' | 'cancel') => (e: PointerEvent) => {
+    if (e.pointerId !== thumb) return;
+    thumb = null;
+    game.grip?.(what, e.timeStamp);
+  };
   let stroke: SwipePoint[] = [];
   const point = (e: PointerEvent): SwipePoint => ({ t: e.timeStamp, x: e.clientX, y: e.clientY });
   const finish = () => {
@@ -176,7 +185,14 @@ export function startPhone(game: PhoneGame): Phone {
     stroke = [];
   };
   pad.addEventListener('pointerdown', (e) => {
-    if (useMotion || (e.target as Element).closest('button')) return;
+    if ((e.target as Element).closest('button')) return;
+    if (useMotion) {
+      if (!game.grip || thumb !== null) return;
+      thumb = e.pointerId;
+      pad.setPointerCapture(thumb);
+      game.grip('hold', e.timeStamp);
+      return;
+    }
     pad.setPointerCapture(e.pointerId);
     stroke = [point(e)];
     game.swipe(stroke, pad.getBoundingClientRect(), false);
@@ -186,6 +202,8 @@ export function startPhone(game: PhoneGame): Phone {
     stroke.push(point(e));
     game.swipe(stroke, pad.getBoundingClientRect(), false);
   });
+  pad.addEventListener('pointerup', letGo('release'));
+  pad.addEventListener('pointercancel', letGo('cancel'));
   pad.addEventListener('pointerup', finish);
   pad.addEventListener('pointercancel', () => {
     // Not a swing, but whatever the finger was holding must be let go.
