@@ -8,8 +8,13 @@ import { gridFor } from './layout.ts';
 export interface Look {
   /** Where the next putt is aimed, or null when nobody is there to make it. */
   aim: number | null;
-  /** How far the putter is back, 0 to 1. */
-  back: number;
+  /** How far the putter has swung, in radians: along the line, forward from the ball, and to the right. */
+  swing: number;
+  across: number;
+  /** The next swing counts. Otherwise the putter is only a shade, for practice. */
+  ready: boolean;
+  /** Somebody really holds it, so its follow-through is theirs too. */
+  live: boolean;
   /** The power it would have if it were let go now, when that is known beforehand. */
   power: number | null;
 }
@@ -44,6 +49,9 @@ const SUN: V3 = [-0.55, 1, -0.35];
 /** The eye behind a ball: how far back, how high, and how far past the ball it looks. Close to the cup it looks between the two. */
 const NEAR_BALL = { back: 1.85, up: 1.25, past: 1.45 };
 const NEAR_CUP = { back: 1.45, up: 1.1 };
+
+/** From the hands to the club's head, in metres. */
+const REACH = 0.9;
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -252,22 +260,29 @@ export class CourseView {
   private address(s: GameState, who: number, look: Look, part: number): Thing[] {
     const g = s.golfers[who]!;
     const hole = holeOf(s);
-    const club = (from: P2, angle: number, back: number, lift: number): Thing => {
+    /** Hanging from hands that stay over the ball. */
+    const club = (from: P2, angle: number, swing: number, across: number, alpha: number): Thing => {
       const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
-      const [x, z] = [from[0] - sin * back, from[1] - cos * back];
-      return { mesh: this.club, at: basis([cos, 0, -sin], [0, 1, 0], [sin, 0, cos], this.on(hole, [x, z], lift)) };
+      const [sa, ca, sb, cb] = [Math.sin(swing), Math.cos(swing), Math.sin(across), Math.cos(across)];
+      const turn = (x: number, y: number, z: number): V3 => [x * cos + z * sin, y, z * cos - x * sin];
+      const up = turn(-sb, cb * ca, -cb * sa);
+      const behind = BALL_R + 0.03;
+      const hands = this.on(hole, [from[0] - sin * behind, from[1] - cos * behind], REACH);
+      const at: V3 = [hands[0] - up[0] * REACH, hands[1] - up[1] * REACH, hands[2] - up[2] * REACH];
+      return { mesh: this.club, at: basis(turn(cb, sb * ca, -sb * sa), up, turn(0, sa, ca), at), alpha, light: alpha < 1 };
     };
-    const behind = BALL_R + 0.03;
     if (g.phase === 'rolling') {
       // It swings through, and is taken away.
-      const t = (s.tick + part - g.since) / (0.5 * TICKS_PER_SECOND);
-      return t < 1 ? [club(g.from, g.heading, behind - 0.34 * Math.sin((t * Math.PI) / 2), 0.02 + t * t * 0.3)] : [];
+      const t = (s.tick + part - g.since) / TICKS_PER_SECOND;
+      if (t >= 1) return [];
+      const alpha = 1 - ease((t - 0.5) / 0.5);
+      return [look.live ? club(g.from, g.heading, look.swing, look.across, alpha) : club(g.from, g.heading, 0.55 * Math.sin((Math.min(1, t * 2) * Math.PI) / 2), 0, alpha)];
     }
     if (!mayPutt(s, who) || look.aim === null) return [];
     const angle = g.heading + look.aim * AIM_FULL;
     const at: P2 = [g.ball.x, g.ball.z];
     const reach = look.power === null ? 1.7 : clamp(reachOf(look.power), 0.15, 9);
-    const sure = g.aimed || g.held || look.back > 0;
+    const sure = look.live ? look.ready : look.swing !== 0;
     const count = Math.ceil(reach / 0.16);
     const line = Array.from({ length: count }, (_, i): Thing => {
       const d = 0.13 + i * 0.16;
@@ -275,8 +290,7 @@ export class CourseView {
       const r = 0.017 * (1 - (0.5 * i) / count);
       return { mesh: this.dot, at: place(this.on(hole, p, 0.008), r, r, r), paint: 'glow', tint: sure ? this.players[who]! : this.c.aim, alpha: 1 - (0.75 * i) / count, light: true };
     });
-    // Until somebody takes hold of it, the putter would only hide the ball.
-    return g.held || look.back > 0 ? [...line, club(at, angle, behind + look.back * 0.7, look.back ** 2 * 0.16)] : line;
+    return [...line, club(at, angle, look.swing, look.across, look.live && !look.ready ? 0.45 : 1)];
   }
 
   private ground(b: Built, s: GameState, part: number): Thing[] {

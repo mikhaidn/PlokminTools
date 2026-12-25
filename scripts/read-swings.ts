@@ -29,8 +29,7 @@ const readers: Record<string, (take: Take, feel?: object) => object[]> = {
     return take.flatMap((s) => hand.feed(s) ?? []);
   },
   putter: (take, by) => {
-    // Each movement stands alone here, so it is read as if the line had been chosen.
-    const putter = new Putter(by as PutterFeel | undefined, true);
+    const putter = new Putter(by as PutterFeel | undefined);
     return take.flatMap((s) => putter.feed(s) ?? []);
   },
 };
