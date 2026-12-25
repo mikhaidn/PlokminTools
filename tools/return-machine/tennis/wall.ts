@@ -6,8 +6,10 @@
  * Same axes too: the wall stands at z = 0 and the players at +z, hitting towards -z.
  */
 import { random } from '../../../src/motion/random.ts';
+import { hold, racketAt, size, times, type Held, type Racket } from './arm.ts';
 import { between, bounce, DT, fly, RADIUS, type Ball, type Vec } from './physics.ts';
 import { ARM, COMMIT, contact, describeSpin, LEVELS, MS_PER_TICK, sidespin, type Config, type Contact, type GameEvent, type Input, type Level, type Player, type Side, type Swing } from './sim.ts';
+import { heldRacket, meet as meetRacket, nudge, squareness, type Grip } from './strings.ts';
 
 export const WALL = {
   halfWidth: 4.6,
@@ -24,6 +26,8 @@ const HOME: readonly Vec[] = [
   { x: -1.4, y: 0, z: 9.9 },
   { x: 1.4, y: 0, z: 9.9 },
 ];
+/** Where to wait for the next volley. */
+const UP_CLOSE = 6.5;
 const RUN = 3.4;
 /** Practice is about the hit and not the legs. */
 const EASY_RUN = 6;
@@ -37,13 +41,15 @@ const WALL_BOUNCE = 0.82;
 export const WIN_AT = 7;
 export const LIVES = 3;
 
-export type Fault = 'late' | 'early' | 'no-swing' | 'beaten' | 'low' | 'high' | 'wide' | 'out' | 'short';
+export type Fault = 'late' | 'early' | 'no-swing' | 'beaten' | 'low' | 'high' | 'wide' | 'out' | 'short' | 'edge' | 'past';
 
 export interface Arrival {
   /** Where and when the next player can hit the ball. */
   at: Vec;
   tick: number;
   side: Side;
+  /** Taken out of the air, close to the wall. */
+  volley: boolean;
 }
 
 export interface WallPlayer {
@@ -54,6 +60,8 @@ export interface WallPlayer {
   swing: Swing | null;
   /** Where the racket is held, or null for no preference. */
   stance: Side | null;
+  /** A real racket, once its phone has said how it is held. */
+  held: Held | null;
 }
 
 export interface WallState {
@@ -80,8 +88,10 @@ export interface WallState {
   score: readonly [number, number];
   /** How the last rally ended. `player` made the mistake. */
   end: { player: Player; fault: Fault; timing: number | null } | null;
-  lastHit: { player: Player; timing: number; kmh: number; spin: string; tick: number; side: Side; force: number } | null;
+  lastHit: { player: Player; /** Null for a real racket: there is no moment it should have been. */ timing: number | null; kmh: number; spin: string; tick: number; side: Side; force: number } | null;
   contact: Contact | null;
+  /** Why a real racket didn't meet the ball that has just gone by. */
+  missed: 'edge' | 'beaten' | null;
   /** Where the ball last hit the wall, newest last. */
   marks: readonly { x: number; y: number }[];
   timings: readonly { player: Player; timing: number; good: boolean }[];
@@ -94,12 +104,13 @@ const MARKS = 8;
 const MISS_AFTER = 48;
 
 const other = (p: Player): Player => (p === 0 ? 1 : 0);
-/** One person against the wall. */
+/** A racket the ball can hit at any time. Without a phone's motion there is none, and swings count as usual. */
+export const isReal = (s: Pick<WallState, 'game' | 'config' | 'players'>) => s.game === 'practice' && s.config.racket === 'real' && s.players[0].held !== null;
 export const alone = (s: Pick<WallState, 'game' | 'config'>) => s.game === 'practice' || s.config.players === 1;
 export const matchOver = (s: Pick<WallState, 'game' | 'score' | 'config'>) => (s.game === 'practice' ? false : s.config.players === 1 ? s.score[1] >= LIVES : Math.max(...s.score) >= WIN_AT);
 
 export function initialWall(rng: number, config: Config): WallState {
-  const at = (p: Player): WallPlayer => ({ x: HOME[p]!.x, z: HOME[p]!.z, to: HOME[p]!, swing: null, stance: null });
+  const at = (p: Player): WallPlayer => ({ x: HOME[p]!.x, z: HOME[p]!.z, to: HOME[p]!, swing: null, stance: null, held: null });
   return {
     game: config.game === 'practice' ? 'practice' : 'wall',
     tick: 0,
@@ -120,6 +131,7 @@ export function initialWall(rng: number, config: Config): WallState {
     end: null,
     lastHit: null,
     contact: null,
+    missed: null,
     marks: [],
     timings: [],
     events: [],
@@ -164,6 +176,12 @@ function applyInput(s: WallState, i: Input): WallState {
       return withPlayer(s, i.player, { swing: { peak: i.peak, power: i.power, lift: i.lift, curve: i.curve } });
     case 'stance':
       return setFeet(withPlayer(s, i.player, { stance: i.side }));
+    case 'pose': {
+      const n = withPlayer(s, i.player, { held: i.pose && hold(s.players[i.player].held, i.pose) });
+      const a = n.arrival;
+      // Lifting the racket in front of you says you want the ball out of the air.
+      return a && a.tick - n.tick >= COMMIT && i.player === n.turn && a.volley !== volleying(n) ? expect(n) : setFeet(n);
+    }
   }
 }
 
@@ -179,7 +197,7 @@ function run(p: WallPlayer, game: WallState['game']): WallPlayer {
 function ready(s: WallState): WallState {
   const number = s.number + 1;
   const turn: Player = alone(s) || number % 2 === 1 ? 0 : 1;
-  let n: WallState = { ...s, phase: 'ready', since: s.tick, number, turn, ball: null, bounces: 0, touchedWall: false, arrival: null, shots: 0, end: null, lastHit: s.game === 'practice' ? s.lastHit : null };
+  let n: WallState = { ...s, phase: 'ready', since: s.tick, number, turn, ball: null, bounces: 0, touchedWall: false, arrival: null, missed: null, shots: 0, end: null, lastHit: s.game === 'practice' ? s.lastHit : null };
   for (const p of [0, 1] as const) n = withPlayer(n, p, { to: HOME[p]! });
   return emit(n, 'load');
 }
@@ -260,17 +278,65 @@ export function meet(ball: Ball, bounces: number): { at: Vec; ticks: number } {
   return best ?? { at: b.p, ticks: 1 };
 }
 
+/** The easiest height for a volley. */
+const VOLLEY_Y = 1.35;
+/** Where the player can best get to the ball before it lands, or null when there is no such place. */
+function meetInAir(ball: Ball, bounces: number, from: { x: number; z: number }): { at: Vec; ticks: number } | null {
+  if (bounces > 0) return null;
+  let b = ball;
+  let best: { at: Vec; ticks: number } | null = null;
+  const off = (y: number) => Math.abs(y - VOLLEY_Y);
+  for (let ticks = 1; ticks < 400; ticks++) {
+    const m = move(b);
+    b = m.ball;
+    if (b.v.z <= 0) continue;
+    if (m.touched === 'floor' || b.p.z > STRIKE_Z) break;
+    const far = Math.hypot(b.p.x - from.x, b.p.z + ARM - from.z) - ARM;
+    if (b.p.y > 0.9 && b.p.y < 1.9 && b.p.z > 2.5 && far <= ticks * EASY_RUN * DT && (!best || off(b.p.y) < off(best.at.y))) best = { at: b.p, ticks };
+  }
+  return best;
+}
+
+/** Held up and in front, a real racket asks for a volley. */
+function volleying(s: WallState): boolean {
+  const { held } = s.players[s.turn];
+  if (!held || !isReal(s)) return false;
+  const { shaft } = racketAt(held, held.t);
+  return shaft.y > 0.4 && shaft.z < 0.2;
+}
+const gripOf = (s: WallState, p: WallPlayer): Grip | null => (isReal(s) && p.held ? { x: p.x, z: p.z, held: p.held } : null);
+/** The racket as it is held on the court, for whoever has a real one. */
+export function racketOf(s: WallState, p: Player, tick: number, ball: Vec | null): Racket | null {
+  const grip = gripOf(s, s.players[p]);
+  return grip && heldRacket(grip, tick, ball);
+}
+
 /** Works out who must go where for the ball now in flight. */
 function expect(s: WallState): WallState {
-  const { at, ticks } = meet(s.ball!, s.bounces);
-  return setFeet({ ...s, arrival: { at, tick: s.tick + ticks, side: at.x >= s.players[s.turn].x ? 1 : -1 } }, true);
+  const me = s.players[s.turn];
+  const volley = volleying(s);
+  const { at, ticks } = (volley && meetInAir(s.ball!, s.bounces, me)) || meet(s.ball!, s.bounces);
+  return setFeet({ ...s, arrival: { at, tick: s.tick + ticks, side: at.x >= me.x ? 1 : -1, volley } }, true);
+}
+
+/** Where a real racket will be when it meets the ball, from the feet. One that is drawn back comes through at the side. */
+function strikeZone(held: Held): { x: number; z: number } {
+  const { middle, shaft } = racketAt(held, held.t);
+  const side = Math.sign(middle.x) || 1;
+  const back = Math.min(1, Math.max(0, (shaft.z - 0.4) / 0.4));
+  return { x: middle.x + (side * Math.max(1, Math.abs(middle.x)) - middle.x) * back, z: Math.min(-0.25, middle.z) };
 }
 
 /** Sends the next player to stand beside the ball, on the side they hold the racket. */
 function setFeet(s: WallState, fresh = false): WallState {
   const a = s.arrival;
   if (!a || (!fresh && a.tick - s.tick < COMMIT)) return s;
-  const side = s.players[s.turn].stance ?? a.side;
+  const me = s.players[s.turn];
+  if (me.held && isReal(s)) {
+    const { x, z } = strikeZone(me.held);
+    return withPlayer({ ...s, arrival: { ...a, side: x >= 0 ? 1 : -1 } }, s.turn, { to: { x: a.at.x - x, z: a.at.z - z } });
+  }
+  const side = me.stance ?? a.side;
   return withPlayer({ ...s, arrival: { ...a, side } }, s.turn, { to: { x: a.at.x - side * ARM, z: a.at.z + 0.3 } });
 }
 
@@ -296,9 +362,12 @@ function moveBall(s: WallState): WallState {
     if (fault) return finish(n, alone(s) ? 0 : other(s.turn), fault, s.lastHit?.timing ?? null);
   }
 
+  const player = n.players[n.turn];
+  const grip = gripOf(n, player);
+  if (grip) return s.touchedWall && s.ball.v.z > 0 ? passRacket(n, grip, s.ball) : n;
+
   const a = s.arrival;
   if (!a) return n;
-  const player = n.players[n.turn];
   const reached = s.game === 'practice' ? Math.max(EASY_REACH, reach(player)) : reach(player);
   if (n.tick === a.tick) {
     const window = LEVELS[s.config.level].window * reached;
@@ -313,6 +382,41 @@ function moveBall(s: WallState): WallState {
     return finish(n, n.turn, beaten ? 'beaten' : timing === null ? 'no-swing' : timing < 0 ? 'early' : 'late', timing);
   }
   return n;
+}
+
+/** Once a ball is this far behind a player, or has landed this often, it is lost. */
+const BEHIND = 1.6;
+const LANDINGS = 3;
+/** A face less square to the ball than this explains a miss. */
+const SQUARE = 0.35;
+/** A shot off a real racket has to come back at least this far from the wall, or nobody could get to it. After a volley further, for the next one. */
+const CARRY_Z = 3.4;
+
+/** The ball on its way past a real racket: whatever it runs into, it bounces off. */
+function passRacket(s: WallState, grip: Grip, before: Ball): WallState {
+  const met = meetRacket(grip, s.tick, before, s.ball!);
+  if (met && typeof met === 'object') {
+    const pace = PACE[s.config.level];
+    const ball = nudge({ ...met.ball, v: times(met.ball.v, pace) }, s.bounces ? CARRY_Z : CARRY_Z + 2, (b) => {
+      const { fault, at } = outcome(b, true);
+      return fault ? -1 : at.z;
+    });
+    const speed = size(ball.v);
+    return struck(s, ball, { at: ball.p, speed, side: ball.p.x >= grip.x ? 1 : -1, timing: null, spin: [s.bounces ? '' : 'volley', spinOf(ball)].filter(Boolean).join(', ') });
+  }
+  const { p, v } = s.ball!;
+  const racket = heldRacket(grip, s.tick, null);
+  const goingBy = before.p.z < racket.middle.z && p.z >= racket.middle.z;
+  const missed = met === 'edge' || (goingBy && squareness(racket, v) < SQUARE) ? 'edge' : (s.missed ?? met);
+  const n: WallState = missed === s.missed ? s : { ...s, missed };
+  if (p.z - grip.z < BEHIND && s.bounces < LANDINGS) return n;
+  return finish(n, n.turn, missed ?? 'past', null);
+}
+
+/** In words, for a ball on its way to the wall. */
+function spinOf({ w }: Ball): string {
+  const turns = 2 * Math.PI;
+  return describeSpin({ lift: -w.x / turns > 12 ? 1 : -w.x / turns < -14 ? -1 : 0, curve: -w.y / turns > 14 ? 1 : -w.y / turns < -14 ? -1 : 0 });
 }
 
 /** 1 with feet set, less when stretching, 0 when the ball is past them. */
@@ -375,9 +479,14 @@ function strike(s: WallState, swing: Swing, a: Arrival, window: number): WallSta
   }
   ball = { ...ball, w: { ...ball.w, y: sidespin(swing.curve) } };
 
+  return struck(s, ball, { at: a.at, speed, side: a.side, timing: (swing.peak - a.tick) * MS_PER_TICK, spin: describeSpin(swing) });
+}
+
+/** The ball has just left a racket. */
+function struck(s: WallState, ball: Ball, { at, speed, side, timing, spin }: { at: Vec; speed: number; side: Side; timing: number | null; spin: string }): WallState {
+  const easy = s.game === 'practice';
   const hitter = s.turn;
-  const touch = contact(s.tick, a.at, 'strings', speed);
-  const timing = (swing.peak - a.tick) * MS_PER_TICK;
+  const touch = contact(s.tick, at, 'strings', speed);
   let n: WallState = {
     ...s,
     ball,
@@ -388,10 +497,12 @@ function strike(s: WallState, swing: Swing, a: Arrival, window: number): WallSta
     turn: alone(s) ? 0 : other(hitter),
     arrival: null,
     contact: touch,
-    lastHit: { player: hitter, timing, kmh: speed * 3.6, spin: describeSpin(swing), tick: s.tick, side: a.side, force: touch.force },
-    timings: [...s.timings.slice(-7), { player: hitter, timing, good: true }],
+    missed: null,
+    lastHit: { player: hitter, timing, kmh: speed * 3.6, spin, tick: s.tick, side, force: touch.force },
+    timings: timing === null ? s.timings : [...s.timings.slice(-7), { player: hitter, timing, good: true }],
   };
-  n = withPlayer(n, hitter, { to: alone(s) ? { x: 0, z: HOME[0]!.z } : HOME[hitter]! });
+  // After a volley, stay up for the next.
+  n = withPlayer(n, hitter, { to: alone(s) ? { x: 0, z: volleying(s) ? UP_CLOSE : HOME[0]!.z } : HOME[hitter]! });
   if (!outcome(ball, easy).fault) n = expect(n);
   return emit(n, 'hit', '', touch.force);
 }

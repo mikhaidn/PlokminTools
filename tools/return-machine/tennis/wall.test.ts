@@ -4,7 +4,7 @@ import { initialGame, stepGame, type GameState } from './game.ts';
 import { MS_PER_TICK, SWING_LEAD, type Config, type Input, type Side, type Swing } from './sim.ts';
 import { aimOffWall, LIVES, move, outcome, stepWall, WIN_AT, type WallState } from './wall.ts';
 
-const duo: Config = { game: 'wall', players: 2, level: 'rally', spin: 'mix', place: 'mix', hand: 'right' };
+const duo: Config = { game: 'wall', players: 2, racket: 'swung', level: 'rally', spin: 'mix', place: 'mix', hand: 'right' };
 const flat: Omit<Swing, 'peak'> = { power: 0.5, lift: 0, curve: 0 };
 type Plan = Omit<Swing, 'peak'> & { ms?: number };
 

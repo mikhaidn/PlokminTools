@@ -6,7 +6,7 @@ import { host, type Link, type LinkHandlers } from './link.ts';
 import { lobbyScreen, type GameOptions } from './lobby.ts';
 import { setName } from './names.ts';
 import { readToScreen, type ToPhone, type ToScreen } from './protocol.ts';
-import type { Quat } from './quat.ts';
+import type { Quat, V3 } from './quat.ts';
 import { drawQr } from './qr.ts';
 import { isSecret, newSecret } from './room.ts';
 import { Seats, type Seat } from './seats.ts';
@@ -44,7 +44,8 @@ export interface PhonesOptions {
   qr: HTMLCanvasElement;
   joined(seat: Seat): void;
   left(seat: Seat): void;
-  pose?(seat: Seat, q: Quat): void;
+  /** `at` is when, on this page's clock, once the clocks are matched. */
+  pose?(seat: Seat, q: Quat, at?: number, push?: V3): void;
   /** For phones that say where they point, -1 to 1, right and up. */
   aim?(seat: Seat, x: number, y: number): void;
   press?(button: 'start' | 'stop'): void;
@@ -114,7 +115,7 @@ export class Phones {
         }
         const seat = this.seats.seatOf(link);
         if (seat === null) return;
-        if (msg.t === 'pose') on.pose?.(seat, msg.q);
+        if (msg.t === 'pose') on.pose?.(seat, msg.q, msg.at, msg.push);
         else if (msg.t === 'aim') on.aim?.(seat, msg.x, msg.y);
         else if (msg.t === 'game') on.game?.(seat, msg.data);
         else if (this.held) return;

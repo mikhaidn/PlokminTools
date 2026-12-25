@@ -4,7 +4,7 @@ import type { SwingFeel } from '../../src/motion/swing.ts';
 import { COURT } from './tennis/physics.ts';
 import type { GameState } from './tennis/game.ts';
 import { SET_SIZE, summarise, type Config, type Player, type Result, type SimState } from './tennis/sim.ts';
-import { alone, LIVES, matchOver, WIN_AT, type Fault, type WallState } from './tennis/wall.ts';
+import { alone, isReal, LIVES, matchOver, WIN_AT, type Fault, type WallState } from './tennis/wall.ts';
 
 const early = (ms: number) => (Math.abs(ms) < 15 ? 'perfect timing' : `${Math.round(Math.abs(ms))} ms ${ms < 0 ? 'early' : 'late'}`);
 
@@ -77,6 +77,7 @@ export function readSettings(json: string | null): Settings {
     config: {
       game: pick(c.game, ['return', 'wall', 'practice']),
       players: c.players === 2 ? 2 : 1,
+      racket: pick(c.racket, ['real', 'swung']),
       level: pick(c.level, ['rally', 'club', 'tour']),
       spin: pick(c.spin, ['mix', 'flat', 'kick', 'slice']),
       place: pick(c.place, ['mix', 'wide', 'body', 't']),
@@ -97,6 +98,8 @@ const FAULTS: Record<Fault, (ms: number) => string> = {
   wide: () => 'hit wide of the wall',
   out: () => 'landed it out',
   short: () => 'hit the floor first',
+  edge: () => 'held the racket edge-on. Turn its face to the ball',
+  past: () => 'let it go by',
 };
 
 /** `me` words it for that player's own phone. */
@@ -104,7 +107,9 @@ export function wallCall(s: WallState, me?: Player): { title: string; detail: st
   if (!s.end) return { title: '', detail: '' };
   const { player, fault, timing } = s.end;
   const what = FAULTS[fault](Math.round(Math.abs(timing ?? 0)));
-  if (alone(s)) return { title: s.shots ? `Rally of ${s.shots}` : 'Have another go', detail: `You ${what}` };
+  // Without a moment to be early or late for, the face is what went wrong.
+  const tip = fault === 'short' && isReal(s) ? '. Tip the face up a little' : '';
+  if (alone(s)) return { title: s.shots ? `Rally of ${s.shots}` : 'Have another go', detail: `You ${what}${tip}` };
   const winner: Player = player === 0 ? 1 : 0;
   const won = matchOver(s);
   const title = me === undefined ? (won ? `${playerName(winner)} wins` : `Point to ${playerName(winner)}`) : won ? (me === winner ? 'You win' : 'You lose') : me === winner ? 'Your point' : 'Their point';
@@ -174,7 +179,7 @@ export function phoneStatus(s: GameState, me: Player): { playing: boolean; title
   if (!playing) return { playing, title: 'Ready', detail: Object.values(INTRO).includes(hud.panel) ? '' : hud.panel.title };
   if (s.game === 'return') return { playing, title: hud.call?.title ?? `Ball ${s.number}`, detail: hud.call?.detail ?? '' };
   if (s.phase === 'over') return { playing, ...wallCall(s, me) };
-  if (s.game === 'practice') return { playing, title: `Rally ${s.shots}`, detail: s.shots && s.lastHit ? [early(s.lastHit.timing), s.lastHit.spin].filter(Boolean).join(', ') : '' };
+  if (s.game === 'practice') return { playing, title: `Rally ${s.shots}`, detail: s.shots && s.lastHit ? [s.lastHit.timing === null ? `${Math.round(s.lastHit.kmh)} km/h` : early(s.lastHit.timing), s.lastHit.spin].filter(Boolean).join(', ') : '' };
   if (alone(s)) return { playing, title: `Rally ${s.shots}`, detail: '' };
   return { playing, title: `${s.score[me]} to ${s.score[me === 0 ? 1 : 0]}`, detail: s.shots ? `Rally ${s.shots}` : s.turn === me ? 'You hit first' : 'They hit first' };
 }

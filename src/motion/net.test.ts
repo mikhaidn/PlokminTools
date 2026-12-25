@@ -50,6 +50,8 @@ describe('protocol', () => {
     expect(readToScreen(JSON.stringify(act))).toEqual(act);
     expect(readToScreen(JSON.stringify({ ...act, name: '<b>' }))).toBeNull();
     expect(readToScreen(JSON.stringify({ ...act, aim: 2 }))).toBeNull();
+    expect(readToScreen('{"t":"pose","q":[1,0,0,0],"at":5,"push":[0,2.5,0]}')).toEqual({ t: 'pose', q: [1, 0, 0, 0], at: 5, push: [0, 2.5, 0] });
+    expect(readToScreen('{"t":"pose","q":[1,0,0,0],"push":[0,99,0]}')).toEqual({ t: 'pose', q: [1, 0, 0, 0] });
     expect(readToScreen('{"t":"tap","at":12.5}')).toEqual({ t: 'tap', at: 12.5 });
     expect(readToScreen('{"t":"tap"}')).toBeNull();
     expect(readToPhone('{"t":"taps","on":true}')).toEqual({ t: 'taps', on: true });

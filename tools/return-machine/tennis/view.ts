@@ -1,9 +1,10 @@
 /** Draws either game on a canvas from just behind the players. Reads state, never changes it. */
 import { axisAngle, IDENTITY, mul, rotate, type Quat } from '../../../src/motion/quat.ts';
+import { armTo, attitude, place, type Racket } from './arm.ts';
 import { COURT, netHeight, type Vec } from './physics.ts';
 import type { GameState } from './game.ts';
-import { ARM, STRIKE_Z, ZONES, type Contact, type SimState, type Swing } from './sim.ts';
-import { alone, WALL, type WallState } from './wall.ts';
+import { STRIKE_Z, ZONES, type Contact, type SimState, type Swing } from './sim.ts';
+import { alone, racketOf, WALL, type WallState } from './wall.ts';
 
 export interface Frame {
   state: GameState;
@@ -28,6 +29,8 @@ interface Figure {
   swing: Swing | null;
   waiting: boolean;
   color: string;
+  /** Where a real racket is on the court. Otherwise it goes with the pose. */
+  racket?: Racket | null;
 }
 
 interface Palette {
@@ -251,8 +254,11 @@ export class CourtView {
       ...people.map((p) => {
         const me = s.players[p];
         const due = s.arrival && s.turn === p;
+        const tick = s.tick + f.part;
+        const racket = racketOf(s, p, tick, s.phase === 'rally' && s.ball ? this.ballAt(f, s.ball.p, s.ball.v) : null);
+        const pose = racket && me.held ? attitude(me.held, tick) : f.poses[p];
         const struck = s.lastHit?.player === p && s.tick - s.lastHit.tick < FOLLOW_THROUGH ? s.lastHit.side : null;
-        return this.figureItem({ x: me.x, z: me.z, side: struck ?? (due ? s.arrival!.side : hand), hand, pose: f.poses[p], swing: me.swing, waiting: !due && struck === null, color: p ? c.p2! : c.p1! }, s.tick);
+        return this.figureItem({ x: me.x, z: me.z, side: struck ?? (due ? s.arrival!.side : hand), hand, pose, racket, swing: me.swing, waiting: !due && struck === null, color: p ? c.p2! : c.p1! }, s.tick);
       }),
     ]);
     if (s.phase === 'rally' && s.arrival) this.arrival(s.arrival.at, s.arrival.tick - s.tick - f.part, s.turn ? c.p2! : c.p1!);
@@ -501,25 +507,32 @@ export class CourtView {
    */
   private figure(p: Figure, tick: number): void {
     const { ctx, colors: c } = this;
-    const local = p.pose ? (q: [number, number, number]) => rotate(p.pose!, q) : stockSwing(p, tick);
-    const head = local([0, 1, 0]);
-    // World (east, north, up) to court (right, up, towards you).
-    const grip = v(p.x + head[0] * (ARM - 0.2), 1.05 + head[2] * 0.3, p.z - 0.1 - head[1] * 0.45);
+    const q = p.pose ?? stockSwing(p, tick);
+    const local = (at: [number, number, number]) => rotate(q, at);
+    const at = (a: Vec) => v(p.x + a.x, a.y, p.z + a.z);
+    const held = p.racket?.grip;
+    const reach = held ? v(held.x - p.x, held.y, held.z - p.z) : place(q).grip;
+    const { shoulder, elbow } = armTo(reach, p.hand);
+    const grip = at(reach);
+    // What the arm can't reach, the body leans to.
+    const lean = Math.max(-0.45, Math.min(0.45, shoulder.x - p.hand * 0.2));
+    const neck = Math.max(1.05, Math.min(1.45, shoulder.y + 0.04));
 
     ctx.globalAlpha = 0.25;
     this.fill(this.disc(p.x, p.z, 0.42), '#000');
     ctx.globalAlpha = 1;
     const reaching = () => {
-      this.stroke([v(p.x + p.hand * 0.2, 1.38, p.z), v((p.x + p.hand * 0.2 + grip.x) / 2, 1.1, (p.z + grip.z) / 2), grip], c.sleeve!, 0.1);
+      this.stroke([at(shoulder), at(elbow)], c.sleeve!, 0.12);
+      this.stroke([at(elbow), grip], c.sleeve!, 0.09);
       this.racket(local, grip, p.color);
     };
-    const inFront = head[1] > 0;
+    const inFront = reach.z < 0 && local([0, 1, 0])[1] > 0;
     if (inFront) reaching();
     for (const side of [-1, 1]) this.stroke([v(p.x + side * 0.1, 0.85, p.z), v(p.x + side * 0.2, 0.06, p.z)], c.body!, 0.15);
-    this.fill([v(p.x - 0.24, 1.42, p.z), v(p.x + 0.24, 1.42, p.z), v(p.x + 0.17, 0.82, p.z), v(p.x - 0.17, 0.82, p.z)], p.color);
-    this.stroke([v(p.x - 0.22, 1.42, p.z), v(p.x + 0.22, 1.42, p.z)], p.color, 0.1);
-    this.stroke([v(p.x - p.hand * 0.24, 1.38, p.z), v(p.x - p.hand * 0.36, 1.05, p.z - 0.1)], c.sleeve!, 0.09);
-    const skull = this.point(v(p.x, 1.66, p.z));
+    this.fill([v(p.x + lean - 0.24, neck, p.z), v(p.x + lean + 0.24, neck, p.z), v(p.x + 0.17, 0.82, p.z), v(p.x - 0.17, 0.82, p.z)], p.color);
+    this.stroke([v(p.x + lean - 0.22, neck, p.z), v(p.x + lean + 0.22, neck, p.z)], p.color, 0.1);
+    this.stroke([v(p.x + lean - p.hand * 0.24, neck - 0.04, p.z), v(p.x + lean - p.hand * 0.36, neck - 0.37, p.z - 0.1)], c.sleeve!, 0.09);
+    const skull = this.point(v(p.x + lean * 1.2, neck + 0.24, p.z));
     if (skull) {
       ctx.fillStyle = c.body!;
       ctx.beginPath();
@@ -560,7 +573,7 @@ export class CourtView {
 }
 
 /** Without a phone there is no attitude to copy, so play a stock swing around the peak. */
-function stockSwing({ side, swing, waiting }: Figure, tick: number): (p: [number, number, number]) => readonly [number, number, number] {
+function stockSwing({ side, swing, waiting }: Figure, tick: number): Quat {
   const since = swing ? tick - swing.peak : Infinity;
   const swinging = since > -20 && since < 60;
   const through = 1 / (1 + Math.exp(-since / 5)); // 0 drawn back, 1 followed through
@@ -568,6 +581,5 @@ function stockSwing({ side, swing, waiting }: Figure, tick: number): (p: [number
   const turn = side * (swinging ? 1.9 - 3.2 * through : waiting ? 0.5 : 1.9);
   const lift = swinging ? swing!.lift * 0.6 * through : 0.35;
   // Then lift the head, and roll the frame onto its edge so the strings face the ball.
-  const q = mul(mul(axisAngle([0, 0, 1], -turn), axisAngle([1, 0, 0], lift)), axisAngle([0, 1, 0], Math.PI / 2));
-  return (p) => rotate(q, p);
+  return mul(mul(axisAngle([0, 0, 1], -turn), axisAngle([1, 0, 0], lift)), axisAngle([0, 1, 0], Math.PI / 2));
 }
