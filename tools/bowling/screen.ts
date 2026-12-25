@@ -12,7 +12,7 @@ import { cardOf, finished, initialGame, LENGTHS, MODES, MS_PER_TICK, playerUp, P
 import { aimFromSwipe, aimOf, throwFromSwipe } from './hand.ts';
 import { framesShown, gridFor } from './layout.ts';
 import { feel, play } from './sound.ts';
-import { HOOKS, laneCall, laneHint, newBest, panelFor, phoneStatus, playerName, readSettings, type HookName } from './text.ts';
+import { HOOKS, laneCall, laneHint, leaders, newBest, panelFor, phoneStatus, playerName, readSettings, type HookName } from './text.ts';
 import { AlleyView, type LaneLook } from './view.ts';
 
 const SETTINGS_KEY = 'plokmin:bowling';
@@ -154,6 +154,10 @@ export function startScreen(): void {
       else if (msg.name === 'bowl') move(source, seq, at, { k: 'bowl', lane, power, aim, hook: curve });
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
+    play: async (players) => {
+      configure({ mode: 'together', players: PLAYERS.find((n) => n === players) ?? 1 });
+      await palette.exec('start');
+    },
   });
 
   // ---------- Commands ----------
@@ -358,6 +362,7 @@ export function startScreen(): void {
     const key = JSON.stringify([place, s.phase, s.rolls, s.config, lanes, s.lanes.map((l) => [l.phase, l.up, l.aimed, l.held !== null, l.dropped]), phones.taken]);
     if (key === shown) return;
     shown = key;
+    phones.report(playing, finished(s) ? leaders(s) : []);
     stage.dataset.phase = s.phase;
     $('#panel').hidden = playing;
     $('#stop').hidden = !playing;

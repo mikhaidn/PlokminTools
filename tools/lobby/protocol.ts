@@ -1,0 +1,108 @@
+/**
+ * What the lobby and a phone say to each other. A game's own messages travel over the same
+ * connection, and are told apart by having no `r`.
+ */
+import { tidyName } from '../../src/motion/protocol.ts';
+import { MOST_SEATS } from '../../src/motion/seats.ts';
+import type { Person, Phase, Room } from './room.ts';
+
+export type ToLobby =
+  | { r: 'enter'; id: string; name: string }
+  /** Still here. A phone that says nothing for a few seconds counts as gone. */
+  | { r: 'beat' }
+  /** Pick this game, or vote for it. */
+  | { r: 'choose'; game: string }
+  /** The phone is ready for the game that is about to start. */
+  | { r: 'ready' }
+  | { r: 'leave' }
+  // The rest is for the host.
+  | { r: 'voting'; on: boolean }
+  | { r: 'start' }
+  | { r: 'back' }
+  | { r: 'host'; n: number }
+  | { r: 'remove'; n: number };
+
+export type FromLobby =
+  | { r: 'beat' }
+  | { r: 'room'; me: number; room: Room }
+  | { r: 'full' }
+  /** Taken out by the host, or taken over by another tab. */
+  | { r: 'out'; why: 'removed' | 'moved' };
+
+const LONGEST = 4000;
+
+function parse(data: unknown): Record<string, unknown> | null {
+  if (typeof data !== 'string' || data.length > LONGEST) return null;
+  try {
+    const m: unknown = JSON.parse(data);
+    return typeof m === 'object' && m !== null && 'r' in m ? (m as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+const place = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < MOST_SEATS;
+const slug = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9-]{1,40}$/.test(v);
+const places = (v: unknown): v is number[] => Array.isArray(v) && v.length <= MOST_SEATS && v.every(place);
+
+/** Messages come from another device, so nothing is taken on trust. */
+export function readToLobby(data: unknown): ToLobby | null {
+  const m = parse(data);
+  switch (m?.r) {
+    case 'enter': {
+      const name = typeof m.name === 'string' && m.name.length <= 200 ? tidyName(m.name) : '';
+      return typeof m.id === 'string' && /^[\w-]{8,64}$/.test(m.id) && name ? { r: 'enter', id: m.id, name } : null;
+    }
+    case 'choose':
+      return slug(m.game) ? { r: 'choose', game: m.game } : null;
+    case 'voting':
+      return typeof m.on === 'boolean' ? { r: 'voting', on: m.on } : null;
+    case 'host':
+    case 'remove':
+      return place(m.n) ? { r: m.r, n: m.n } : null;
+    case 'beat':
+    case 'ready':
+    case 'leave':
+    case 'start':
+    case 'back':
+      return { r: m.r };
+    default:
+      return null;
+  }
+}
+
+function readPerson(v: unknown): Person | null {
+  const p = v as Person | null;
+  if (typeof p !== 'object' || p === null || !place(p.n) || typeof p.name !== 'string' || typeof p.here !== 'boolean') return null;
+  if (!Number.isInteger(p.wins) || !(p.vote === null || slug(p.vote))) return null;
+  return { n: p.n, name: tidyName(p.name), here: p.here, wins: p.wins, vote: p.vote };
+}
+
+const PHASES: readonly Phase[] = ['choose', 'ready', 'play', 'over'];
+
+export function readRoom(v: unknown): Room | null {
+  const r = v as Room | null;
+  if (typeof r !== 'object' || r === null || !Array.isArray(r.people) || r.people.length > MOST_SEATS) return null;
+  const people = r.people.map(readPerson);
+  const { host, pick, voting, line, seats, ready, winners, round } = r;
+  const phase = PHASES.find((p) => p === r.phase);
+  if (!phase || !people.every((p) => p !== null) || !(host === null || place(host)) || !slug(pick) || typeof voting !== 'boolean' || !Number.isInteger(round)) return null;
+  return places(line) && places(seats) && places(ready) && places(winners) ? { people, host, phase, pick, voting, line, seats, ready, winners, round } : null;
+}
+
+export function readFromLobby(data: unknown): FromLobby | null {
+  const m = parse(data);
+  switch (m?.r) {
+    case 'beat':
+    case 'full':
+      return { r: m.r };
+    case 'out':
+      return m.why === 'removed' || m.why === 'moved' ? { r: 'out', why: m.why } : null;
+    case 'room': {
+      const room = readRoom(m.room);
+      return room && place(m.me) ? { r: 'room', me: m.me, room } : null;
+    }
+    default:
+      return null;
+  }
+}

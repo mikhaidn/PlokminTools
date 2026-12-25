@@ -7,7 +7,8 @@ import { $ } from '../shared/dom.ts';
 import type { Command } from '../shared/commands.ts';
 import { installPalette } from '../shared/palette.ts';
 import { ClockSync } from './clock.ts';
-import { join, type Link } from './link.ts';
+import { join, type Link, type LinkHandlers } from './link.ts';
+import { lobbyPhone, type Held } from './lobby.ts';
 import type { MotionSample } from './peak.ts';
 import { readToPhone, type CueKind, type ToScreen } from './protocol.ts';
 import { centering, fromDeviceOrientation, IDENTITY, mul, type Quat } from './quat.ts';
@@ -53,6 +54,7 @@ export interface Phone {
 export function startPhone(game: PhoneGame): Phone {
   const root = $('#phone');
   root.hidden = false;
+  const lobby = lobbyPhone(root);
   const go = (to: Step) => (root.dataset.step = to);
 
   // ---------- Link and clock ----------
@@ -62,15 +64,15 @@ export function startPhone(game: PhoneGame): Phone {
   const send = (msg: ToScreen, delivery?: 'fast' | 'sure') => link?.send(msg, delivery);
   const ping = () => send({ t: 'ping', at: performance.now() }, 'fast');
   const linkText = $('#phone-link');
-  const id = sessionStorage.getItem(ID_KEY) ?? crypto.randomUUID();
-  sessionStorage.setItem(ID_KEY, id);
+  const id = lobby?.me.id ?? sessionStorage.getItem(ID_KEY) ?? crypto.randomUUID();
+  if (!lobby) sessionStorage.setItem(ID_KEY, id);
   let who = '';
 
-  void join(game.secret, {
+  const handlers: LinkHandlers = {
     open: (l) => {
       link = l;
       clock = new ClockSync();
-      send({ t: 'hello', id });
+      send({ t: 'hello', id, name: lobby?.me.name });
       linkText.textContent = 'Connected to the screen';
       root.classList.add('is-linked');
       for (let i = 0; i < 8; i++) setTimeout(ping, i * 60); // settle the clock quickly
@@ -97,7 +99,7 @@ export function startPhone(game: PhoneGame): Phone {
         $('#phone-start').hidden = msg.playing;
       }
     },
-  });
+  };
   setInterval(ping, PING_MS);
 
   // ---------- Motion ----------
@@ -151,8 +153,8 @@ export function startPhone(game: PhoneGame): Phone {
   }
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void stayAwake());
 
-  /** Must run inside a tap: sound and motion both need one. */
-  async function pickUp(): Promise<void> {
+  /** Must run inside a tap: sound and motion both need one. Except that a phone that has `held` something in the lobby has already allowed them. */
+  async function pickUp(held?: Held): Promise<void> {
     const pickup = $<HTMLButtonElement>('#phone-pickup');
     unlockSound();
     const allowed = allowMotion();
@@ -165,9 +167,21 @@ export function startPhone(game: PhoneGame): Phone {
       while (!motionWorks && performance.now() < deadline) await new Promise((r) => setTimeout(r, 50));
     }
     pickup.disabled = false;
+    if (held && !motionWorks) return; // asking again needs a tap after all
+    if (held) {
+      turn = held.turn;
+      setMode(true);
+      return play();
+    }
     setMode(motionWorks);
     if (!motionWorks) $('#phone-detail').textContent = `${granted ? 'This phone has no motion sensors' : 'Motion access is off'}, so ${game.swipeHelp}`;
-    go(motionWorks ? 'aim' : 'play');
+    if (motionWorks) go('aim');
+    else play();
+  }
+
+  function play(): void {
+    go('play');
+    lobby?.ready({ motion: useMotion, turn });
   }
 
   // ---------- Swipes ----------
@@ -181,7 +195,7 @@ export function startPhone(game: PhoneGame): Phone {
   // ---------- Buttons ----------
 
   installPalette([
-    { id: 'pick-up', title: `Pick up the ${game.prop}: allow motion and sound`, gesture: true, enabled: () => root.dataset.step === 'pickup', run: pickUp },
+    { id: 'pick-up', title: `Pick up the ${game.prop}: allow motion and sound`, gesture: true, enabled: () => root.dataset.step === 'pickup', run: () => pickUp() },
     { id: 'start', title: 'Start playing', run: () => {
       if (!link) throw new Error('Not connected to the screen yet');
       send({ t: 'press', button: 'start' });
@@ -190,14 +204,29 @@ export function startPhone(game: PhoneGame): Phone {
     { id: 'centre', title: 'Point the phone at the screen, then centre it', run: () => {
       if (!attitude) throw new Error('This phone isn’t sharing its motion');
       turn = centering(attitude);
-      go('play');
+      play();
     } },
     { id: 'input', title: 'Switch between moving the phone and swiping', run: () => {
       if (!motionWorks) throw new Error('This phone isn’t sharing its motion');
       setMode(!useMotion);
+      lobby?.ready({ motion: useMotion, turn });
     } },
     ...(game.commands ?? []),
   ]);
+
+  // ---------- Begin ----------
+
+  if (lobby) {
+    // Sound is allowed page by page, and this one may start without the tap that usually does it.
+    document.addEventListener('pointerup', unlockSound);
+    lobby.join(handlers);
+  }
+  else void join(game.secret, handlers);
+  if (lobby?.held?.motion) void pickUp(lobby.held);
+  else if (lobby?.held) {
+    setMode(false);
+    play();
+  }
 
   return {
     send: (msg) => send(msg),

@@ -14,6 +14,7 @@ import { hudFor, median, phoneStatus, readSettings } from './text.ts';
 import type { Vec } from './tennis/physics.ts';
 import { initialGame, stepGame, type GameState } from './tennis/game.ts';
 import { LEVELS, MS_PER_TICK, SWING_LEAD, type Config, type Input, type Player, type Swing } from './tennis/sim.ts';
+import { matchOver } from './tennis/wall.ts';
 import { CourtView } from './tennis/view.ts';
 
 const SETTINGS_KEY = 'plokmin:return-machine';
@@ -121,6 +122,11 @@ export function startScreen(): void {
       if (player !== null && msg.t === 'swing') swing(player, source, msg.seq, msg.at, { power: msg.power, lift: msg.lift, curve: msg.curve });
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
+    play: async (players) => {
+      await palette.exec(`game ${players > 1 ? 'wall' : 'return'}`);
+      if (players > 1) await palette.exec('players 2');
+      await palette.exec('start');
+    },
   });
 
   // ---------- Commands ----------
@@ -245,6 +251,7 @@ export function startScreen(): void {
     if (key === shown) return;
     shown = key;
     const idle = s.phase === 'idle';
+    phones.report(!idle, s.game === 'wall' && s.config.players === 2 && matchOver(s) ? [s.score[0] > s.score[1] ? 0 : 1] : []);
 
     $('.stage').dataset.phase = s.phase;
     $('#panel').hidden = !idle;

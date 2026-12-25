@@ -1,4 +1,5 @@
 /** What the machine says about a ball or a set, and the settings it remembers. Pure. */
+import { playerName } from '../../src/motion/names.ts';
 import { COURT } from './tennis/physics.ts';
 import type { GameState } from './tennis/game.ts';
 import { SET_SIZE, summarise, type Config, type Player, type Result, type SimState } from './tennis/sim.ts';
@@ -99,8 +100,6 @@ const FAULTS: Record<Fault, (ms: number) => string> = {
   out: () => 'landed it out',
   short: () => 'hit the floor first',
 };
-
-export const playerName = (p: Player) => `Player ${p + 1}`;
 
 /** `me` words it for that player's own phone. */
 export function wallCall(s: WallState, me?: Player): { title: string; detail: string } {

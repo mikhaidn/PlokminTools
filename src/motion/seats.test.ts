@@ -44,4 +44,10 @@ it('keeps a place for its own phone until it is released, where a game asks for 
   expect(s.sit('ann', 'a2').seat).toBe(0);
   expect(s.release(1)).toBe('b1');
   expect(s.sit('cat', 'c1').seat).toBe(1);
+
+  // After the screen reloads, whoever is back first still gets their own place.
+  const reloaded = new Seats<string>(2, true, s.ids);
+  expect(reloaded.taken).toEqual([]);
+  expect(reloaded.sit('cat', 'c2').seat).toBe(1);
+  expect(reloaded.sit('dan', 'd1').seat).toBeNull();
 });
