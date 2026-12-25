@@ -61,74 +61,64 @@ body.hand {
 .way-in {
   position: absolute;
   left: calc(56 * var(--u));
-  right: calc(56 * var(--u));
   top: calc(36 * var(--u));
-  height: calc(164 * var(--u));
-  display: flex;
-  align-items: center;
-  gap: calc(30 * var(--u));
+  width: calc(344 * var(--u));
 }
 .way-in canvas {
-  flex: none;
-  width: calc(164 * var(--u));
-  height: calc(164 * var(--u));
+  display: block;
+  width: calc(236 * var(--u));
+  height: calc(236 * var(--u));
   border-radius: calc(16 * var(--u));
   image-rendering: pixelated;
 }
-.way-in-text {
-  flex: 1;
-  min-width: 0;
-}
-.way-in-text p {
-  margin: 0;
-  font-size: calc(32 * var(--u));
-  line-height: 1.3;
+.way-in p {
+  margin: calc(10 * var(--u)) 0 0;
+  font-size: calc(27 * var(--u));
+  line-height: 1.2;
   font-weight: 500;
 }
-.way-in-text .address {
-  font-size: calc(40 * var(--u));
+.way-in .address {
+  margin-top: calc(6 * var(--u));
+  font-size: calc(33 * var(--u));
   font-weight: 800;
   letter-spacing: -0.02em;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .code {
-  display: flex;
-  gap: calc(10 * var(--u));
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: calc(8 * var(--u));
+  margin-top: calc(10 * var(--u));
 }
 .code span {
   display: grid;
   place-items: center;
-  width: calc(108 * var(--u));
-  height: calc(140 * var(--u));
+  height: calc(98 * var(--u));
   font-family: var(--lb-loud);
-  font-size: calc(86 * var(--u));
+  font-size: calc(66 * var(--u));
   line-height: 1;
   color: var(--lb-cream);
   background: var(--lb-ink);
   border-radius: calc(16 * var(--u));
 }
-.world,
-.door {
-  position: absolute;
-  top: calc(236 * var(--u));
-  height: calc(520 * var(--u));
-  box-sizing: border-box;
-  border: calc(7 * var(--u)) solid var(--lb-ink);
-}
 .world {
+  position: absolute;
   left: calc(var(--x) * var(--u));
+  top: calc(var(--y) * var(--u));
   width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+  box-sizing: border-box;
+  border: calc(6 * var(--u)) solid var(--lb-ink);
   padding: 0;
   overflow: hidden;
   font: inherit;
   color: inherit;
   text-align: left;
   background: var(--lb-ink);
-  border-radius: calc(26 * var(--u));
+  border-radius: calc(22 * var(--u));
   cursor: pointer;
-  transition:
-    left 0.6s var(--ease),
-    width 0.6s var(--ease);
+  transition: 0.6s var(--ease);
+  transition-property: left, top, width, height;
 }
 .world:focus-visible {
   outline: calc(6 * var(--u)) solid #fff;
@@ -148,46 +138,50 @@ body.hand {
   display: grid;
   max-width: 100%;
   box-sizing: border-box;
-  padding: calc(10 * var(--u)) calc(10 * var(--u)) calc(12 * var(--u)) calc(14 * var(--u));
+  padding: calc(4 * var(--u)) calc(14 * var(--u)) calc(8 * var(--u)) calc(12 * var(--u));
   color: var(--lb-cream);
   background: var(--lb-ink);
-  border: solid var(--lb-ink);
-  border-width: 0 calc(7 * var(--u)) calc(7 * var(--u)) 0;
-  border-bottom-right-radius: calc(24 * var(--u));
+  border-bottom-right-radius: calc(18 * var(--u));
   text-wrap: balance;
 }
 .world-tag strong {
   font-family: var(--lb-loud);
   /* As large as a narrow one has room for. */
-  font-size: calc(min(32, var(--w) * 0.142) * var(--u));
+  font-size: calc(min(28, var(--w) * 0.09) * var(--u));
   font-weight: 400;
   line-height: 1.15;
 }
+/* The others have no room for it. */
+.world:not(.is-ahead) .world-tag span {
+  display: none;
+}
 .world-tag span {
-  font-size: calc(min(24, var(--w) * 0.125) * var(--u));
+  font-size: calc(24 * var(--u));
   line-height: 1.2;
+}
+.voters {
+  position: absolute;
+  left: calc(8 * var(--u));
+  bottom: calc(8 * var(--u));
+  display: flex;
+}
+.voters svg {
+  width: calc(48 * var(--u));
+  height: calc(48 * var(--u));
+  margin-right: calc(-6 * var(--u));
+  box-sizing: border-box;
+  background: var(--lb-cream);
+  border: calc(4 * var(--u)) solid var(--lb-ink);
+  border-radius: 50%;
 }
 .is-ahead .world-tag {
   color: var(--lb-ink);
   background: var(--lb-ground);
 }
-.door {
-  right: calc(56 * var(--u));
-  width: calc(104 * var(--u));
-  padding-top: calc(62 * var(--u));
-  font-size: calc(24 * var(--u));
-  font-weight: 600;
-  line-height: 1.2;
-  text-align: center;
-  color: var(--lb-cream);
-  background: #10132e;
-  border-bottom-width: 0;
-  border-radius: calc(52 * var(--u)) calc(52 * var(--u)) 0 0;
-}
 .person {
   position: absolute;
   left: calc(var(--x) * var(--u));
-  top: calc(566 * var(--u));
+  top: calc(606 * var(--u));
   display: grid;
   justify-items: center;
   width: max-content;
@@ -216,8 +210,8 @@ body.hand {
 }
 .body {
   position: relative;
-  width: calc(112 * var(--u));
-  height: calc(224 * var(--u));
+  width: calc(100 * var(--u));
+  height: calc(200 * var(--u));
 }
 .body::before {
   content: '';
@@ -235,7 +229,7 @@ body.hand {
   overflow: visible;
 }
 .name {
-  max-width: calc(var(--room) * var(--u));
+  max-width: calc(164 * var(--u));
   box-sizing: border-box;
   margin-top: calc(8 * var(--u));
   padding: calc(3 * var(--u)) calc(14 * var(--u)) calc(5 * var(--u));
@@ -252,9 +246,6 @@ body.hand {
 .name.is-long {
   font-size: calc(22 * var(--u));
 }
-.is-low .name {
-  margin-top: calc(50 * var(--u));
-}
 .wins {
   font-size: calc(24 * var(--u));
   font-weight: 600;
@@ -265,32 +256,27 @@ body.hand {
 .floor-text {
   position: absolute;
   left: 0;
-  right: calc(200 * var(--u));
+  right: 0;
   top: calc(778 * var(--u));
   margin: 0;
-  padding-left: calc(56 * var(--u));
   font-size: calc(34 * var(--u));
   font-weight: 700;
-}
-/* With people on the floor, it goes above their heads. */
-.lobby[data-voting] .floor-text {
-  top: calc(476 * var(--u));
-  right: 0;
-  padding: 0;
   text-align: center;
 }
-.lobby[data-voting] .floor-text:not(:empty) {
-  width: fit-content;
-  margin: 0 auto;
-  padding: calc(8 * var(--u)) calc(26 * var(--u)) calc(10 * var(--u));
-  color: #fff;
-  background: var(--lb-glass);
-  border-radius: calc(16 * var(--u));
-  left: 0;
+/* With people on the floor, it goes below them, and what they have won can wait. */
+.lobby[data-voting] .floor-text {
+  top: calc(850 * var(--u));
+  font-size: calc(30 * var(--u));
+}
+.lobby[data-voting] .wins {
+  display: none;
 }
 .sound {
-  margin-left: calc(20 * var(--u));
-  padding: calc(4 * var(--u)) calc(16 * var(--u));
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: calc(96 * var(--u));
+  padding: calc(8 * var(--u)) calc(4 * var(--u));
   font: inherit;
   font-size: calc(24 * var(--u));
   font-weight: 700;
@@ -701,8 +687,8 @@ body.hand {
 .choices {
   display: grid;
   flex: 1 1 0;
-  grid-template-columns: 1fr 1fr;
-  grid-auto-rows: minmax(92px, 150px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(108px, 150px);
   gap: 8px;
   min-height: 192px;
   overflow-y: auto;
@@ -739,13 +725,13 @@ body.hand {
 }
 .choice-text {
   display: grid;
-  padding: 4px 10px 6px;
-  font-size: 0.875rem;
+  padding: 3px 6px 5px;
+  font-size: 0.8125rem;
   line-height: 1.25;
 }
 .choice-text strong {
-  font-size: 1.1rem;
-  line-height: 1.2;
+  font-size: 1rem;
+  line-height: 1.15;
 }
 .dots {
   position: absolute;

@@ -2,9 +2,9 @@
 
 One room for every phone game. Open it on a TV or a computer. Everybody joins once, by scanning the code or by opening `/join` and typing four letters, and stays in for the evening.
 
-**The host.** Whoever joins first. Their phone picks the game and starts it, or lets everyone vote: people stand at the game they want, and the host's own vote settles a tie. The host can hand over to somebody else, or take someone out. If they leave, whoever has been there longest takes over. If their phone is only quiet for eight seconds, that person stands in, and the role goes back as soon as the phone does. The big screen can do all of it too, with a click or from the command palette.
+**The host.** Whoever joins first. Their phone picks the game and starts it, or lets everyone vote: people hold what the game they want is played with, and their heads show on its poster. The host's own vote settles a tie. The host can hand over to somebody else, or take someone out. If they leave, whoever has been there longest takes over. If their phone is only quiet for eight seconds, that person stands in, and the role goes back as soon as the phone does. The big screen can do all of it too, with a click or from the command palette.
 
-**Posters.** Every game has a poster, except that all card games share one. People vote for a poster. Which game on it is played is up to the host, on their phone, also while the vote is open. Until they say, it is the first one that enough people are here for.
+**Posters.** They hang in a grid, up to four in a row and three rows. The one in front is larger. Every game has a poster, except that all card games share one. People vote for a poster. Which game on it is played is up to the host, on their phone, also while the vote is open. Until they say, it is the first one that enough people are here for.
 
 **The menu.** The host's phone has the same one in every game, so the big screen never needs a mouse. Opening it holds the game still for everybody. It has the game's settings, whatever only this game can do, starting over, picking another game, and the people.
 
@@ -13,7 +13,7 @@ One room for every phone game. Open it on a TV or a computer. Everybody joins on
 ```
 room.ts       who is here, the host, votes, the line, wins (pure)
 text.ts       what the screen and the phones say about it (pure)
-layout.ts     where everybody stands (pure)
+layout.ts     where the posters hang and everybody stands (pure)
 protocol.ts   what a phone and the lobby say to each other
 games.ts      the games on offer
 screen.ts     the big screen: everybody's connection, and the game in a frame

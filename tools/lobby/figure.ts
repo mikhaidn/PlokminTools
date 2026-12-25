@@ -9,6 +9,7 @@ const PROPS: Record<Prop, string> = {
   pencil: '<g stroke="#1b1f45" stroke-width="3" stroke-linejoin="round"><path d="M80 112 84 98 112 58 122 65 94 105Z" fill="#fff3d6"/><path d="M80 112 84 98 94 105Z" fill="#1b1f45"/></g>',
   star: '<path d="M92 72Q96 92 101 97Q106 102 126 106Q106 110 101 115Q96 120 92 140Q88 120 83 115Q78 110 58 106Q78 102 83 97Q88 92 92 72Z" fill="#c9cde6" stroke="#1b1f45" stroke-width="5" stroke-linejoin="round"/><circle cx="92" cy="106" r="5" fill="#1b1f45"/>',
   putter: '<path d="M84 96 104 180" stroke="#fffdf6" stroke-width="5"/><path d="M82 88 88 114" stroke="#1b1f45" stroke-width="9"/><path d="M100 183H122" stroke="#1b1f45" stroke-width="10"/>',
+  spanner: '<path d="M84 112 101 64" stroke="#1b1f45" stroke-width="17"/><path d="M84 112 101 64" stroke="#c9d2da" stroke-width="9"/><path d="M97 36A15 15 0 1 0 116 43" stroke="#1b1f45" stroke-width="18"/><path d="M97 36A15 15 0 1 0 116 43" stroke="#c9d2da" stroke-width="10"/>',
   rod: '<path d="M83 116Q100 60 118 12" stroke="#f2c063" stroke-width="5"/><path d="M80 126 88 100" stroke="#1b1f45" stroke-width="9"/><circle cx="93" cy="106" r="7" fill="#fffdf6" stroke="#1b1f45" stroke-width="4"/><path d="M118 12V44" stroke="#fffdf6" stroke-width="2"/><circle cx="118" cy="49" r="6" fill="#ff6a2b" stroke="#1b1f45" stroke-width="3"/>',
 };
 
@@ -18,6 +19,14 @@ export function drawFigure(into: HTMLElement, holding: Prop | null): void {
   if (into.dataset.holding === String(holding)) return;
   into.dataset.holding = String(holding);
   into.innerHTML = `<svg viewBox="0 0 100 200" aria-hidden="true" fill="none" stroke-linecap="round"><path d="M41 118 37 186M59 118 63 186" stroke="#1c1f2b" stroke-width="17"/><path d="M27 66 15 104M73 66 86 104" stroke="#f4f2ff" stroke-width="12"/><path d="M29 62H71L68 122H32Z" fill="currentColor" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><circle cx="50" cy="29" r="21" fill="#1c1f2b"/>${prop}</svg>`;
+}
+
+/** Just their heads, on the poster they voted for. */
+export function drawHeads(into: HTMLElement, colours: readonly string[]): void {
+  const key = colours.join();
+  if (into.dataset.heads === key) return;
+  into.dataset.heads = key;
+  into.innerHTML = colours.map((c) => `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 40Q6 25 20 25Q34 25 35 40Z" fill="${c}"/><circle cx="20" cy="17" r="10" fill="#1c1f2b"/></svg>`).join('');
 }
 
 export const CROWN = '<svg class="crown" viewBox="0 0 24 18" role="img" aria-label="Host"><path d="M2 16 1 4l6 5 5-8 5 8 6-5-1 12z" fill="#ffc93c"/></svg>';
