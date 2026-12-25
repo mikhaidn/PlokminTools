@@ -367,6 +367,10 @@ body.hand {
 .card li.is-ready {
   opacity: 1;
 }
+.card.is-paused {
+  top: 34%;
+  box-shadow: 0 0 0 100vmax rgb(10 8 24 / 0.5);
+}
 .pill {
   position: absolute;
   bottom: calc(24 * var(--u));
@@ -387,6 +391,13 @@ body.hand {
   right: calc(24 * var(--u));
   color: var(--lb-ink);
   background: var(--lb-ground);
+}
+/* During a game it only has to be there for whoever walks in. */
+.join.is-small {
+  right: calc(10 * var(--u));
+  bottom: calc(10 * var(--u));
+  padding: calc(2 * var(--u)) calc(12 * var(--u));
+  font-size: calc(20 * var(--u));
 }
 .too-small {
   display: none;
@@ -489,6 +500,8 @@ body.hand {
 .me[data-view='join'] [data-for='join'],
 .me[data-view='room'] [data-for='room'],
 .me[data-view='people'] [data-for='people'],
+.me[data-view='menu'] [data-for='menu'],
+.me[data-in-game] [data-for='game'],
 .me[data-view='game'] [data-for='game'],
 .me[data-view='out'] [data-for='out'] {
   display: flex;
@@ -537,6 +550,70 @@ body.hand {
   text-align: center;
   text-transform: uppercase;
 }
+/* These lie over the game, which goes on underneath. */
+.me :is([data-for='people'], [data-for='menu']) {
+  z-index: 1;
+  max-width: none;
+  padding-inline: max(18px, 50% - 242px);
+  background: var(--me);
+}
+.me [data-for='menu'] > * {
+  flex: none;
+}
+.options {
+  display: grid;
+  flex: none;
+  gap: 10px;
+}
+.options[hidden],
+.options:empty,
+#menu-people:empty {
+  display: none;
+}
+.option {
+  display: grid;
+  grid-template-columns: 1fr 2.4fr;
+  gap: 10px;
+  align-items: center;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.values {
+  display: flex;
+  overflow: hidden;
+  border: 3px solid var(--lb-ink);
+  border-radius: 14px;
+}
+.values button {
+  flex: 1;
+  min-height: 46px;
+  padding: 4px 6px;
+  font: inherit;
+  color: var(--lb-ink);
+  background: #fff;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.values button + button {
+  border-left: 3px solid var(--lb-ink);
+}
+.values button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--lb-ink);
+}
+.hand .values button:focus-visible {
+  outline-offset: -5px;
+}
+.pair-of-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.pair-of-buttons.is-one {
+  grid-template-columns: 1fr;
+}
 [data-for='out'] .big-button {
   margin-top: auto;
 }
@@ -572,22 +649,35 @@ body.hand {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.choices {
+.title-row {
   display: flex;
-  flex: 1;
-  flex-direction: column;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+[data-screen='choose'] .title-row h1 {
+  font-size: 1.6rem;
+}
+.choices {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: minmax(92px, 150px);
   gap: 8px;
-  min-height: min-content;
+  min-height: 192px;
+  overflow-y: auto;
+  border-radius: 18px;
+}
+.choices[hidden] {
+  display: none;
 }
 .choice {
   position: relative;
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 14px;
-  min-height: 72px;
-  max-height: 132px;
-  padding: 0 14px 0 104px;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  padding: 0;
   overflow: hidden;
   font: inherit;
   text-align: left;
@@ -603,29 +693,30 @@ body.hand {
   background: var(--lb-ink);
 }
 .choice img {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 90px;
+  width: 100%;
   height: 100%;
+  min-height: 0;
   object-fit: cover;
   object-position: 50% var(--focus);
 }
 .choice-text {
   display: grid;
-  flex: 1;
-  min-width: 0;
-  line-height: 1.3;
+  padding: 4px 10px 6px;
+  font-size: 0.875rem;
+  line-height: 1.25;
 }
 .choice-text strong {
-  font-size: 1.4rem;
+  font-size: 1.1rem;
   line-height: 1.2;
 }
 .dots {
+  position: absolute;
+  top: 6px;
+  right: 6px;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 5px;
+  gap: 4px;
   max-width: 96px;
 }
 .dots span,
@@ -710,11 +801,23 @@ body.hand {
   font-size: 0.95rem;
   line-height: 1.15;
 }
-.play .frame {
+.table {
   position: relative;
   flex: 1;
-  height: auto;
   min-height: 0;
+}
+.held {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  background: var(--me);
+}
+.held[hidden] {
+  display: none;
 }
 .link {
   position: absolute;

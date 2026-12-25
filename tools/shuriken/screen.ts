@@ -116,7 +116,10 @@ export function startScreen(): void {
       launch(source, msg.seq, msg.at, { k: 'throw', seat, x: msg.aim, y: msg.curve, power: msg.power });
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
-    play: () => void palette.exec('start'),
+    play: async (_players, { seconds = String(settings.seconds) }) => {
+      await palette.exec(`seconds ${seconds}`);
+      await palette.exec('start');
+    },
   });
 
   // ---------- Commands ----------
@@ -279,6 +282,7 @@ export function startScreen(): void {
 
   function frame(): void {
     const time = performance.now();
+    if (phones.paused) return void requestAnimationFrame(frame);
     const behind = Math.floor(tickAt(time)) - sim.tick;
     if (behind > MAX_CATCH_UP) origin += (behind - 1) * MS_PER_TICK;
     sim.advance(Math.max(0, Math.min(behind, behind > MAX_CATCH_UP ? 1 : behind)));

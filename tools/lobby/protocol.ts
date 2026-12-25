@@ -4,7 +4,7 @@
  */
 import { tidyName } from '../../src/motion/protocol.ts';
 import { MOST_SEATS } from '../../src/motion/seats.ts';
-import type { Person, Phase, Room } from './room.ts';
+import type { Chosen, Person, Phase, Room } from './room.ts';
 
 export type ToLobby =
   | { r: 'enter'; id: string; name: string }
@@ -19,6 +19,13 @@ export type ToLobby =
   | { r: 'voting'; on: boolean }
   | { r: 'start' }
   | { r: 'back' }
+  /** Open the menu, which holds the game still, or close it. */
+  | { r: 'pause'; on: boolean }
+  /** The same game from the beginning. */
+  | { r: 'again' }
+  | { r: 'option'; game: string; id: string; value: string }
+  /** One of the game's own actions. */
+  | { r: 'act'; id: string }
   | { r: 'host'; n: number }
   | { r: 'remove'; n: number };
 
@@ -56,7 +63,12 @@ export function readToLobby(data: unknown): ToLobby | null {
     case 'choose':
       return slug(m.game) ? { r: 'choose', game: m.game } : null;
     case 'voting':
-      return typeof m.on === 'boolean' ? { r: 'voting', on: m.on } : null;
+    case 'pause':
+      return typeof m.on === 'boolean' ? { r: m.r, on: m.on } : null;
+    case 'option':
+      return slug(m.game) && slug(m.id) && slug(m.value) ? { r: 'option', game: m.game, id: m.id, value: m.value } : null;
+    case 'act':
+      return slug(m.id) ? { r: 'act', id: m.id } : null;
     case 'host':
     case 'remove':
       return place(m.n) ? { r: m.r, n: m.n } : null;
@@ -65,6 +77,7 @@ export function readToLobby(data: unknown): ToLobby | null {
     case 'leave':
     case 'start':
     case 'back':
+    case 'again':
       return { r: m.r };
     default:
       return null;
@@ -78,6 +91,13 @@ function readPerson(v: unknown): Person | null {
   return { n: p.n, name: tidyName(p.name), here: p.here, wins: p.wins, vote: p.vote };
 }
 
+/** A page from before a game had options has none to tell. */
+function readOptions(v: unknown): Chosen {
+  if (typeof v !== 'object' || v === null) return {};
+  const chosen = (set: unknown) => Object.entries(typeof set === 'object' && set !== null ? set : {}).filter((e): e is [string, string] => slug(e[0]) && slug(e[1]));
+  return Object.fromEntries(Object.entries(v).flatMap(([game, set]) => (slug(game) ? [[game, Object.fromEntries(chosen(set))]] : [])));
+}
+
 const PHASES: readonly Phase[] = ['choose', 'ready', 'play', 'over'];
 
 export function readRoom(v: unknown): Room | null {
@@ -87,7 +107,7 @@ export function readRoom(v: unknown): Room | null {
   const { host, pick, voting, line, seats, ready, winners, round } = r;
   const phase = PHASES.find((p) => p === r.phase);
   if (!phase || !people.every((p) => p !== null) || !(host === null || place(host)) || !slug(pick) || typeof voting !== 'boolean' || !Number.isInteger(round)) return null;
-  return places(line) && places(seats) && places(ready) && places(winners) ? { people, host, phase, pick, voting, line, seats, ready, winners, round } : null;
+  return places(line) && places(seats) && places(ready) && places(winners) ? { people, host, phase, pick, voting, line, seats, ready, winners, round, owner: place(r.owner) ? r.owner : host, paused: r.paused === true, options: readOptions(r.options) } : null;
 }
 
 export function readFromLobby(data: unknown): FromLobby | null {

@@ -16,11 +16,22 @@ it('brings a full room to a phone in one piece', () => {
   expect(readFromLobby(wire({ r: 'room', me: 0, room: { ...room, people: [null] } }))).toBeNull();
 });
 
+it('understands a big screen from before there was a menu', () => {
+  const { paused: _p, options: _o, ...older } = enter(emptyRoom('kendo'), 0, 'Ana');
+  expect(readFromLobby(wire({ r: 'room', me: 0, room: older }))).toMatchObject({ room: { paused: false, options: {} } });
+  const room = { ...older, options: { bowling: { frames: '5', x: { y: 1 } }, '../x': { a: 'b' }, kendo: 3 } };
+  expect(readFromLobby(wire({ r: 'room', me: 0, room }))).toMatchObject({ room: { options: { bowling: { frames: '5' }, kendo: {} } } });
+});
+
 it('takes only what a phone may say', () => {
   expect(readToLobby(wire({ r: 'enter', id: 'abcdefgh', name: '  Ana\n' }))).toEqual({ r: 'enter', id: 'abcdefgh', name: 'Ana' });
   for (const bad of [{ r: 'enter', id: 'abcdefgh', name: ' ' }, { r: 'enter', id: '<b>', name: 'Ana' }, { r: 'choose', game: '../x' }, { r: 'remove', n: 9 }, { r: 'voting' }, { r: 'nope' }, null]) {
     expect(readToLobby(wire(bad))).toBeNull();
   }
+  const option = { r: 'option', game: 'bowling', id: 'frames', value: '10' };
+  expect(readToLobby(wire(option))).toEqual(option);
+  expect(readToLobby(wire({ ...option, value: 10 }))).toBeNull();
+  expect(readToLobby(wire({ r: 'pause', on: 1 }))).toBeNull();
 });
 
 it('never mistakes its own messages for a game’s, or the other way round', () => {

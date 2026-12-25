@@ -9,6 +9,17 @@ import shuriken from './art/shuriken.webp';
 /** What a figure waiting for this game holds. */
 export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star';
 
+/** Something the host can choose about a game. The game gets it in `play`. */
+export interface Option {
+  id: string;
+  name: string;
+  values: readonly { value: string; name: string }[];
+  /** What it is until somebody chooses. */
+  usual: string;
+  /** Only matters to somebody playing alone. */
+  alone?: true;
+}
+
 export interface Game {
   /** Its folder under tools/. */
   slug: string;
@@ -26,15 +37,49 @@ export interface Game {
   art: string;
   /** Which part of the picture to keep when there is little room, from the top. */
   focus: string;
+  options: readonly Option[];
+  /** Anything else the host can do while it is played. The game gets the id in `action`. */
+  actions?: readonly { id: string; name: string }[];
 }
 
 export const GAMES: readonly Game[] = [
-  { slug: 'return-machine', name: 'Tennis', about: 'Your phone is a racket', fewest: 1, seats: 2, hash: 'racket', thing: 'racket', prop: 'racket', art: tennis, focus: '46%' },
-  { slug: 'kendo', name: 'Kendo', about: 'Your phone is a sword', fewest: 1, seats: 2, hash: 'sword', thing: 'sword', prop: 'sword', art: kendo, focus: '40%' },
-  { slug: 'bowling', name: 'Bowling', about: 'Your phone is the ball', fewest: 1, seats: 8, hash: 'ball', thing: 'bowling ball', prop: 'ball', art: bowling, focus: '64%' },
-  { slug: 'shuriken', name: 'Shuriken', about: 'Your phone throws stars', fewest: 1, seats: 8, hash: 'star', thing: 'throwing star', prop: 'star', art: shuriken, focus: '40%' },
-  { slug: 'crossed-lines', name: 'Crossed Lines', about: 'Draw it, guess it, pass it on', fewest: 2, seats: 8, hash: 'play', thing: 'pencil', prop: 'pencil', art: crossed, focus: '50%' },
-  { slug: 'holdem', name: 'Hold’em', about: 'Your phone hides your cards', fewest: 2, seats: 8, hash: 'hand', thing: 'cards', prop: 'cards', art: holdem, focus: '62%' },
+  {
+    slug: 'return-machine', name: 'Tennis', about: 'Your phone is a racket', fewest: 1, seats: 2, hash: 'racket', thing: 'racket', prop: 'racket', art: tennis, focus: '46%',
+    options: [{ id: 'level', name: 'Speed', values: [{ value: 'rally', name: 'Rally' }, { value: 'club', name: 'Club' }, { value: 'tour', name: 'Tour' }], usual: 'rally' }],
+  },
+  {
+    slug: 'kendo', name: 'Kendo', about: 'Your phone is a sword', fewest: 1, seats: 2, hash: 'sword', thing: 'sword', prop: 'sword', art: kendo, focus: '40%',
+    options: [
+      { id: 'mode', name: 'On your own', values: [{ value: 'practice', name: 'Sparring' }, { value: 'slice', name: 'Quick cuts' }], usual: 'practice', alone: true },
+      { id: 'level', name: 'Level', values: [{ value: 'calm', name: 'Calm' }, { value: 'keen', name: 'Keen' }, { value: 'fierce', name: 'Fierce' }], usual: 'calm', alone: true },
+    ],
+  },
+  {
+    slug: 'bowling', name: 'Bowling', about: 'Your phone is the ball', fewest: 1, seats: 8, hash: 'ball', thing: 'bowling ball', prop: 'ball', art: bowling, focus: '64%',
+    options: [{ id: 'frames', name: 'Frames', values: [{ value: '3', name: '3' }, { value: '5', name: '5' }, { value: '10', name: '10' }], usual: '3' }],
+  },
+  {
+    slug: 'shuriken', name: 'Shuriken', about: 'Your phone throws stars', fewest: 1, seats: 8, hash: 'star', thing: 'throwing star', prop: 'star', art: shuriken, focus: '40%',
+    options: [{ id: 'seconds', name: 'Seconds', values: [{ value: '30', name: '30' }, { value: '60', name: '60' }, { value: '90', name: '90' }], usual: '60' }],
+  },
+  {
+    slug: 'crossed-lines', name: 'Crossed Lines', about: 'Draw it, guess it, pass it on', fewest: 2, seats: 8, hash: 'play', thing: 'pencil', prop: 'pencil', art: crossed, focus: '50%',
+    options: [
+      { id: 'first', name: 'First words', values: [{ value: 'write', name: 'Your own' }, { value: 'deal', name: 'Dealt' }], usual: 'write' },
+      { id: 'pace', name: 'Clock', values: [{ value: 'quick', name: 'Quick' }, { value: 'normal', name: 'Normal' }, { value: 'slow', name: 'Slow' }, { value: 'off', name: 'Off' }], usual: 'normal' },
+    ],
+    actions: [{ id: 'hurry', name: 'Don’t wait any longer' }],
+  },
+  {
+    slug: 'holdem', name: 'Hold’em', about: 'Your phone hides your cards', fewest: 2, seats: 8, hash: 'hand', thing: 'cards', prop: 'cards', art: holdem, focus: '62%',
+    options: [{ id: 'stack', name: 'Chips each', values: [{ value: '500', name: '500' }, { value: '1000', name: '1,000' }, { value: '2000', name: '2,000' }], usual: '500' }],
+    actions: [{ id: 'skip', name: 'Skip a slow player' }],
+  },
 ];
 
 export const gameBy = (slug: string): Game => GAMES.find((g) => g.slug === slug) ?? GAMES[0]!;
+
+/** What the host can choose for a game with this many players, and what it is set to. */
+export function settingsFor(game: Game, players: number, chosen: Readonly<Record<string, string>> = {}): { option: Option; value: string }[] {
+  return game.options.filter((o) => !o.alone || players < 2).map((option) => ({ option, value: option.values.some((v) => v.value === chosen[option.id]) ? chosen[option.id]! : option.usual }));
+}

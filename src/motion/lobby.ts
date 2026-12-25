@@ -7,6 +7,9 @@ import type { LinkHandlers } from './link.ts';
 import type { Quat } from './quat.ts';
 import type { Seat } from './seats.ts';
 
+/** What the host has chosen, by the ids the game has in tools/lobby/games.ts. Ones the host hasn't seen are missing. */
+export type GameOptions = Readonly<Record<string, string>>;
+
 /** What the lobby gives a game on the big screen. */
 export interface LobbyScreen {
   /** The colour of each player, by seat. */
@@ -14,7 +17,11 @@ export interface LobbyScreen {
   /** Hands over the phones that are playing. Seats follow the order in which they say hello. */
   host(on: LinkHandlers): void;
   /** How to start a game for this many players. The lobby calls it once everybody is ready. */
-  onPlay(play: (players: number) => void): void;
+  onPlay(play: (players: number, options: GameOptions) => void): void;
+  /** How to hold the game still, and let it go on. */
+  onPause(pause: (on: boolean) => void): void;
+  /** Something only this game has, which the host picked from the menu. */
+  onAction(act: (id: string) => void): void;
   finished(winners: readonly Seat[]): void;
 }
 

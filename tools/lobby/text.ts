@@ -1,6 +1,6 @@
 /** What the big screen and the phones say. Pure. */
-import { gameBy, type Game } from './games.ts';
-import { ahead, leading, missing, names, nextUp, person, present, votes, type Room } from './room.ts';
+import { gameBy, settingsFor, type Game, type Option } from './games.ts';
+import { ahead, leading, names, nextUp, person, present, running, votes, type Room } from './room.ts';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const winsText = (n: number) => (n ? plural(n, 'win') : '');
@@ -8,8 +8,8 @@ const hostName = (r: Room) => person(r, r.host)?.name ?? 'The host';
 const wins = (r: Room) => `${names(r, r.winners)} ${r.winners.length > 1 ? 'tie' : r.winners.length ? 'wins' : ''}`.trim();
 
 /** "Needs 2 more people", or nothing when there are enough. */
-export function shortOf(r: Room, game: Game): string {
-  const more = missing(r, game.fewest);
+export function shortOf(r: Room, game: Game, people = present(r).length): string {
+  const more = Math.max(0, game.fewest - people);
   return more ? `Needs ${more} more ${more === 1 ? 'person' : 'people'}` : '';
 }
 
@@ -41,7 +41,8 @@ export interface Card {
 /** Over the game: while phones get ready, and when it has ended. */
 export function cardFor(r: Room): Card | null {
   const game = gameBy(r.pick);
-  if (r.phase === 'ready') return { title: `Pick up your ${game.thing}${r.seats.length > 1 ? 's' : ''}`, detail: 'It starts when everyone is ready' };
+  if (r.phase === 'ready') return { title: `Pick up your ${game.thing}${r.seats.length > 1 ? 's' : ''}`, detail: r.paused ? `${hostName(r)} has the menu open` : 'It starts when everyone is ready' };
+  if (r.paused) return { title: 'Paused', detail: `${hostName(r)} has the menu open` };
   if (r.phase !== 'over') return null;
   const next = nextUp(r, game.seats);
   return { title: wins(r) || 'Good game', detail: next.length ? `Next up: ${names(r, next)}` : `${hostName(r)} picks what’s next` };
@@ -66,6 +67,43 @@ export interface PhoneScreen {
   back: boolean;
   /** Can open or close a vote, or neither. */
   vote: 'open' | 'close' | null;
+  /** Can open the menu, which every game has. */
+  menu: boolean;
+  /** Said over the game while somebody else has the menu open. */
+  held: string;
+}
+
+export interface Menu {
+  title: string;
+  /** Closes the menu. */
+  close: string;
+  /** Starts a game that is still waiting for somebody. */
+  start: string;
+  /** Starts the game over, or says why that can't be done. */
+  again: { text: string; enabled: boolean } | null;
+  /** What only this game has. */
+  actions: readonly { id: string; name: string }[];
+  /** About the options, once the game has started. */
+  note: string;
+}
+
+/** The host's menu, the same in every game. Null while it is closed. */
+export function menuFor(r: Room, me: number): Menu | null {
+  if (r.host !== me || !r.paused || !running(r)) return null;
+  const game = gameBy(r.pick);
+  if (r.phase === 'ready') return { title: `${game.name} is about to start`, close: 'Done', start: 'Start without waiting', again: null, actions: [], note: '' };
+  const left = r.seats.filter((n) => person(r, n)?.here).length;
+  const short = shortOf(r, game, left);
+  return { title: 'Paused', close: 'Carry on', start: '', again: { text: short || 'Start over', enabled: !short }, actions: game.actions ?? [], note: game.options.length ? 'Start over to play with a new setting.' : '' };
+}
+
+/** What the host can choose now, for the game that is on or the one that would start. */
+export function optionsNow(r: Room): { game: Game; options: { option: Option; value: string }[] } | null {
+  const slug = r.phase === 'choose' ? ahead(r) : r.pick;
+  if (!slug) return null;
+  const game = gameBy(slug);
+  const players = running(r) ? r.seats.length : Math.min(game.seats, present(r).length);
+  return { game, options: settingsFor(game, players, r.options[slug]) };
 }
 
 export function phoneScreen(r: Room, me: number): PhoneScreen {
@@ -73,7 +111,8 @@ export function phoneScreen(r: Room, me: number): PhoneScreen {
   const game = gameBy(r.pick);
   const seated = r.seats.includes(me);
   const next = nextUp(r, game.seats);
-  const goodBye = { back: host, vote: null } as const;
+  const inGame = running(r);
+  const goodBye = { back: host && !inGame, vote: null, menu: host && inGame, held: !host && r.paused && r.phase === 'play' ? `${hostName(r)} has the menu open` : '' };
 
   if (r.phase === 'choose') {
     const slug = ahead(r);
@@ -81,8 +120,8 @@ export function phoneScreen(r: Room, me: number): PhoneScreen {
     const short = slug ? shortOf(r, gameBy(slug)) : leading(r).length ? 'It’s a tie, so your vote decides' : 'Waiting for votes';
     const start = host ? { text: short || `Start ${gameBy(slug!).name}`, enabled: !short } : null;
     if (host || r.voting) {
-      const title = r.voting ? (mine ? `You’re for ${gameBy(mine).name}` : 'What should we play?') : 'You’re the host. Pick a game.';
-      return { view: 'choose', title, detail: '', start, back: false, vote: host ? (r.voting ? 'close' : 'open') : null };
+      const title = r.voting ? (mine ? `You’re for ${gameBy(mine).name}` : 'What should we play?') : 'Pick a game';
+      return { view: 'choose', title, detail: '', start, back: false, vote: host ? (r.voting ? 'close' : 'open') : null, menu: false, held: '' };
     }
     return { view: 'wait', title: `${hostName(r)} picks the game`, detail: `Up now: ${game.name}. Watch the big screen.`, start, ...goodBye };
   }
@@ -94,6 +133,6 @@ export function phoneScreen(r: Room, me: number): PhoneScreen {
     return { view: 'wait', title, detail, start: host ? { text: shortOf(r, game) || (next.length ? 'Start the next game' : 'Play again'), enabled: !shortOf(r, game) } : null, ...goodBye };
   }
 
-  if (seated) return { view: 'game', title: game.name, detail: '', start: r.phase === 'ready' && host && r.ready.includes(me) ? { text: 'Start without waiting', enabled: true } : null, ...goodBye };
+  if (seated) return { view: 'game', title: game.name, detail: '', start: r.phase === 'ready' && host && r.ready.includes(me) ? { text: 'Start now', enabled: true } : null, ...goodBye };
   return { view: 'wait', title: next.includes(me) ? 'You’re up next' : next.length ? 'You’re in line' : 'You’re in the next one', detail: `${names(r, r.seats)} ${r.seats.length > 1 ? 'are' : 'is'} playing ${game.name}.`, start: null, ...goodBye };
 }

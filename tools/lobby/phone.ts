@@ -15,8 +15,8 @@ import { drawFigure } from './figure.ts';
 import { openGame } from './frame.ts';
 import { gameBy, GAMES } from './games.ts';
 import { readFromLobby, type ToLobby } from './protocol.ts';
-import { person, type Room } from './room.ts';
-import { phoneScreen, winsText } from './text.ts';
+import { person, running, type Room } from './room.ts';
+import { menuFor, optionsNow, phoneScreen, winsText } from './text.ts';
 
 /** Per tab, so two tabs can be two people, and in this browser, for when a new tab wants its old place. */
 const ME_KEY = 'plokmin:lobby:me';
@@ -29,7 +29,7 @@ interface Me {
   id: string;
   name: string;
 }
-type View = 'join' | 'room' | 'people' | 'game' | 'out';
+type View = 'join' | 'room' | 'people' | 'menu' | 'game' | 'out';
 
 function readMe(store: Storage): Me | null {
   try {
@@ -106,7 +106,11 @@ function openRound(now: Room): void {
       },
     },
   };
-  openGame($('#frame'), gameBy(now.pick), me!.secret);
+  openGame($('#frame'), gameBy(now.pick), {
+    secret: me!.secret,
+    answered: () => game !== mine || mine.on !== null,
+    failed: () => linkText(`${gameBy(now.pick).name} didn’t open on this phone. Reload the page to try again.`),
+  });
 }
 
 function closeRound(): void {
@@ -143,8 +147,15 @@ function draw(): void {
   page.style.setProperty('--on-me', inkOn(place));
   if (screen.view === 'game') openRound(now);
   else closeRound();
-  show(showPeople && screen.view !== 'game' ? 'people' : screen.view === 'game' ? 'game' : 'room');
+  const menu = menuFor(now, place);
+  show(menu ? 'menu' : showPeople ? 'people' : screen.view === 'game' ? 'game' : 'room');
   page.dataset.screen = screen.view;
+  // The game stays where it is under the menu, so it keeps its sensors.
+  page.toggleAttribute('data-in-game', screen.view === 'game');
+  $('[data-for=game]').inert = menu !== null || showPeople;
+  $('#held').hidden = !screen.held;
+  $('#held-text').textContent = screen.held;
+  $('#frame').inert = !!screen.held;
 
   drawFigure($('#face'), null);
   $('#my-name').textContent = mine?.name ?? me.name;
@@ -167,18 +178,54 @@ function draw(): void {
 
   const vote = $('#vote');
   vote.hidden = !screen.vote;
-  vote.textContent = screen.vote === 'close' ? 'End the vote, I’ll pick' : 'Let everyone vote';
+  vote.textContent = screen.vote === 'close' ? 'End the vote, I’ll pick' : 'Hold a vote';
   vote.dataset.cmd = `vote ${screen.vote === 'close' ? 'off' : 'on'}`;
   for (const id of ['#start', '#bar-start']) {
     $(id).hidden = !screen.start;
     $(id).textContent = screen.start?.text ?? '';
     $<HTMLButtonElement>(id).disabled = !screen.start?.enabled;
   }
-  $('#back').hidden = $('#bar-back').hidden = !screen.back;
+  $('#back').hidden = !screen.back;
+  $('#menu-button').hidden = $('#bar-menu').hidden = !screen.menu;
+  $('#bar-people').hidden = screen.menu;
+  $('#menu-title').textContent = menu?.title ?? '';
+  $('#menu-close').textContent = menu?.close ?? '';
+  $('#menu-start').hidden = !menu?.start;
+  $('#menu-start').textContent = menu?.start ?? '';
+  $('.pair-of-buttons').classList.toggle('is-one', !menu?.again);
+  $('#menu-again').hidden = !menu?.again;
+  $('#menu-again').textContent = menu?.again?.text ?? '';
+  $<HTMLButtonElement>('#menu-again').disabled = !menu?.again?.enabled;
+  $('#menu-actions').replaceChildren(...(menu?.actions ?? []).map((a) => h('button', { type: 'button', className: 'line-button', dataset: { cmd: `do ${a.id}` } }, a.name)));
+  $('#menu-note').hidden = !menu?.note;
+  $('#menu-note').textContent = menu?.note ?? '';
+  drawOptions($('#menu-options'), menu ? now : null);
+  // During a game they are in the menu.
+  drawOptions($('#room-options'), host && !running(now) && !(now.phase === 'choose' && now.voting) ? now : null);
   $('#bar-name').textContent = mine?.name ?? me.name;
 
-  $('#people').replaceChildren(
-    ...now.people.map((p) =>
+  $('#people').replaceChildren(...peopleRows(now, host));
+  $('#menu-people').replaceChildren(...peopleRows({ ...now, people: now.people.filter((p) => p.n !== place) }, host));
+}
+
+/** What the host can choose about the game, with a button for every choice. Only redrawn when it changes, so a button keeps its focus. */
+function drawOptions(into: HTMLElement, now: Room | null): void {
+  const found = now && optionsNow(now);
+  const key = JSON.stringify(found && [found.game.slug, found.options.map((o) => [o.option.id, o.value])]);
+  if (into.dataset.shown === key) return;
+  into.dataset.shown = key;
+  into.hidden = !found?.options.length;
+  const focused = (into.contains(document.activeElement) && (document.activeElement as HTMLElement).dataset.cmd) || null;
+  into.replaceChildren(
+    ...(found?.options ?? []).map(({ option, value }) =>
+      h('div', { className: 'option', role: 'group', ariaLabel: option.name }, h('span', {}, option.name), h('div', { className: 'values' }, ...option.values.map((v) => h('button', { type: 'button', ariaPressed: String(v.value === value), dataset: { cmd: `option ${found!.game.slug} ${option.id} ${v.value}` } }, v.name)))),
+    ),
+  );
+  if (focused) into.querySelector<HTMLElement>(`[data-cmd="${focused}"]`)?.focus();
+}
+
+function peopleRows(now: Room, host: boolean): HTMLElement[] {
+  return now.people.map((p) =>
       h(
         'li',
         { className: p.here ? '' : 'is-away' },
@@ -191,7 +238,6 @@ function draw(): void {
             ]
           : []),
       ),
-    ),
   );
 }
 
@@ -328,6 +374,21 @@ const palette = installPalette([
   { id: 'back', title: 'Back to the lobby', enabled: hosting, run: () => {
     say({ r: 'back' });
   } },
+  { id: 'menu', title: 'Open the menu, which holds the game still', args: '<open | close>', enabled: () => hosting() && running(room!), run: (a) => {
+    if (a !== 'open' && a !== 'close') throw new Error('Open or close the menu');
+    say({ r: 'pause', on: a === 'open' });
+  } },
+  { id: 'start-over', title: 'Start the game over', enabled: () => hosting() && running(room!), run: () => say({ r: 'again' }) },
+  { id: 'do', title: 'Do something only this game has', args: '<action>', enabled: () => hosting() && running(room!), run: (a) => {
+    if (!gameBy(room!.pick).actions?.some((x) => x.id === a)) throw new Error('This game has nothing like that');
+    say({ r: 'act', id: a });
+  } },
+  { id: 'option', title: 'Change a setting of a game', args: '<game> <option> <value>', enabled: hosting, run: (a) => {
+    const [slug = '', id = '', value = ''] = a.split(' ');
+    const option = GAMES.find((g) => g.slug === slug)?.options.find((o) => o.id === id);
+    if (!option?.values.some((v) => v.value === value)) throw new Error('That is not something to choose');
+    say({ r: 'option', game: slug, id, value });
+  } },
   { id: 'people', title: 'See who is in the room', enabled: inRoom, run: () => {
     showPeople = !showPeople;
     draw();
@@ -370,4 +431,5 @@ const mine = readMe(sessionStorage);
 if (secretInLink && mine?.secret === secretInLink) enter(mine);
 // Scanning a new code while the page is open only changes the hash.
 window.addEventListener('hashchange', () => location.reload());
-registerServiceWorker();
+// Reloading keeps your place, but not what you were typing, and not the hold a game had on the phone's sensors.
+registerServiceWorker(() => page.dataset.view === 'out' || (page.dataset.view === 'join' ? !codeBox.value : page.dataset.view === 'room' && room?.phase === 'choose'));

@@ -122,9 +122,10 @@ export function startScreen(): void {
       if (player !== null && msg.t === 'swing') swing(player, source, msg.seq, msg.at, { power: msg.power, lift: msg.lift, curve: msg.curve });
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
-    play: async (players) => {
+    play: async (players, { level = settings.config.level }) => {
       await palette.exec(`game ${players > 1 ? 'wall' : 'return'}`);
       if (players > 1) await palette.exec('players 2');
+      await palette.exec(`level ${level}`);
       await palette.exec('start');
     },
   });
@@ -325,6 +326,7 @@ export function startScreen(): void {
     const time = performance.now();
     const elapsed = time - lastFrame;
     lastFrame = time;
+    if (phones.paused) return void requestAnimationFrame(frame);
 
     // Did a late swing rewrite the moment we drew last? Then slide from the old ball to the new one.
     const redone = drawn && sim.at(drawn.tick);
