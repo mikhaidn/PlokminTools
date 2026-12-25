@@ -1,6 +1,6 @@
 /** What the big screen and the phones say. Pure. */
 import type { Progress } from '../../src/motion/link.ts';
-import { ANY_GAME, gameBy, LOUDNESS, posterBy, posterSlug, settingsFor, SOUND, type Game, type Option, type Poster } from './games.ts';
+import { ANY_GAME, gameBy, MUSIC, posterBy, posterSlug, settingsFor, SOUND, type Game, type Option, type Poster } from './games.ts';
 import { able, ahead, leading, names, nextUp, person, present, running, votes, type Room } from './room.ts';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -113,11 +113,15 @@ export interface Setting {
   value: string;
 }
 
-/** How loud the big screen is. The host can change it at any time. */
-export function soundNow(r: Room): Setting {
-  const value = r.options[ANY_GAME]?.[SOUND.id] ?? SOUND.usual;
-  return { of: ANY_GAME, option: SOUND, value: value in LOUDNESS ? value : SOUND.usual };
+function forAnyGame(r: Room, option: Option): Setting {
+  const value = r.options[ANY_GAME]?.[option.id];
+  return { of: ANY_GAME, option, value: option.values.find((v) => v.value === value)?.value ?? option.usual };
 }
+/** How loud the big screen is. */
+export const soundNow = (r: Room): Setting => forAnyGame(r, SOUND);
+export const musicNow = (r: Room): Setting => forAnyGame(r, MUSIC);
+/** What goes for every game. The host can change it at any time. */
+export const alwaysNow = (r: Room): Setting[] => [soundNow(r), musicNow(r)];
 
 /** What the host can choose now, for the game that is on or the one that would start. */
 export function optionsNow(r: Room): Setting[] | null {

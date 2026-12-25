@@ -2,6 +2,7 @@
 import { delayCheck } from '../../src/motion/delay-check.ts';
 import { screenDelay } from '../../src/motion/delay.ts';
 import { ownPads, rumble } from '../../src/motion/gamepad.ts';
+import { musicCommand } from '../../src/motion/music.ts';
 import { Phones } from '../../src/motion/phones.ts';
 import { Rollback } from '../../src/motion/rollback.ts';
 import type { Seat } from '../../src/motion/seats.ts';
@@ -10,6 +11,7 @@ import { handheld } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { deviceOfKey, foilPad, GAMEPAD_START, KEY_DEVICES, padOfGamepad, padOfKeys, Players, SHAKES, type Device } from './devices.ts';
+import { TUNE } from './music.ts';
 import { initialPlay, lastSet, stepPlay, type Play } from './play.ts';
 import { HANDS, LENGTHS, LEVELS, MS_PER_TICK, other, PLAYERS, REST, samePad, type Hand, type Input, type Pad, type Player, type PlayEvent } from './rules.ts';
 import { buzz, play } from './sound.ts';
@@ -108,6 +110,7 @@ export function startScreen(): void {
   const phones = new Phones({
     storageKey: 'plokmin:exit-pursued:room',
     hash: 'foil',
+    music: TUNE,
     qr: $<HTMLCanvasElement>('#qr'),
     joined: (seat) => {
       join(`phone-${seat}`);
@@ -145,6 +148,7 @@ export function startScreen(): void {
     },
     hearTaps: (hear) => {
       hearTap = hear;
+      phones.hush(hear !== null);
       for (const seat of phones.taken) tell(seat, { k: 'taps', on: hear !== null });
     },
   });
@@ -201,6 +205,7 @@ export function startScreen(): void {
       } },
       { id: 'stats', title: 'Show or hide network and rollback numbers', run: () => void ($('#net-stats').hidden = !$('#net-stats').hidden) },
       { id: 'mute', title: 'Sound on or off', run: () => (toggleMute() ? 'Sound off' : 'Sound on') },
+      musicCommand,
       { id: 'copy-link', title: 'Copy the link that turns a phone into a sword', run: async () => {
         await navigator.clipboard.writeText(phones.url);
         return 'Link copied. Open it on your phone.';

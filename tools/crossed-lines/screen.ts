@@ -1,4 +1,5 @@
 /** The big screen: keeps the game, shows how far everyone is, and turns the pages of the reveal. */
+import { musicCommand } from '../../src/motion/music.ts';
 import { playerName } from '../../src/motion/names.ts';
 import { Phones } from '../../src/motion/phones.ts';
 import { MOST_SEATS } from '../../src/motion/seats.ts';
@@ -8,6 +9,7 @@ import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { abandoned, canStart, favourite, gotThrough, here, holder, initial, lineIsOver, PACES, presenter, reduce, STARTS, waitingFor, WAYS, wordsAt, type Config, type Event, type Page, type State } from './game.ts';
 import { changes, type Ink } from './ink.ts';
+import { TUNE } from './music.ts';
 import { mountPad } from './pad.ts';
 import { fit, paint, replay } from './paint.ts';
 import { buzz, play } from './sound.ts';
@@ -68,6 +70,7 @@ export function startScreen(): void {
   const phones = new Phones({
     storageKey: 'plokmin:crossed-lines:room',
     hash: 'play',
+    music: TUNE,
     seats: MOST_SEATS,
     keepSeats: true,
     qr: $<HTMLCanvasElement>('#qr'),
@@ -379,6 +382,7 @@ export function startScreen(): void {
       choice('pace', 'pace', 'How long everyone gets', PACES),
       choice('people', 'people', 'How many share this device', PEOPLE),
       { id: 'mute', title: 'Sound on or off', run: () => (toggleMute() ? 'Sound off' : 'Sound on') },
+      musicCommand,
       { id: 'copy-link', title: 'Copy the link that lets a phone join', run: async () => {
         await navigator.clipboard.writeText(phones.url);
         return 'Link copied. Open it on a phone.';

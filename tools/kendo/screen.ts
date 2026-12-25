@@ -1,6 +1,7 @@
 /** The big screen: runs the simulation, draws it, and listens to phones and keys. */
 import { screenDelay } from '../../src/motion/delay.ts';
 import { delayCheck } from '../../src/motion/delay-check.ts';
+import { musicCommand } from '../../src/motion/music.ts';
 import { Phones } from '../../src/motion/phones.ts';
 import type { CueKind } from '../../src/motion/protocol.ts';
 import { headDirection, type Quat } from '../../src/motion/quat.ts';
@@ -15,6 +16,7 @@ import { matchOver } from './duel.ts';
 import { FingerSword } from './finger.ts';
 import { initialGame, stepGame, type GameState } from './game.ts';
 import { swordPad } from './gamepad.ts';
+import { TUNE } from './music.ts';
 import { MS_PER_TICK, other, type Config, type GameEvent, type Input, type Player } from './rules.ts';
 import { buzz, play } from './sound.ts';
 import { hudFor, newBest, phoneStatus, readSettings, type Chip } from './text.ts';
@@ -91,6 +93,7 @@ export function startScreen(): void {
   const phones = new Phones({
     storageKey: 'plokmin:kendo:room',
     hash: 'sword',
+    music: TUNE,
     qr: $<HTMLCanvasElement>('#qr'),
     pad: swordPad,
     joined: () => {
@@ -173,6 +176,7 @@ export function startScreen(): void {
       } },
       { id: 'stats', title: 'Show or hide network and rollback numbers', run: () => void ($('#net-stats').hidden = !$('#net-stats').hidden) },
       { id: 'mute', title: 'Sound on or off', run: () => (toggleMute() ? 'Sound off' : 'Sound on') },
+      musicCommand,
       { id: 'copy-link', title: 'Copy the link that turns a phone into a sword', run: async () => {
         await navigator.clipboard.writeText(phones.url);
         return 'Link copied. Open it on your phone.';

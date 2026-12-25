@@ -1,4 +1,5 @@
 /** The big screen: runs the simulation, draws it, and listens to phones and keys. */
+import { musicCommand } from '../../src/motion/music.ts';
 import { Phones } from '../../src/motion/phones.ts';
 import type { CueKind } from '../../src/motion/protocol.ts';
 import { headDirection, type V3 } from '../../src/motion/quat.ts';
@@ -12,6 +13,7 @@ import { cardOf, finished, initialGame, LENGTHS, MODES, MS_PER_TICK, playerUp, P
 import { ballPad, METER_MS } from './gamepad.ts';
 import { aimFromSwipe, aimOf, throwFromSwipe } from './hand.ts';
 import { framesShown, gridFor } from './layout.ts';
+import { TUNE } from './music.ts';
 import { feel, play } from './sound.ts';
 import { HOOKS, laneCall, laneHint, leaders, newBest, panelFor, phoneStatus, playerName, readSettings, type HookName } from './text.ts';
 import { AlleyView, type LaneLook } from './view.ts';
@@ -121,6 +123,7 @@ export function startScreen(): void {
   const phones = new Phones({
     storageKey: 'plokmin:bowling:room',
     hash: 'ball',
+    music: TUNE,
     seats: MOST_SEATS,
     qr: $<HTMLCanvasElement>('#qr'),
     pad: ballPad,
@@ -261,6 +264,7 @@ export function startScreen(): void {
       } },
       { id: 'stats', title: 'Show or hide network and rollback numbers', run: () => void ($('#net-stats').hidden = !$('#net-stats').hidden) },
       { id: 'mute', title: 'Sound on or off', run: () => (toggleMute() ? 'Sound off' : 'Sound on') },
+      musicCommand,
       { id: 'copy-link', title: 'Copy the link that turns a phone into a ball', run: async () => {
         await navigator.clipboard.writeText(phones.url);
         return 'Link copied. Open it on your phone.';

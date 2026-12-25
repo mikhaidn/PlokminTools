@@ -1,4 +1,5 @@
 /** The big screen: its table is the one that counts. */
+import { musicCommand } from '../../src/motion/music.ts';
 import { playerName } from '../../src/motion/names.ts';
 import { Phones } from '../../src/motion/phones.ts';
 import { MOST_SEATS } from '../../src/motion/seats.ts';
@@ -10,6 +11,7 @@ import { closeUp, whole } from './camera.ts';
 import { BOARD, SIZES } from './cut.ts';
 import { HELP, PadPointer } from './gamepad.ts';
 import { watchHands } from './hands.ts';
+import { TUNE } from './music.ts';
 import { play } from './sound.ts';
 import { deal, drop, grab, move, SCREEN, solved, tidy, type Fit, type Hand, type Table } from './table.ts';
 import { CHOICES, handName, nextPicture, PICTURE_TEXT, progressText, readSettings, tookText, type Settings } from './text.ts';
@@ -41,6 +43,7 @@ export function startScreen(): void {
   const phones = new Phones({
     storageKey: 'plokmin:jigsaw:room',
     hash: 'piece',
+    music: TUNE,
     seats: MOST_SEATS,
     qr: $<HTMLCanvasElement>('#qr'),
     joined: (seat) => {
@@ -308,6 +311,7 @@ export function startScreen(): void {
       } },
       { id: 'zoom', title: 'All of the table, or closer', enabled: () => handheld && table !== null, run: () => view.look(view.isWhole ? closeUp(table!.size, view.box) : whole(view.box), true) },
       { id: 'mute', title: 'Sound on or off', run: () => (toggleMute() ? 'Sound off' : 'Sound on') },
+      musicCommand,
       { id: 'copy-link', title: 'Copy the link that lets a phone join', run: async () => {
         await navigator.clipboard.writeText(phones.url);
         return 'Link copied. Open it on a phone.';
