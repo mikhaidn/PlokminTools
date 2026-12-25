@@ -1,15 +1,13 @@
 /** The big screen: runs the simulation, draws it, and listens to phones and keys. */
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
-import { host, type Link } from './engine/link.ts';
-import { readToScreen, type ToPhone } from './engine/protocol.ts';
-import { nlerp, type Quat } from './engine/quat.ts';
-import { qrMatrix } from './engine/qr.ts';
-import { Rollback } from './engine/rollback.ts';
-import { isSecret, newSecret } from './engine/room.ts';
-import { Seats, type Seat } from './engine/seats.ts';
-import { Stance } from './engine/stance.ts';
-import { play, toggleMute, unlockSound } from './sound.ts';
+import { Phones } from '../../src/motion/phones.ts';
+import { nlerp, type Quat } from '../../src/motion/quat.ts';
+import { Rollback } from '../../src/motion/rollback.ts';
+import type { Seat } from '../../src/motion/seats.ts';
+import { Stance } from '../../src/motion/stance.ts';
+import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
+import { play } from './sound.ts';
 import { hudFor, median, phoneStatus, readSettings } from './text.ts';
 import type { Vec } from './tennis/physics.ts';
 import { initialGame, stepGame, type GameState } from './tennis/game.ts';
@@ -58,18 +56,6 @@ export function startScreen(): void {
 
   // ---------- Phones ----------
 
-  const stored = sessionStorage.getItem(SECRET_KEY);
-  const secret = stored && isSecret(stored) ? stored : newSecret();
-  sessionStorage.setItem(SECRET_KEY, secret); // a reload keeps the phone paired
-  const racketUrl = `${location.origin}${location.pathname}#racket=${secret}`;
-  drawQr($<HTMLCanvasElement>('#qr'), racketUrl);
-
-  const seats = new Seats<Link>();
-  const linkNumbers = new Map<Link, number>();
-  const linkNumber = (link: Link) => {
-    if (!linkNumbers.has(link)) linkNumbers.set(link, linkNumbers.size);
-    return linkNumbers.get(link)!;
-  };
   const poses: [Quat | null, Quat | null] = [null, null];
   const stances = [new Stance(), new Stance()];
 
@@ -77,72 +63,57 @@ export function startScreen(): void {
   function playerAt(seat: Seat): Player | null {
     const { game, players } = settings.config;
     if (game === 'wall' && players === 2) return seat;
-    return seat === (seats.taken[0] ?? 0) ? 0 : null;
+    return seat === (phones.taken[0] ?? 0) ? 0 : null;
   }
   /** The keyboard plays for whoever has no phone, or whoever's turn it is. */
   function keyboardPlayer(): Player {
     const s = sim.state;
     if (s.game === 'return' || s.config.players === 1) return 0;
-    return seats.taken.length === 1 ? (seats.taken[0] === 0 ? 1 : 0) : s.turn;
+    return phones.taken.length === 1 ? (phones.taken[0] === 0 ? 1 : 0) : s.turn;
   }
 
   const phoneState = $('#phone-state');
   function showPhones(): void {
-    const n = seats.taken.length;
+    const n = phones.taken.length;
     phoneState.textContent = ['No phone yet', 'Phone connected', 'Two phones connected'][n]!;
     phoneState.classList.toggle('badge-accent', n > 0);
     $('#pair-text').textContent = ['Scan this with your phone. It becomes the racket.', 'You have a racket. A second player can scan the same code.', 'Both players have a racket.'][n]!;
   }
 
-  function seatPhone(id: string, link: Link): void {
-    const { seat, replaced } = seats.sit(id, link);
-    replaced?.close();
-    link.send({ t: 'seat', player: seat } satisfies ToPhone);
-    syncStances();
-    showPhones();
-    sendStatus();
-    const { game, players } = settings.config;
-    if (seats.taken.length === 2 && game === 'wall' && players === 1 && sim.state.phase === 'idle') void palette.exec('players 2');
-  }
-
   /** Tells the game where each player holds the racket, after anything that changes who is who. */
   function syncStances(): void {
     for (const player of [0, 1] as const) {
-      const seat = seats.taken.find((t) => playerAt(t) === player);
+      const seat = phones.taken.find((t) => playerAt(t) === player);
       now({ k: 'stance', player, side: seat === undefined ? null : stances[seat]!.side });
     }
   }
 
-  function hold(seat: Seat, q: Quat): void {
-    poses[seat] = q;
-    if (stances[seat]!.update(q, performance.now())) syncStances();
-  }
-
-  void host(secret, {
-    open: () => undefined, // the phone introduces itself next
-    close: (link) => {
-      const seat = seats.leave(link);
-      if (seat === null) return;
+  const phones = new Phones({
+    storageKey: SECRET_KEY,
+    hash: 'racket',
+    qr: $<HTMLCanvasElement>('#qr'),
+    joined: () => {
+      syncStances();
+      showPhones();
+      sendStatus();
+      const { game, players } = settings.config;
+      if (phones.taken.length === 2 && game === 'wall' && players === 1 && sim.state.phase === 'idle') void palette.exec('players 2');
+    },
+    left: (seat) => {
       poses[seat] = null;
       stances[seat] = new Stance();
       syncStances();
       showPhones();
       if (sim.state.phase !== 'idle') toast('A phone dropped out. It will reconnect by itself.');
     },
-    message: (data, link) => {
-      const msg = readToScreen(data);
-      if (!msg) return;
-      if (msg.t === 'ping') link.send({ t: 'pong', at: msg.at, now: performance.now() } satisfies ToPhone, 'fast');
-      if (msg.t === 'hello') seatPhone(msg.id, link);
-      const seat = seats.seatOf(link);
-      if (seat === null) return;
-      if (msg.t === 'pose') hold(seat, msg.q);
-      else if (msg.t === 'press') void palette.exec(msg.button);
-      else if (msg.t === 'swing') {
-        const player = playerAt(seat);
-        // The link's age keeps a reloaded phone, counting from 0 again, from looking like a repeat.
-        if (player !== null) swing(player, `phone-${seat}-${linkNumber(link)}`, msg.seq, msg.at, { power: msg.power, lift: msg.lift, curve: msg.curve });
-      }
+    pose: (seat, q) => {
+      poses[seat] = q;
+      if (stances[seat]!.update(q, performance.now())) syncStances();
+    },
+    press: (button) => void palette.exec(button),
+    move: (seat, source, msg) => {
+      const player = playerAt(seat);
+      if (player !== null && msg.t === 'swing') swing(player, source, msg.seq, msg.at, { power: msg.power, lift: msg.lift, curve: msg.curve });
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
   });
@@ -214,7 +185,7 @@ export function startScreen(): void {
       { id: 'stats', title: 'Show or hide network and rollback numbers', run: () => void ($('#net-stats').hidden = !$('#net-stats').hidden) },
       { id: 'mute', title: 'Sound on or off', run: () => (toggleMute() ? 'Sound off' : 'Sound on') },
       { id: 'copy-link', title: 'Copy the link that turns a phone into the racket', run: async () => {
-        await navigator.clipboard.writeText(racketUrl);
+        await navigator.clipboard.writeText(phones.url);
         return 'Link copied. Open it on your phone.';
       } },
     ],
@@ -246,10 +217,10 @@ export function startScreen(): void {
   }
 
   function sendStatus(): void {
-    for (const seat of seats.taken) {
+    for (const seat of phones.taken) {
       const player = playerAt(seat);
       const status = player === null ? { playing: sim.state.phase !== 'idle', title: 'Watching', detail: 'This game is for one player' } : phoneStatus(sim.state, player);
-      seats.at(seat)?.send({ t: 'status', ...status } satisfies ToPhone);
+      phones.send(seat, { t: 'status', ...status });
     }
   }
 
@@ -305,7 +276,7 @@ export function startScreen(): void {
 
   /** Lets the phone that caused a sound feel it too. */
   function cue(player: Player, kind: 'hit' | 'net' | 'miss'): void {
-    for (const seat of seats.taken) if (playerAt(seat) === player) seats.at(seat)?.send({ t: 'cue', kind } satisfies ToPhone);
+    for (const seat of phones.taken) if (playerAt(seat) === player) phones.send(seat, { t: 'cue', kind });
   }
 
   function hear(s: GameState): void {
@@ -374,18 +345,3 @@ export function startScreen(): void {
 }
 
 const scale = (a: Vec, k: number): Vec => ({ x: a.x * k, y: a.y * k, z: a.z * k });
-
-function drawQr(canvas: HTMLCanvasElement, link: string): void {
-  const rows = qrMatrix(link);
-  const quiet = 4;
-  const size = rows.length + quiet * 2;
-  const module = 8;
-  canvas.width = canvas.height = size * module;
-  const ctx = canvas.getContext('2d')!;
-  // Always black on white: many phone cameras can't read inverted codes.
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = '#000';
-  rows.forEach((row, y) => row.forEach((dark, x) => dark && ctx.fillRect((x + quiet) * module, (y + quiet) * module, module, module)));
-}
-

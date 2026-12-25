@@ -2,6 +2,7 @@
  * The return drill as a pure function: (state, inputs) -> next state, 120 times a second.
  * No clocks, no Math.random, no mutation, so rollback can replay any stretch of it.
  */
+import { random } from '../../../src/motion/random.ts';
 import { aim, between, bounce, COURT, DT, fly, landing, netHeight, RADIUS, type Ball, type Vec } from './physics.ts';
 
 export type Level = 'rally' | 'club' | 'tour';
@@ -154,14 +155,6 @@ export function initialState(seed: number, config: Config): SimState {
     results: [],
     events: [],
   };
-}
-
-/** mulberry32 with its state on the outside. */
-export function random(state: number): { value: number; next: number } {
-  const next = (state + 0x6d2b79f5) | 0;
-  let t = Math.imul(next ^ (next >>> 15), next | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return { value: ((t ^ (t >>> 14)) >>> 0) / 4294967296, next };
 }
 
 export function step(prev: SimState, inputs: readonly Input[]): SimState {

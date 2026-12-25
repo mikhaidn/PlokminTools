@@ -6,7 +6,7 @@
  * delaying the game, the simulation keeps going, then rewinds to the tick the swing belongs to
  * and replays from there. The result is the same as if the input had never been late.
  *
- * Knows nothing about tennis. `step` must be pure and must not mutate the state it is given,
+ * Knows nothing about any game. `step` must be pure and must not mutate the state it is given,
  * so a snapshot is just a reference to an earlier state.
  */
 export interface TimedInput<I> {

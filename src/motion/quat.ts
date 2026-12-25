@@ -33,7 +33,7 @@ export function fromDeviceOrientation(alpha: number, beta: number, gamma: number
   return mul(mul(axisAngle([0, 0, 1], alpha * r), axisAngle([1, 0, 0], beta * r)), axisAngle([0, 1, 0], gamma * r));
 }
 
-/** The top edge of the phone, which is where the racket head is. */
+/** The top edge of the phone, which is the far end of whatever it stands for. */
 export const headDirection = (q: Quat): V3 => rotate(q, [0, 1, 0]);
 
 /** Turns the world about "up" so that `q`'s head points north. Apply as `mul(centering(q), later)`. */

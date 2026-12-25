@@ -101,27 +101,27 @@
     </div>
 
     <!-- The racket: what the phone shows after scanning the code. -->
-    <main id="racket" class="racket" data-step="pickup" hidden>
-      <p id="racket-link" class="racket-link" role="status">Looking for the screen…</p>
-      <section class="racket-step" data-for="pickup">
+    <main id="phone" class="phone" data-step="pickup" hidden>
+      <p id="phone-link" class="phone-link" role="status">Looking for the screen…</p>
+      <section class="phone-step" data-for="pickup">
         <h1>Your phone is the racket</h1>
         <p>Hold it by the bottom, like a handle. Grip it tight and give yourself room to swing.</p>
-        <button id="pickup" class="btn btn-primary racket-main" type="button" data-cmd="pick-up">Pick up the racket</button>
+        <button id="phone-pickup" class="btn btn-primary phone-main" type="button" data-cmd="pick-up">Pick up the racket</button>
       </section>
-      <section class="racket-step" data-for="aim">
+      <section class="phone-step" data-for="aim">
         <h1>Point it at the screen</h1>
         <p>Aim the top edge of the phone at the middle of the court, then tap.</p>
-        <button id="aimed" class="btn btn-primary racket-main" type="button" data-cmd="centre">It’s pointing at the court</button>
+        <button class="btn btn-primary phone-main" type="button" data-cmd="centre">It’s pointing at the court</button>
       </section>
-      <section class="racket-step racket-play" data-for="play" id="pad">
-        <div class="racket-call" role="status" aria-live="polite">
-          <strong id="racket-title">Ready</strong>
-          <span id="racket-detail"></span>
+      <section class="phone-step phone-play" data-for="play" id="pad">
+        <div class="phone-call" role="status" aria-live="polite">
+          <strong id="phone-title">Ready</strong>
+          <span id="phone-detail"></span>
         </div>
-        <div class="racket-buttons">
-          <button id="racket-start" class="btn btn-primary racket-main" type="button" data-cmd="start">Start</button>
-          <button id="racket-centre" class="btn" type="button" data-cmd="centre">Re-centre</button>
-          <button id="racket-mode" class="btn" type="button" data-cmd="input"></button>
+        <div class="phone-buttons">
+          <button id="phone-start" class="btn btn-primary phone-main" type="button" data-cmd="start">Start</button>
+          <button id="phone-centre" class="btn" type="button" data-cmd="centre">Re-centre</button>
+          <button id="phone-mode" class="btn" type="button" data-cmd="input"></button>
         </div>
       </section>
     </main>

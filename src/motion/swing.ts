@@ -2,6 +2,7 @@
  * Turns raw motion into swings. A swing is stamped with the moment of peak speed, which is
  * when a player feels they hit the ball, not the moment we became sure it was a swing.
  */
+import { PeakFinder, type MotionSample } from './peak.ts';
 import { conj, headDirection, mul, type Quat } from './quat.ts';
 
 export interface Swing {
@@ -15,21 +16,10 @@ export interface Swing {
   curve: number;
 }
 
-export interface MotionSample {
-  t: number;
-  /** Rotation speed in degrees per second, any axis. */
-  rate: number;
-  /** Phone attitude, device to world. */
-  q: Quat;
-}
-
 /** Degrees per second. Waving the phone about stays under PEAK; a lazy swing clears it. */
 const START = 220;
 const PEAK = 380;
 const FULL = 1600;
-/** Report once the speed has dropped to this share of the peak, or this long after it. */
-const FALL = 0.7;
-const SETTLE_MS = 50;
 /** Ignore the follow-through and the racket coming back. */
 const REST_MS = 420;
 /** Degrees the head must climb or drop to count as full topspin or slice. */
@@ -44,37 +34,20 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const elevation = (q: Quat) => Math.asin(clamp(headDirection(q)[2], -1, 1)) * deg;
 
 export class SwingDetector {
-  private last: MotionSample | null = null;
-  private peak: { t: number; rate: number } | null = null;
-  private startElevation = 0;
-  private roll = 0;
-  private restUntil = -Infinity;
+  private readonly bursts = new PeakFinder(START, PEAK);
 
   /** Feed every sensor reading in time order; returns a swing just after its peak. */
   feed(s: MotionSample): Swing | null {
-    const prev = this.last;
-    this.last = s;
-    if (s.t < this.restUntil) return null;
-
-    if (!this.peak) {
-      if (s.rate < START) return null;
-      this.peak = { t: s.t, rate: s.rate };
-      this.startElevation = elevation((prev ?? s).q);
-      this.roll = 0;
-    }
-    if (prev) this.roll += rollBetween(prev.q, s.q);
-    if (s.rate > this.peak.rate) this.peak = { t: s.t, rate: s.rate };
-
-    const { t, rate } = this.peak;
-    if (s.rate > rate * FALL && s.t - t < SETTLE_MS) return null;
-    this.peak = null;
-    if (rate < PEAK) return null;
-    this.restUntil = t + REST_MS;
+    const burst = this.bursts.feed(s);
+    if (!burst) return null;
+    const { t, rate, path } = burst;
+    this.bursts.rest(t + REST_MS);
+    const roll = path.slice(1).reduce((sum, q, i) => sum + rollBetween(path[i]!, q), 0);
     return {
       t,
       power: clamp((rate - PEAK) / (FULL - PEAK), 0, 1),
-      lift: clamp((elevation(s.q) - this.startElevation) / FULL_LIFT, -1, 1),
-      curve: Math.sign(this.roll) * clamp((Math.abs(this.roll) - ROLL_FREE) / (ROLL_FULL - ROLL_FREE), 0, 1),
+      lift: clamp((elevation(path.at(-1)!) - elevation(path[0]!)) / FULL_LIFT, -1, 1),
+      curve: Math.sign(roll) * clamp((Math.abs(roll) - ROLL_FREE) / (ROLL_FULL - ROLL_FREE), 0, 1),
     };
   }
 }

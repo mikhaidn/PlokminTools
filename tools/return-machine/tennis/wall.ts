@@ -4,8 +4,9 @@
  *
  * Same axes too: the wall stands at z = 0 and the players at +z, hitting towards -z.
  */
+import { random } from '../../../src/motion/random.ts';
 import { between, bounce, DT, fly, RADIUS, type Ball, type Vec } from './physics.ts';
-import { ARM, COMMIT, describeSpin, LEVELS, MS_PER_TICK, random, sidespin, type Config, type GameEvent, type Input, type Level, type Player, type Side, type Swing } from './sim.ts';
+import { ARM, COMMIT, describeSpin, LEVELS, MS_PER_TICK, sidespin, type Config, type GameEvent, type Input, type Level, type Player, type Side, type Swing } from './sim.ts';
 
 export const WALL = {
   halfWidth: 4.6,

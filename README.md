@@ -1,6 +1,6 @@
 # Plokmin Tools
 
-Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine is the one tool that talks to another device: your phone, directly.)
+Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine and Kendo are the ones that talk to another device: your phone, directly.)
 
 **Live:** https://mikhaidn.github.io/PlokminTools/
 
@@ -8,6 +8,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | --- | --- |
 | [PDF Viewer](tools/pdf-viewer/) | Open PDFs (picker, drag & drop, or "Open with" once installed), multi-select pages with ⌘/Ctrl/Shift-click, open selections or ranges (`1-3, 8, 12-`) in split panes, compare documents side by side, pop a pane out to another window. Installable PWA. |
 | [Return Machine](tools/return-machine/) | Return serves, or rally against a wall with a friend, with your phones as the rackets. Scan a code to pair; swings travel over WebRTC and land at the right moment thanks to rollback. |
+| [Kendo](tools/kendo/) | A sword duel for two on one screen, both moving at once, with your phones as the swords. Alone, spar with a practice opponent or time your reactions in Quick cuts. |
 | [Dojo](tools/dojo/) | Sixteen coding challenges in four levels: one thing at a time, things overlap, things fail, things die. Your code runs in a sealed box with its own clock and database. When an order of events breaks it, you see that order step by step. |
 
 ## Command palette
@@ -19,6 +20,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | Everywhere | `home`, `design`, `theme <light\|dark\|auto>`, `<tool-slug>` to open a tool |
 | PDF Viewer | `open`, `set-col <1-15\|auto\|stacked>`, `page-cols <1-15>`, `pop [range]`, `popout`, `close`, `close-all`, `zoom <in\|out\|fit\|150%>`, `goto <page>`, `select <range\|all\|none>`, `doc <name>` |
 | Return Machine | `start`, `stop`, `game <return\|wall>`, `players <1\|2>`, `swing [flat\|topspin\|backspin\|left\|right]`, `level`, `spin`, `place`, `hand`, `screen-lag <ms\|auto>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
+| Kendo | `start`, `stop`, `mode <versus\|practice\|slice>`, `level`, `cut <down\|left\|right>`, `guard <head\|left\|right\|none>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
 | Dojo | `run`, `hint`, `next`, `levels`, `challenge <name>`, `line <n>`, `copy`, `start-over`, `bring-back` |
 
 Tools register theirs with `installPalette([...])`. See `src/shared/commands.ts`.
@@ -49,6 +51,10 @@ npm run new-tool -- color-picker "Color Picker" "Pick and convert colors"
 ```
 
 That copies `scripts/template/` to `tools/color-picker/` and registers it in `src/tools.ts`, which is what the launcher lists. Any `tools/<slug>/index.html` is picked up by the build automatically.
+
+## Add a motion game
+
+`src/motion/` has everything a phone-as-controller game needs and knows nothing about any particular one: pairing, a shared clock, swing detection and rollback, plus the phone's page (`phone.ts`) and the screen's side of it (`phones.ts`). [Return Machine](tools/return-machine/) and [Kendo](tools/kendo/) are the two examples; [their notes](src/motion/README.md) explain how it fits together.
 
 ## Add a Dojo challenge
 

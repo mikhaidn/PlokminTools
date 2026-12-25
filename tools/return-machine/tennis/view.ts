@@ -1,5 +1,5 @@
 /** Draws either game on a canvas from just behind the players. Reads state, never changes it. */
-import { axisAngle, mul, rotate, type Quat } from '../engine/quat.ts';
+import { axisAngle, mul, rotate, type Quat } from '../../../src/motion/quat.ts';
 import { COURT, netHeight, type Vec } from './physics.ts';
 import type { GameState } from './game.ts';
 import { ARM, STRIKE_Z, ZONES, type SimState, type Swing } from './sim.ts';
@@ -53,8 +53,9 @@ export class CourtView {
     this.ctx = canvas.getContext('2d')!;
     const css = getComputedStyle(canvas);
     this.colors = Object.fromEntries(
-      ['sky', 'sky-low', 'hills', 'wall', 'wall-text', 'surround', 'court', 'line', 'ball', 'ball-edge', 'net', 'tape', 'metal', 'metal-dark', 'lamp', 'lamp-on', 'p1', 'p2', 'grip', 'body', 'sleeve', 'topspin', 'backspin', 'curve', 'concrete', 'tin', 'zone', 'good', 'bad'].map((n) => [n, css.getPropertyValue(`--rm-${n}`).trim()]),
+      ['sky', 'sky-low', 'hills', 'wall', 'wall-text', 'surround', 'court', 'line', 'ball', 'ball-edge', 'net', 'tape', 'metal', 'metal-dark', 'lamp', 'lamp-on', 'grip', 'body', 'sleeve', 'topspin', 'backspin', 'curve', 'concrete', 'tin', 'zone', 'good', 'bad'].map((n) => [n, css.getPropertyValue(`--rm-${n}`).trim()]),
     );
+    for (const n of [1, 2]) this.colors[`p${n}`] = css.getPropertyValue(`--player-${n}`).trim();
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
   }

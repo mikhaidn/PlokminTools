@@ -1,0 +1,48 @@
+/* The dojo keeps its own light in both themes; everything around it uses the tokens. */
+.stage {
+  --kd-plaster: #e9dfcb;
+  --kd-plaster-low: #d9caae;
+  --kd-timber: #4b3226;
+  --kd-timber-light: #6d4a37;
+  --kd-paper: #fff6df;
+  --kd-frame: #7b5640;
+  --kd-floor: #b98350;
+  --kd-floor-far: #a87343;
+  --kd-seam: #8d5d35;
+  --kd-tape: #fbf5e6;
+  --kd-robe: #2b2f55;
+  --kd-robe-light: #3d4377;
+  --kd-robe-dark: #1c1f3b;
+  --kd-mask: #14162a;
+  --kd-steel: #c8cedb;
+  --kd-skin: #d9a77f;
+  --kd-bamboo: #ecd9a0;
+  --kd-bamboo-edge: #b3934f;
+  --kd-leather: #fbf7ec;
+  --kd-pole: #6fae4a;
+  --kd-pole-dark: #3f7a2d;
+  --kd-pole-light: #a5d67a;
+  --kd-pole-inside: #f0ecc4;
+  --kd-arrow: #ffffff;
+  --kd-spark: #fff2b0;
+  --kd-danger: #e5283c;
+  background: var(--kd-floor);
+}
+.stage .score[data-player='1'] {
+  border-bottom: 4px solid var(--player-1);
+}
+.stage .score[data-player='2'] {
+  border-bottom: 4px solid var(--player-2);
+}
+.score-right {
+  right: var(--space-3);
+  left: auto;
+  text-align: right;
+}
+.call[data-tone='great'] strong {
+  color: #ffd34d;
+}
+.stage[data-mode='versus'] .for-solo,
+.stage[data-mode='slice'] .for-duel {
+  display: none;
+}

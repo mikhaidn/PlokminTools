@@ -11,15 +11,20 @@ export type ToScreen =
   /** Phone attitude, turned so that north is towards the screen. Unreliable and frequent. */
   | { t: 'pose'; q: Quat }
   | { t: 'swing'; seq: number; at: number; power: number; lift: number; curve: number }
+  /** Anything else a game understands, stamped like a swing. What the names mean is the game's business. */
+  | { t: 'act'; seq: number; at: number; name: string; power: number }
   /** A button on the phone. */
   | { t: 'press'; button: 'start' | 'stop' };
+
+const CUES = ['hit', 'net', 'miss', 'block', 'clash', 'struck'] as const;
+export type CueKind = (typeof CUES)[number];
 
 export type ToPhone =
   /** Which player this phone is. */
   | { t: 'seat'; player: 0 | 1 }
   | { t: 'pong'; at: number; now: number }
   /** Something to feel and hear. */
-  | { t: 'cue'; kind: 'hit' | 'net' | 'miss' }
+  | { t: 'cue'; kind: CueKind }
   /** What to show in your hand. */
   | { t: 'status'; playing: boolean; title: string; detail: string };
 
@@ -51,6 +56,10 @@ export function readToScreen(data: unknown): ToScreen | null {
       const { seq, at, power, lift, curve } = m;
       return time(seq) && time(at) && num(power, 0, 1) && num(lift, -1, 1) && num(curve, -1, 1) ? { t: 'swing', seq, at, power, lift, curve } : null;
     }
+    case 'act': {
+      const { seq, at, name, power } = m;
+      return time(seq) && time(at) && typeof name === 'string' && /^[a-z-]{1,24}$/.test(name) && num(power, 0, 1) ? { t: 'act', seq, at, name, power } : null;
+    }
     case 'press':
       return m.button === 'start' || m.button === 'stop' ? { t: 'press', button: m.button } : null;
     default:
@@ -65,8 +74,10 @@ export function readToPhone(data: unknown): ToPhone | null {
       return m.player === 0 || m.player === 1 ? { t: 'seat', player: m.player } : null;
     case 'pong':
       return time(m.at) && time(m.now) ? { t: 'pong', at: m.at, now: m.now } : null;
-    case 'cue':
-      return m.kind === 'hit' || m.kind === 'net' || m.kind === 'miss' ? { t: 'cue', kind: m.kind } : null;
+    case 'cue': {
+      const kind = CUES.find((k) => k === m.kind);
+      return kind ? { t: 'cue', kind } : null;
+    }
     case 'status':
       return typeof m.playing === 'boolean' && short(m.title) && short(m.detail) ? { t: 'status', playing: m.playing, title: m.title, detail: m.detail } : null;
     default:

@@ -22,16 +22,9 @@ To see rollback work, open ⌘K and run `stats`, then `lag 200`: swings now arri
 
 ## How it fits together
 
+The phone pairing, clock, swing detection and rollback are shared with other games: see [src/motion](../../src/motion/README.md).
+
 ```
-engine/              knows nothing about tennis
-  rollback.ts        snapshots, late inputs, replay
-  clock.ts           the phone stamps swings on the screen's clock
-  swing.ts, quat.ts  motion or a swipe -> { when, power, lift, curve }
-  stance.ts          which side of the body the racket is on
-  seats.ts           which phone is which player
-  protocol.ts        what a controller and a screen say; validated on arrival
-  link.ts            WebRTC: a lossy channel for attitude, a reliable one for swings
-  room.ts, mqtt.ts   pairing; qr.ts draws the code
 tennis/              pure rules: (state, inputs) -> state at 120 Hz
   physics.ts, sim.ts ball flight, contact, the serve-return game
   wall.ts            the wall game
@@ -42,11 +35,7 @@ screen.ts, racket.ts the two pages; main.ts picks one from the link
 
 **A swing, end to end.** The phone spots the peak of a swing, converts its time to the screen's clock and sends it. The screen files it 20 ticks before that peak, always in the past, drops every state since and replays them with the racket moving. If the ball was there, it was hit. The drawn ball slides from the old path to the new one over about 70 ms.
 
-**Pairing.** The code holds a random secret. Both devices derive a topic and an AES key from it and swap WebRTC offers through three public MQTT brokers at once. The brokers see a random topic, ciphertext and your IP address, as any website does. Google's public STUN server helps the devices find each other. After that everything runs directly between them. Pages in the same browser pair without the internet.
-
 ## Limits
 
-- No TURN relay: a phone on mobile data and a screen on a strict network may not connect. The same Wi-Fi is the intended setup.
-- Swing thresholds (`START`, `PEAK`, `FULL` in `engine/swing.ts`) and the wrist roll that counts as curve (`ROLL_FREE`, `ROLL_FULL`) are estimates, not yet tuned on real phones.
+- Swing thresholds (`START`, `PEAK`, `FULL` in `src/motion/swing.ts`) and the wrist roll that counts as curve (`ROLL_FREE`, `ROLL_FULL`) are estimates, not yet tuned on real phones.
 - Two players share one screen. The simulation runs there only, so two screens playing each other would need inputs exchanged both ways and maths that agrees across browsers.
-- Motion sensors need HTTPS, so a phone can't use a plain `npm run dev` address on your network.
