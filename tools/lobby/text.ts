@@ -25,6 +25,12 @@ export function worldText(r: Room, poster: Poster): string {
   return `${poster.which ? `${game.name}. ` : ''}${shortOf(r, game) || `${hostName(r)} can press Start`}`;
 }
 
+/** A poster for several games shows the one that would start. */
+export function pictureOf(r: Room, poster: Poster): Pick<Poster, 'art' | 'focus'> {
+  const next = present(r).length ? ahead(r) : null;
+  return (poster.which && poster.games.find((g) => g.slug === next)) || poster;
+}
+
 export function floorText(r: Room): string {
   const here = present(r).length;
   if (!here) return 'Whoever joins first is the host';
