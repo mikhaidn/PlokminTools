@@ -6,14 +6,22 @@ export const MOST_SEATS = 8;
 export class Seats<T> {
   private readonly places: ({ id: string; link: T | null } | null)[];
 
-  constructor(size = 2) {
+  /** With `keep`, a place belongs to its phone until it is released, so nobody else is dealt that phone's secrets. */
+  constructor(
+    size = 2,
+    private readonly keep = false,
+  ) {
     this.places = Array.from({ length: size }, () => null);
   }
 
-  /** Seats a phone, and returns the link it replaces, if any. With every place taken, the newcomer gets the last one. */
-  sit(id: string, link: T): { seat: Seat; replaced: T | null } {
+  /**
+   * Seats a phone, and returns the link it replaces, if any. With every place taken, the newcomer
+   * gets the last one, or no seat at all where places are kept.
+   */
+  sit(id: string, link: T): { seat: Seat | null; replaced: T | null } {
     const own = this.places.findIndex((p) => p?.id === id);
-    const free = this.places.findIndex((p) => !p?.link);
+    const free = this.places.findIndex((p) => (this.keep ? !p : !p?.link));
+    if (own < 0 && free < 0 && this.keep) return { seat: null, replaced: null };
     const seat = own >= 0 ? own : free >= 0 ? free : this.places.length - 1;
     const replaced = this.places[seat]?.link ?? null;
     this.places[seat] = { id, link };
@@ -24,6 +32,13 @@ export class Seats<T> {
     const seat = this.seatOf(link);
     if (seat !== null) this.places[seat]!.link = null;
     return seat;
+  }
+
+  /** Gives up a kept place, and returns the link that was in it. */
+  release(seat: Seat): T | null {
+    const link = this.at(seat);
+    this.places[seat] = null;
+    return link;
   }
 
   seatOf(link: T): Seat | null {

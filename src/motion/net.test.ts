@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { connectPacket, PacketReader, publishPacket, publishPayload, subscribePacket } from './mqtt.ts';
-import { readToPhone, readToScreen } from './protocol.ts';
+import { MOST_GAME_DATA, readToPhone, readToScreen, tidyName } from './protocol.ts';
 import { qrMatrix } from './qr.ts';
 import { deriveKeys, isSecret, newSecret, seal, unseal } from './room.ts';
 
@@ -58,6 +58,28 @@ describe('protocol', () => {
     expect(readToPhone('{"t":"cue","kind":"explode"}')).toBeNull();
     expect(readToPhone('{"t":"seat","player":7}')).toEqual({ t: 'seat', player: 7 });
     for (const player of [8, -1, 0.5, '1']) expect(readToPhone(JSON.stringify({ t: 'seat', player }))).toBeNull();
+  });
+});
+
+describe('game messages', () => {
+  it('carry anything both ways, up to a size', () => {
+    const msg = { t: 'game', data: { bet: 40, to: ['a', null] } };
+    expect(readToScreen(JSON.stringify(msg))).toEqual(msg);
+    expect(readToPhone(JSON.stringify(msg))).toEqual(msg);
+    expect(readToScreen('{"t":"game"}')).toBeNull();
+    const long = (n: number) => JSON.stringify({ t: 'game', data: 'x'.repeat(n) });
+    expect(readToScreen(long(MOST_GAME_DATA - 100))).not.toBeNull();
+    expect(readToScreen(long(MOST_GAME_DATA))).toBeNull();
+    // Only a game's own messages may be that long.
+    expect(readToScreen(JSON.stringify({ t: 'ping', at: 1, junk: 'x'.repeat(3000) }))).toBeNull();
+  });
+
+  it('come from phones that may give a name', () => {
+    const hello = (name: unknown) => readToScreen(JSON.stringify({ t: 'hello', id: 'abcdefgh', name }));
+    expect(hello('  Ana\n Maria ')).toEqual({ t: 'hello', id: 'abcdefgh', name: 'Ana Maria' });
+    for (const none of [undefined, 7, '', ' \u200b ', 'x'.repeat(201)]) expect(hello(none)).toEqual({ t: 'hello', id: 'abcdefgh' });
+    expect(tidyName('Bartholomew Smith')).toBe('Bartholomew');
+    expect(tidyName('👩‍🚀👩‍🚀')).not.toContain('\u200d');
   });
 });
 
