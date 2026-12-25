@@ -24,16 +24,19 @@ export const PIN_LOW = 0.147;
 
 const PIN_R = 0.06;
 const HEAD_R = 0.033;
-/** The ball weighs four and a half pins. */
-const BALL_MASS = 4.5;
+/** The ball weighs this many pins. The heaviest real one is four and a half; more keeps it going through them, which is what looks heavy. */
+const BALL_MASS = 6.5;
 const BOUNCE = 0.55;
 /** Tipping rate (radians a second) from each metre a second of push, and the fastest a pin tips. */
-const TIP = 5;
-const TIP_MAX = 14;
+const TIP = 3.5;
+const TIP_MAX = 9;
+/** How much of a push lifts a pin, and the fastest it goes up: a few centimetres, because pins that hop look hollow. */
+const HOP = 0.06;
+const HOP_MAX = 0.7;
 /** The lean a pin comes back from. */
 export const TIPPING = 0.17;
 const FLAT = Math.PI / 2;
-const SLIDE = 3.2;
+const SLIDE = 4.2;
 const SUBSTEPS = 4;
 
 export interface Pin {
@@ -173,7 +176,7 @@ function knock(p: Moving, nx: number, nz: number, dv: number): void {
       p.wz *= TIP_MAX / w;
     }
   }
-  if (dv > 2.5) p.vy += Math.min(1.4, dv * 0.14);
+  if (dv > 2.5) p.vy += Math.min(HOP_MAX, dv * HOP);
 }
 
 function contacts(ball: Body | null, pins: Moving[]): void {

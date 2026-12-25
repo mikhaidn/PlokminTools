@@ -1,16 +1,34 @@
-/** Alley sounds: a ball rumbling down the wood, and maple pins. */
+/** Alley sounds: a heavy ball rumbling down the wood, and maple pins that plonk. */
 import type { CueKind } from '../../src/motion/protocol.ts';
-import { noise, tone } from '../../src/motion/synth.ts';
+import { noise, rumble, tone } from '../../src/motion/synth.ts';
 import type { GameEvent } from './game.ts';
+import { BALL_R, HEAD_PIN } from './pins.ts';
 
-export function play(sound: GameEvent['kind']): void {
+/** A hollow knock on wood: a low note that dies at once, its overtone, and the tap itself. */
+function plonk(note: number, volume: number): void {
+  tone(note, note * 0.82, 0.17, volume);
+  tone(note * 2.7, note * 2.5, 0.06, volume * 0.45, 'triangle');
+  noise(note * 3, 0.04, volume * 1.5);
+}
+
+/** `speed` is the ball's, in metres a second. `first` is the first pin it knocks over, which has the ball's weight behind it. */
+export function play(sound: GameEvent['kind'], speed: number, first: boolean): void {
   switch (sound) {
     case 'roll':
-      tone(90, 60, 0.18, 0.5);
-      return noise(140, 2.6, 1.4);
-    case 'pin':
-      noise(1700 + Math.random() * 900, 0.09, 0.9);
-      return tone(820 + Math.random() * 300, 520, 0.08, 0.16, 'triangle');
+      // Set down on the boards, then rolling all the way to the pins.
+      tone(150, 65, 0.22, 0.5);
+      return rumble(240, HEAD_PIN / speed, 0.8, speed / (2 * Math.PI * BALL_R));
+    case 'pin': {
+      if (first) {
+        tone(170, 62, 0.32, 0.5);
+        noise(260, 0.25, 0.8);
+      }
+      const note = 290 + Math.random() * 140;
+      plonk(note, 0.22);
+      // It lands a moment later.
+      setTimeout(() => plonk(note * 0.75, 0.13), 180 + Math.random() * 260);
+      return;
+    }
     case 'gutter':
       return tone(150, 70, 0.35, 0.4, 'triangle');
     case 'strike':

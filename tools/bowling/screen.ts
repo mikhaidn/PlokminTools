@@ -407,12 +407,15 @@ export function startScreen(): void {
 
   const CUES: Partial<Record<GameEvent['kind'], CueKind>> = { pin: 'hit', gutter: 'miss', strike: 'strike' };
   function hear({ id, kind, lane }: GameEvent): void {
-    play(kind);
-    const cue = CUES[kind];
     // A crash of pins is one thing to feel, however many fall.
     const once = `cue:${id.slice(0, id.lastIndexOf(':'))}`;
-    if (!cue || heard.has(once)) return;
+    const first = !heard.has(once);
     heard.add(once);
+    const { speed } = sim.state.lanes[lane]!;
+    play(kind, speed, first);
+    if (kind === 'pin' && first) view.jolt(lane, speed);
+    const cue = CUES[kind];
+    if (!cue || !first) return;
     if (swiping()) feel(cue);
     for (const seat of phones.taken) if (laneAt(seat) === lane) phones.send(seat, { t: 'cue', kind: cue });
   }

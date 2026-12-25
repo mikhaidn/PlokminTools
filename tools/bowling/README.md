@@ -37,7 +37,7 @@ screen.ts, thrower.ts  the two pages; main.ts picks one from the link
 
 Phones, clock and rollback come from [src/motion](../../src/motion/README.md).
 
-**Pins.** They move on the floor plan and lean. A pin knocked past its tipping point falls, and while it falls it is as long as a real one, so it takes its neighbours with it. There is no chance in it: the same ball always knocks down the same pins, which rollback needs. The pocket, 6 to 10 cm beside the head pin, strikes about half the time or better, more with a hook, and dead centre hardly ever. The tests hold it to that.
+**Pins.** They move on the floor plan and lean. A pin knocked past its tipping point falls, and while it falls it is as long as a real one, so it takes its neighbours with it. The rack is a real one: 12 inches between pins, each 15 inches tall. The ball is heavier than a real one for its pins (6.5 of them, not 4.5) and pins hardly hop, because that is what looks heavy. There is no chance in it: the same ball always knocks down the same pins, which rollback needs. The pocket, 6 to 10 cm beside the head pin, strikes well over half the time, more with a hook, and dead centre hardly ever. The tests hold it to that.
 
 **Late balls.** A throw is stamped with the moment the arm was fastest and filed under it, so network delay doesn't move it. One too late to rewind to (0.75 s) still rolls, only later.
 
