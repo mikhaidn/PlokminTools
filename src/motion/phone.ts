@@ -13,6 +13,7 @@ import { readToPhone, type CueKind, type ToScreen } from './protocol.ts';
 import { centering, fromDeviceOrientation, IDENTITY, mul, type Quat } from './quat.ts';
 import type { SwipePoint } from './swing.ts';
 import { unlockSound } from './synth.ts';
+import { watchStrokes } from './touch.ts';
 
 type Step = 'pickup' | 'aim' | 'play';
 /** iOS asks before sharing motion; other browsers don't have these methods. */
@@ -172,28 +173,9 @@ export function startPhone(game: PhoneGame): Phone {
   // ---------- Swipes ----------
 
   const pad = $('#pad');
-  let stroke: SwipePoint[] = [];
-  const point = (e: PointerEvent): SwipePoint => ({ t: e.timeStamp, x: e.clientX, y: e.clientY });
-  const finish = () => {
-    if (stroke.length) game.swipe(stroke, pad.getBoundingClientRect(), true);
-    stroke = [];
-  };
-  pad.addEventListener('pointerdown', (e) => {
-    if (useMotion || (e.target as Element).closest('button')) return;
-    pad.setPointerCapture(e.pointerId);
-    stroke = [point(e)];
-    game.swipe(stroke, pad.getBoundingClientRect(), false);
-  });
-  pad.addEventListener('pointermove', (e) => {
-    if (!stroke.length) return;
-    stroke.push(point(e));
-    game.swipe(stroke, pad.getBoundingClientRect(), false);
-  });
-  pad.addEventListener('pointerup', finish);
-  pad.addEventListener('pointercancel', () => {
-    // Not a swing, but whatever the finger was holding must be let go.
-    stroke = stroke.slice(0, 1);
-    finish();
+  watchStrokes(pad, {
+    wanted: (e) => !useMotion && !(e.target as Element).closest('button'),
+    stroke: (points, done) => game.swipe(points, pad.getBoundingClientRect(), done),
   });
 
   // ---------- Buttons ----------

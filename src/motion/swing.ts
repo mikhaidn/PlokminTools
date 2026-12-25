@@ -58,6 +58,9 @@ export interface SwipePoint {
   y: number;
 }
 
+/** Share of the pad a swipe must cross; anything shorter is a tap. */
+const SHORTEST = 0.12;
+
 /** A flick on the glass, for phones without motion sensors. `size` is the pad's shorter side in px. */
 export function swingFromSwipe(points: readonly SwipePoint[], size: number): Swing | null {
   let best = { speed: 0, t: 0 };
@@ -75,7 +78,7 @@ export function swingFromSwipe(points: readonly SwipePoint[], size: number): Swi
   const dx = end.x - first.x;
   const dy = first.y - end.y; // up is positive
   const length = Math.hypot(dx, dy);
-  if (length < size * 0.12 || best.speed < 0.8) return null;
+  if (length < size * SHORTEST || best.speed < 0.8) return null;
   return {
     t: best.t,
     power: clamp((best.speed - 0.8) / 6, 0, 1),
@@ -83,6 +86,13 @@ export function swingFromSwipe(points: readonly SwipePoint[], size: number): Swi
     lift: clamp((dy / length) * Math.SQRT2, -1, 1),
     curve: bend(points, length),
   };
+}
+
+/** A finger put down and lifted without going anywhere: when it landed. One that was taken away has a single point, and isn't a tap. */
+export function tapFrom(points: readonly SwipePoint[], size: number): number | null {
+  const [first, end] = [points[0], points.at(-1)];
+  if (!first || !end || points.length < 2) return null;
+  return Math.hypot(end.x - first.x, end.y - first.y) < size * SHORTEST ? first.t : null;
 }
 
 /** How far a swipe bows off the straight line: turning right as it goes is positive. */

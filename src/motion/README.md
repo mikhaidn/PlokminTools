@@ -13,6 +13,7 @@ protocol.ts        what a controller and a screen say; validated on arrival
 link.ts            WebRTC: a lossy channel for attitude, a reliable one for moves
 room.ts, mqtt.ts   pairing; qr.ts draws the code
 phone.ts           the phone's page: pair, allow motion, point at the screen, play
+touch.ts           fingers on the phone's pad, or on the game itself when there is only one device
 phones.ts          the screen's side of that
 synth.ts           sound; motion.css styles both pages
 ```

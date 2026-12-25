@@ -11,6 +11,8 @@ Ten-pin bowling with phones as the balls. **A lane each:** up to eight phones at
 5. Point at the pins. A dotted line on the lane follows the phone. Hold still until it beeps.
 6. Swing back past your leg, then forward. The ball leaves by itself where your arm is fastest.
 
+**Only one phone?** Open the page on it and flick up the lane. Lean the flick to aim, bend it to hook, and tap ◀ ▶ to step aside. To play with others, choose more players and pass it around.
+
 - **Nothing else throws.** Pointing, then behind you, then forward, in that order. Raising the phone to aim or letting your arm hang keeps the ball. After a swing that didn't count, point again.
 - **Pace** is how fast your arm came forward.
 - **Hook** is your wrist turning as your hand comes forward. The first half of the lane is oiled, so the ball bends late. Slower balls bend more.

@@ -5,12 +5,14 @@ import { headDirection, type Quat } from '../../src/motion/quat.ts';
 import { Rollback } from '../../src/motion/rollback.ts';
 import type { Seat } from '../../src/motion/seats.ts';
 import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
+import { handheld, playOn } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { CUTS, GUARDS, readMove, type Cut, type Move } from './blade.ts';
+import { FingerSword } from './finger.ts';
 import { initialGame, stepGame, type GameState } from './game.ts';
 import { MS_PER_TICK, other, type Config, type GameEvent, type Input, type Player } from './rules.ts';
-import { play } from './sound.ts';
+import { buzz, play } from './sound.ts';
 import { hudFor, newBest, phoneStatus, readSettings, type Chip } from './text.ts';
 import { DojoView } from './view.ts';
 
@@ -24,7 +26,7 @@ const POSE_LIFE_MS = 600;
 
 export function startScreen(): void {
   $('#screen').hidden = false;
-  const settings = readSettings(localStorage.getItem(SETTINGS_KEY));
+  const settings = readSettings(localStorage.getItem(SETTINGS_KEY), handheld);
   const save = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
   // ---------- Simulation and clock ----------
@@ -68,15 +70,20 @@ export function startScreen(): void {
   /** The keyboard plays for whoever has no phone. */
   const keyboardPlayer = (): Player => (settings.config.mode === 'versus' && phones.taken.length === 1 ? other(phones.taken[0] as Player) : 0);
 
+  /** Played by swiping on this very screen. */
+  const swiping = () => handheld && !phones.taken.length;
+
   const phoneState = $('#phone-state');
   function showPhones(): void {
     const n = phones.taken.length;
-    phoneState.textContent = ['No phone yet', 'Phone connected', 'Two phones connected'][n]!;
+    stage.toggleAttribute('data-touch', swiping());
+    phoneState.textContent = [swiping() ? 'Swipe to play' : 'No phone yet', 'Phone connected', 'Two phones connected'][n]!;
     phoneState.classList.toggle('badge-accent', n > 0);
     const versus = settings.config.mode === 'versus';
-    $('#pair-text').textContent = (versus ? ['Both scan this with your phones. They become the swords.', 'One sword ready. The other player scans the same code.', 'Both swords are ready.'] : ['Scan this with your phone. It becomes the sword.', 'Your sword is ready.', 'Your sword is ready.'])[n]!;
+    $('#pair-text').textContent = swiping() ? 'You can play right here. Another phone can scan this to become a sword.' : (versus ? ['Both scan this with your phones. They become the swords.', 'One sword ready. The other player scans the same code.', 'Both swords are ready.'] : ['Scan this with your phone. It becomes the sword.', 'Your sword is ready.', 'Your sword is ready.'])[n]!;
   }
 
+  const stage = $('.stage');
   const phones = new Phones({
     storageKey: 'plokmin:kendo:room',
     hash: 'sword',
@@ -172,9 +179,30 @@ export function startScreen(): void {
     },
   );
 
+  // ---------- Fingers on the dojo ----------
+
+  const dojo = $<HTMLCanvasElement>('#dojo');
+  const fingers = ([0, 1] as const).map(
+    (player) =>
+      new FingerSword({
+        cut: ({ cut, t, power }) => move(player, 'touch', inputs++, t, { k: 'cut', cut }, power),
+        guard: (guard, t) => move(player, 'touch', inputs++, t, { k: 'guard', guard }, 0),
+      }),
+  );
+  playOn(dojo, {
+    playing: () => !idle(),
+    stroke: (points, done) => {
+      const { left, top, width, height } = dojo.getBoundingClientRect();
+      const halves = settings.config.mode === 'versus';
+      const half: Player = halves && points[0]!.x > left + width / 2 ? 1 : 0;
+      // Two can share the glass, each on their own half. With a phone in play, fingers are the other player.
+      const player = halves && !phones.taken.length ? half : keyboardPlayer();
+      fingers[player]!.stroke(points, halves ? { left: left + (half * width) / 2, top, width: width / 2, height } : { left, top, width, height }, done);
+    },
+  });
+
   // ---------- Words and numbers ----------
 
-  const stage = $('.stage');
   function showSettings(): void {
     const { mode, level } = settings.config;
     stage.dataset.mode = mode;
@@ -230,13 +258,14 @@ export function startScreen(): void {
 
   // ---------- Frame loop ----------
 
-  const view = new DojoView($<HTMLCanvasElement>('#dojo'));
+  const view = new DojoView(dojo);
   const heard = new Set<string>();
   let lastFrame = performance.now();
 
   /** Lets a phone feel what happened to it. */
   function cue(player: Player, kind: CueKind): void {
     for (const seat of phones.taken) if (playerAt(seat) === player) phones.send(seat, { t: 'cue', kind });
+    if (swiping() && player === 0) buzz(kind); // two sharing a phone feel the same buzz
   }
   function hear({ kind, player }: GameEvent): void {
     play(kind);

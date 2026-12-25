@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { axisAngle, mul, type Quat } from '../../src/motion/quat.ts';
-import { aimOf, Hand, throwFromSwipe, type HandEvent } from './hand.ts';
+import { aimFromSwipe, aimOf, Hand, throwFromSwipe, type HandEvent } from './hand.ts';
 
 const rad = Math.PI / 180;
 /** A phone pointing `up` degrees above level, `right` of the screen, and turned `roll` clockwise in the hand. */
@@ -124,5 +124,8 @@ describe('throwFromSwipe', () => {
     expect(throwFromSwipe(swipe(-60, -250), 400)!.aim).toBeLessThan(-0.3);
     expect(throwFromSwipe(swipe(0, 250), 400)).toBeNull();
     expect(throwFromSwipe(swipe(0, -5), 400)).toBeNull();
+    // The line on the lane shows it before the finger lifts.
+    expect(aimFromSwipe(swipe(0, -5), 400)).toBeNull();
+    expect(aimFromSwipe(swipe(60, -250), 400)).toBe(throwFromSwipe(swipe(60, -250), 400)!.aim);
   });
 });

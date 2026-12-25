@@ -43,7 +43,7 @@ export const tools: Tool[] = [
   {
     slug: 'return-machine',
     name: 'Return Machine',
-    description: 'Return serves, or rally against a wall with a friend. Your phones are the rackets.',
+    description: 'Return serves, or rally against a wall with a friend. Your phones are the rackets, or swipe on just one.',
     icon: '🎾',
     tags: ['tennis', 'game', 'phone', 'gyro'],
     status: 'beta',
@@ -51,7 +51,7 @@ export const tools: Tool[] = [
   {
     slug: 'kendo',
     name: 'Kendo',
-    description: 'A sword duel for two on one screen, sparring, or quick cuts against the clock. Your phones are the swords.',
+    description: 'A sword duel for two on one screen, sparring, or quick cuts against the clock. Your phones are the swords, or swipe on just one.',
     icon: '⚔️',
     tags: ['kendo', 'sword', 'game', 'phone', 'gyro', 'reaction'],
     status: 'beta',
@@ -59,7 +59,7 @@ export const tools: Tool[] = [
   {
     slug: 'bowling',
     name: 'Bowling',
-    description: 'Ten-pin bowling for up to eight, all at once or taking turns. Swing your phone and the ball leaves by itself.',
+    description: 'Ten-pin bowling for up to eight, all at once or taking turns. Swing your phone like a ball, or flick one up the lane with a finger.',
     icon: '🎳',
     tags: ['bowling', 'game', 'phone', 'gyro', 'multiplayer', 'party'],
     status: 'beta',

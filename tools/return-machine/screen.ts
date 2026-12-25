@@ -6,8 +6,10 @@ import { nlerp, type Quat } from '../../src/motion/quat.ts';
 import { Rollback } from '../../src/motion/rollback.ts';
 import type { Seat } from '../../src/motion/seats.ts';
 import { Stance } from '../../src/motion/stance.ts';
+import { swingFromSwipe, tapFrom } from '../../src/motion/swing.ts';
 import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
-import { play } from './sound.ts';
+import { handheld, playOn } from '../../src/motion/touch.ts';
+import { buzz, play } from './sound.ts';
 import { hudFor, median, phoneStatus, readSettings } from './text.ts';
 import type { Vec } from './tennis/physics.ts';
 import { initialGame, stepGame, type GameState } from './tennis/game.ts';
@@ -65,7 +67,9 @@ export function startScreen(): void {
     if (game === 'wall' && players === 2) return seat as Player; // there are only two
     return seat === (phones.taken[0] ?? 0) ? 0 : null;
   }
-  /** The keyboard plays for whoever has no phone, or whoever's turn it is. */
+  /** Played by swiping on this very screen. */
+  const swiping = () => handheld && !phones.taken.length;
+  /** The keyboard, or a finger on the court, plays for whoever has no phone, or whoever's turn it is. */
   function keyboardPlayer(): Player {
     const s = sim.state;
     if (s.game === 'return' || s.config.players === 1) return 0;
@@ -75,9 +79,10 @@ export function startScreen(): void {
   const phoneState = $('#phone-state');
   function showPhones(): void {
     const n = phones.taken.length;
-    phoneState.textContent = ['No phone yet', 'Phone connected', 'Two phones connected'][n]!;
+    $('.stage').toggleAttribute('data-touch', swiping());
+    phoneState.textContent = [swiping() ? 'Swipe to play' : 'No phone yet', 'Phone connected', 'Two phones connected'][n]!;
     phoneState.classList.toggle('badge-accent', n > 0);
-    $('#pair-text').textContent = ['Scan this with your phone. It becomes the racket.', 'You have a racket. A second player can scan the same code.', 'Both players have a racket.'][n]!;
+    $('#pair-text').textContent = [swiping() ? 'You can play right here. Another phone can scan this to become a racket.' : 'Scan this with your phone. It becomes the racket.', 'You have a racket. A second player can scan the same code.', 'Both players have a racket.'][n]!;
   }
 
   /** Tells the game where each player holds the racket, after anything that changes who is who. */
@@ -203,7 +208,16 @@ export function startScreen(): void {
     },
   );
   const court = $<HTMLCanvasElement>('#court');
-  court.addEventListener('pointerdown', () => sim.state.phase !== 'idle' && void palette.exec('swing'));
+  playOn(court, {
+    playing: () => sim.state.phase !== 'idle',
+    stroke: (points, done) => {
+      if (!done) return;
+      const size = Math.min(court.clientWidth, court.clientHeight);
+      const tap = tapFrom(points, size);
+      const shot = tap === null ? swingFromSwipe(points, size) : { t: tap, ...SHOTS.flat! };
+      if (shot) swing(keyboardPlayer(), 'touch', inputs++, shot.t, { power: shot.power, lift: shot.lift, curve: shot.curve });
+    },
+  });
 
   // ---------- Words and numbers ----------
 
@@ -277,6 +291,7 @@ export function startScreen(): void {
   /** Lets the phone that caused a sound feel it too. */
   function cue(player: Player, kind: 'hit' | 'net' | 'miss'): void {
     for (const seat of phones.taken) if (playerAt(seat) === player) phones.send(seat, { t: 'cue', kind });
+    if (swiping()) buzz(kind);
   }
 
   function hear(s: GameState): void {

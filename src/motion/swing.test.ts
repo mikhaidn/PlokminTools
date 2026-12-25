@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { axisAngle, centering, fromDeviceOrientation, headDirection, mul, type Quat } from './quat.ts';
-import { SwingDetector, swingFromSwipe, type Swing } from './swing.ts';
+import { SwingDetector, swingFromSwipe, tapFrom, type Swing } from './swing.ts';
 
 /** A 60 Hz swing: speed rises to `peak` deg/s at 100 ms and falls away, turning about `axis`. */
 function swingThrough(d: SwingDetector, start: number, peak: number, axis: [number, number, number]): Swing[] {
@@ -88,5 +88,11 @@ describe('swingFromSwipe', () => {
     expect(swingFromSwipe(swipe(5, 0, 50), 400)).toBeNull();
     expect(swingFromSwipe(swipe(200, 0, 2000), 400)).toBeNull();
     expect(swingFromSwipe([], 400)).toBeNull();
+  });
+
+  it('knows a tap, made when the finger landed, from a swipe or a touch that was taken away', () => {
+    expect(tapFrom(swipe(5, 0, 80).map((p) => ({ ...p, t: p.t + 1000 })), 400)).toBe(1000);
+    expect(tapFrom(swipe(200, 0, 80), 400)).toBeNull();
+    expect(tapFrom(swipe(5, 0, 80).slice(0, 1), 400)).toBeNull();
   });
 });

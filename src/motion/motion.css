@@ -23,7 +23,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  touch-action: manipulation;
+  touch-action: none;
 }
 
 #phone-state,
@@ -191,6 +191,32 @@
   }
   .call {
     top: 84px;
+  }
+}
+
+/* Played by swiping on this screen: its own tips, and the code last, since it can't scan itself. */
+.stage[data-touch] .for-motion,
+.stage:not([data-touch]) .for-touch {
+  display: none;
+}
+.stage[data-touch] .pair {
+  order: 1;
+}
+/* A phone on its side: Start stays in sight, and the settings follow it. */
+@media (max-height: 480px) {
+  .stage[data-touch] :is(.fields, .tips) {
+    order: 1;
+  }
+}
+@media (min-width: 721px) {
+  .stage[data-touch] .panel {
+    grid-template-columns: minmax(0, 420px) auto;
+  }
+}
+@media (pointer: coarse) {
+  #stop kbd,
+  .start kbd {
+    display: none;
   }
 }
 

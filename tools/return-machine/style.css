@@ -47,6 +47,17 @@
   border-radius: var(--radius-md);
   pointer-events: none;
 }
+/* A phone on its side: beside the score, clear of the player. */
+@media (max-height: 420px) {
+  .timing {
+    top: var(--space-3);
+    right: var(--space-3);
+    bottom: auto;
+    left: auto;
+    width: 190px;
+    transform: none;
+  }
+}
 .stage[data-phase='idle'] .timing {
   display: none;
 }

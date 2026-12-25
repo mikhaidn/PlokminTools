@@ -38,5 +38,9 @@ export function play(sound: GameEvent['kind']): void {
 export function feel(kind: CueKind): void {
   if (kind === 'hit' || kind === 'block' || kind === 'clash') play(kind);
   if (kind === 'struck' || kind === 'miss') play('fault');
+  buzz(kind);
+}
+
+export function buzz(kind: CueKind): void {
   navigator.vibrate?.(kind === 'hit' ? 60 : kind === 'struck' ? [120, 40, 120] : kind === 'miss' ? 15 : 30);
 }

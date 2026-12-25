@@ -8,6 +8,8 @@ Two phones as swords in front of one screen, both moving at once. Three games: a
 2. Tap **Pick up the sword**, allow motion, point the top edge at the screen and tap to centre.
 3. Start from any device. Wait for "Begin!".
 
+**Only one phone?** Open the page on it and swipe on the dojo to cut. Rest a finger at the top, left or right to guard there. It starts with sparring; a duel for two gives each of you half of the glass.
+
 - **Cut.** Raise the sword and swing it down, or wind up to one side and swing across.
 - **Guard.** Level above you covers the head. Upright and leaning left or right covers that side. Pointing ahead covers nothing.
 - **Blocked?** You stand open for 0.8 s, and can neither cut nor guard. Strike back if it was you who blocked.
@@ -19,6 +21,7 @@ Two phones as swords in front of one screen, both moving at once. Three games: a
 
 ```
 blade.ts           where the tip points -> cuts and guards
+finger.ts          the same from a finger, on a phone's pad or on the dojo
 rules.ts, game.ts  what the games share; whichever is on
 duel.ts, slice.ts  pure rules: (state, inputs) -> state at 120 Hz
 view.ts            canvas drawing, from each player's own eyes
