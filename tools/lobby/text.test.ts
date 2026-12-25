@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import * as R from './room.ts';
-import { cardFor, floorText, phoneScreen, waitingText } from './text.ts';
+import { gameBy } from './games.ts';
+import { cardFor, floorText, phoneScreen, shortOf, waitingText } from './text.ts';
 
 const three = ['Ana', 'Ben', 'Cleo'].reduce((r, name, n) => R.enter(r, n, name), R.emptyRoom('kendo'));
 
@@ -31,4 +32,12 @@ it('follows a game from start to finish', () => {
   expect(cardFor(r)).toEqual({ title: 'Ben wins', detail: 'Next up: Cleo and Ana' });
   expect(phoneScreen(r, 1).title).toBe('You win!');
   expect(phoneScreen(r, 0)).toMatchObject({ title: 'Ben wins', start: { text: 'Start the next game' }, back: true });
+});
+
+it('says how many more people a game needs', () => {
+  const alone = R.setHere(R.setHere(three, 1, false), 2, false);
+  const forThree = { ...gameBy('kendo'), fewest: 3 };
+  expect(shortOf(alone, forThree)).toBe('Needs 2 more people');
+  expect(shortOf(R.setHere(alone, 1, true), forThree)).toBe('Needs 1 more person');
+  expect(shortOf(three, forThree)).toBe('');
 });

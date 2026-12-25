@@ -11,6 +11,8 @@ export interface Game {
   slug: string;
   name: string;
   about: string;
+  /** The fewest people it can be played with. */
+  fewest: number;
   /** The most people who can play at once. */
   seats: number;
   /** What its link calls a phone, as in its `Phones` options. */
@@ -24,9 +26,9 @@ export interface Game {
 }
 
 export const GAMES: readonly Game[] = [
-  { slug: 'return-machine', name: 'Tennis', about: 'Your phone is a racket', seats: 2, hash: 'racket', thing: 'racket', prop: 'racket', art: tennis, focus: '46%' },
-  { slug: 'kendo', name: 'Kendo', about: 'Your phone is a sword', seats: 2, hash: 'sword', thing: 'sword', prop: 'sword', art: kendo, focus: '40%' },
-  { slug: 'bowling', name: 'Bowling', about: 'Your phone is the ball', seats: 8, hash: 'ball', thing: 'bowling ball', prop: 'ball', art: bowling, focus: '64%' },
+  { slug: 'return-machine', name: 'Tennis', about: 'Your phone is a racket', fewest: 1, seats: 2, hash: 'racket', thing: 'racket', prop: 'racket', art: tennis, focus: '46%' },
+  { slug: 'kendo', name: 'Kendo', about: 'Your phone is a sword', fewest: 1, seats: 2, hash: 'sword', thing: 'sword', prop: 'sword', art: kendo, focus: '40%' },
+  { slug: 'bowling', name: 'Bowling', about: 'Your phone is the ball', fewest: 1, seats: 8, hash: 'ball', thing: 'bowling ball', prop: 'ball', art: bowling, focus: '64%' },
 ];
 
 export const gameBy = (slug: string): Game => GAMES.find((g) => g.slug === slug) ?? GAMES[0]!;

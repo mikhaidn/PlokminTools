@@ -110,6 +110,9 @@ export function ahead(r: Room): string | null {
 
 // ---------- Playing ----------
 
+/** How many more people have to join before a game for at least this many can start. */
+export const missing = (r: Room, fewest: number): number => Math.max(0, fewest - present(r).length);
+
 const waiting = (r: Room): number[] => r.line.filter((n) => person(r, n)?.here);
 /** Who gets the next go, or nobody when there is room for all. During a game, that is somebody who isn't in it. */
 export function nextUp(r: Room, seats: number): number[] {

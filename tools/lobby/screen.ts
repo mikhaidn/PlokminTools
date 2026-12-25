@@ -13,7 +13,7 @@ import { gameBy, GAMES } from './games.ts';
 import { arrange, DOOR } from './layout.ts';
 import { readRoom, readToLobby, type FromLobby, type ToLobby } from './protocol.ts';
 import * as R from './room.ts';
-import { cardFor, floorText, waitingText, winsText, worldText } from './text.ts';
+import { cardFor, floorText, shortOf, waitingText, winsText, worldText } from './text.ts';
 
 /** Kept in this tab, so a reload doesn't lose the room. */
 const KEY = 'plokmin:lobby';
@@ -194,7 +194,9 @@ export function startLobby(): void {
   }
 
   function begin(): void {
-    const next = R.start(room, gameBy(R.ahead(room) ?? room.pick).seats);
+    const picked = gameBy(R.ahead(room) ?? room.pick);
+    if (room.people.length && shortOf(room, picked)) throw new Error(`${picked.name}: ${shortOf(room, picked).toLowerCase()}`);
+    const next = R.start(room, picked.seats);
     if (next === room) throw new Error(R.present(room).length ? (R.leading(room).length ? 'It’s a tie. The host’s vote decides.' : 'Nobody has voted yet') : 'Nobody has joined yet');
     game?.close();
     set(next);
@@ -229,7 +231,7 @@ export function startLobby(): void {
     else if (msg.r === 'host') set(R.makeHost(room, msg.n));
     else if (msg.r === 'remove') remove(msg.n, true);
     else if (msg.r === 'start' && room.phase === 'ready') playNow();
-    else if (msg.r === 'start' && room.phase !== 'play' && R.ahead(room)) begin();
+    else if (msg.r === 'start' && room.phase !== 'play' && R.ahead(room) && !shortOf(room, gameBy(R.ahead(room)!))) begin();
   }
 
   const handlers: LinkHandlers = {

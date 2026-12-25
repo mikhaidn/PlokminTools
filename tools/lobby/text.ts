@@ -1,11 +1,17 @@
 /** What the big screen and the phones say. Pure. */
 import { gameBy, type Game } from './games.ts';
-import { ahead, leading, names, nextUp, person, present, votes, type Room } from './room.ts';
+import { ahead, leading, missing, names, nextUp, person, present, votes, type Room } from './room.ts';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const winsText = (n: number) => (n ? plural(n, 'win') : '');
 const hostName = (r: Room) => person(r, r.host)?.name ?? 'The host';
 const wins = (r: Room) => `${names(r, r.winners)} ${r.winners.length > 1 ? 'tie' : r.winners.length ? 'wins' : ''}`.trim();
+
+/** "Needs 2 more people", or nothing when there are enough. */
+export function shortOf(r: Room, game: Game): string {
+  const more = missing(r, game.fewest);
+  return more ? `Needs ${more} more ${more === 1 ? 'person' : 'people'}` : '';
+}
 
 // ---------- The big screen ----------
 
@@ -13,7 +19,7 @@ const wins = (r: Room) => `${names(r, r.winners)} ${r.winners.length > 1 ? 'tie'
 export function worldText(r: Room, game: Game): string {
   if (!present(r).length) return game.about;
   if (r.voting) return plural(votes(r).get(game.slug) ?? 0, 'vote');
-  return r.pick === game.slug ? `${hostName(r)} can press Start` : game.about;
+  return r.pick === game.slug ? shortOf(r, game) || `${hostName(r)} can press Start` : game.about;
 }
 
 export function floorText(r: Room): string {
@@ -22,8 +28,9 @@ export function floorText(r: Room): string {
   if (!r.voting) return '';
   const cast = present(r).filter((p) => p.vote).length;
   if (cast < here) return `Pick a game on your phone. ${cast} of ${here} have voted.`;
-  const game = ahead(r);
-  return game ? `${gameBy(game).name} it is. ${hostName(r)} can press Start.` : `It’s a tie. ${hostName(r)}’s vote decides.`;
+  const slug = ahead(r);
+  const game = slug && gameBy(slug);
+  return game ? `${game.name} it is. ${shortOf(r, game) || `${hostName(r)} can press Start`}.` : `It’s a tie. ${hostName(r)}’s vote decides.`;
 }
 
 export interface Card {
@@ -71,7 +78,8 @@ export function phoneScreen(r: Room, me: number): PhoneScreen {
   if (r.phase === 'choose') {
     const slug = ahead(r);
     const mine = person(r, me)?.vote;
-    const start = host ? { text: slug ? `Start ${gameBy(slug).name}` : leading(r).length ? 'It’s a tie, so your vote decides' : 'Waiting for votes', enabled: slug !== null } : null;
+    const short = slug ? shortOf(r, gameBy(slug)) : leading(r).length ? 'It’s a tie, so your vote decides' : 'Waiting for votes';
+    const start = host ? { text: short || `Start ${gameBy(slug!).name}`, enabled: !short } : null;
     if (host || r.voting) {
       const title = r.voting ? (mine ? `You’re for ${gameBy(mine).name}` : 'What should we play?') : 'You’re the host. Pick a game.';
       return { view: 'choose', title, detail: '', start, back: false, vote: host ? (r.voting ? 'close' : 'open') : null };
@@ -83,7 +91,7 @@ export function phoneScreen(r: Room, me: number): PhoneScreen {
     const won = r.winners.includes(me);
     const title = won ? (r.winners.length > 1 ? 'It’s a tie' : 'You win!') : next.includes(me) && !seated ? 'You’re up next' : wins(r) || 'Good game';
     const detail = next.length ? `Next up: ${names(r, next)}` : host ? '' : `${hostName(r)} picks what’s next`;
-    return { view: 'wait', title, detail, start: host ? { text: next.length ? 'Start the next game' : 'Play again', enabled: true } : null, ...goodBye };
+    return { view: 'wait', title, detail, start: host ? { text: shortOf(r, game) || (next.length ? 'Start the next game' : 'Play again'), enabled: !shortOf(r, game) } : null, ...goodBye };
   }
 
   if (seated) return { view: 'game', title: game.name, detail: '', start: r.phase === 'ready' && host && r.ready.includes(me) ? { text: 'Start without waiting', enabled: true } : null, ...goodBye };

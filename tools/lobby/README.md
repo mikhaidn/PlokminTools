@@ -24,6 +24,6 @@ phone.ts      the phone, served at /join
 2. Call `phones.report(playing, winners)` whenever the game is drawn. When `playing` turns false the lobby takes over, and `winners` are the seats that won: several for a tie, none for a game without a winner. Without a winner the lobby shows only a strip at the bottom, so the game can have an ending of its own.
 3. Say people's names with `playerName(seat)` from `src/motion/names.ts`, and take their colours from `--player-1` to `--player-8` on `.stage`, read after creating `Phones`.
 4. Hide what the lobby does, such as "Play again", with `html[data-lobby]`. `.app-header`, `.panel`, `.pair` and the phone's Start button are hidden already.
-5. Add an entry to `games.ts`, with an upright picture of the game (720 × 900) in `art/`.
+5. Add an entry to `games.ts`, with an upright picture of the game (720 × 900) in `art/`. `fewest` is how many people it needs: the lobby doesn't start it with less.
 
 A game that isn't about motion uses `startPlayer` on the phone. In the lobby it skips the name and is ready at once.
