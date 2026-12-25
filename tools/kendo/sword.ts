@@ -3,6 +3,7 @@ import { startPhone } from '../../src/motion/phone.ts';
 import { headDirection } from '../../src/motion/quat.ts';
 import { CutDetector, cutName, GuardWatch, guardName, type CutMade } from './blade.ts';
 import { FingerSword } from './finger.ts';
+import { swordPad } from './gamepad.ts';
 import { feel } from './sound.ts';
 
 export function startSword(secret: string): void {
@@ -22,6 +23,7 @@ export function startSword(secret: string): void {
   const phone = startPhone({
     secret,
     prop: 'sword',
+    pad: swordPad,
     swipeHelp: 'swipe down, left or right to cut. Rest a finger at the top, left or right to guard there.',
     modes: { motion: 'Use as a sword', swipe: 'Swipe instead' },
     cue: feel,

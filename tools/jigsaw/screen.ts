@@ -7,7 +7,8 @@ import { handheld } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { closeUp, whole } from './camera.ts';
-import { SIZES } from './cut.ts';
+import { BOARD, SIZES } from './cut.ts';
+import { HELP, PadPointer } from './gamepad.ts';
 import { watchHands } from './hands.ts';
 import { play } from './sound.ts';
 import { deal, drop, grab, move, SCREEN, solved, tidy, type Fit, type Hand, type Table } from './table.ts';
@@ -36,6 +37,7 @@ export function startScreen(): void {
   /** What each phone took hold of last: which one it is now, which ones are over, and its latest move. */
   const lines = Array.from({ length: MOST_SEATS }, () => ({ now: 0, done: 0, n: 0 }));
 
+  const pointers = new Map<number, PadPointer>();
   const phones = new Phones({
     storageKey: 'plokmin:jigsaw:room',
     hash: 'piece',
@@ -46,12 +48,25 @@ export function startScreen(): void {
       changed();
     },
     left: (seat) => {
+      pointers.get(seat)?.leave();
+      pointers.delete(seat);
       letGo(seat);
       changed();
     },
     game: (seat, data) => {
       const ask = readAsk(data);
       if (ask) heard(seat, ask);
+    },
+    pad: {
+      help: HELP,
+      hand: (_, seat) => ({
+        moment: (m) => {
+          const hand = seat();
+          if (hand === null) return;
+          if (!pointers.has(hand)) pointers.set(hand, pointerFor(hand));
+          pointers.get(hand)!.moment(m);
+        },
+      }),
     },
     brokers: (joined) => ($('#phone-state').title = `Pairing services reachable: ${joined}`),
     play: (_players, options) => {
@@ -65,6 +80,7 @@ export function startScreen(): void {
       // Nobody keeps a piece in their hand while the menu is open.
       hands.letGo();
       for (const { hand } of table.held) letGo(hand);
+      for (const pointer of pointers.values()) pointer.letGo();
       changed();
     },
     action: (id) => id === 'tidy' && tidyUp(),
@@ -76,18 +92,39 @@ export function startScreen(): void {
   const people = () => [...phones.taken.map((hand) => ({ hand, name: playerName(hand) })), { hand: SCREEN, name: 'Big screen' }];
   const nameOf = (hand: Hand) => handName(hand, people());
 
+  /** The table while pieces can be moved. */
+  const ready = () => (phones.paused || (table && solved(table)) ? null : table);
+
   const view = new View($<HTMLCanvasElement>('#table'), { colours, name: nameOf });
   view.me = SCREEN;
   const hands = watchHands($('#table'), {
     view,
     // A phone on its own is its own big screen.
     roams: handheld,
-    table: () => (phones.paused || (table && solved(table)) ? null : table),
+    table: ready,
     grab: (piece) => take(SCREEN, piece),
     move: (x, y) => shift(SCREEN, x, y),
     drop: () => finish(SCREEN),
     taken: (by) => toast(`${nameOf(by)} has that one`),
   });
+
+  /** A hand for a gamepad. They begin side by side. */
+  function pointerFor(hand: Hand): PadPointer {
+    return new PadPointer(
+      {
+        table: () => (view.spreading ? null : ready()),
+        grab: (piece) => take(hand, piece),
+        move: (x, y) => shift(hand, x, y),
+        drop: () => finish(hand),
+        show: (at) => {
+          view.point(hand, at);
+          if (at && handheld) view.follow(at);
+        },
+        taken: (by) => toast(`${nameOf(by)} has that one`),
+      },
+      () => ({ x: BOARD.x + (BOARD.w * (hand + 0.5)) / MOST_SEATS, y: BOARD.y + BOARD.h * 0.6 }),
+    );
+  }
 
   // ---------- The table ----------
 
@@ -177,6 +214,7 @@ export function startScreen(): void {
     took = 0;
     inviting = false;
     hands.letGo();
+    for (const pointer of pointers.values()) pointer.letGo();
     view.look(whole(view.box));
     changed(null, true);
     play('deal');
@@ -207,7 +245,7 @@ export function startScreen(): void {
 
   function draw(): void {
     const n = phones.taken.length;
-    $('#phone-state').textContent = n === 0 ? 'No phones yet' : n === 1 ? '1 phone' : `${n} phones`;
+    $('#phone-state').textContent = phones.crew ?? (n === 0 ? 'No phones yet' : n === 1 ? '1 phone' : `${n} phones`);
     $('#phone-state').classList.toggle('badge-accent', n > 0);
     const done = table !== null && solved(table);
     $('#panel').hidden = table !== null && !inviting;
@@ -215,7 +253,7 @@ export function startScreen(): void {
     $('#invite').hidden = $('#tidy').hidden = table === null || done;
     $('#invite').textContent = inviting ? 'Hide the code' : 'Add a phone';
     $('#start').firstChild!.textContent = table && !done ? 'Start another ' : 'Start ';
-    $('#panel-text').textContent = n ? `${people().slice(0, -1).map((p) => p.name).join(', ')} ${n === 1 ? 'is' : 'are'} at the table.` : handheld ? 'Drag pieces with a finger, pinch to come closer, or let others join with their phones.' : 'Up to eight phones, all at the same table. The mouse works too.';
+    $('#panel-text').textContent = n ? `${people().slice(0, -1).map((p) => p.name).join(', ')} ${n === 1 ? 'is' : 'are'} at the table.` : handheld ? 'Drag pieces with a finger, pinch to come closer, or let others join with their phones.' : 'Up to eight phones, all at the same table. A mouse or a gamepad works too.';
     $<HTMLSelectElement>('#pieces').value = String(settings.pieces);
     $<HTMLSelectElement>('#picture').value = settings.picture;
     $<HTMLSelectElement>('#guide').value = settings.guide ? 'on' : 'off';

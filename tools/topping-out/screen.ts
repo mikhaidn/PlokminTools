@@ -1,6 +1,7 @@
 /** The big screen: runs the fight, draws it, and listens to phones, keys, gamepads and thumbs. */
 import { delayCheck } from '../../src/motion/delay-check.ts';
 import { screenDelay } from '../../src/motion/delay.ts';
+import { ownPads, rumble } from '../../src/motion/gamepad.ts';
 import { Phones } from '../../src/motion/phones.ts';
 import { Rollback } from '../../src/motion/rollback.ts';
 import type { Seat } from '../../src/motion/seats.ts';
@@ -8,7 +9,7 @@ import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
 import { handheld } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
-import { deviceOfKey, GAMEPAD_START, KEY_DEVICES, padOfGamepad, padOfKeys, Players, type Device } from './devices.ts';
+import { deviceOfKey, GAMEPAD_START, KEY_DEVICES, padOfGamepad, padOfKeys, Players, riggerPad, SHAKES, type Device } from './devices.ts';
 import { initialFight, stepFight, type Fight } from './fight.ts';
 import { MS_PER_TICK, other, REST, samePad, STOCKS, type FightEvent, type Input, type Pad, type Player } from './rules.ts';
 import { buzz, play } from './sound.ts';
@@ -114,7 +115,7 @@ export function startScreen(): void {
       const device: Device = `phone-${seat}`;
       hold(device, REST, performance.now());
       if (idle()) leave(device);
-      else if (players.of(device) !== null) toast('A phone dropped out. It will reconnect by itself.');
+      else if (players.of(device) !== null) toast(phones.dropText(seat));
       showPlayers();
     },
     game: (seat, data) => {
@@ -124,6 +125,8 @@ export function startScreen(): void {
       else if (msg?.k === 'tap') hearTap?.(seat, msg.at);
       else if ((msg?.k === 'start' || msg?.k === 'reset') && players.of(`phone-${seat}`) !== null) void palette.exec(msg.k);
     },
+    pad: riggerPad,
+    ownPads: true,
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
     play: (count) => start(count),
     action: (id) => id === 'delay' && void palette.exec('check-delay'),
@@ -216,7 +219,8 @@ export function startScreen(): void {
   const startHeld = new Set<number>();
   /** Browsers don't say when a gamepad changes, so it is looked at every frame. */
   function lookAtGamepads(time: number): void {
-    for (const g of navigator.getGamepads?.() ?? []) {
+    // In the lobby they come in as if they were phones.
+    for (const g of phones.inLobby ? [] : ownPads()) {
       if (!g) continue;
       const device: Device = `pad-${g.index}`;
       const pad = padOfGamepad(g);
@@ -334,6 +338,7 @@ export function startScreen(): void {
       const seat = seatOf(players.who[p]);
       if (seat !== null) tell(seat, { k: 'feel', what, force: Math.min(1, e.power) });
       else if (players.who[p] === 'touch') buzz(what, e.power);
+      else if (players.who[p]?.startsWith('pad-')) rumble(ownPads, Number(players.who[p]!.slice(4)), SHAKES[what] * (0.4 + 0.6 * Math.min(1, e.power)));
     };
     if (e.kind === 'hit') {
       feel(e.player, 'hit');

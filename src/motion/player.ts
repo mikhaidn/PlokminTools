@@ -6,8 +6,10 @@
 import { $ } from '../shared/dom.ts';
 import type { Command } from '../shared/commands.ts';
 import { installPalette } from '../shared/palette.ts';
+import { ownPads, watchPads, type PadMoment, type PadSource } from './gamepad.ts';
 import { join, type Link, type LinkHandlers } from './link.ts';
 import { lobbyPhone } from './lobby.ts';
+import { PadFocus } from './pad-focus.ts';
 import { LONGEST_NAME, readToPhone, tidyName, type ToScreen } from './protocol.ts';
 import { unlockSound } from './synth.ts';
 
@@ -31,6 +33,8 @@ export interface PlayerGame {
   commands?: Command[];
   /** A message from the screen, for this phone alone. Check it. */
   message(data: unknown): void;
+  /** A gamepad paired with this phone, while playing. False when the page's own buttons should have it. Without this they always do. */
+  pad?(m: PadMoment): boolean;
   /** Connected with a seat, or not (any more). */
   linked?(seat: number | null): void;
 }
@@ -38,6 +42,8 @@ export interface PlayerGame {
 export interface Player {
   /** False when there is no screen to tell. 'fast' for what the next one replaces anyway, such as where a finger is. */
   tell(data: unknown, delivery?: 'fast' | 'sure'): boolean;
+  /** Gamepads paired with this phone. */
+  readonly pads: PadSource;
   /** Gets up from the game, and stops reconnecting. Tell the screen first. */
   leave(): void;
 }
@@ -156,6 +162,15 @@ export function startPlayer(game: PlayerGame): Player {
     ...(game.commands ?? []),
   ]);
 
+  const focus = new PadFocus(() => root);
+  const pads = lobby?.pads ?? ownPads;
+  watchPads(pads, {
+    moment: (_, m) => {
+      if (root.dataset.step === 'play' && game.pad?.(m)) focus.leave();
+      else focus.moment(m);
+    },
+  });
+
   const mine = readMe(sessionStorage);
   const last = readMe(localStorage);
   const old = last?.secret === game.secret ? last : null;
@@ -171,6 +186,7 @@ export function startPlayer(game: PlayerGame): Player {
   }
 
   return {
+    pads,
     tell: (data, delivery) => {
       if (!link || !seated) return false;
       send({ t: 'game', data }, delivery);

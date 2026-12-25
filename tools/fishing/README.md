@@ -17,6 +17,7 @@ Late in the game a sturgeon turns up, once. When the time is up, whoever has a f
 - **Casts too short or too long?** Tap **Tune my cast** and flick three times the way you normally do.
 - **Only one phone?** Open the page on it. Pull down and flick up to cast, and wind the reel on the screen.
 - **No phone?** <kbd>←</kbd> <kbd>→</kbd> aim and lean, <kbd>Space</kbd> starts the cast and lets go, and <kbd>↓</kbd> winds.
+- **Gamepad?** The left stick or the cross aims, and leans against a fish. Hold <kbd>A</kbd> while the power climbs and falls, and let go to cast. Press it when a fish bites. Wind with the right trigger, the further the faster, or by taking the right stick round and round.
 - Anybody who joins in the middle gets a place on the pier at once.
 
 ## How it fits together
@@ -25,6 +26,7 @@ Late in the game a sturgeon turns up, once. When the time is up, whoever has a f
 fish.ts               the kinds of fish: weight, size, where they live, how hard they fight
 lake.ts               pure rules: (state, inputs) -> state at 60 Hz
 rod.ts                motion and fingers -> casts, pulls, leaning and turns of the reel
+gamepad.ts            the same from a gamepad
 text.ts               every word on the screen and the phones
 view.ts               canvas drawing
 reel.ts               the dial, on a phone or on the lake itself

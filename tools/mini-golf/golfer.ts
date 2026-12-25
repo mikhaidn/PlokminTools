@@ -2,6 +2,7 @@
 import type { MotionSample } from '../../src/motion/peak.ts';
 import { startPhone } from '../../src/motion/phone.ts';
 import { $ } from '../../src/shared/dom.ts';
+import { putterPad } from './gamepad.ts';
 import { fitPutter, hangs, pullFrom, Putter, STANDARD_PUTTER, type PutterFeel } from './putter.ts';
 import { feel } from './sound.ts';
 import { learned, puttOutcome } from './text.ts';
@@ -46,6 +47,7 @@ export function startGolfer(secret: string): void {
   const phone = startPhone({
     secret,
     prop: 'putter',
+    pad: putterPad,
     swipeHelp: 'pull back on the screen and let go. The further you pull, the harder the putt.',
     modes: { motion: 'Swing instead', swipe: 'Pull instead' },
     tuning: {

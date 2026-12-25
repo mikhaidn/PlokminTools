@@ -12,6 +12,7 @@ import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { shapeFor } from './field.ts';
 import { bonus, fieldOf, finished, initialGame, inRush, leaders, LENGTHS, MS_PER_TICK, playing, seatsIn, stepGame, type GameEvent, type GameState, type Input } from './game.ts';
+import { starPad } from './gamepad.ts';
 import { feel, play } from './sound.ts';
 import { callFor, clockText, configFrom, newBest, panelFor, phoneStatus, readSettings } from './text.ts';
 import { YardView, type Mark } from './view.ts';
@@ -79,7 +80,7 @@ export function startScreen(): void {
     const n = phones.taken.length;
     const touch = handheld && !n;
     stage.toggleAttribute('data-touch', touch);
-    phoneState.textContent = [touch ? 'Tap to play' : 'No phone yet', '1 phone connected'][n] ?? `${n} phones connected`;
+    phoneState.textContent = phones.crew ?? ([touch ? 'Tap to play' : 'No phone yet', '1 phone connected'][n] ?? `${n} phones connected`);
     phoneState.classList.toggle('badge-accent', n > 0);
     $('#pair-text').textContent = touch ? 'You can play right here. Other phones can scan this to throw at a bigger screen.' : n ? 'More people can scan this too, up to 8, even in the middle of a game.' : 'Scan this with your phone. It becomes a throwing star. Up to 8 people can join.';
     $('#joined').replaceChildren(...Array.from({ length: MOST_SEATS }, (_, i) => h('li', { className: phones.taken.includes(i) ? 'is-here' : '', dataset: { player: String(i + 1) } }, String(i + 1))));
@@ -101,6 +102,7 @@ export function startScreen(): void {
     hash: 'star',
     seats: MOST_SEATS,
     qr: $<HTMLCanvasElement>('#qr'),
+    pad: starPad,
     joined: (seat) => {
       delete told[seat];
       if (!idle()) now({ k: 'join', seat });
@@ -109,7 +111,7 @@ export function startScreen(): void {
     left: (seat) => {
       delete marks[seat];
       showPhones();
-      if (!idle()) toast(`${playerName(seat)} dropped out. Their phone will reconnect by itself.`);
+      if (!idle()) toast(`${playerName(seat)} dropped out. ${phones.isPad(seat) ? 'Any button on their gamepad brings them back.' : 'Their phone will reconnect by itself.'}`);
     },
     aim: (seat, x, y) => mark(seat, { x, y }),
     press: (button) => void palette.exec(button),

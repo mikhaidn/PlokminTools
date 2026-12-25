@@ -1,6 +1,7 @@
 /** The phone: turns motion (or swipes) into swings and sends them to the screen. */
 import { startPhone } from '../../src/motion/phone.ts';
 import { fitSwing, STANDARD_SWING, SwingDetector, swingFromSwipe, type Swing, type SwingFeel } from '../../src/motion/swing.ts';
+import { racketPad } from './gamepad.ts';
 import { buzz, play } from './sound.ts';
 import { learned, swingOutcome } from './text.ts';
 
@@ -17,6 +18,7 @@ export function startRacket(secret: string): void {
   const phone = startPhone({
     secret,
     prop: 'racket',
+    pad: racketPad,
     swipeHelp: 'swipe to swing. Swipe upwards for topspin, in an arc for curve.',
     modes: { motion: 'Swing instead', swipe: 'Swipe instead' },
     tuning: {

@@ -20,6 +20,8 @@ phone.ts           the phone's page: pair, allow motion, point at the screen, pl
 player.ts          the phone's page for a game without motion: a name, a seat, and the game's own messages
 touch.ts           fingers on the phone's pad, or on the game itself when there is only one device
 phones.ts          the screen's side of that
+gamepad.ts         an Xbox controller or its like, as a player; pad-focus.ts gets around a page with one, and
+                   pad-hand.ts plays one in tests
 code.ts            joining a room with four letters instead of the code
 lobby.ts, names.ts being played inside the lobby: its phones, its colours, and what people are called
 synth.ts           sound; motion.css styles both pages
@@ -36,6 +38,8 @@ A motion game can tell a phone more than words and cues: `Phones.tell(seat, data
 **Every attitude, in time.** `pose` messages also carry `at`, the screen's clock when the phone was held that way, and `push`, its speed in m/s to the east, north and up. Both are optional. A game that simulates what is held, rather than reading swings, files each one as an input at that time: wall practice in Return Machine does. They come over the lossy channel, so some are missing or out of order.
 
 **Games without motion** use `player.ts` on the phone instead of `phone.ts`, and say what they like in `game` messages: `Phones.tell(seat, data)` to one phone, `Player.tell(data)` to the screen, at most 16,000 characters each. The receiving side checks them. With `keepSeats`, a seat stays with its phone until the game releases it, even if the screen reloads, so a newcomer never sees what was meant for somebody whose phone went to sleep.
+
+**Gamepads.** One can be paired with the big screen's device or with a phone, and does the same on both. A game says what the buttons do in one `PadGame`: its `hand` gets a look at the gamepad with every frame and answers with ordinary moves, `aim` messages or game messages, and its `help` is what people read. Give it to `Phones` as `pad`, and to `startPhone` as `pad`. On the big screen it is then one more phone, with a seat, `cue`s it feels as shaking and everything `Phones.tell` says. `phones.isPad(seat)` is for hints that would tell somebody to pick up a phone. `startPlayer` takes a `pad` function instead, and where there is none, or it returns false, the cross goes from button to button and <kbd>A</kbd> presses. Browsers only mention a gamepad once one of its buttons has been pressed, and number the buttons by where they are, as on an Xbox controller. Test a `PadGame` with `Script` in `pad-hand.ts`, and the pages with `e2e/pads.ts`.
 
 **Tuning.** People swing at very different speeds, and every swing rolls the wrist and climbs a little. A game that sets `tuning` in `startPhone` gets a "Tune my swing" button: a few normal swings go to its `fit`, and the numbers that come back replace the standard ones (`SwingFeel`, `HandFeel`). A game with gentle movements, such as a putt, sets `gentle` as well, or they go unnoticed. The numbers stay in this browser, by kind of movement, so they hold in the lobby and on the game's own page. The same step copies the last few movements as text, whether or not the game saw anything in them. `node scripts/read-swings.ts <code>` prints one and plays it through today's detectors.
 

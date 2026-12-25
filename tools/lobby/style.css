@@ -374,6 +374,86 @@ body.hand {
 .next {
   left: calc(24 * var(--u));
 }
+/* What a gamepad's buttons do in the game. */
+.pad-help {
+  left: 0;
+  right: 0;
+  width: fit-content;
+  max-width: 62%;
+  margin-inline: auto;
+  text-align: center;
+}
+
+/* The menu of somebody with a gamepad, who has no phone to look at. */
+.pad-menu {
+  display: grid;
+  gap: calc(8 * var(--u));
+  font-size: calc(24 * var(--u));
+  line-height: 1.25;
+  text-align: left;
+}
+.pad-menu[hidden] {
+  display: none;
+}
+.scene .pad-menu {
+  position: absolute;
+  left: calc(56 * var(--u));
+  top: calc(612 * var(--u));
+  width: calc(344 * var(--u));
+}
+.pad-menu ul {
+  display: grid;
+  gap: calc(4 * var(--u));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pad-menu li,
+.card .pad-menu li {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(16 * var(--u));
+  padding: calc(4 * var(--u)) calc(14 * var(--u));
+  font-weight: 500;
+  border-radius: calc(12 * var(--u));
+  opacity: 1;
+}
+.pad-menu li strong {
+  font: inherit;
+  font-weight: 800;
+  color: inherit;
+  white-space: nowrap;
+}
+.pad-menu li.is-marked {
+  color: var(--lb-cream);
+  background: var(--lb-ink);
+}
+.card .pad-menu li.is-marked {
+  color: var(--lb-ink);
+  background: var(--lb-ground);
+}
+.pad-menu .is-marked strong::before {
+  content: '◂ ';
+}
+.pad-menu .is-marked strong::after {
+  content: ' ▸';
+}
+.pad-menu p {
+  margin: 0;
+}
+.pad-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(2 * var(--u)) calc(20 * var(--u));
+  font-weight: 700;
+}
+.card .pad-menu {
+  min-width: calc(420 * var(--u));
+  font-size: calc(28 * var(--u));
+}
+.card .pad-keys {
+  justify-content: center;
+}
 /* For whoever walks in: the code to scan, or the address and the letters to type. */
 .join {
   --j: calc(1.4 * var(--u));

@@ -18,7 +18,7 @@ A courtyard at night, full of targets. Up to eight people throw at the same ones
 
 Three hits in a row make each hit worth 1 more, and six 2 more, until a miss or the cat. Being beaten to a target is no miss. The last ten seconds count double, and a star thrown before time is up still counts when it lands.
 
-**Only one phone?** Open the page on it and tap the targets. **No motion sensors?** The phone's screen stands for the big one: slide to aim, lift to throw. **No phone?** Click, or use the arrow keys and <kbd>Space</kbd>.
+**Only one phone?** Open the page on it and tap the targets. **No motion sensors?** The phone's screen stands for the big one: slide to aim, lift to throw. **No phone?** Click, or use the arrow keys and <kbd>Space</kbd>. **Gamepad?** The left stick moves your mark, and <kbd>A</kbd> or the right trigger throws.
 
 **Lost your mark?** Point past the edge of the screen for half a second and the screen comes along, or tap **Re-centre**. A phone that was put down takes the height it points at when it is picked up again as the middle.
 
@@ -28,6 +28,7 @@ Three hits in a row make each hit worth 1 more, and six 2 more, until a miss or 
 field.ts               where targets can be, on a wide screen and a tall one
 game.ts                pure rules: (state, inputs) -> state at 120 Hz
 pointer.ts             pointing -> the mark; a swipe up -> a throw
+gamepad.ts             the same from a gamepad
 view.ts                canvas drawing
 text.ts                every word on the screen and the phones
 screen.ts, thrower.ts  the two pages; main.ts picks one from the link

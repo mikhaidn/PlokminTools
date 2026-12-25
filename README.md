@@ -21,6 +21,8 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | [Topping Out](tools/topping-out/) | A fast platform fighter for two on a slab hanging from a crane, with phones, a shared keyboard or gamepads. Alone, you get a Sandbag that does nothing back. |
 | [Dojo](tools/dojo/) | Sixteen coding challenges in four levels: one thing at a time, things overlap, things fail, things die. Your code runs in a sealed box with its own clock and database. When an order of events breaks it, you see that order step by step. |
 
+**Gamepads.** An Xbox controller, or any other that browsers lay out the same way, plays the phone games too, over Bluetooth or a cable. Pair it with the TV's computer and press any button to join, or pair it with your phone and it takes over from motion and touch. In the Game Lobby it can do everything the host's phone does. Texas Hold’em, FreeCell and Crossed Lines need a phone, where a gamepad works the buttons.
+
 ## Command palette
 
 <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> on any page. Commands are plain text, so you can type them with their arguments:

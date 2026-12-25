@@ -3,6 +3,7 @@ import { startPlayer } from '../../src/motion/player.ts';
 import { MOST_SEATS } from '../../src/motion/seats.ts';
 import { $, toast } from '../../src/shared/dom.ts';
 import { closeUp, whole } from './camera.ts';
+import { PadPointer } from './gamepad.ts';
 import { watchHands } from './hands.ts';
 import { Mirror } from './mirror.ts';
 import { buzz, play } from './sound.ts';
@@ -48,10 +49,41 @@ export function startPhoneTable(secret: string): void {
     taken: (by) => toast(`${handName(by, people)} has that one`),
   });
 
+  /** For a gamepad paired with this phone. It begins in the middle of what this phone shows. */
+  const pointer = new PadPointer(
+    {
+      table: () => (took === null && !view.spreading ? mirror.table : null),
+      grab: (piece) => {
+        if (!mirror.grab(piece)) return false;
+        play('pick');
+        view.show(mirror.table);
+        return true;
+      },
+      move: (x, y) => {
+        mirror.move(x, y);
+        view.show(mirror.table);
+      },
+      drop: () => {
+        mirror.drop();
+        view.show(mirror.table);
+      },
+      show: (at) => {
+        if (mirror.me === null) return;
+        view.point(mirror.me, at);
+        if (at) view.follow(at);
+      },
+      taken: (by) => toast(`${handName(by, people)} has that one`),
+    },
+    () => view.toTable(view.box.w / 2, view.box.h / 2),
+  );
+
   let known: Table | null = null;
   function hear(news: News): void {
     if (!mirror.heard(news)) return;
-    if (!mirror.holding) hands.letGo();
+    if (!mirror.holding) {
+      hands.letGo();
+      pointer.letGo();
+    }
     const table = mirror.table;
     if (news.k === 'hands') return view.show(table);
     people = news.people;
@@ -102,6 +134,17 @@ export function startPhoneTable(secret: string): void {
 
   const player = startPlayer({
     secret,
+    pad: (m) => {
+      if (!mirror.table || took !== null) return false;
+      if (!$('#lid').hidden) {
+        if (m.pressed('a') || m.pressed('b') || m.pressed('x')) lid();
+        return true;
+      }
+      if (m.pressed('x')) lid();
+      else if (m.pressed('y')) zoom();
+      else pointer.moment(m);
+      return true;
+    },
     commands: [
       { id: 'start', title: 'Start a puzzle', enabled: () => !$('#phone-start').hidden, run: () => void player.tell({ k: 'start' }) },
       { id: 'zoom', title: 'All of the table, or closer', enabled: () => mirror.table !== null, run: zoom },
@@ -109,6 +152,7 @@ export function startPhoneTable(secret: string): void {
       { id: 'leave', title: 'Leave the table', enabled: () => page.dataset.step === 'play', run: () => player.leave() },
     ],
     linked: (seat) => {
+      if (seat === null) pointer.leave();
       mirror.me = view.me = seat;
       colours.splice(0, colours.length, ...handColours(page));
       if (seat === null) {
