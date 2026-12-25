@@ -103,7 +103,7 @@ export interface DelayCheck {
 }
 
 /** Keeps `#delay-text` saying what is allowed for. `changed` runs after a new delay has been saved. */
-export function delayCheck(phones: Phones, changed?: () => void): DelayCheck {
+export function delayCheck(phones: Pick<Phones, 'taken' | 'hearTaps'>, changed?: () => void): DelayCheck {
   const show = () => {
     const ms = screenDelay();
     $('#delay-text').textContent = ms ? `Allowing for ${ms} ms.` : 'A TV can be a tenth of a second behind.';

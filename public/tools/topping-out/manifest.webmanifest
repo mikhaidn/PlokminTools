@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Plokmin Topping Out",
+  "short_name": "Topping Out",
+  "description": "A fast platform fighter for two on a slab hanging from a crane. Your phones are the controllers.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e0e11",
+  "theme_color": "#1c2230",
+  "icons": [
+    { "src": "../../icons/topping-out.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "../../icons/topping-out-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../../icons/topping-out-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

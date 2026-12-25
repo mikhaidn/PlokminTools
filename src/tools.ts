@@ -128,6 +128,14 @@ export const tools: Tool[] = [
     tags: ['freecell', 'solitaire', 'cards', 'game', 'phone', 'multiplayer', 'co-op'],
     status: 'beta',
   },
+  {
+    slug: 'topping-out',
+    name: 'Topping Out',
+    description: 'A fast platform fighter for two on a slab hanging from a crane. Use phones, a keyboard or gamepads, or knock a Sandbag about on your own.',
+    icon: '🏗️',
+    tags: ['fighter', 'platform', 'game', 'phone', 'keyboard', 'gamepad', 'multiplayer', 'practice', 'sandbag'],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 

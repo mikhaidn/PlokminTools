@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1c2230" />
+    <meta name="description" content="A fast platform fighter for two on a slab hanging from a crane. Your phones are the controllers." />
+    <title>Topping Out · Plokmin Tools</title>
+    <link rel="icon" href="/icons/topping-out.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/topping-out-192.png" />
+    <link rel="manifest" href="/tools/topping-out/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- The screen: the fight and its setup. Shown unless the link carries a code. -->
+    <div id="screen" class="app" hidden>
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Topping Out</h1>
+        <span class="spacer"></span>
+        <span id="phone-state" class="badge" role="status">No phone yet</span>
+        <button id="reset" class="btn btn-sm" type="button" data-cmd="reset" hidden>Reset <kbd>R</kbd></button>
+        <button id="stop" class="btn btn-sm" type="button" data-cmd="stop" hidden>Stop <kbd>Esc</kbd></button>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main stage" data-phase="idle">
+        <canvas id="site" aria-label="A concrete slab hanging from a crane, high above a city" role="img"></canvas>
+        <div id="cards" class="cards" hidden></div>
+        <div id="call" class="call" role="status" aria-live="polite" hidden>
+          <strong id="call-title"></strong>
+          <span id="call-detail"></span>
+        </div>
+        <p id="net-stats" class="net-stats" hidden></p>
+        <div id="thumbs" class="thumbs" hidden></div>
+
+        <section id="panel" class="panel" aria-labelledby="panel-title">
+          <div class="pair">
+            <canvas id="qr" class="qr" role="img" aria-label="QR code that turns a phone into a controller"></canvas>
+            <p id="pair-text" class="text-sm"></p>
+            <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
+            <ul class="tips text-sm muted">
+              <li><strong>Every button changes with the stick.</strong> Special fires a rivet, charges sideways, flies up on the winch, or flashes the welder below.</li>
+              <li><strong>Getting back.</strong> Jump again in the air, then Special with the stick up. Edges can be caught.</li>
+              <li><strong>Grab.</strong> Shield, then Hit. On a phone, slide your thumb from one to the other. Throw with the stick.</li>
+            </ul>
+          </div>
+          <div class="setup stack">
+            <h2 id="panel-title"></h2>
+            <p id="panel-text" class="muted"></p>
+            <ol id="who" class="who" aria-label="Players"></ol>
+            <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Practise <kbd>↵</kbd></button>
+            <table class="controls text-sm">
+              <thead>
+                <tr><th scope="col">Phone</th><th scope="col">Keyboard</th><th scope="col">Second player</th><th scope="col">Gamepad</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Stick</th><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></td><td>Left stick</td></tr>
+                <tr><th scope="row">Hit</th><td><kbd>F</kbd> or <kbd>J</kbd></td><td><kbd>,</kbd></td><td>A</td></tr>
+                <tr><th scope="row">Special</th><td><kbd>G</kbd> or <kbd>K</kbd></td><td><kbd>.</kbd></td><td>B</td></tr>
+                <tr><th scope="row">Heavy</th><td><kbd>H</kbd> or <kbd>L</kbd></td><td><kbd>/</kbd></td><td>Right stick</td></tr>
+                <tr><th scope="row">Jump</th><td><kbd>Space</kbd></td><td><kbd>;</kbd></td><td>X or Y</td></tr>
+                <tr><th scope="row">Shield</th><td><kbd>E</kbd> or <kbd>I</kbd></td><td><kbd>'</kbd></td><td>LB or triggers</td></tr>
+              </tbody>
+            </table>
+            <div class="row">
+              <button class="btn btn-sm" type="button" data-cmd="check-delay">Check this TV’s delay</button>
+              <span id="delay-text" class="text-sm muted"></span>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- The phone: what it shows after scanning the code. -->
+    <main id="player" class="pad-page" data-step="join" hidden>
+      <p id="player-link" class="pad-link" role="status"></p>
+      <section class="pad-step" data-for="join">
+        <h1>Get on the slab</h1>
+        <button id="player-back" class="btn pad-main" type="button" data-cmd="rejoin" hidden></button>
+        <form data-cmd="join">
+          <label for="player-name">Your name</label>
+          <input id="player-name" class="input" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" />
+          <button class="btn btn-primary pad-main" type="submit">Join</button>
+        </form>
+      </section>
+      <section class="pad-step" data-for="full">
+        <h1>Two are playing already</h1>
+      </section>
+      <section class="pad-step" data-for="moved">
+        <h1>You’re playing in another tab</h1>
+        <button class="btn btn-primary pad-main" type="button" data-cmd="play-here">Play here instead</button>
+      </section>
+      <section class="pad-step pad-play" data-for="play">
+        <div class="pad-top">
+          <strong id="pad-damage" class="damage"></strong>
+          <span id="pad-stocks" class="stocks"></span>
+          <div class="pad-words" role="status" aria-live="polite">
+            <strong id="pad-title"></strong>
+            <span id="pad-detail"></span>
+          </div>
+          <button id="pad-start" class="btn btn-primary" type="button" data-cmd="start" hidden>Start</button>
+          <button id="pad-reset" class="btn" type="button" data-cmd="reset" hidden>Reset Sandbag</button>
+        </div>
+        <div id="pad-thumbs" class="thumbs"></div>
+      </section>
+      <section id="pad-taps" class="pad-taps">
+        <h1>Tap when the ball lands</h1>
+        <p>Go by what you see on the big screen.</p>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
