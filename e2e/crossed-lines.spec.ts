@@ -151,6 +151,63 @@ test('two phones are dealt words, and a game waits for nobody who joins late', a
   await expect(page.locator('#joined li')).toHaveText(['Ana', 'Cy'], { timeout: 30_000 });
 });
 
+test('in the lobby, it starts by itself, uses the lobby’s names, and keeps its own ending', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await page.goto('./tools/lobby/');
+  await expect(page.locator('#code span')).toHaveCount(4);
+  const code = (await page.locator('#code').innerText()).replace(/\s/g, '');
+  const people: Page[] = [];
+  for (const name of ['Ana', 'Ben']) {
+    const phone = await context.newPage();
+    await phone.setViewportSize({ width: 390, height: 780 });
+    await phone.goto('./join/');
+    await phone.getByLabel('Letters on the big screen').fill(code);
+    await phone.getByLabel('Your name').fill(name);
+    await phone.getByRole('button', { name: 'Join' }).click();
+    await expect(phone.locator('#phone')).toHaveClass(/is-linked/, { timeout: 15_000 });
+    people.push(phone);
+  }
+  const ana = people[0]!;
+  await ana.getByRole('button', { name: 'Crossed Lines' }).click();
+  await ana.getByRole('button', { name: 'Start Crossed Lines' }).click();
+
+  const screen = page.frameLocator('#frame iframe');
+  await expect(screen.getByRole('heading', { name: 'Draw what it says' })).toBeVisible({ timeout: 15_000 });
+  await expect(screen.locator('#crew')).toContainText('Ana');
+  for (const phone of people) {
+    const mine = phone.frameLocator('#frame iframe');
+    const box = (await mine.getByRole('img', { name: 'Your drawing' }).boundingBox())!;
+    await phone.mouse.move(box.x + 50, box.y + 50);
+    await phone.mouse.down();
+    await phone.mouse.move(box.x + 200, box.y + 200, { steps: 4 });
+    await phone.mouse.up();
+    await mine.getByRole('button', { name: 'Pass it on' }).click();
+  }
+  for (const phone of people) {
+    const mine = phone.frameLocator('#frame iframe');
+    await mine.getByLabel('Your words').fill('a line');
+    await mine.getByRole('button', { name: 'Pass it on' }).click();
+  }
+  // Two lines of three pages. Only their owners turn them.
+  await expect(screen.locator('#reveal')).toBeVisible();
+  const turner = async () => {
+    for (const phone of people) {
+      const turn = phone.frameLocator('#frame iframe').getByRole('button', { name: /^(Next page|Next line|Finish)$/ });
+      if (await turn.isVisible()) await turn.click({ timeout: 500 });
+    }
+  };
+  await expect(async () => {
+    await turner();
+    await expect(screen.locator('#end')).toBeVisible({ timeout: 200 });
+  }).toPass({ timeout: 20_000, intervals: [100] });
+  await expect(screen.getByRole('heading', { name: 'Where every line ended up' })).toBeVisible();
+  await expect(screen.getByRole('button', { name: 'Play again' })).toBeHidden();
+  await expect(page.locator('#card')).toHaveClass(/is-strip/);
+  // Another one, without joining again.
+  await ana.getByRole('button', { name: 'Play again' }).click();
+  await expect(screen.getByRole('heading', { name: 'Draw what it says' })).toBeVisible({ timeout: 15_000 });
+});
+
 test.describe('on one phone', () => {
   test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
   test('it goes around, and hides each page until the next player has it', async ({ page }) => {
