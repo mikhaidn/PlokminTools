@@ -113,3 +113,46 @@ test.describe('on one phone alone', () => {
     await expect(damage(page, 2)).toHaveText('4%');
   });
 });
+
+test('the lobby puts two on the slab, and hears who won', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await page.goto('./tools/lobby/');
+  const code = (await page.locator('#code').innerText()).replace(/\s/g, '');
+  const enter = async (name: string) => {
+    const phone = await context.newPage();
+    await phone.setViewportSize({ width: 390, height: 780 });
+    await phone.goto('./join/');
+    await phone.getByLabel('Letters on the big screen').fill(code);
+    await phone.getByLabel('Your name').fill(name);
+    await phone.getByRole('button', { name: 'Join' }).click();
+    await expect(phone.locator('#phone')).toHaveClass(/is-linked/, { timeout: 15_000 });
+    return phone;
+  };
+  const ana = await enter('Ana');
+  const ben = await enter('Ben');
+  await ana.getByRole('button', { name: 'Topping Out 2 at a time' }).click();
+  await expect(page.locator('.world.is-ahead')).toContainText('Topping Out');
+  await ana.getByRole('button', { name: 'Start Topping Out' }).click();
+
+  const fight = page.frameLocator('#frame iframe');
+  await expect(fight.locator('.stage')).toHaveAttribute('data-phase', 'play', { timeout: 20_000 });
+  await expect(fight.locator('.card').nth(0)).toContainText('Ana');
+  const pad = ben.frameLocator('#frame iframe');
+  await expect(pad.locator('#pad-start')).toBeHidden();
+
+  // Nothing moves while the host has the menu open.
+  await ana.getByRole('button', { name: 'Menu' }).click();
+  await expect(page.locator('#card-title')).toHaveText('Paused');
+  const zone = (await pad.locator('.stick').boundingBox())!;
+  const left = fight.locator('.card').nth(1).locator('.stocks .is-left');
+  await ana.getByRole('button', { name: 'Carry on' }).click();
+  await expect(left).toHaveCount(3);
+
+  // Ben walks off the edge, three times over.
+  await ben.mouse.move(zone.x + zone.width * 0.4, zone.y + zone.height * 0.7);
+  await ben.mouse.down();
+  await ben.mouse.move(zone.x + zone.width * 0.4 + 90, zone.y + zone.height * 0.7, { steps: 3 });
+  await expect(page.locator('#card-title')).toHaveText('Ana wins', { timeout: 40_000 });
+  await ana.getByRole('button', { name: 'Pick another game' }).click();
+  await expect(page.locator('.person', { hasText: 'Ana' }).locator('.wins')).toHaveText('1 win');
+});

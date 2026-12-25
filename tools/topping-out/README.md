@@ -2,7 +2,7 @@
 
 A platform fighter for two, on a concrete slab hanging from a crane. Damage doesn't knock anybody out by itself: it makes every hit send them further, until one sends them past the edge of the picture. Three stocks each.
 
-It is a demo on its own page, not in the lobby.
+It is in the [Game Lobby](../lobby/README.md) too, for the next two in line.
 
 ## Play
 

@@ -26,8 +26,9 @@ export interface Field {
 
 const grid = (xs: readonly number[], rows: readonly (readonly [y: number, on: Place['on']])[]): Place[] => rows.flatMap(([y, on]) => xs.map((x) => ({ x, y, on })));
 
+// Nothing stands in the lower right corner of the wide one: the lobby shows how to join there.
 export const FIELDS: Record<Shape, Field> = {
-  wide: { w: 8, h: 4.5, places: grid([-6.4, -3.2, 0, 3.2, 6.4], [[2.3, 'roof'], [-0.7, 'rope'], [-3, 'post']]), tracks: [1.15, -1.45], ridge: 1.15, eaves: 0.4, floor: -2.2 },
+  wide: { w: 8, h: 4.5, places: [...grid([-6.4, -3.2, 0, 3.2, 6.4], [[2.3, 'roof'], [-0.7, 'rope']]), ...grid([-4.8, -1.6, 1.6, 4.8], [[-3, 'post']])], tracks: [1.15, -1.45], ridge: 1.15, eaves: 0.4, floor: -2.2 },
   tall: { w: 4.5, h: 7.5, places: grid([-3, 0, 3], [[4.1, 'roof'], [1.2, 'rope'], [-1.3, 'rope'], [-4.4, 'post']]), tracks: [3, -2.75], ridge: 3, eaves: 2.3, floor: -3.5 },
 };
 

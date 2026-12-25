@@ -89,9 +89,9 @@ export function startScreen(): void {
     showPlayers();
   }
 
-  function start(): void {
+  function start(count = players.count): void {
     if (!players.count) players.join(handheld ? 'touch' : 'keys');
-    now({ k: 'start', kinds: ['rigger', players.count > 1 ? 'rigger' : 'sandbag'] });
+    now({ k: 'start', kinds: ['rigger', count > 1 ? 'rigger' : 'sandbag'] });
     showPlayers();
   }
 
@@ -125,6 +125,8 @@ export function startScreen(): void {
       else if ((msg?.k === 'start' || msg?.k === 'reset') && players.of(`phone-${seat}`) !== null) void palette.exec(msg.k);
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
+    play: (count) => start(count),
+    action: (id) => id === 'delay' && void palette.exec('check-delay'),
   });
   const delay = delayCheck({
     get taken() {
@@ -272,6 +274,8 @@ export function startScreen(): void {
     const phase = stage.dataset.phase;
     shown = key;
     const playing = s.phase !== 'idle';
+    const winner = s.winner === null ? null : seatOf(players.who[s.winner]);
+    phones.report(playing, winner === null ? [] : [winner]);
     stage.dataset.phase = s.phase;
     $('#panel').hidden = playing;
     $('#stop').hidden = !playing;
@@ -343,7 +347,7 @@ export function startScreen(): void {
     const elapsed = time - lastFrame;
     lastFrame = time;
     requestAnimationFrame(frame);
-    if (delay.checking) return;
+    if (phones.paused || delay.checking) return;
     // The simulation is a tick ahead and drawn on its way there, so a press shows on the next frame.
     let behind = Math.floor(tickAt(time)) + 1 - sim.tick;
     if (behind > MAX_CATCH_UP) {
