@@ -415,6 +415,10 @@
   min-width: 132px;
   font-size: var(--text-lg);
 }
+/* The lobby starts the fights. */
+html[data-lobby] #pad-start {
+  display: none;
+}
 .pad-words {
   display: grid;
   flex-basis: 100%;

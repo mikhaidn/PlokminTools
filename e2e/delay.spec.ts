@@ -20,22 +20,24 @@ async function joinLobby(page: Page, context: BrowserContext): Promise<Page> {
   return phone;
 }
 
-for (const { name, choice } of [
+for (const { name, choice, buttons = false } of [
   { name: 'Kendo', choice: 'Kendo 2 at a time' },
   { name: 'Shuriken', choice: 'Shuriken Up to 8 people' },
+  { name: 'Topping Out', choice: 'Topping Out 2 at a time', buttons: true },
 ]) {
   test(`the host can check the TV’s delay in the middle of ${name}`, async ({ page, context }) => {
     const ana = await joinLobby(page, context);
     await ana.getByRole('button', { name: choice }).click();
     await ana.getByRole('button', { name: `Start ${name}` }).click();
-    await game(ana).locator('#phone-pickup').click();
+    if (!buttons) await game(ana).locator('#phone-pickup').click();
     await expect(game(page).locator('#panel')).toBeHidden();
     await ana.getByRole('button', { name: 'Menu', exact: true }).click();
     await ana.getByRole('button', { name: 'Check the TV’s delay' }).click();
     await expect(game(page).getByRole('heading', { name: 'Tap when the ball lands' })).toBeVisible();
     await expect(game(ana).getByRole('heading', { name: 'Tap when the ball lands' })).toBeVisible();
     await game(page).getByRole('button', { name: 'Close' }).click();
-    await expect(game(ana).locator('#phone')).toHaveAttribute('data-step', 'play');
+    await expect(game(ana).getByRole('heading', { name: 'Tap when the ball lands' })).toBeHidden();
+    await expect(game(ana).locator(buttons ? '#player' : '#phone')).toHaveAttribute('data-step', 'play');
     await expect(game(page).locator('#panel')).toBeHidden();
   });
 }

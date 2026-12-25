@@ -16,15 +16,13 @@
       <div class="scene">
         <header class="way-in">
           <canvas id="qr" role="img" aria-label="QR code for joining this room"></canvas>
-          <div class="way-in-text">
-            <p id="way-in" role="status">Scan to join, or open this on your phone</p>
-            <p id="address" class="address"></p>
-            <p>and type these four letters<button id="sound" class="sound" type="button" data-cmd="sound" hidden>Click for sound</button></p>
-          </div>
+          <button id="sound" class="sound" type="button" data-cmd="sound" hidden>Click for sound</button>
+          <p id="way-in" role="status">Scan to join, or open this on your phone</p>
+          <p id="address" class="address"></p>
+          <p>then type these letters</p>
           <div id="code" class="code" role="img"></div>
         </header>
         <div id="worlds"></div>
-        <div class="door" aria-hidden="true"><span id="door-text">Just in</span></div>
         <div id="folk"></div>
         <p id="floor" class="floor-text" role="status"></p>
       </div>
@@ -38,7 +36,11 @@
         <span id="card-detail"></span>
       </div>
       <p id="next" class="pill next" hidden></p>
-      <p id="join" class="pill join"></p>
+      <div id="join" class="join">
+        <canvas id="join-qr" role="img" aria-label="QR code for joining this room"></canvas>
+        <strong id="join-code"></strong>
+        <span id="join-address"></span>
+      </div>
     </section>
 
     <section class="too-small">

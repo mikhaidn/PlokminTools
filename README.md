@@ -17,7 +17,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | [Texas Hold’em](tools/holdem/) | No-limit poker with play chips for up to eight. The table is on the big screen, and each player's cards are on their own phone. |
 | [FreeCell together](tools/freecell/) | One FreeCell for up to eight. The Parlor's table is on the big screen and on every phone, and anyone can move a card. |
 | [Crossed Lines](tools/crossed-lines/) | Write it, draw it, guess it, pass it on. Two to eight phones, or one that goes around, and a shared screen that shows how every line went wrong. |
-| [Topping Out](tools/topping-out/) | A fast platform fighter for two on a slab hanging from a crane, with phones, a shared keyboard or gamepads. Alone, you get a Sandbag that does nothing back. A demo, so it isn't in the lobby. |
+| [Topping Out](tools/topping-out/) | A fast platform fighter for two on a slab hanging from a crane, with phones, a shared keyboard or gamepads. Alone, you get a Sandbag that does nothing back. |
 | [Dojo](tools/dojo/) | Sixteen coding challenges in four levels: one thing at a time, things overlap, things fail, things die. Your code runs in a sealed box with its own clock and database. When an order of events breaks it, you see that order step by step. |
 
 ## Command palette

@@ -7,10 +7,10 @@ import { isSecret, newSecret } from '../../src/motion/room.ts';
 import { $, h } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { COLOURS, inkOn } from './colours.ts';
-import { CROWN, drawFigure } from './figure.ts';
+import { CROWN, drawFigure, drawHeads } from './figure.ts';
 import { openGame } from './frame.ts';
 import { gameBy, GAMES, optionOf, posterBy, POSTERS, settingsFor } from './games.ts';
-import { arrange, DOOR } from './layout.ts';
+import { arrange } from './layout.ts';
 import { readRoom, readToLobby, type FromLobby, type ToLobby } from './protocol.ts';
 import * as R from './room.ts';
 import { cardFor, floorText, optionsNow, pictureOf, shortOf, waitingText, winsText, worldText } from './text.ts';
@@ -24,6 +24,8 @@ const BEAT_MS = 1000;
 const PARTING_MS = 500;
 /** Pairing services are tried for this long before the screen says that phones can't get in. */
 const OFFLINE_MS = 10_000;
+/** With this many playing, a game needs the whole screen. */
+const CROWD = 6;
 /** How long the host's phone may be quiet before somebody stands in as host. */
 const HOST_AWAY_MS = 8000;
 /** Then their figure leaves too. Their place is still theirs if they come back while nobody else has it. */
@@ -341,8 +343,9 @@ export function startLobby(): () => boolean {
 
   // ---------- Drawing ----------
 
-  drawQr($<HTMLCanvasElement>('#qr'), joinUrl);
-  $('#address').textContent = address;
+  for (const id of ['#qr', '#join-qr']) drawQr($<HTMLCanvasElement>(id), joinUrl);
+  for (const id of ['#address', '#join-address']) $(id).append(location.host, h('wbr'), address.slice(location.host.length));
+  $('#join-code').textContent = code;
   $('#code').setAttribute('aria-label', `Room code ${[...code].join(' ')}`);
   $('#code').append(...[...code].map((letter) => h('span', {}, letter)));
 
@@ -350,10 +353,11 @@ export function startLobby(): () => boolean {
     POSTERS.map((g) => {
       const name = h('strong', {}, g.name);
       const about = h('span', {});
+      const voters = h('span', { className: 'voters' });
       const img = h('img', { src: g.art, alt: '' });
-      const el = h('button', { className: 'world', type: 'button', dataset: { cmd: `pick ${g.slug}` }, style: `--focus: ${g.focus}` }, img, h('span', { className: 'world-tag' }, name, about));
+      const el = h('button', { className: 'world', type: 'button', dataset: { cmd: `pick ${g.slug}` }, style: `--focus: ${g.focus}` }, img, h('span', { className: 'world-tag' }, name, about), voters);
       $('#worlds').append(el);
-      return [g.slug, { poster: g, el, img, about }] as const;
+      return [g.slug, { poster: g, el, img, about, voters }] as const;
     }),
   );
   interface Figure {
@@ -368,10 +372,10 @@ export function startLobby(): () => boolean {
     const body = h('span', { className: 'body' });
     const name = h('span', { className: 'name' });
     const wins = h('span', { className: 'wins' });
-    const el = h('div', { className: 'person', style: `color: ${COLOURS[n]}; --x: ${DOOR.middle}` }, body, name, wins);
+    const el = h('div', { className: 'person', style: `color: ${COLOURS[n]}; --x: 1700` }, body, name, wins);
     el.insertAdjacentHTML('afterbegin', CROWN);
     $('#folk').append(el);
-    el.getBoundingClientRect(); // so that they walk in from the door
+    el.getBoundingClientRect(); // so that they walk in
     return { el, body, name, wins };
   }
 
@@ -384,11 +388,14 @@ export function startLobby(): () => boolean {
     lobby.toggleAttribute('data-voting', room.voting);
 
     const places = arrange(room, POSTERS);
-    for (const [slug, { poster, el, img, about }] of worlds) {
+    for (const [slug, { poster, el, img, about, voters }] of worlds) {
       const box = places.worlds.get(slug)!;
       el.style.setProperty('--x', String(box.x));
+      el.style.setProperty('--y', String(box.y));
       el.style.setProperty('--w', String(box.width));
-      el.classList.toggle('is-ahead', places.ahead === slug && room.people.length > 0);
+      el.style.setProperty('--h', String(box.height));
+      drawHeads(voters, room.voting ? R.present(room).filter((p) => p.vote === slug).map((p) => COLOURS[p.n]!) : []);
+      el.classList.toggle('is-ahead', places.ahead === slug);
       about.textContent = worldText(room, poster);
       const { art, focus } = pictureOf(room, poster);
       if (img.getAttribute('src') !== art) img.src = art;
@@ -404,16 +411,13 @@ export function startLobby(): () => boolean {
       const f = folk.get(p.n)!;
       const spot = places.folk.get(p.n)!;
       f.el.style.setProperty('--x', String(spot.x));
-      f.el.style.setProperty('--room', String(spot.room));
-      f.el.classList.toggle('is-low', spot.low);
       f.el.classList.toggle('is-host', p.n === room.host);
       f.el.classList.toggle('is-away', !p.here);
       f.name.textContent = p.name;
       f.name.classList.toggle('is-long', p.name.length > 8);
-      f.wins.textContent = spot.low || spot.crowded ? '' : winsText(p.wins);
+      f.wins.textContent = winsText(p.wins);
       drawFigure(f.body, (spot.at && posterBy(spot.at)?.prop) || null);
     }
-    $('#door-text').textContent = room.voting ? 'Not sure yet' : 'Come in';
     $('#floor').textContent = floorText(room);
 
     const card = cardFor(room);
@@ -434,7 +438,8 @@ export function startLobby(): () => boolean {
     $('#join').hidden = R.placeFor(room) === null;
     const small = room.phase === 'play' && !room.paused;
     $('#join').classList.toggle('is-small', small);
-    $('#join').textContent = small ? code : `Join with ${code}`;
+    // Somebody is playing in that corner then, and hardly anybody is left to come in.
+    $('#join').classList.toggle('is-tiny', small && room.seats.length >= CROWD);
     const waiting = room.phase === 'play' ? waitingText(room) : '';
     $('#next').hidden = !waiting;
     $('#next').textContent = waiting;
