@@ -111,7 +111,7 @@ export const GAMES: readonly Game[] = [
     actions: [{ id: 'hurry', name: 'Don’t wait any longer' }],
   },
   {
-    slug: 'jigsaw', name: 'Jigsaw', about: 'One puzzle, all of you', fewest: 1, seats: 8, hash: 'piece', thing: 'pieces', prop: 'piece', art: jigsaw, focus: '40%',
+    slug: 'jigsaw', name: 'Jigsaw', about: 'One puzzle, all of you', fewest: 1, seats: 8, hash: 'piece', thing: 'pieces', prop: 'piece', art: jigsaw, focus: '20%',
     together: 'solved it',
     options: [
       { id: 'pieces', name: 'Pieces', values: [{ value: '24', name: '24' }, { value: '48', name: '48' }, { value: '96', name: '96' }], usual: '48' },
