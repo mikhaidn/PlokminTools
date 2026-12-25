@@ -252,6 +252,15 @@ test('the host runs a game from their phone: settings, pause, start over', async
   await expect(game(page).locator('#sheet-2 td')).toHaveCount(4, { timeout: 15_000 });
 });
 
+test('the big screen has music before anybody has joined', async ({ page, context }) => {
+  await listen(context);
+  await openLobby(page);
+  await page.locator('#floor').click();
+  await expect.poll(() => tunesIn(page)).toBe(1);
+  await expect.poll(() => levelOf(page)).toBeGreaterThan(0.002);
+  await expect(page.getByRole('button', { name: 'Click for sound' })).toBeHidden();
+});
+
 test('the host sets how loud the big screen is, in the lobby and in every game', async ({ page, context }) => {
   test.setTimeout(40_000);
   await listen(context);
