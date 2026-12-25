@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MotionSample } from '../../src/motion/peak.ts';
 import { axisAngle, mul, type Quat } from '../../src/motion/quat.ts';
+import { AIM_FULL, TURN } from './game.ts';
 import { fitPutter, pullFrom, Putter, STANDARD_PUTTER, type PutterEvent, type PutterFeel } from './putter.ts';
 
 const rad = Math.PI / 180;
@@ -38,6 +39,11 @@ class Player {
     }
     this.t += ms;
     this.at = pose;
+    return this;
+  }
+  tap(): this {
+    const e = this.putter.centre(this.samples.at(-1)!);
+    if (e) this.events.push(e);
     return this;
   }
   stay = (ms: number) => this.to(this.at, ms);
@@ -102,6 +108,57 @@ describe('Putter', () => {
     expect(p.did).toBe('set grip rest drop set');
     p.hang().swing(25, 350);
     expect(p.putt.aim).toBeCloseTo(0.4, 1);
+  });
+
+  it('turns the line with the phone while it hangs, whatever way it leans', () => {
+    for (const up of [HANG, -60]) {
+      const p = new Player().point().to([up, 0, 0], 600).stay(600);
+      for (const right of [30, -30, 16]) p.to([up, right, 0], 400);
+      p.stay(300);
+      expect(p.did).toBe('set grip rest');
+      expect(p.putter.aim).toBeCloseTo(0.4, 1);
+      p.to([up, 16, -25], 500).to([up, 16, 20], 350);
+      expect(p.putt.aim).toBeCloseTo(0.4, 1);
+    }
+  });
+
+  it('can be turned in the middle of a swing, but not by a little twist', () => {
+    const swing = (right: number) => new Player().point().hang().to([HANG, right, -25], 500).to([HANG, right, 20], 350).putt.aim * 40;
+    expect(swing(20)).toBeGreaterThan(12);
+    expect(swing(20)).toBeLessThan(20);
+    expect(swing(-20)).toBeLessThan(-12);
+    expect(Math.abs(swing(4))).toBeLessThan(1);
+  });
+
+  it('is centred by a tap while it hangs, without pointing at anything', () => {
+    const p = new Player().to([HANG, 50, 0], 500).stay(1500);
+    expect(p.did).toBe('');
+    p.tap().stay(500);
+    expect(p.did).toBe('grip rest');
+    expect(p.putter.aim).toBeCloseTo(0, 1);
+    p.to([HANG, 62, 0], 300).stay(200);
+    expect(p.putter.aim).toBeCloseTo(0.3, 1);
+    // Again, from here.
+    p.tap().swing(25, 350);
+    expect(p.did).toBe('grip rest putt');
+    expect(p.putt.aim).toBeCloseTo(0, 1);
+  });
+
+  it('isn’t centred by a hand that shifts in the middle of a swing', () => {
+    const p = new Player().point(12).hang().to([HANG, 12, -25], 500).tap().to([HANG, 12, 20], 350);
+    expect(p.putt.aim).toBeCloseTo(0.3, 1);
+  });
+
+  it('brings the view around for somebody who keeps turning', () => {
+    for (const way of [1, -1]) {
+      const p = new Player().point().hang().to([HANG, way * 100, 0], 2500).stay(400);
+      const turns = p.events.flatMap((e) => (e.k === 'turn' ? [e.way] : []));
+      expect(turns).toEqual([way, way, way]);
+      const all = (p.putter.aim * AIM_FULL + turns.length * way * TURN) / rad;
+      expect(all).toBeCloseTo(way * 100, -0.5);
+      // The way it swings has come around too, so a push that way is still only a push.
+      expect(p.swing(25, 350).putt.aim).toBeCloseTo(way * 0.25, 1);
+    }
   });
 
   it('starts over when it is somebody’s turn', () => {

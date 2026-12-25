@@ -152,8 +152,7 @@ export function startScreen(): void {
       // Only the windmill asks for good timing, and somebody waiting for it goes by the picture.
       if (name === 'putt') putt(who, source, seq, at - screenDelay(), power, aim);
       else if (name === 'turn') move(source, seq, at, { k: 'turn', who, way: aim });
-      else if (name === 'grip') move(source, seq, at, { k: 'grip', who, aim });
-      else if (name === 'set' || name === 'rest' || name === 'drop') move(source, seq, at, { k: name, who });
+      else if (name === 'set' || name === 'grip' || name === 'rest' || name === 'drop') move(source, seq, at, { k: name, who });
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
     play: async (players, { mode, holes }) => {
@@ -360,7 +359,7 @@ export function startScreen(): void {
       return { who, call: callFor(s, who), hint: hintFor(s, who, phone ? 'phone' : pulling() ? 'touch' : keys === who ? 'keys' : 'later', meter?.who === who), ready: mayPutt(s, who) };
     }) : [];
     const { cols, rows } = gridFor(Math.max(1, view.length), stage.clientWidth, stage.clientHeight);
-    const key = JSON.stringify([cols, rows, s.phase, s.cards, s.config, s.hole, s.up, view, s.golfers.map((g) => [g.phase, g.putts, g.aimed, g.held !== null, g.resting, g.dropped]), phones.taken]);
+    const key = JSON.stringify([cols, rows, s.phase, s.cards, s.config, s.hole, s.up, view, s.golfers.map((g) => [g.phase, g.putts, g.aimed, g.held, g.resting, g.dropped]), phones.taken]);
     if (key === shown) return;
     shown = key;
     phones.report(playing, finished(s) ? leaders(s) : []);

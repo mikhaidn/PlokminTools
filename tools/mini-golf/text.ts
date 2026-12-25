@@ -85,8 +85,8 @@ export function hintFor(s: GameState, who: number, by: 'phone' | 'touch' | 'keys
   if (by === 'later') return 'Up next';
   if (by === 'touch') return `${name}Pull back anywhere and let go`;
   if (by === 'keys') return name + (meter ? 'Space to putt' : '← → aim, Q E turn, Space to swing');
-  if (g.resting) return `${name}Swing back, then through`;
-  return name + (g.held ? 'Let the phone hang, and hold still' : g.aimed ? 'Lower the phone to the ball' : 'Point where it should go, and hold still');
+  if (g.resting) return `${name}Turn to aim, then swing back and through`;
+  return name + (g.held ? 'Let the phone hang, and hold still' : g.aimed ? 'Lower the phone to the ball' : 'Let the phone hang and tap it, or point where the ball should go');
 }
 
 export interface Panel {
@@ -122,6 +122,9 @@ function resultPanel(s: GameState): Panel {
   return { title: `${playerName(s, first!.who)} wins, ${par(first!.who)}`, text: list };
 }
 
+/** Two ways to begin a putt. */
+const ADDRESS = 'Let the phone hang and tap it. Or point where the ball should go, and hold still.';
+
 /** What the phone in someone's hand says, by its place and whose ball it putts now, if any. */
 export function phoneStatus(s: GameState, seat: number, who: number | null): { playing: boolean; title: string; detail: string } {
   const playing = s.phase !== 'idle';
@@ -135,11 +138,11 @@ export function phoneStatus(s: GameState, seat: number, who: number | null): { p
   }
   const g = s.golfers[who]!;
   if (g.phase === 'ready') {
-    if (g.resting) return { playing, title: 'Swing', detail: 'Back, then through. A short swing is a gentle putt.' };
+    if (g.resting) return { playing, title: 'Swing', detail: 'Turn around to aim, tap to centre. Then back and through.' };
     if (g.held) return { playing, title: 'Hold still', detail: 'Let the phone hang like a putter until it beeps' };
     if (g.aimed) return { playing, title: 'Down to the ball', detail: 'Lower the phone until it hangs, and hold still' };
-    if (g.dropped) return { playing, title: 'Aim again', detail: 'Point where it should go and hold still' };
-    return { playing, title: s.config.mode === 'turns' && s.config.players > 1 ? `${seatName(who)}, putt ${g.putts + 1}` : `Putt ${g.putts + 1}`, detail: 'Point where it should go and hold still' };
+    if (g.dropped) return { playing, title: 'Aim again', detail: ADDRESS };
+    return { playing, title: s.config.mode === 'turns' && s.config.players > 1 ? `${seatName(who)}, putt ${g.putts + 1}` : `Putt ${g.putts + 1}`, detail: ADDRESS };
   }
   if (g.phase === 'rolling') return { playing, title: 'Rolling', detail: '' };
   const call = callFor(s, who)!;

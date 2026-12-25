@@ -50,6 +50,12 @@ describe('taking turns', () => {
   });
 });
 
+it('aiming at the screen again takes the putter back up', () => {
+  const s = run(begin(), 1, { k: 'grip', who: 0 }, { k: 'rest', who: 0 });
+  expect(s.golfers[0]).toMatchObject({ held: true, resting: true });
+  expect(run(s, 1, { k: 'set', who: 0 }).golfers[0]).toMatchObject({ aimed: true, held: false, resting: false });
+});
+
 describe('all at once', () => {
   it('lets everybody putt whenever their own ball is still', () => {
     let s = begin({ mode: 'together', players: 8 });

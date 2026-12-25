@@ -1,7 +1,8 @@
 /** The phone: a putter to point, put down and swing, or glass to pull back on. */
+import type { MotionSample } from '../../src/motion/peak.ts';
 import { startPhone } from '../../src/motion/phone.ts';
 import { $ } from '../../src/shared/dom.ts';
-import { fitPutter, pullFrom, Putter, STANDARD_PUTTER, type PutterFeel } from './putter.ts';
+import { fitPutter, hangs, pullFrom, Putter, STANDARD_PUTTER, type PutterFeel } from './putter.ts';
 import { feel } from './sound.ts';
 import { learned, puttOutcome } from './text.ts';
 
@@ -16,6 +17,7 @@ export function startGolfer(secret: string): void {
   /** Which turn the screen has given this phone, or null while others play. */
   let turn: string | null = null;
   let sent = 0;
+  let last: MotionSample | null = null;
 
   function act(name: 'turn' | 'set' | 'grip' | 'rest' | 'drop' | 'putt', t: number, aim = 0, power = 0): void {
     const at = phone.toScreenTime(t);
@@ -77,7 +79,23 @@ export function startGolfer(secret: string): void {
       root.classList.remove('is-held');
       if (turn) feel('turn');
     },
+    centre: (tapped) => {
+      // Waiting for a turn, a hand on the glass means nothing.
+      if (tapped && !turn) return true;
+      if (!last || !hangs(last.q)) {
+        putter.reset();
+        return false;
+      }
+      if (!turn) throw new Error('Point the phone at the screen, then centre it');
+      const e = putter.centre(last);
+      feel('set');
+      if (!e) return true;
+      act('grip', e.t);
+      holding(true);
+      return true;
+    },
     motion: (s) => {
+      last = s;
       if (!phone.playing || !turn) return;
       const e = putter.feed(s);
       show(putter.aim, putter.swung);
@@ -86,7 +104,13 @@ export function startGolfer(secret: string): void {
         putt(e.t, e.power, e.aim);
         return holding(false);
       }
-      act(e.k, e.t, e.k === 'grip' ? e.aim : 0);
+      act(e.k, e.t, e.k === 'turn' ? e.way : 0);
+      if (e.k === 'turn') {
+        // The view and the line change together.
+        shownAt = 0;
+        show(putter.aim, putter.swung);
+        feel('tap');
+      }
       if (e.k === 'set' || e.k === 'rest') feel(e.k);
       if (e.k === 'grip') holding(true);
       if (e.k === 'drop') holding(false);

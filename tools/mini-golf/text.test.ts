@@ -31,7 +31,7 @@ describe('scores', () => {
 
 it('the phone and the screen say what comes next', () => {
   const at = (change: object): GameState => ({ ...playing, golfers: playing.golfers.map((g, i) => (i ? g : { ...g, ...change })) });
-  const steps = [{}, { aimed: true }, { aimed: true, held: { aim: 0 } }, { aimed: true, held: { aim: 0 }, resting: true }];
+  const steps = [{}, { aimed: true }, { aimed: true, held: true }, { aimed: true, held: true, resting: true }];
   expect(steps.map((s) => phoneStatus(at(s), 0, 0).title)).toEqual(['Player 1, putt 1', 'Down to the ball', 'Hold still', 'Swing']);
   expect(new Set(steps.map((s) => hintFor(at(s), 0, 'phone', false))).size).toBe(4);
   expect(phoneStatus(playing, 1, null)).toMatchObject({ title: 'Player 1 is up' });
