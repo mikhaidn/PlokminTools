@@ -1,13 +1,16 @@
 /** When the table moves on by itself: cards turn over at a pace people can follow. */
-import { canDeal, liveSeats, playerAt, type Table } from './table.ts';
+import { canDeal, decided, liveSeats, playerAt, type Table } from './table.ts';
 
 export interface Due {
-  k: 'next' | 'deal' | 'skip';
+  k: 'next' | 'deal' | 'skip' | 'finish';
   after: number;
 }
 
 /** Long enough for a phone that slept to come back. */
 const AWAY_MS = 15_000;
+
+/** A showdown takes longer to take in than everybody folding. */
+const readingTime = (t: Table) => (liveSeats(t).length > 1 ? 9000 : 4500);
 
 export function dueFor(t: Table): Due | null {
   switch (t.phase) {
@@ -15,11 +18,13 @@ export function dueFor(t: Table): Due | null {
       // With everyone all in, each card is the drama.
       return { k: 'next', after: t.open ? 2200 : 1100 };
     case 'over':
-      return canDeal(t) ? { k: 'deal', after: liveSeats(t).length > 1 ? 9000 : 4500 } : null;
+      if (canDeal(t)) return { k: 'deal', after: readingTime(t) };
+      // A knockout goes on without somebody who has gone, once nobody else is left to play.
+      return t.config.knockout && !t.done ? { k: 'finish', after: decided(t) ? readingTime(t) : AWAY_MS } : null;
     case 'betting':
       return playerAt(t, t.turn!)!.away ? { k: 'skip', after: AWAY_MS } : null;
     case 'lobby':
-      return null;
+      return t.config.knockout && canDeal(t) ? { k: 'deal', after: 1500 } : null;
   }
 }
 
