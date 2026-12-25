@@ -311,6 +311,22 @@ describe('not getting hit', () => {
     expect(r.foe.x).toBeLessThan(r.me.x);
   });
 
+  it('Hit is a knee while holding somebody, as often as there is time for', () => {
+    const r = versus().put(1, { x: 9 }).hold(pad(0, 0, 'grab'), 2).hold(REST, 14);
+    r.tap('hit').hold(REST, 16).tap('hit').hold(REST, 16);
+    expect([r.me.act, r.foe.act, r.foe.damage]).toEqual(['holding', 'held', 4]);
+    r.tap('heavy').hold(REST, 20);
+    expect(r.foe.damage).toBe(12);
+    expect(r.foe.x).toBeGreaterThan(r.me.x + 9);
+  });
+
+  it('the direction you came in with throws nobody, a new one does', () => {
+    const r = versus().put(1, { x: 9 }).hold(pad(1, 0, 'grab'), 2).hold(pad(1), 30);
+    expect(r.me.act).toBe('holding');
+    r.hold(REST, 3).hold(pad(0, 1), 3);
+    expect(r.me.move).toBe('throwUp');
+  });
+
   it('a roll gets out of the way', () => {
     const r = versus().hold(pad(0, 0, 'shield'), 3, 1).hold(pad(1, 0, 'shield'), 2, 1).hold(REST, 6, 1);
     expect(r.foe).toMatchObject({ act: 'roll' });

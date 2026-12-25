@@ -9,7 +9,7 @@ It is in the [Game Lobby](../lobby/README.md) too, for the next two in line.
 1. Open the page on a laptop or TV and press <kbd>Enter</kbd>. Alone, you get a **Sandbag** that does nothing back.
 2. As soon as somebody else joins, the two of you fight. Join by scanning the code, or by pressing a button on a gamepad or a key on the other half of the keyboard.
 
-**Only one phone?** Open the page on it. The buttons are on the fight itself.
+**Only one phone?** Open the page on it and press **Practise** or **Target test**. The buttons are on the fight itself, and nothing else is needed. Once it has loaded, it works offline too.
 
 **Target test** (<kbd>T</kbd>) is for one: ten targets around the slab, always in the same places, against the clock. A fall costs only the time it takes. <kbd>R</kbd> starts over, and the best time stays on the device.
 
@@ -18,12 +18,13 @@ It is in the [Game Lobby](../lobby/README.md) too, for the next two in line.
 | Move | Left thumb: slide to walk, flick to dash | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Arrows | Left stick or cross |
 | Hit | Hit, tapped or swiped | <kbd>F</kbd> or <kbd>J</kbd> | <kbd>,</kbd> | A |
 | Special | Special, tapped or swiped | <kbd>G</kbd> or <kbd>K</kbd> | <kbd>.</kbd> | B |
-| Heavy | Heavy, tapped or swiped | <kbd>H</kbd> or <kbd>L</kbd> | <kbd>/</kbd> | Right stick |
+| Heavy | Heavy, swiped or held | <kbd>H</kbd> or <kbd>L</kbd> | <kbd>/</kbd> | Right stick |
 | Jump | Left thumb: swipe up, short for a hop | <kbd>Space</kbd> | <kbd>;</kbd> | X or Y |
 | Shield | Shield, held. Swiped, it rolls or dodges | <kbd>E</kbd> or <kbd>I</kbd> | <kbd>'</kbd> | LB or a trigger |
-| Grab | Swipe Shield up | Shield and Hit | Shield and Hit | RB |
+| Grab | Tap Heavy, or swipe Shield up | Shield and Hit | Shield and Hit | RB |
 
 - **Hit** and **Heavy** change with the stick, and again in the air. A direction and Hit at the same moment is a heavy hit too. Hold it on the ground to wind it up.
+- **Holding somebody,** Hit is a knee, and Heavy or any direction throws them.
 - **On a phone,** the direction is where you swipe the button. The left thumb is free to go somewhere else.
 - **Special** fires a rivet. Sideways it is a charge, up is the winch, which flies the way the stick points, and down is a flash of the welder.
 - **Getting back.** One more jump in the air, then the winch. The edges with stripes can be caught, once you are falling. The winch takes hold of one that is near, unless you hold down.

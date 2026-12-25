@@ -69,6 +69,8 @@ export type MoveName = keyof typeof MOVES;
 
 /** The grab reaches out here. */
 export const GRAB = { from: 7, to: 9, x: 9, y: 8, r: 4.6 };
+/** Hit, while holding somebody: a knee, which lands at `at` and takes `ticks` in all. */
+export const PUMMEL = { ticks: 14, at: 6, damage: 2 };
 /** Letting go happens at `at`, and counts as this hit. */
 export const THROWS: Partial<Record<MoveName, Pick<Hit, 'damage' | 'angle' | 'base' | 'growth'> & { at: number }>> = {
   throwForward: { at: 10, damage: 8, angle: 42, base: 62, growth: 62 },

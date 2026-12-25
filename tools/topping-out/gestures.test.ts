@@ -57,6 +57,13 @@ describe('the thumb that moves', () => {
     expect(held()).toBeGreaterThan(5);
   });
 
+  it('takes a thumb that wanders up and down for one that goes sideways', () => {
+    draw(Array.from({ length: 40 }, (_, i) => [100 + 34 * Math.sin(i * 0.5), 400 + 9 * Math.sin(i + 1)] as const));
+    draw(line(34, -26, 4));
+    expect(leaps()).toEqual([]);
+    expect(Math.max(...said.map((s) => Math.abs(s.pad.y)))).toBeLessThan(0.4);
+  });
+
   it('jumps out of a slide sideways that curves upwards', () => {
     const curve = Array.from({ length: 7 }, (_, i) => [100 + 40 * Math.sin((i * Math.PI) / 12), 400 - 40 * (1 - Math.cos((i * Math.PI) / 12))] as const);
     draw([...curve, [141, 345], [142, 328]]);
@@ -102,12 +109,23 @@ describe('the thumb that presses', () => {
     expect(said.at(-1)).toMatchObject({ at: 100, pad: { cx: 0, cy: 1, b: bit('special') } });
   });
 
+  it('grabs on a tap of Heavy, but not on a swipe', () => {
+    const thumb = new PressThumb(tell);
+    thumb.down(1, 'heavy', 0, 0, 100);
+    thumb.lift(1, 240);
+    expect(said.map((s) => [s.pad.b, s.at])).toEqual([[bit('grab'), 100], [0, 240]]);
+    thumb.down(2, 'heavy', 0, 0, 300);
+    thumb.move(2, 30, 0, 330);
+    thumb.lift(2, 360);
+    expect(said.at(-2)).toMatchObject({ at: 300, pad: { cx: 1, b: bit('heavy') } });
+  });
+
   it('holds a press that stays still, and has the shield up at once', () => {
     const thumb = new PressThumb(tell);
     thumb.down(1, 'heavy', 0, 0, 100);
     thumb.wait(150);
     expect(said).toEqual([]);
-    thumb.wait(220);
+    thumb.wait(280);
     expect(said.at(-1)).toMatchObject({ at: 100, pad: { b: bit('heavy') } });
     thumb.down(2, 'shield', 0, 0, 300);
     expect(said.at(-1)).toMatchObject({ at: 300, pad: { b: bit('heavy') | bit('shield') } });

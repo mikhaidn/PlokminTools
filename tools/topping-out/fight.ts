@@ -2,7 +2,7 @@
  * The fight as a pure `(state, inputs) -> state`, one tick at a time. `stepFight` copies what it is
  * given and works on the copy, so an old state can be gone back to when an input turns up late.
  */
-import { GRAB, JAB_AGAIN, MOVES, SHOT, THROWS, TOGETHER, WELD_JUMP, WINCH, WIND_UP, type Hit, type MoveName } from './moves.ts';
+import { GRAB, JAB_AGAIN, MOVES, PUMMEL, SHOT, THROWS, TOGETHER, WELD_JUMP, WINCH, WIND_UP, type Hit, type MoveName } from './moves.ts';
 import { ALL_BUTTONS, bit, BUTTONS, clamp, ease, other, REST, STOCKS, type Button, type EventKind, type FightEvent, type Input, type Kind, type Pad, type Player } from './rules.ts';
 import { centreOf, DEPTH, EDGE, FLOORS, over, SLAB } from './site.ts';
 import { ALL_TARGETS, isUp, spotOf, TARGET_SIZE, TARGETS, type Run } from './targets.ts';
@@ -50,7 +50,7 @@ export interface Fighter {
   stalled: boolean;
   /** Groups of the current move that have landed. */
   struck: number;
-  /** Ticks a heavy hit has been held back. */
+  /** Ticks a heavy hit has been held back. While holding somebody, ticks into a knee. */
   charge: number;
   /** Which way the winch goes. */
   aim: { x: number; y: number };
@@ -246,7 +246,7 @@ export function stepFight(prev: Fight, inputs: readonly Input[]): Fight {
   if (s.phase === 'play' || s.phase === 'over') {
     for (const p of [0, 1] as const) {
       const f = fighters[p];
-      const say1 = (kind: EventKind, power?: number, angle?: number) => say(kind, p, f.x, f.y, power, angle);
+      const say1: Say = (kind, power, angle, at = f) => say(kind, p, at.x, at.y, power, angle);
       f.flickX = Math.abs(f.pad.x) < 0.35 ? 0 : Math.min(NEVER, f.flickX + 1);
       f.flickY = Math.abs(f.pad.y) < 0.35 ? 0 : Math.min(NEVER, f.flickY + 1);
       f.flickC = Math.max(Math.abs(f.pad.cx), Math.abs(f.pad.cy)) < 0.35 ? 0 : Math.min(NEVER, f.flickC + 1);
@@ -294,7 +294,8 @@ function fly(f: Fighter): void {
   else f.ky = 0;
 }
 
-type Say = (kind: EventKind, power?: number, angle?: number) => void;
+/** Without `at` it is where they stand. */
+type Say = (kind: EventKind, power?: number, angle?: number, at?: { x: number; y: number }) => void;
 
 // ---------- What they do ----------
 
@@ -396,11 +397,22 @@ function think(f: Fighter, me: Player, foe: Fighter, s: Fight, say: Say): void {
         Object.assign(go(foe, 'land', 18), { vx: f.face * 1.4 });
         return;
       }
-      if (f.t < 6) return;
-      const swipe = wayOf(f.pad.cx, f.pad.cy, f.face);
-      const way = swipe === 'none' ? wayOf(x, y, f.face) : swipe;
+      if (f.charge) {
+        if (f.charge === PUMMEL.at) {
+          foe.damage = Math.min(999, foe.damage + PUMMEL.damage);
+          foe.combo = { hits: foe.combo.hits + 1, damage: foe.combo.damage + PUMMEL.damage };
+          say('hit', 0.1, 0, { x: foe.x, y: foe.y + 6 });
+        }
+        f.charge = f.charge < PUMMEL.ticks ? f.charge + 1 : 0;
+      }
+      if (f.t < 6 || f.charge) return;
+      // Only a direction that is new. The one you ran in with doesn't throw anybody.
+      const swipe = f.flickC <= f.t ? wayOf(f.pad.cx, f.pad.cy, f.face) : 'none';
+      const lean = wayOf(f.flickX <= f.t ? x : 0, f.flickY <= f.t ? y : 0, f.face);
+      const way = swipe === 'none' ? lean : swipe;
       if (way !== 'none') begin(f, ({ up: 'throwUp', down: 'throwDown', forward: 'throwForward', back: 'throwBack' } as const)[way]);
-      else if (take(f, 'hit') || take(f, 'heavy') || take(f, 'grab')) begin(f, 'throwForward');
+      else if (take(f, 'heavy') || take(f, 'grab')) begin(f, 'throwForward');
+      else if (take(f, 'hit')) f.charge = 1;
       return;
     }
     case 'hang':
@@ -973,7 +985,7 @@ function meet(fighters: readonly [Fighter, Fighter], shots: Shot[], say: (kind: 
       if (touches(foe, f.x + f.face * GRAB.x, f.y + GRAB.y, GRAB.r)) {
         landed.push(() => {
           if (foe.act === 'holding' || f.act === 'held') return; // both at once: the first one has it
-          go(f, 'holding', Math.min(150, 70 + Math.round(foe.damage * 0.6)));
+          Object.assign(go(f, 'holding', Math.min(150, 70 + Math.round(foe.damage * 0.6))), { charge: 0 });
           Object.assign(go(foe, 'held'), { launch: null, freeze: 0 });
           f.vx = 0;
           say('grab', p, foe.x, foe.y + 8);

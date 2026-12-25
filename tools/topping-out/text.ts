@@ -37,10 +37,12 @@ export function callFor(s: Fight, names: Names, best: number | null = null): Cal
 
 const stocksLeft = (n: number) => (n === STOCKS ? 'Without losing a stock' : n === 1 ? 'With one stock left' : `With ${n} stocks left`);
 
-export function panelFor(s: Fight, players: number, names: Names, best: number | null = null): { title: string; text: string; start: string } {
+/** `here`: on a phone that nobody else has joined, which plays by itself. */
+export function panelFor(s: Fight, players: number, names: Names, best: number | null = null, here = false): { title: string; text: string; start: string } {
   if (s.run && !s.run.left) return { title: `All targets in ${clockText(s.run.ticks)}`, text: best === null || s.run.ticks <= best ? 'Your best yet. Can you beat it?' : `Your best is ${clockText(best)}.`, start: players > 1 ? 'Fight' : 'Practise' };
   if (!s.practice && s.winner !== null) return { title: `${nameOf(s, s.winner, names)} won`, text: 'Same again?', start: players > 1 ? 'Rematch' : 'Practise' };
   if (players > 1) return { title: 'Two on the slab', text: `Three stocks each. The more somebody has taken, the further they fly.`, start: 'Fight' };
+  if (here) return { title: 'Play right here', text: 'No TV and no second phone. The Sandbag does nothing back, and target test is against the clock.', start: 'Practise' };
   return { title: 'Knock them off the slab', text: 'Alone, you get a Sandbag that does nothing back. As soon as somebody else joins, it’s the two of you.', start: 'Practise' };
 }
 

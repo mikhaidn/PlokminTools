@@ -264,11 +264,20 @@ export function startScreen(): void {
 
   // ---------- Words and numbers ----------
 
+  /** A phone or tablet by itself: the fight and the thumbs share its screen. */
+  const here = () => handheld && !phones.taken.length;
+  const tips = $('.tips');
+
   function showPlayers(): void {
     const n = phones.taken.length;
+    stage.toggleAttribute('data-here', here());
+    phoneState.hidden = here();
+    // How the thumbs work comes before the code when they are what you play with.
+    if (here()) $('.starts').after(tips);
+    else $('.pair').append(tips);
     phoneState.textContent = ['No phone yet', 'Phone connected', 'Two phones connected'][n]!;
     phoneState.classList.toggle('badge-accent', n > 0);
-    $('#pair-text').textContent = handheld && !n ? 'You can play right here. Another phone can scan this to join.' : (['Scan this with your phone. It becomes the controller.', 'One phone is in. A second player scans the same code.', 'Both phones are in.'][n] ?? '');
+    $('#pair-text').textContent = here() ? 'To play against somebody, let another phone scan this.' : (['Scan this with your phone. It becomes the controller.', 'One phone is in. A second player scans the same code.', 'Both phones are in.'][n] ?? '');
     $('#who').replaceChildren(
       ...([0, 1] as const).map((p) => {
         const device = players.who[p];
@@ -340,7 +349,7 @@ export function startScreen(): void {
     });
     if (!playing) {
       if (phase !== 'idle') tidyUp();
-      const panel = panelFor(s, players.count, who, best);
+      const panel = panelFor(s, players.count, who, best, here());
       $('#panel-title').textContent = panel.title;
       $('#panel-text').textContent = panel.text;
       $('#best').hidden = best === null || s.run?.left === 0;
