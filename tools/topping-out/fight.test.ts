@@ -346,12 +346,16 @@ describe('not getting hit', () => {
     expect(r.foe.x).toBeLessThan(r.me.x);
   });
 
-  it('Hit is a knee while holding somebody, as often as there is time for', () => {
+  it('any tap is a knee while holding somebody, as often as there is time for', () => {
     const r = versus().put(1, { x: 9 }).hold(pad(0, 0, 'grab'), 2).hold(REST, 14);
-    r.tap('hit').hold(REST, 16).tap('hit').hold(REST, 16);
-    expect([r.me.act, r.foe.act, r.foe.damage]).toEqual(['holding', 'held', 4]);
-    r.tap('heavy').hold(REST, 20);
-    expect(r.foe.damage).toBe(12);
+    for (const button of ['hit', 'grab', 'heavy'] as const) r.tap(button).hold(REST, 14);
+    expect([r.me.act, r.foe.act, r.foe.damage]).toEqual(['holding', 'held', 6]);
+  });
+
+  it('a button swiped any way throws them that way', () => {
+    const r = versus().put(1, { x: 9 }).hold(pad(0, 0, 'grab'), 2).hold(REST, 14);
+    r.hold({ ...pad(0, 0, 'heavy'), cx: 1 }, 3).hold(REST, 20);
+    expect(r.foe.damage).toBe(8);
     expect(r.foe.x).toBeGreaterThan(r.me.x + 9);
   });
 
@@ -567,7 +571,7 @@ describe('stages', () => {
   });
 
   it('are found in the lobby by the same names', () => {
-    const { values } = GAMES.find((g) => g.slug === 'topping-out')!.options[0]!;
+    const { values } = GAMES.find((g) => g.slug === 'topping-out')!.options.find((o) => o.id === 'stage')!;
     expect(values).toEqual(CHOICES.map((value) => ({ value, name: choiceName(value) })));
     expect([0, 0.5, 0.99].map((n) => stageFor('any', () => n))).toEqual(STAGE_IDS);
     expect(stageFor('span')).toBe('span');

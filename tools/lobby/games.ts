@@ -110,7 +110,10 @@ export const GAMES: readonly Game[] = [
   },
   {
     slug: 'topping-out', name: 'Topping Out', about: 'Knock them off the slab', fewest: 1, seats: 8, hash: 'pad', thing: 'controller', prop: 'spanner', art: topping, focus: '54%',
-    options: [{ id: 'stage', name: 'Stage', values: [{ value: 'slab', name: 'Slab' }, { value: 'span', name: 'Span' }, { value: 'lifts', name: 'Lifts' }, { value: 'any', name: 'Random' }], usual: 'slab' }], actions: [DELAY],
+    options: [
+      { id: 'mode', name: 'On your own', values: [{ value: 'practice', name: 'Sandbag' }, { value: 'targets', name: 'Target test' }], usual: 'practice', alone: true },
+      { id: 'stage', name: 'Stage', values: [{ value: 'slab', name: 'Slab' }, { value: 'span', name: 'Span' }, { value: 'lifts', name: 'Lifts' }, { value: 'any', name: 'Random' }], usual: 'slab' },
+    ], actions: [DELAY],
   },
   {
     slug: 'exit-pursued', name: 'Exit, Pursued', about: 'Fence your way to the exit', fewest: 1, seats: 2, hash: 'foil', thing: 'sword', prop: 'foil', art: exit, focus: '62%',
