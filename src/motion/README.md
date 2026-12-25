@@ -49,6 +49,8 @@ A motion game can tell a phone more than words and cues: `Phones.tell(seat, data
 
 **Pairing.** The code holds a random secret. Both devices derive a topic and an AES key from it and swap WebRTC offers through three public MQTT brokers at once. The brokers see a random topic, ciphertext and your IP address, as any website does. Google's public STUN server helps the devices find each other. After that everything runs directly between them. Pages in the same browser pair without the internet.
 
+**In the background.** A page nobody has looked at for half a minute leaves the brokers and stops offering, and comes back as soon as it is looked at. Whoever is connected already stays connected. A new phone can't join a big screen that is in a background tab.
+
 **Four letters.** They are too few to be a secret, so they only name a place to ask. The phone sends a public key there, and the screen answers with the room's real secret, sealed for that phone alone. Anyone who guesses the letters can join, as anyone who sees the screen can, and the host can take them out.
 
 **Music.** Every game has a tune in its own `music.ts`, a `Score` that goes to `Phones` as `music`. It starts when `report` says the game is on, gets quieter while the host has the menu open, stops for the delay check, and steps back for a moment whenever `synth.ts` makes a sound, so whatever a player has to hear is on top. Scores are text: a part is a voice from `VOICES` in `band.ts` and a row of steps, such as `C4 - . E4+G4 | x . x? x!`. Bars and lengths are checked by `tools/lobby/tunes.test.ts`. All of it is written for these games and worked out in the browser, so there are no recordings, no downloads and no licences.

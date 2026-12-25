@@ -259,6 +259,22 @@ test('the big screen has music before anybody has joined', async ({ page, contex
   await expect.poll(() => tunesIn(page)).toBe(1);
   await expect.poll(() => levelOf(page)).toBeGreaterThan(0.002);
   await expect(page.getByRole('button', { name: 'Click for sound' })).toBeHidden();
+
+  await page.getByRole('button', { name: 'Stop music' }).click();
+  await expect.poll(() => tunesIn(page)).toBe(0);
+  await page.getByRole('button', { name: 'Play music' }).click();
+  await expect.poll(() => tunesIn(page)).toBe(1);
+
+  // Browsing away, and back.
+  const look = (away: boolean) => page.evaluate((hidden) => {
+    Object.defineProperties(document, { hidden: { configurable: true, value: hidden }, visibilityState: { configurable: true, value: hidden ? 'hidden' : 'visible' } });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, away);
+  await look(true);
+  await expect.poll(() => tunesIn(page)).toBe(0);
+  await expect.poll(() => levelOf(page)).toBeLessThan(0.0001);
+  await look(false);
+  await expect.poll(() => tunesIn(page)).toBe(1);
 });
 
 test('the host sets how loud the big screen is, in the lobby and in every game', async ({ page, context }) => {

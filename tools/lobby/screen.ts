@@ -41,6 +41,8 @@ const OWNER_GONE_MS = 30 * 60_000;
 const HELP_MS = 9000;
 /** A page that has only just got its sound needs a moment. */
 const DING_MS = 80;
+/** Longer than a click takes. */
+const CLICK_MS = 400;
 const NOTE_MS = 6000;
 /** Buttons that were still being hammered when a game ended don't start the next one. */
 const CALM_MS = 1500;
@@ -530,8 +532,13 @@ export function startLobby(): () => boolean {
     );
   }
 
-  /** Most browsers keep a page silent until somebody has touched it, and here everybody is holding a phone instead. */
-  const askForSound = () => ($('#sound').hidden = soundAllowed() || !loudness());
+  /** Most browsers keep a page silent until somebody has touched it, and here everybody is holding a phone instead. After that the same button is for the music. */
+  function drawSound(): void {
+    const button = $('#sound');
+    button.hidden = !loudness();
+    button.textContent = !soundAllowed() ? 'Click for sound' : withMusic() ? 'Stop music' : 'Play music';
+    button.dataset.cmd = !soundAllowed() ? 'sound' : `option music ${withMusic() ? 'off' : 'on'}`;
+  }
 
   /** Music from the start, softer while phones are being picked up. Then the game has its own. */
   function playMusic(): void {
@@ -539,12 +546,12 @@ export function startLobby(): () => boolean {
     if (navigator.userActivation?.hasBeenActive) unlockSound();
     setLoudness(loudness());
     setMusic(withMusic());
-    askForSound();
     tune(room.phase === 'play' ? 'off' : room.phase === 'ready' ? 'held' : 'on');
   }
 
   function draw(): void {
     playMusic();
+    drawSound();
     const lobby = $('#lobby');
     const choosing = room.phase === 'choose';
     lobby.hidden = !choosing;
@@ -675,7 +682,8 @@ export function startLobby(): () => boolean {
       playMusic();
     });
   // An installed app, or a site that is played on a lot, may start by itself.
-  watchSound(askForSound);
+  // The click that allows it is still going on then, and isn't meant for the music.
+  watchSound(() => setTimeout(drawSound, CLICK_MS));
 
   const stayAwake = () => void navigator.wakeLock?.request('screen').catch(() => undefined);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && stayAwake());
