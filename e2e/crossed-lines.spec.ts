@@ -198,7 +198,7 @@ test('in the lobby, it starts by itself, uses the lobby’s names, and keeps its
     people.push(phone);
   }
   const ana = people[0]!;
-  await ana.getByRole('button', { name: 'Crossed Lines' }).click();
+  await ana.getByRole('button', { name: 'Drawing' }).click();
   await ana.getByRole('button', { name: 'Start Crossed Lines' }).click();
 
   const screen = page.frameLocator('#frame iframe');

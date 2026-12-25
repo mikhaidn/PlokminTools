@@ -152,6 +152,14 @@ export const tools: Tool[] = [
     tags: ['fencing', 'sword', 'duel', 'game', 'phone', 'keyboard', 'gamepad', 'multiplayer', 'practice', 'theatre', 'bear'],
     status: 'beta',
   },
+  {
+    slug: 'paperweight',
+    name: 'Paperweight',
+    description: 'Draw a fighter who deserves a silly title, and send it into the ring. Whoever didn’t draw either one votes, and every vote is a punch. For three to eight phones.',
+    icon: '🥊',
+    tags: ['drawing', 'fight', 'vote', 'game', 'phone', 'multiplayer', 'party'],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 

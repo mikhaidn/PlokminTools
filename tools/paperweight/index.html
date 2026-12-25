@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#ff5a5f" />
+    <meta name="description" content="Draw a fighter for a silly title, and let the others vote on who deserves it. A drawing game for three to eight phones and one big screen." />
+    <title>Paperweight · Plokmin Tools</title>
+    <link rel="icon" href="/icons/paperweight.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/paperweight-192.png" />
+    <link rel="manifest" href="/tools/paperweight/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- The screen: setup, the ring and the fight card. Shown unless the link carries a player's code. -->
+    <div id="screen" class="app" hidden>
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Paperweight</h1>
+        <span class="spacer"></span>
+        <span id="phone-state" class="badge" role="status">No phones yet</span>
+        <button id="stop" class="btn btn-sm" type="button" data-cmd="stop" hidden>Stop <kbd>Esc</kbd></button>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main stage" data-phase="idle">
+        <canvas id="ring" aria-hidden="true"></canvas>
+
+        <section id="panel" class="panel" aria-labelledby="panel-title">
+          <div class="pair">
+            <canvas id="qr" class="qr" role="img" aria-label="QR code that lets a phone join"></canvas>
+            <p class="text-sm">Scan to join with your own phone.</p>
+            <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
+          </div>
+          <div class="setup stack">
+            <h2 id="panel-title"></h2>
+            <ul id="joined" class="joined" aria-label="Who is in"></ul>
+            <p id="panel-text" class="muted"></p>
+            <div class="fields">
+              <label>Titles
+                <select id="titles" class="input" data-cmd="titles">
+                  <option value="write">Write, or take from the box</option>
+                  <option value="deal">Dealt from the box</option>
+                </select>
+              </label>
+              <label>Clock
+                <select id="pace" class="input" data-cmd="pace"></select>
+              </label>
+            </div>
+            <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Start <kbd>↵</kbd></button>
+          </div>
+        </section>
+
+        <section id="work" class="work" aria-labelledby="work-title" hidden>
+          <p id="work-step" class="kicker"></p>
+          <h2 id="work-title" class="loud"></h2>
+          <p id="work-text"></p>
+        </section>
+
+        <section id="bout" class="bout" aria-labelledby="bout-title" hidden>
+          <p id="bout-step" class="kicker"></p>
+          <h2 id="bout-title" class="loud"></h2>
+          <p id="bout-detail"></p>
+        </section>
+        <p id="name-0" class="name" data-corner="0" hidden></p>
+        <p id="name-1" class="name" data-corner="1" hidden></p>
+        <p id="middle" class="middle" hidden></p>
+        <p id="time" class="time" role="timer" hidden></p>
+        <ul id="crew" class="sr-only" aria-label="Who is ready"></ul>
+
+        <section id="end" class="end" aria-labelledby="end-title" hidden>
+          <h2 id="end-title" class="loud"></h2>
+          <div class="end-room">
+            <div id="champions" class="champions"></div>
+            <ol id="card" class="card-list" aria-label="Every fighter tonight"></ol>
+          </div>
+          <div class="row end-buttons">
+            <button id="again" class="btn btn-primary start" type="button" data-cmd="start">Play again <kbd>↵</kbd></button>
+            <button class="btn start" type="button" data-cmd="stop">Change the game</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- A player's phone, after scanning the code. -->
+    <main id="player" class="phone" data-step="join" hidden>
+      <p id="player-link" class="phone-link" role="status">Not joined yet</p>
+      <section class="phone-step" data-for="join">
+        <h1>Paperweight</h1>
+        <p>Draw a fighter. Let the others judge.</p>
+        <form class="stack" data-cmd="join">
+          <label for="player-name">Your name</label>
+          <input id="player-name" class="input input-lg" type="text" autocomplete="given-name" autocapitalize="words" enterkeyhint="go" />
+          <button class="btn btn-primary phone-main" type="submit">Join</button>
+        </form>
+        <button id="player-back" class="btn" type="button" data-cmd="rejoin" hidden></button>
+      </section>
+      <section class="phone-step" data-for="full">
+        <h1>All eight places are taken</h1>
+        <p>You’re in as soon as somebody leaves. Keep this page open.</p>
+      </section>
+      <section class="phone-step" data-for="moved">
+        <h1>You’re playing in another tab</h1>
+        <p>This one has let go of your place.</p>
+        <button class="btn btn-primary phone-main" type="button" data-cmd="play-here">Play here instead</button>
+      </section>
+      <section class="phone-step phone-desk" data-for="play" id="desk-phone"></section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
