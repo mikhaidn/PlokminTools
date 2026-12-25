@@ -118,6 +118,8 @@ export function startScreen(): void {
 
   // ---------- Target test ----------
 
+  /** The targets hang around the smallest Slab. */
+  const startTargets = () => begin(['rigger', 'nobody'], 'slab');
   /** The best time in ticks, or null before the first. */
   let best: number | null = Number(localStorage.getItem(BEST)) || null;
   function keepTime(s: Fight): void {
@@ -162,7 +164,7 @@ export function startScreen(): void {
     pad: riggerPad,
     ownPads: true,
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
-    play: (count, { stage }) => start(count, isChoice(stage) ? stage : 'slab'),
+    play: (count, { stage, mode }) => (count < 2 && mode === 'targets' ? startTargets() : start(count, isChoice(stage) ? stage : 'slab')),
     action: (id) => id === 'delay' && void palette.exec('check-delay'),
   });
   const delay = delayCheck({
@@ -198,7 +200,7 @@ export function startScreen(): void {
       { id: 'stop', title: 'Stop playing', enabled: () => !idle(), run: () => void now({ k: 'stop' }) },
       { id: 'targets', title: 'Target test: break them all against the clock', enabled: idle, run: () => {
         unlockSound();
-        begin(['rigger', 'nobody'], 'slab');
+        startTargets();
       } },
       { id: 'stage', title: 'Choose the stage', args: `<${CHOICES.join(' | ')}>`, enabled: idle, run: (a) => {
         const c = a.trim().toLowerCase();
@@ -335,7 +337,9 @@ export function startScreen(): void {
   let shown = '';
   function showFight(s: Fight): void {
     const who = names();
-    const call = callFor(s, who, best);
+    // The lobby hides the panel, so the time of a run stays up until the next one.
+    const done = phones.inLobby && s.phase === 'idle' && s.run?.left === 0;
+    const call = callFor(done ? { ...s, phase: 'over' } : s, who, best);
     const key = JSON.stringify([s.phase, s.practice, s.winner, call, who, s.run?.left, best, s.fighters.map((f) => [f.kind, f.stocks, f.damage])]);
     if (key === shown) return;
     const phase = stage.dataset.phase;

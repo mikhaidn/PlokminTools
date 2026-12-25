@@ -193,11 +193,11 @@ test.describe('on one phone alone', () => {
   });
 });
 
-test('the lobby puts two on the slab, and hears who won', async ({ page, context }) => {
-  test.setTimeout(90_000);
+/** Opens the lobby, and returns how to come in with a phone. */
+async function openLobby(page: Page, context: BrowserContext): Promise<(name: string) => Promise<Page>> {
   await page.goto('./tools/lobby/');
   const code = (await page.locator('#code').innerText()).replace(/\s/g, '');
-  const enter = async (name: string) => {
+  return async (name) => {
     const phone = await context.newPage();
     await phone.setViewportSize({ width: 390, height: 780 });
     await phone.goto('./join/');
@@ -207,6 +207,25 @@ test('the lobby puts two on the slab, and hears who won', async ({ page, context
     await expect(phone.locator('#phone')).toHaveClass(/is-linked/, { timeout: 15_000 });
     return phone;
   };
+}
+
+test('alone in the lobby, target test is one of the choices', async ({ page, context }) => {
+  test.setTimeout(60_000);
+  const ana = await (await openLobby(page, context))('Ana');
+  await ana.getByRole('button', { name: 'Topping Out Up to 8 people' }).click();
+  await ana.getByRole('button', { name: 'Target test' }).click();
+  await ana.getByRole('button', { name: 'Start Topping Out' }).click();
+  const run = page.frameLocator('#frame iframe');
+  await expect(run.locator('.stage')).toHaveAttribute('data-phase', 'play', { timeout: 20_000 });
+  await expect(run.locator('.card').first()).toContainText('10 left');
+  const pad = ana.frameLocator('#frame iframe');
+  await expect(pad.locator('#pad-title')).toHaveText('10 left');
+  await expect(pad.getByRole('button', { name: 'Start over' })).toBeVisible();
+});
+
+test('the lobby puts two on the slab, and hears who won', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const enter = await openLobby(page, context);
   const ana = await enter('Ana');
   const ben = await enter('Ben');
   await ana.getByRole('button', { name: 'Topping Out Up to 8 people' }).click();

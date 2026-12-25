@@ -21,7 +21,7 @@ It is in the [Game Lobby](../lobby/README.md) too, with room for everybody in th
 | **Lifts** | Narrower, with platforms that go up and down |
 | **Random** | Another one every time |
 
-**Target test** (<kbd>T</kbd>) is always on the Slab. It is for one: ten targets around the slab, always in the same places, against the clock. A fall costs only the time it takes. <kbd>R</kbd> starts over, and the best time stays on the device.
+**Target test** (<kbd>T</kbd>) is always on the Slab. In the lobby, whoever is there alone finds it under **On your own**. It is for one: ten targets around the slab, always in the same places, against the clock. A fall costs only the time it takes. <kbd>R</kbd> starts over, and the best time stays on the device.
 
 | | Phone | Keyboard | Second player | Gamepad |
 | --- | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ It is in the [Game Lobby](../lobby/README.md) too, with room for everybody in th
 | Grab | Tap Heavy, or swipe Shield up | Shield and Hit | Shield and Hit | RB |
 
 - **Hit** and **Heavy** change with the stick, and again in the air. A direction and Hit at the same moment is a heavy hit too. Hold it on the ground to wind it up.
-- **Holding somebody,** Hit is a knee, and Heavy or any direction throws them.
+- **Holding somebody,** Hit, Heavy or Grab is a knee, and any direction throws them.
 - **On a phone,** the direction is where you swipe the button. The left thumb is free to go somewhere else.
 - **Special** fires a rivet. Sideways it is a charge, up is the winch, which flies the way the stick points, and down is a flash of the welder.
 - **Getting back.** One more jump in the air, then the winch. The edges with stripes can be caught, once you are falling. The winch takes hold of one as far away as it flies, wherever it is aimed. Hold down if you would rather it did not.

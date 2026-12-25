@@ -450,8 +450,7 @@ function think(f: Fighter, me: Player, scene: Scene, say: Say): void {
       const lean = wayOf(f.flickX <= f.t ? x : 0, f.flickY <= f.t ? y : 0, f.face);
       const way = swipe === 'none' ? lean : swipe;
       if (way !== 'none') begin(f, ({ up: 'throwUp', down: 'throwDown', forward: 'throwForward', back: 'throwBack' } as const)[way]);
-      else if (take(f, 'heavy') || take(f, 'grab')) begin(f, 'throwForward');
-      else if (take(f, 'hit')) f.charge = 1;
+      else if (take(f, 'hit') || take(f, 'heavy') || take(f, 'grab')) f.charge = 1;
       return;
     }
     case 'hang':
