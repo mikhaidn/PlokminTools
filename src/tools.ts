@@ -144,6 +144,14 @@ export const tools: Tool[] = [
     tags: ['fighter', 'platform', 'game', 'phone', 'keyboard', 'gamepad', 'multiplayer', 'practice', 'sandbag'],
     status: 'beta',
   },
+  {
+    slug: 'exit-pursued',
+    name: 'Exit, Pursued',
+    description: 'A fencing tug-of-war for two across a paper theatre: touch the other, then run for your exit. Use phones, a keyboard or gamepads, or rehearse with the understudy.',
+    icon: '🤺',
+    tags: ['fencing', 'sword', 'duel', 'game', 'phone', 'keyboard', 'gamepad', 'multiplayer', 'practice', 'theatre', 'bear'],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 

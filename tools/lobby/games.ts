@@ -2,6 +2,7 @@
 import bowling from './art/bowling.webp';
 import cards from './art/cards.webp';
 import crossed from './art/crossed-lines.webp';
+import exit from './art/exit-pursued.webp';
 import fishing from './art/fishing.webp';
 import freecell from './art/freecell.webp';
 import holdem from './art/holdem.webp';
@@ -13,7 +14,7 @@ import shuriken from './art/shuriken.webp';
 import topping from './art/topping-out.webp';
 
 /** What a figure waiting for this game holds. */
-export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece';
+export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil';
 
 /** Something the host can choose about a game. The game gets it in `play`. */
 export interface Option {
@@ -110,6 +111,14 @@ export const GAMES: readonly Game[] = [
   {
     slug: 'topping-out', name: 'Topping Out', about: 'Knock them off the slab', fewest: 1, seats: 2, hash: 'pad', thing: 'controller', prop: 'spanner', art: topping, focus: '54%',
     options: [], actions: [DELAY],
+  },
+  {
+    slug: 'exit-pursued', name: 'Exit, Pursued', about: 'Fence your way to the exit', fewest: 1, seats: 2, hash: 'foil', thing: 'sword', prop: 'foil', art: exit, focus: '62%',
+    options: [
+      { id: 'length', name: 'Sets', values: [{ value: '3', name: '3' }, { value: '5', name: '5' }, { value: '7', name: '7' }], usual: '5' },
+      { id: 'level', name: 'Understudy', values: [{ value: 'calm', name: 'Calm' }, { value: 'keen', name: 'Keen' }, { value: 'fierce', name: 'Fierce' }], usual: 'calm', alone: true },
+    ],
+    actions: [DELAY],
   },
   {
     slug: 'crossed-lines', phoneOnly: true, name: 'Crossed Lines', about: 'Draw it, guess it, pass it on', fewest: 2, seats: 8, hash: 'play', thing: 'pencil', prop: 'pencil', art: crossed, focus: '50%',
