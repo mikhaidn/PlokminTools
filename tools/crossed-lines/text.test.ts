@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { initial, reduce, type State } from './game.ts';
+import { caption, clock, list, plan, readSettings, stepTitle } from './text.ts';
+import { readFromPhone, readFromScreen, taskFor, viewFor } from './wire.ts';
+
+const table = (n: number, way: 'each' | 'around' = 'each') =>
+  Array.from({ length: way === 'each' ? n : 0 }).reduce((s: State, _, seat) => reduce(s, { k: 'join', seat, name: `P${seat}` }, 0), initial({ way, start: 'write', pace: 'normal', people: n }, 0));
+
+describe('words', () => {
+  it('names people the way you would', () => {
+    expect([[], ['Ana'], ['Ana', 'Bo'], ['Ana', 'Bo', 'Cy']].map(list)).toEqual(['', 'Ana', 'Ana and Bo', 'Ana, Bo and Cy']);
+    expect(caption({ words: 'x', by: null, stamps: {} }, 0, [])).toBe('From the box');
+    expect(caption({ words: 'x', by: 1, stamps: {} }, 2, ['Ana', 'Bo'])).toBe('Bo guessed');
+    expect(clock(61_001)).toBe('1:02');
+    expect(clock(-5)).toBe('0:00');
+  });
+
+  it('describes the game that is about to start', () => {
+    expect(plan(table(0)).title).toBe('Everyone needs a phone');
+    expect(plan(table(1)).text).toContain('P0 is in');
+    expect(plan(table(2)).text).toContain('dealt some words. The next player draws it, the next says what they see, and so on: 1 drawing on each line');
+    expect(plan(table(6)).text).toContain('Everyone writes something.');
+    expect(plan(table(4, 'around')).text).toContain('come from the box');
+    expect(stepTitle(reduce(table(3), { k: 'start', seed: 1 }, 0))).toBe('Write something to draw');
+  });
+
+  it('keeps good settings and replaces bad ones', () => {
+    expect(readSettings('{"config":{"way":"each","pace":"slow","people":99}}', true).config).toEqual({ way: 'each', start: 'write', pace: 'slow', people: 4 });
+    for (const bad of [null, '{', 'null', '5']) expect(readSettings(bad, true).config.way).toBe('around');
+  });
+});
+
+describe('what a phone hears', () => {
+  it('is only its own task', () => {
+    let s = reduce(table(3), { k: 'start', seed: 1 }, 0);
+    for (const player of [0, 1, 2]) {
+      s = reduce(s, { k: 'words', player, turn: 1, text: `secret ${player}` }, 0);
+      s = reduce(s, { k: 'done', player, turn: 1, done: true }, 0);
+    }
+    const heard = s.players.map(({ seat }) => JSON.stringify(viewFor(s, seat)).match(/secret \d/g));
+    expect(heard.flat().toSorted()).toEqual(['secret 0', 'secret 1', 'secret 2']);
+    expect(heard.every((h, player) => h!.length === 1 && h![0] !== `secret ${player}`)).toBe(true);
+    expect(viewFor(s, 5)).toEqual({ k: 'late' });
+    const task = taskFor(s, 0)!;
+    expect(readFromScreen(JSON.parse(JSON.stringify(task)))).toEqual(task);
+  });
+
+  it('and what it says is checked', () => {
+    expect(readFromPhone({ k: 'words', turn: 2, text: 'a\n\tb' })).toEqual({ k: 'words', turn: 2, text: 'a b' });
+    expect(readFromPhone({ k: 'stamp', seen: 2, stamp: 'love', extra: 1 })).toEqual({ k: 'stamp', seen: 2, stamp: 'love' });
+    for (const bad of [null, 5, [], { k: 'stamp', seen: 1, stamp: '<b>' }, { k: 'done', turn: -1, done: true }, { k: 'words', turn: 1 }, { k: 'ink', turn: 1, from: 0, strokes: [{}] }, { k: 'free' }]) expect(readFromPhone(bad)).toBeNull();
+    for (const bad of [{ k: 'toString' }, { k: 'task', turn: 1 }, { k: 'ink', turn: 1, which: 'yours', from: 0, strokes: [] }]) expect(readFromScreen(bad)).toBeNull();
+  });
+});

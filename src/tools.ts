@@ -65,6 +65,14 @@ export const tools: Tool[] = [
     status: 'beta',
   },
   {
+    slug: 'crossed-lines',
+    name: 'Crossed Lines',
+    description: 'Write it, draw it, guess it, pass it on, then see where it went wrong. For two to eight phones, or one that goes around.',
+    icon: '✏️',
+    tags: ['drawing', 'game', 'phone', 'multiplayer', 'party', 'words'],
+    status: 'beta',
+  },
+  {
     slug: 'dojo',
     name: 'Dojo',
     description: 'Coding challenges that get harder, in a sealed box. Overlaps, retries and crashes, replayed step by step.',
