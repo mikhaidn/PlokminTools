@@ -119,7 +119,10 @@ test('from the lobby, everybody solves it together', async ({ page, context }) =
   // It shares a poster with the other card games, and the host says which.
   await ana.getByRole('button', { name: 'Cards' }).click();
   await expect(page.locator('.is-ahead')).toContainText('Hold’em. Ana can press Start');
+  const tile = ana.locator('.choice', { hasText: 'Cards' }).locator('img');
+  await expect(tile).toHaveAttribute('src', /holdem/);
   await ana.getByRole('button', { name: 'FreeCell', exact: true }).click();
+  await expect(tile).toHaveAttribute('src', /freecell/);
   await expect(page.locator('.is-ahead')).toContainText('FreeCell. Ana can press Start');
   await ana.getByRole('button', { name: 'Start FreeCell' }).click();
   await inside(ben).getByRole('button', { name: 'Move' }).click({ timeout: 15_000 });

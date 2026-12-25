@@ -13,7 +13,7 @@ import { gameBy, GAMES, optionOf, posterBy, POSTERS, settingsFor } from './games
 import { arrange, DOOR } from './layout.ts';
 import { readRoom, readToLobby, type FromLobby, type ToLobby } from './protocol.ts';
 import * as R from './room.ts';
-import { cardFor, floorText, optionsNow, shortOf, waitingText, winsText, worldText } from './text.ts';
+import { cardFor, floorText, optionsNow, pictureOf, shortOf, waitingText, winsText, worldText } from './text.ts';
 
 /** What can be picked: a poster, or one of several games on it. */
 const CHOICES = POSTERS.flatMap((p) => (p.which ? [p, ...p.games] : [p]));
@@ -384,15 +384,13 @@ export function startLobby(): () => boolean {
     lobby.toggleAttribute('data-voting', room.voting);
 
     const places = arrange(room, POSTERS);
-    const next = room.people.length ? R.ahead(room) : null;
     for (const [slug, { poster, el, img, about }] of worlds) {
       const box = places.worlds.get(slug)!;
       el.style.setProperty('--x', String(box.x));
       el.style.setProperty('--w', String(box.width));
       el.classList.toggle('is-ahead', places.ahead === slug && room.people.length > 0);
       about.textContent = worldText(room, poster);
-      // A poster for several games shows the one that would start.
-      const { art, focus } = (next && poster.which && poster.games.find((g) => g.slug === next)) || poster;
+      const { art, focus } = pictureOf(room, poster);
       if (img.getAttribute('src') !== art) img.src = art;
       el.style.setProperty('--focus', focus);
     }

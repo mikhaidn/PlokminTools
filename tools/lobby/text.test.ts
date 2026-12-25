@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import * as R from './room.ts';
 import { gameBy, posterBy } from './games.ts';
-import { cardFor, floorText, menuFor, optionsNow, phoneScreen, shortOf, troubleText, waitingText, worldText } from './text.ts';
+import { cardFor, floorText, menuFor, optionsNow, phoneScreen, pictureOf, shortOf, troubleText, waitingText, worldText } from './text.ts';
 
 const three = ['Ana', 'Ben', 'Cleo'].reduce((r, name, n) => R.enter(r, n, name), R.emptyRoom('kendo'));
 
@@ -86,10 +86,13 @@ it('has one poster for the card games, and the host says which', () => {
   expect(worldText(r, cards)).toBe('Hold’em. Ana can press Start');
   expect(phoneScreen(r, 0).start?.text).toBe('Start Hold’em');
   expect(which(r)).toEqual([['cards', 'game', 'holdem'], ['holdem', 'stack', '500']]);
+  expect(pictureOf(three, cards).art).toBe(cards.art);
+  expect(pictureOf(r, cards).art).toBe(gameBy('holdem').art);
   r = R.setOption(r, 'cards', 'game', 'freecell');
   expect(phoneScreen(r, 0).start?.text).toBe('Start FreeCell');
   expect(phoneScreen(r, 1).detail).toBe('Up now: FreeCell. Watch the big screen.');
   expect(which(r)).toEqual([['cards', 'game', 'freecell']]);
+  expect(pictureOf(r, cards).art).toBe(gameBy('freecell').art);
   // Once it has started, the menu is about that game only.
   expect(which(R.start(r, 8))).toEqual([]);
 });

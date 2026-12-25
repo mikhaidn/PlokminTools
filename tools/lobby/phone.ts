@@ -16,7 +16,7 @@ import { openGame } from './frame.ts';
 import { gameBy, optionOf, posterBy, POSTERS, posterSlug } from './games.ts';
 import { readFromLobby, type ToLobby } from './protocol.ts';
 import { person, running, type Room } from './room.ts';
-import { menuFor, optionsNow, phoneScreen, troubleText, winsText } from './text.ts';
+import { menuFor, optionsNow, phoneScreen, pictureOf, troubleText, winsText } from './text.ts';
 
 /** Per tab, so two tabs can be two people, and in this browser, for when a new tab wants its old place. */
 const ME_KEY = 'plokmin:lobby:me';
@@ -127,15 +127,16 @@ function closeRound(): void {
 const choices = new Map(
   POSTERS.map((g) => {
     const who = h('span', { className: 'dots' });
+    const img = h('img', { src: g.art, alt: '' });
     const el = h(
       'button',
       { type: 'button', className: 'choice', dataset: { cmd: `choose ${g.slug}` }, style: `--focus: ${g.focus}` },
-      h('img', { src: g.art, alt: '' }),
+      img,
       h('span', { className: 'choice-text' }, h('strong', {}, g.name), h('span', {}, g.which ? g.about : g.games[0]!.seats > 2 ? `Up to ${g.games[0]!.seats} people` : `${g.games[0]!.seats} at a time`)),
       who,
     );
     $('#choices').append(el);
-    return [g.slug, { el, who }] as const;
+    return [g.slug, { poster: g, el, img, who }] as const;
   }),
 );
 
@@ -169,7 +170,10 @@ function draw(): void {
   $('#room-detail').hidden = !screen.detail;
 
   $('#choices').hidden = screen.view !== 'choose';
-  for (const [slug, { el, who }] of choices) {
+  for (const [slug, { poster, el, img, who }] of choices) {
+    const { art, focus } = pictureOf(now, poster);
+    if (img.getAttribute('src') !== art) img.src = art;
+    el.style.setProperty('--focus', focus);
     el.setAttribute('aria-pressed', String(now.voting ? mine?.vote === slug : posterSlug(now.pick) === slug));
     const voters = now.voting ? now.people.filter((p) => p.here && p.vote === slug) : [];
     who.replaceChildren(...voters.map((p) => h('span', { title: p.name, style: `background: ${COLOURS[p.n]}` })));
