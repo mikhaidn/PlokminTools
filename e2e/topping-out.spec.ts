@@ -122,6 +122,8 @@ test.describe('on one phone alone', () => {
   test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
   test('the buttons are on the fight itself', async ({ page }) => {
     await page.goto(PAGE);
+    await expect(page.getByRole('heading', { name: 'Play right here' })).toBeVisible();
+    await expect(page.locator('#phone-state')).toBeHidden();
     await page.getByRole('button', { name: 'Practise' }).tap();
     await expect(stage(page)).toHaveAttribute('data-phase', 'play');
     await page.locator('[data-key="special"]').tap();

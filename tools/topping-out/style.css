@@ -179,6 +179,13 @@
     display: none;
   }
 }
+/* On one phone alone there is no TV, and nobody to list. */
+.stage[data-here] :is(#who, .setup .row:has(#delay-text)) {
+  display: none;
+}
+.stage[data-here] .pair {
+  order: 1;
+}
 @media (max-width: 480px) {
   .app:has(.stage:not([data-phase='idle'])) #phone-state {
     display: none;

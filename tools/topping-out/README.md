@@ -9,7 +9,7 @@ It is in the [Game Lobby](../lobby/README.md) too, for the next two in line.
 1. Open the page on a laptop or TV and press <kbd>Enter</kbd>. Alone, you get a **Sandbag** that does nothing back.
 2. As soon as somebody else joins, the two of you fight. Join by scanning the code, or by pressing a button on a gamepad or a key on the other half of the keyboard.
 
-**Only one phone?** Open the page on it. The buttons are on the fight itself.
+**Only one phone?** Open the page on it and press **Practise** or **Target test**. The buttons are on the fight itself, and nothing else is needed. Once it has loaded, it works offline too.
 
 **Target test** (<kbd>T</kbd>) is for one: ten targets around the slab, always in the same places, against the clock. A fall costs only the time it takes. <kbd>R</kbd> starts over, and the best time stays on the device.
 

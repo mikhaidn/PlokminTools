@@ -31,6 +31,7 @@ describe('words', () => {
     expect(callFor(fight, ['Ana', null])).toEqual({ title: 'Ready', detail: 'Ana against Player 2' });
     expect(callFor({ ...fight, phase: 'over', winner: 1 }, ['Ana', 'Ben'])).toEqual({ title: 'Ben wins', detail: 'Without losing a stock' });
     expect(callFor({ ...fight, phase: 'over', winner: null }, ['Ana', 'Ben'])?.title).toBe('Both out!');
+    expect(panelFor({ ...fight, practice: true, winner: null }, 0, [null, null], null, true)).toMatchObject({ title: 'Play right here' });
     expect(panelFor({ ...fight, phase: 'idle', winner: 0 }, 2, ['Ana', 'Ben'])).toMatchObject({ title: 'Ana won', start: 'Rematch' });
   });
 });
