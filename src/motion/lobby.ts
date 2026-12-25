@@ -3,7 +3,7 @@
  * connection open and shows each game, on the big screen and on every phone, in a frame. A page in
  * such a frame gets its phones (or its screen) from the lobby around it, instead of pairing.
  */
-import type { LinkHandlers } from './link.ts';
+import type { Link, LinkHandlers } from './link.ts';
 import type { Quat } from './quat.ts';
 import type { Seat } from './seats.ts';
 
@@ -14,8 +14,10 @@ export type GameOptions = Readonly<Record<string, string>>;
 export interface LobbyScreen {
   /** The colour of each player, by seat. */
   colours: readonly string[];
-  /** Hands over the phones that are playing. Seats follow the order in which they say hello. */
+  /** Hands over the phones that are playing, and later those of people who come in during the game. */
   host(on: LinkHandlers): void;
+  /** Whose seat a phone is in. */
+  seatOf(link: Link): Seat;
   /** How to start a game for this many players. The lobby calls it once everybody is ready. */
   onPlay(play: (players: number, options: GameOptions) => void): void;
   /** How to hold the game still, and let it go on. */

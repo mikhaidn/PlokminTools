@@ -88,7 +88,7 @@ function openRound(now: Room): void {
   window.plokminLobby = {
     phone: {
       me: { id: me!.id, name: me!.name },
-      colours: now.seats.map((n) => COLOURS[n]!),
+      colours: now.chairs.map((n) => COLOURS[n]!),
       get held() {
         return held;
       },

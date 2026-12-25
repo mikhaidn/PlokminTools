@@ -18,10 +18,10 @@ export class Seats<T> {
 
   /**
    * Seats a phone, and returns the link it replaces, if any. With every place taken, the newcomer
-   * gets the last one, or no seat at all where places are kept.
+   * gets the last one, or no seat at all where places are kept. The lobby says which seat it is.
    */
-  sit(id: string, link: T): { seat: Seat | null; replaced: T | null } {
-    const own = this.places.findIndex((p) => p?.id === id);
+  sit(id: string, link: T, given?: Seat): { seat: Seat | null; replaced: T | null } {
+    const own = given ?? this.places.findIndex((p) => p?.id === id);
     const free = this.places.findIndex((p) => (this.keep ? !p : !p?.link));
     if (own < 0 && free < 0 && this.keep) return { seat: null, replaced: null };
     const seat = own >= 0 ? own : free >= 0 ? free : this.places.length - 1;

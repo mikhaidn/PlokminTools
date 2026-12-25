@@ -103,7 +103,7 @@ export class Phones {
         if (!msg) return;
         if (msg.t === 'ping') link.send({ t: 'pong', at: msg.at, now: performance.now() } satisfies ToPhone, 'fast');
         if (msg.t === 'hello') {
-          const { seat, replaced } = this.seats.sit(msg.id, link);
+          const { seat, replaced } = this.seats.sit(msg.id, link, this.lobby?.seatOf(link));
           if (seat === null) return link.send({ t: 'full' } satisfies ToPhone);
           if (replaced) part(replaced);
           this.names[seat] = msg.name ?? null;

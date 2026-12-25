@@ -105,9 +105,11 @@ export function readRoom(v: unknown): Room | null {
   if (typeof r !== 'object' || r === null || !Array.isArray(r.people) || r.people.length > MOST_SEATS) return null;
   const people = r.people.map(readPerson);
   const { host, pick, voting, line, seats, ready, winners, round } = r;
+  // A page from before latecomers has only the seats.
+  const chairs = r.chairs ?? seats;
   const phase = PHASES.find((p) => p === r.phase);
   if (!phase || !people.every((p) => p !== null) || !(host === null || place(host)) || !slug(pick) || typeof voting !== 'boolean' || !Number.isInteger(round)) return null;
-  return places(line) && places(seats) && places(ready) && places(winners) ? { people, host, phase, pick, voting, line, seats, ready, winners, round, owner: place(r.owner) ? r.owner : host, paused: r.paused === true, options: readOptions(r.options) } : null;
+  return places(line) && places(seats) && places(chairs) && places(ready) && places(winners) ? { people, host, phase, pick, voting, line, seats, chairs, ready, winners, round, owner: place(r.owner) ? r.owner : host, paused: r.paused === true, options: readOptions(r.options) } : null;
 }
 
 export function readFromLobby(data: unknown): FromLobby | null {

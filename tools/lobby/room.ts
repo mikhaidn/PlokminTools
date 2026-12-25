@@ -1,6 +1,6 @@
 /** Who is in the room, who decides, and who plays next. Pure: every change returns a new room. */
 import { MOST_SEATS } from '../../src/motion/seats.ts';
-import { posterBy, posterSlug } from './games.ts';
+import { gameBy, posterBy, posterSlug } from './games.ts';
 
 export interface Person {
   /** Their place in the room, from 0, which is also their colour. */
@@ -29,8 +29,10 @@ export interface Room {
   voting: boolean;
   /** Whoever has waited longest is first. */
   line: readonly number[];
-  /** Who plays, by seat. */
+  /** Who plays. */
   seats: readonly number[];
+  /** Everybody's seat in the game, also of those who may still come in, so that seats and colours never change while it runs. */
+  chairs: readonly number[];
   /** Who has their phone ready for the game. */
   ready: readonly number[];
   winners: readonly number[];
@@ -41,7 +43,7 @@ export interface Room {
   options: Chosen;
 }
 
-export const emptyRoom = (pick: string): Room => ({ people: [], host: null, owner: null, phase: 'choose', pick, voting: false, line: [], seats: [], ready: [], winners: [], round: 0, paused: false, options: {} });
+export const emptyRoom = (pick: string): Room => ({ people: [], host: null, owner: null, phase: 'choose', pick, voting: false, line: [], seats: [], chairs: [], ready: [], winners: [], round: 0, paused: false, options: {} });
 
 export const person = (r: Room, n: number | null): Person | undefined => r.people.find((p) => p.n === n);
 export const present = (r: Room): readonly Person[] => r.people.filter((p) => p.here);
@@ -148,20 +150,38 @@ export function nextUp(r: Room, seats: number): number[] {
   return waiting(r).filter((n) => !busy || !r.seats.includes(n)).slice(0, seats);
 }
 
+/** These people play now, and anybody else who comes in sits after them. */
+function sitDown(r: Room, playing: readonly number[]): Room {
+  // Everyone keeps their side of the screen from game to game.
+  const seats = [...playing].sort((a, b) => a - b);
+  const others = Array.from({ length: MOST_SEATS }, (_, n) => n).filter((n) => !seats.includes(n));
+  const line = [...r.line.filter((n) => !seats.includes(n)), ...playing];
+  return { ...r, phase: 'ready', seats, chairs: [...seats, ...others], line, ready: [], winners: [], paused: false, round: r.round + 1 };
+}
+
 /** Seats whoever has waited longest, and sends them to the back of the line. */
 export function start(r: Room, seats: number): Room {
   const pick = ahead(r);
   const playing = waiting(r).slice(0, seats);
   if (!pick || !playing.length || r.phase === 'ready' || r.phase === 'play') return r;
-  // Everyone keeps their side of the screen from game to game.
-  const order = [...playing].sort((a, b) => a - b);
-  return { ...setVoting(r, false), pick, phase: 'ready', seats: order, ready: [], winners: [], paused: false, round: r.round + 1, line: [...r.line.filter((n) => !playing.includes(n)), ...playing] };
+  return sitDown({ ...setVoting(r, false), pick }, playing);
 }
 
-/** The same game from the beginning, for whoever is still in it. */
+/** The same game from the beginning, for whoever is still in it, and for whoever is waiting if there is room. */
 export function again(r: Room): Room {
-  const seats = r.seats.filter((n) => person(r, n)?.here);
-  return running(r) && seats.length ? { ...r, phase: 'ready', seats, ready: [], winners: [], paused: false, round: r.round + 1 } : r;
+  const still = r.seats.filter((n) => person(r, n)?.here);
+  const others = waiting(r).filter((n) => !still.includes(n));
+  const playing = [...still, ...others].slice(0, Math.max(still.length, gameBy(r.pick).seats));
+  return running(r) && playing.length ? sitDown(r, playing) : r;
+}
+
+/** Somebody has come in while a game is on. They play at once if it has room for them, and hasn't started yet or takes people in the middle. */
+export function joinIn(r: Room, n: number): Room {
+  const { seats, latecomers } = gameBy(r.pick);
+  if (!running(r) || r.seats.includes(n) || !person(r, n)?.here || r.seats.length >= seats) return r;
+  // Without a gap: a game counts its players from the first seat.
+  if (r.phase === 'play' ? !latecomers : r.chairs.indexOf(n) !== r.seats.length) return r;
+  return { ...r, seats: [...r.seats, n], line: [...r.line.filter((x) => x !== n), n] };
 }
 
 export const running = (r: Room): boolean => r.phase === 'ready' || r.phase === 'play';
@@ -183,14 +203,14 @@ export const allReady = (r: Room): boolean => r.phase === 'ready' && !r.paused &
 
 export const play = (r: Room): Room => (r.phase === 'ready' ? { ...r, phase: 'play', paused: false } : r);
 
-/** `winningSeats` counts places in this game. Beating nobody isn't a win. */
+/** `winningSeats` are seats in this game. Beating nobody isn't a win. */
 export function finish(r: Room, winningSeats: readonly number[]): Room {
   if (r.phase !== 'play') return r;
-  const winners = r.seats.length > 1 ? winningSeats.flatMap((seat) => r.seats[seat] ?? []) : [];
+  const winners = r.seats.length > 1 ? winningSeats.flatMap((seat) => r.chairs[seat] ?? []).filter((n) => r.seats.includes(n)) : [];
   return { ...r, phase: 'over', paused: false, winners, people: r.people.map((p) => (winners.includes(p.n) ? { ...p, wins: p.wins + 1 } : p)) };
 }
 
-export const back = (r: Room): Room => ({ ...r, phase: 'choose', paused: false, seats: [], ready: [], winners: [] });
+export const back = (r: Room): Room => ({ ...r, phase: 'choose', paused: false, seats: [], chairs: [], ready: [], winners: [] });
 
 /** "Ana", "Ana and Ben", "Ana, Ben and Cleo". */
 export function names(r: Room, list: readonly number[]): string {

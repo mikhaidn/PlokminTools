@@ -22,6 +22,15 @@ it('lets a new phone take over an empty place, or player 2 when full', () => {
   expect(s.sit('dan', 'd')).toEqual({ seat: 1, replaced: 'b' });
 });
 
+it('sits where the lobby says, whoever was there', () => {
+  const s = new Seats<string>(4, true);
+  expect(s.sit('ann', 'a', 2)).toEqual({ seat: 2, replaced: null });
+  expect(s.sit('ann', 'a', 2)).toEqual({ seat: 2, replaced: null });
+  s.leave('a');
+  expect(s.sit('bob', 'b', 2)).toEqual({ seat: 2, replaced: null });
+  expect(s.taken).toEqual([2]);
+});
+
 it('seats as many as the game asks for', () => {
   const s = new Seats<string>(8);
   const seats = Array.from({ length: 8 }, (_, i) => s.sit(`phone-${i}`, `link-${i}`).seat);
