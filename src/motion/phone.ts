@@ -11,7 +11,8 @@ import { join, type Link, type LinkHandlers } from './link.ts';
 import { lobbyPhone, type Held } from './lobby.ts';
 import type { MotionSample } from './peak.ts';
 import { readToPhone, type CueKind, type ToScreen } from './protocol.ts';
-import { centering, fromDeviceOrientation, IDENTITY, mul, type Quat } from './quat.ts';
+import { centering, fromDeviceOrientation, IDENTITY, mul, type Quat, type V3 } from './quat.ts';
+import { PushMeter } from './push.ts';
 import type { SwipePoint } from './swing.ts';
 import { unlockSound } from './synth.ts';
 import { startTuning, type Tuning } from './tune.ts';
@@ -144,6 +145,10 @@ export function startPhone(game: PhoneGame): Phone {
   let motionWorks = false;
   let useMotion = true;
 
+  const pushes = new PushMeter();
+  const three = (a: DeviceMotionEventAcceleration | null): V3 | null => (a?.x == null || a.y == null || a.z == null ? null : [a.x, a.y, a.z]);
+  const round = (v: number, digits: number) => Math.round(v * digits) / digits;
+
   function listen(): void {
     window.addEventListener('deviceorientation', (e) => {
       if (e.alpha === null || e.beta === null || e.gamma === null) return;
@@ -158,12 +163,16 @@ export function startPhone(game: PhoneGame): Phone {
       const q = mul(turn, attitude);
       // Event times should be on the same clock; trust them only when they are plausible.
       const t = Math.abs(now - e.timeStamp) < 500 ? e.timeStamp : now;
-      const sample = { t, rate: Math.hypot(r.alpha, r.beta, r.gamma), q };
+      const rate = Math.hypot(r.alpha, r.beta, r.gamma);
+      const [own, all] = [three(e.acceleration), three(e.accelerationIncludingGravity)];
+      const push = own && all ? pushes.feed({ t, rate, q, own, all }) : undefined;
+      const sample = { t, rate, q, push };
       game.motion(sample);
       if (root.dataset.step === 'play' || root.dataset.step === 'tune') tuner?.feed(sample);
       if (now - lastPose < POSE_MS) return;
       lastPose = now;
-      send({ t: 'pose', q: q.map((v) => Math.round(v * 1e4) / 1e4) as unknown as Quat }, 'fast');
+      const at = clock.ready ? clock.toRemote(t) : undefined;
+      send({ t: 'pose', q: q.map((v) => round(v, 1e4)) as unknown as Quat, at, push: push?.map((v) => round(v, 100)) as V3 | undefined }, 'fast');
     });
   }
 

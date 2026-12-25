@@ -56,6 +56,28 @@ describe('a vote', () => {
   });
 });
 
+describe('a poster with several games', () => {
+  it('starts with one that enough people are here for, and keeps what the host chose', () => {
+    const alone = roomOf('Ana');
+    expect(R.choose(alone, 0, 'cards').pick).toBe('freecell');
+    let r = R.choose(roomOf('Ana', 'Ben'), 0, 'cards');
+    expect(r.pick).toBe('holdem');
+    r = R.setOption(r, 'cards', 'game', 'freecell');
+    expect(r.pick).toBe('freecell');
+    expect(R.choose(R.choose(r, 0, 'kendo'), 0, 'cards').pick).toBe('freecell');
+    // Another poster stays picked, and so does a game that has started.
+    expect(R.setOption(R.choose(r, 0, 'kendo'), 'cards', 'game', 'holdem').pick).toBe('kendo');
+    expect(R.setOption(R.start(r, 8), 'cards', 'game', 'holdem').pick).toBe('freecell');
+  });
+
+  it('can be picked by the name of the game, but gets votes as one', () => {
+    const r = roomOf('Ana', 'Ben', 'Cleo');
+    expect(R.pick(r, 'freecell')).toMatchObject({ pick: 'freecell', options: { cards: { game: 'freecell' } } });
+    const voted = R.choose(R.choose(R.choose(R.setVoting(r, true), 0, 'kendo'), 1, 'freecell'), 2, 'holdem');
+    expect(R.leading(voted)).toEqual(['cards']);
+  });
+});
+
 describe('a game', () => {
   it('seats whoever has waited longest', () => {
     let r = R.start(roomOf('Ana', 'Ben', 'Cleo'), 2);

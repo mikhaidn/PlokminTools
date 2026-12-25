@@ -2,15 +2,15 @@
  * What a phone and a screen say to each other once connected. Any phone page that speaks this
  * is a controller, whatever it uses for input. Times are ms on the screen's clock.
  */
-import type { Quat } from './quat.ts';
+import type { Quat, V3 } from './quat.ts';
 import { MOST_SEATS } from './seats.ts';
 
 export type ToScreen =
   /** First message: which phone this is, so it gets its old place back after a dropout. */
   | { t: 'hello'; id: string; name?: string }
   | { t: 'ping'; at: number }
-  /** Phone attitude, turned so that north is towards the screen. Unreliable and frequent. */
-  | { t: 'pose'; q: Quat }
+  /** Phone attitude, turned so that north is towards the screen, and how it is being pushed (push.ts). Unreliable and frequent. */
+  | { t: 'pose'; q: Quat; at?: number; push?: V3 }
   /** Where the phone has worked out that it points: -1 to 1, right and up. For games with a mark on the screen. As frequent as a pose. */
   | { t: 'aim'; x: number; y: number }
   | { t: 'swing'; seq: number; at: number; power: number; lift: number; curve: number }
@@ -76,7 +76,13 @@ export function readToScreen(data: unknown): ToScreen | null {
     case 'ping':
       return time(m.at) ? { t: 'ping', at: m.at } : null;
     case 'pose':
-      return Array.isArray(m.q) && m.q.length === 4 && m.q.every((v) => num(v, -1.01, 1.01)) ? { t: 'pose', q: m.q as unknown as Quat } : null;
+      if (!Array.isArray(m.q) || m.q.length !== 4 || !m.q.every((v) => num(v, -1.01, 1.01))) return null;
+      return {
+        t: 'pose',
+        q: m.q as unknown as Quat,
+        ...(time(m.at) ? { at: m.at } : {}),
+        ...(Array.isArray(m.push) && m.push.length === 3 && m.push.every((v) => num(v, -10, 10)) ? { push: m.push as unknown as V3 } : {}),
+      };
     case 'aim':
       return num(m.x, -1, 1) && num(m.y, -1, 1) ? { t: 'aim', x: m.x, y: m.y } : null;
     case 'swing': {

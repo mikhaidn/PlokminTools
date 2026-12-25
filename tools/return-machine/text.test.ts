@@ -25,7 +25,7 @@ describe('coach', () => {
 });
 
 it('settings survive damage', () => {
-  const defaults = { config: { level: 'rally', spin: 'mix', place: 'mix', hand: 'right', game: 'return', players: 1 } };
+  const defaults = { config: { level: 'rally', spin: 'mix', place: 'mix', hand: 'right', game: 'return', players: 1, racket: 'real' } };
   expect(readSettings(null)).toEqual(defaults);
   expect(readSettings('{oops')).toEqual(defaults);
   expect(readSettings('null')).toEqual(defaults);

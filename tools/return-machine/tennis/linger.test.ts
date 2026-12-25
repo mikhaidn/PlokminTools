@@ -34,6 +34,19 @@ describe('the moment to draw', () => {
     expect(last.now - last.tick).toBeLessThan(1);
   });
 
+  it('holds a ball on a real racket until the racket is known that far, and works a hit out again without starting over', () => {
+    const linger = new Linger();
+    linger.reset(98);
+    // The hit is a guess until word comes at 116, and moves by two ticks when it does.
+    const frames = Array.from({ length: 20 }, (_, i) => {
+      const now = 100 + i * 2;
+      return { now, ...linger.at({ now, due: null, hit: { tick: now < 116 ? 100 : 102, force: 0 }, delay: 0, known: now - 16 }) };
+    });
+    expect(frames.filter((f) => f.fresh)).toHaveLength(1);
+    expect(frames.find((f) => f.now === 114)!.tick).toBe(100);
+    expect(frames.find((f) => f.now === 130)!.tick).toBeGreaterThan(108);
+  });
+
   it('never runs backwards except to the strings', () => {
     for (const frames of [film(110), film(null), film(null, 40)]) {
       frames.slice(1).forEach((f, i) => f.fresh || expect(f.tick).toBeGreaterThanOrEqual(frames[i]!.tick));

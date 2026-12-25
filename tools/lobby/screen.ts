@@ -9,12 +9,14 @@ import { installPalette } from '../../src/shared/palette.ts';
 import { COLOURS, inkOn } from './colours.ts';
 import { CROWN, drawFigure } from './figure.ts';
 import { openGame } from './frame.ts';
-import { gameBy, GAMES, settingsFor } from './games.ts';
+import { gameBy, GAMES, optionOf, posterBy, POSTERS, settingsFor } from './games.ts';
 import { arrange, DOOR } from './layout.ts';
 import { readRoom, readToLobby, type FromLobby, type ToLobby } from './protocol.ts';
 import * as R from './room.ts';
-import { cardFor, floorText, optionsNow, shortOf, waitingText, winsText, worldText } from './text.ts';
+import { cardFor, floorText, optionsNow, pictureOf, shortOf, waitingText, winsText, worldText } from './text.ts';
 
+/** What can be picked: a poster, or one of several games on it. */
+const CHOICES = POSTERS.flatMap((p) => (p.which ? [p, ...p.games] : [p]));
 /** Kept in this tab, so a reload doesn't lose the room. */
 const KEY = 'plokmin:lobby';
 const BEAT_MS = 1000;
@@ -271,8 +273,8 @@ export function startLobby(): () => boolean {
   }
 
   function setOption(slug: string, id: string, value: string): void {
-    const option = GAMES.find((g) => g.slug === slug)?.options.find((o) => o.id === id);
-    if (!option) throw new Error(`${gameBy(slug).name} has no option called ${id}`);
+    const option = optionOf(slug, id);
+    if (!option) throw new Error(`${posterBy(slug)?.name ?? slug} has no option called ${id}`);
     if (!option.values.some((v) => v.value === value)) throw new Error(`Choose ${option.values.map((v) => v.value).join(', ')}`);
     set(R.setOption(room, slug, id, value));
   }
@@ -295,7 +297,7 @@ export function startLobby(): () => boolean {
   }
 
   function heard(n: number, msg: ToLobby): void {
-    if (msg.r === 'choose' && GAMES.some((g) => g.slug === msg.game)) return set(R.choose(room, n, msg.game));
+    if (msg.r === 'choose' && posterBy(msg.game)) return set(R.choose(room, n, msg.game));
     if (msg.r === 'ready') {
       set(R.setReady(room, n));
       return void playIfReady();
@@ -345,12 +347,13 @@ export function startLobby(): () => boolean {
   $('#code').append(...[...code].map((letter) => h('span', {}, letter)));
 
   const worlds = new Map(
-    GAMES.map((g) => {
+    POSTERS.map((g) => {
       const name = h('strong', {}, g.name);
       const about = h('span', {});
-      const el = h('button', { className: 'world', type: 'button', dataset: { cmd: `pick ${g.slug}` }, style: `--focus: ${g.focus}` }, h('img', { src: g.art, alt: '' }), h('span', { className: 'world-tag' }, name, about));
+      const img = h('img', { src: g.art, alt: '' });
+      const el = h('button', { className: 'world', type: 'button', dataset: { cmd: `pick ${g.slug}` }, style: `--focus: ${g.focus}` }, img, h('span', { className: 'world-tag' }, name, about));
       $('#worlds').append(el);
-      return [g.slug, { el, about }] as const;
+      return [g.slug, { poster: g, el, img, about }] as const;
     }),
   );
   interface Figure {
@@ -380,13 +383,16 @@ export function startLobby(): () => boolean {
     $('#frame').inert = room.phase !== 'play';
     lobby.toggleAttribute('data-voting', room.voting);
 
-    const places = arrange(room, GAMES);
-    for (const [slug, { el, about }] of worlds) {
+    const places = arrange(room, POSTERS);
+    for (const [slug, { poster, el, img, about }] of worlds) {
       const box = places.worlds.get(slug)!;
       el.style.setProperty('--x', String(box.x));
       el.style.setProperty('--w', String(box.width));
       el.classList.toggle('is-ahead', places.ahead === slug && room.people.length > 0);
-      about.textContent = worldText(room, gameBy(slug));
+      about.textContent = worldText(room, poster);
+      const { art, focus } = pictureOf(room, poster);
+      if (img.getAttribute('src') !== art) img.src = art;
+      el.style.setProperty('--focus', focus);
     }
     for (const [n, f] of folk) {
       if (R.person(room, n)) continue;
@@ -405,7 +411,7 @@ export function startLobby(): () => boolean {
       f.name.textContent = p.name;
       f.name.classList.toggle('is-long', p.name.length > 8);
       f.wins.textContent = spot.low || spot.crowded ? '' : winsText(p.wins);
-      drawFigure(f.body, spot.at ? gameBy(spot.at).prop : null);
+      drawFigure(f.body, (spot.at && posterBy(spot.at)?.prop) || null);
     }
     $('#door-text').textContent = room.voting ? 'Not sure yet' : 'Come in';
     $('#floor').textContent = floorText(room);
@@ -444,12 +450,12 @@ export function startLobby(): () => boolean {
 
   installPalette(
     [
-      { id: 'pick', title: 'Pick the next game', args: `<${GAMES.map((g) => g.slug).join(' | ')}>`, run: (a) => {
-        const picked = GAMES.find((g) => g.slug === a.trim() || g.name.toLowerCase() === a.trim().toLowerCase());
-        if (!picked) throw new Error(`Pick one of: ${GAMES.map((g) => g.name).join(', ')}`);
+      { id: 'pick', title: 'Pick the next game', args: `<${CHOICES.map((g) => g.slug).join(' | ')}>`, run: (a) => {
+        const picked = CHOICES.find((g) => g.slug === a.trim() || g.name.toLowerCase() === a.trim().toLowerCase());
+        if (!picked) throw new Error(`Pick one of: ${CHOICES.map((g) => g.name).join(', ')}`);
         if (room.phase !== 'choose') throw new Error('Go back to the lobby first');
         if (room.voting) throw new Error('Everyone is voting on their phones. End the vote to pick here.');
-        set({ ...room, pick: picked.slug });
+        set(R.pick(room, picked.slug));
       } },
       { id: 'vote', title: 'Let everyone vote for the next game', args: '<on | off>', run: (a) => {
         if (a !== 'on' && a !== 'off') throw new Error('The vote is on or off');
@@ -466,9 +472,10 @@ export function startLobby(): () => boolean {
       { id: 'option', title: 'Change a setting of the game', args: '<option> <value>', run: (a) => {
         const now = optionsNow(room);
         const [id = '', value = ''] = a.trim().toLowerCase().split(/\s+/);
-        if (!now?.options.length) throw new Error('There is nothing to choose here');
-        if (!now.options.some(({ option }) => option.id === id)) throw new Error(`Choose one of: ${now.options.map(({ option }) => `${option.id} <${option.values.map((v) => v.value).join(' | ')}>`).join(', ')}`);
-        setOption(now.game.slug, id, value);
+        if (!now?.length) throw new Error('There is nothing to choose here');
+        const found = now.find(({ option }) => option.id === id);
+        if (!found) throw new Error(`Choose one of: ${now.map(({ option }) => `${option.id} <${option.values.map((v) => v.value).join(' | ')}>`).join(', ')}`);
+        setOption(found.of, id, value);
       } },
       { id: 'back', title: 'Back to the lobby', enabled: () => room.phase !== 'choose', run: goBack },
       { id: 'host', title: 'Make someone the host', args: '<name>', run: (a) => set(R.makeHost(room, someone(a))) },

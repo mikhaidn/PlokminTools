@@ -1,11 +1,11 @@
 /** Where everything stands on the big screen, in units of a 1600 × 900 picture. Pure. */
-import type { Game } from './games.ts';
+import { posterSlug, type Poster } from './games.ts';
 import { ahead, present, type Room } from './room.ts';
 
 const LEFT = 56;
 const GAP = 14;
 export const DOOR = { x: 1440, width: 104, middle: 1492 };
-/** How much wider the game in front is. */
+/** How much wider the poster in front is. */
 const AHEAD = 1.5;
 /** A name fits in this much room. */
 const ELBOW = 170;
@@ -17,7 +17,7 @@ export interface Spot {
   /** One row down, to fit between two others. */
   low: boolean;
   crowded: boolean;
-  /** Which game they are standing at. */
+  /** Which poster they are standing at. */
   at: string | null;
 }
 
@@ -27,13 +27,14 @@ export interface Places {
   folk: Map<number, Spot>;
 }
 
-export function arrange(r: Room, games: readonly Game[]): Places {
-  const front = ahead(r);
-  const share = (g: Game) => (g.slug === front ? AHEAD : 1);
-  const unit = (DOOR.x - LEFT - games.length * GAP) / games.reduce((sum, g) => sum + share(g), 0);
+export function arrange(r: Room, posters: readonly Pick<Poster, 'slug'>[]): Places {
+  const next = ahead(r);
+  const front = next && posterSlug(next);
+  const share = (g: Pick<Poster, 'slug'>) => (g.slug === front ? AHEAD : 1);
+  const unit = (DOOR.x - LEFT - posters.length * GAP) / posters.reduce((sum, g) => sum + share(g), 0);
   const worlds = new Map<string, { x: number; width: number }>();
   let x = LEFT;
-  for (const g of games) {
+  for (const g of posters) {
     const width = share(g) * unit;
     worlds.set(g.slug, { x, width });
     x += width + GAP;
@@ -51,14 +52,14 @@ export function arrange(r: Room, games: readonly Game[]): Places {
 
   if (!r.voting) {
     // Everybody goes where the host goes, as wide as they like.
-    const box = worlds.get(r.pick) ?? [...worlds.values()][0]!;
-    place(r.people.map((p) => p.n), r.pick, box.x + box.width / 2, 1500);
+    const box = worlds.get(posterSlug(r.pick)) ?? [...worlds.values()][0]!;
+    place(r.people.map((p) => p.n), posterSlug(r.pick), box.x + box.width / 2, 1500);
     return { ahead: front, worlds, folk };
   }
   const votes = new Map(present(r).map((p) => [p.n, p.vote]));
   const at = (slug: string | null) => r.people.filter((p) => (worlds.has(votes.get(p.n) ?? '') ? votes.get(p.n) : null) === slug).map((p) => p.n);
   // The queue at the door may reach into the last game, whose voters make room for it.
-  const last = games.at(-1)!.slug;
+  const last = posters.at(-1)!.slug;
   const queue = at(null);
   const end = DOOR.x + DOOR.width;
   const both = end - worlds.get(last)!.x;

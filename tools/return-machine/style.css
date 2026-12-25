@@ -114,6 +114,10 @@
 }
 .stage:not([data-game='return']) .for-return,
 .stage[data-game='practice'] .for-wall,
-.stage[data-game='return'] .for-wall {
+.stage[data-game='return'] .for-wall,
+.stage:not([data-game='practice']) .for-practice,
+.stage:not([data-game='practice'][data-racket='real']) .for-real,
+.stage[data-touch] .for-real,
+.stage[data-game='practice'][data-racket='real']:not([data-touch]) .for-swings {
   display: none;
 }

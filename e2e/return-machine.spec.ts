@@ -108,6 +108,42 @@ test('practice against the wall goes on after a miss, with nothing to lose', asy
   await expect(page.locator('#panel')).toBeVisible();
 });
 
+/** Holds the phone still like this for as long as the page is open, reporting the way sensors do. */
+const holdPhone = (phone: Page, beta: number) =>
+  phone.evaluate((tilt) => {
+    const w = window as unknown as { tilt?: number };
+    const first = w.tilt === undefined;
+    w.tilt = tilt;
+    if (first)
+      setInterval(() => {
+        window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: w.tilt!, gamma: 0 }));
+        window.dispatchEvent(new DeviceMotionEvent('devicemotion', { rotationRate: { alpha: 0, beta: 0, gamma: 0 }, acceleration: { x: 0, y: 0, z: 0 }, accelerationIncludingGravity: { x: 0, y: 0, z: 9.8 }, interval: 16 }));
+      }, 16);
+  }, beta);
+
+test('in wall practice the phone is a real racket: held flat the ball goes by, held up it is volleyed', async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await context.grantPermissions(['accelerometer', 'gyroscope']);
+  await page.goto(PAGE);
+  await page.getByRole('button', { name: 'Wall practice' }).click();
+  await expect(page.locator('#racket')).toHaveValue('real');
+  const phone = await context.newPage();
+  await phone.goto(await racketUrl(page));
+  await expect(phone.locator('#phone-link')).toContainText('Connected', { timeout: 15_000 });
+  await phone.getByRole('button', { name: 'Pick up the racket' }).click();
+  await holdPhone(phone, 0);
+  await phone.getByRole('button', { name: 'It’s pointing at the court' }).click();
+  await phone.getByRole('button', { name: 'Start' }).click();
+  await page.bringToFront();
+  await expect(page.locator('#call-detail')).toContainText('edge-on', { timeout: 10_000 });
+  await expect(phone.locator('#phone-detail')).toContainText('edge-on');
+  await expect(page.locator('#timing')).toBeHidden();
+
+  await holdPhone(phone, 85);
+  await expect(page.locator('#score')).toContainText('volley', { timeout: 10_000 });
+  await expect(phone.locator('#phone-title')).toHaveText(/Rally (of )?[1-9]/, { timeout: 10_000 });
+});
+
 /** Taps each time the ball in the check has been on the line for `late` ms, as somebody does who sees it that much later. */
 const tapAlong = (page: Page, late: number, tap: () => Promise<unknown>) =>
   test.step(`tap ${late} ms late`, async () => {

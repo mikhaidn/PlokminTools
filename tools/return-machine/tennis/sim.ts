@@ -2,6 +2,7 @@
  * The return drill as a pure function: (state, inputs) -> next state, 120 times a second.
  * No clocks, no Math.random, no mutation, so rollback can replay any stretch of it.
  */
+import type { Pose } from './arm.ts';
 import { random } from '../../../src/motion/random.ts';
 import { aim, between, bounce, COURT, DT, fly, landing, netHeight, RADIUS, type Ball, type Vec } from './physics.ts';
 
@@ -19,6 +20,8 @@ export interface Config {
   game: 'return' | 'wall' | 'practice';
   /** In the wall game: one person against the wall, or two taking turns. */
   players: 1 | 2;
+  /** In practice, for a phone that shares its motion: a real racket the ball can hit at any time, or one that is swung. */
+  racket: 'real' | 'swung';
   level: Level;
   spin: Spin;
   place: Place;
@@ -39,7 +42,9 @@ export type Input =
   | { k: 'config'; config: Partial<Config> }
   | ({ k: 'swing'; player: Player } & Swing)
   /** Which side of the body the racket is held on; null leaves the choice to the player's feet. */
-  | { k: 'stance'; player: Player; side: Side | null };
+  | { k: 'stance'; player: Player; side: Side | null }
+  /** How a real racket is held, or null when its phone has gone. */
+  | { k: 'pose'; player: Player; pose: Pose | null };
 
 /**
  * Swings enter the simulation this many ticks before their peak, so the racket is already
@@ -206,6 +211,8 @@ function applyInput(s: SimState, i: Input): SimState {
       return { ...s, swing: { peak: i.peak, power: i.power, lift: i.lift, curve: i.curve } };
     case 'stance':
       return setFeet({ ...s, stance: i.side });
+    case 'pose':
+      return s;
   }
 }
 

@@ -16,6 +16,10 @@ const HOLD = 3;
 const HOLD_MORE = 5;
 /** The picture makes up most of what it is behind in about this long. */
 const CATCH_UP = 36;
+/** For a racket whose every move is known, word is complete this long after the ball was due. */
+const LATE = 4;
+/** A hit found this close to the last one is the same one, worked out again. */
+const SAME = 12;
 /** History only goes back so far. */
 const MOST = 60;
 
@@ -27,6 +31,8 @@ export interface Moment {
   hit: { tick: number; force: number } | null;
   /** How far behind the screen is, in ticks: swings come that much later. */
   delay: number;
+  /** Up to which tick a real racket is known. Then the picture waits for that, and for no longer. */
+  known?: number;
 }
 
 export class Linger {
@@ -36,18 +42,21 @@ export class Linger {
   private met: number | null = null;
 
   /** The tick to draw, with its fraction. `fresh` says the ball was only now found to have been hit. */
-  at({ now, due, hit, delay }: Moment): { tick: number; fresh: boolean } {
+  at({ now, due, hit, delay, known }: Moment): { tick: number; fresh: boolean } {
     const dt = Math.max(0, now - this.last);
     this.last = now;
-    const fresh = hit !== null && hit.tick !== this.met && now - hit.tick < MOST;
+    const recent = hit !== null && now - hit.tick < MOST;
+    const fresh = recent && (this.met === null || Math.abs(hit.tick - this.met) > SAME);
     if (hit) this.met = hit.tick;
+    const unsure = recent && known !== undefined && known < hit.tick;
+    const waiting = due !== null && now >= due && (known === undefined ? now - due < WORD + delay : known < due + LATE);
     if (fresh) {
       this.behind = Math.max(0, now - hit.tick);
       this.hold = HOLD + HOLD_MORE * hit.force;
-    } else if (this.hold > 0) {
-      this.behind += Math.min(dt, this.hold);
+    } else if (this.hold > 0 || unsure) {
+      this.behind += unsure ? dt : Math.min(dt, this.hold);
       this.hold -= dt;
-    } else if (due !== null && now >= due && now - due < WORD + delay) this.behind += dt * SLOW;
+    } else if (waiting) this.behind += dt * SLOW;
     else this.behind *= Math.exp(-dt / CATCH_UP);
     this.behind = Math.min(MOST, this.behind);
     return { tick: now - this.behind, fresh };

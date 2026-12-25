@@ -2,7 +2,7 @@
  * Finds bursts of rotation in a stream of motion readings, and the moment each was fastest.
  * What a burst means (a tennis stroke, a sword cut) is for the caller to decide.
  */
-import type { Quat } from './quat.ts';
+import type { Quat, V3 } from './quat.ts';
 
 export interface MotionSample {
   t: number;
@@ -10,6 +10,8 @@ export interface MotionSample {
   rate: number;
   /** Phone attitude, device to world. */
   q: Quat;
+  /** Metres per second it is being pushed along, apart from turning: east, north, up. Only short pushes show (push.ts). */
+  push?: V3;
 }
 
 export interface Burst {

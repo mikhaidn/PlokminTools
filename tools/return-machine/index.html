@@ -61,6 +61,12 @@
                   <option value="2">Two, taking turns</option>
                 </select>
               </label>
+              <label class="for-practice">Racket
+                <select id="racket" class="input" data-cmd="racket">
+                  <option value="real">Real: face and speed count</option>
+                  <option value="swung">Swings, like the other games</option>
+                </select>
+              </label>
               <label class="for-return">Serve spin
                 <select id="spin" class="input" data-cmd="spin">
                   <option value="mix">Mixed</option>
@@ -90,10 +96,14 @@
             </div>
             <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Start <kbd>↵</kbd></button>
             <ul class="tips text-sm muted">
+              <li class="for-real"><strong>Face.</strong> The phone’s screen is the strings. Turn it to the ball, and the ball goes where it looks. Flat like a tray, the ball goes past.</li>
+              <li class="for-real"><strong>Block.</strong> Hold still and the ball just drops back. Push the phone at it, or swing through it, to keep a rally going.</li>
+              <li class="for-real"><strong>Volley.</strong> Hold the phone up in front of you and you step in to take the ball out of the air.</li>
+              <li class="for-real"><strong>Spin.</strong> There is friction: brush up the ball for topspin, cut down for backspin.</li>
               <li class="for-motion"><strong>Side.</strong> Hold the racket out to your right or left as the ball comes, and you step across to meet it on that side.</li>
               <li class="for-touch"><strong>Swing.</strong> Swipe anywhere on the court as the ball reaches you. You walk to the ball by yourself. A faster swipe hits harder, and a tap is a plain, flat swing.</li>
-              <li><strong>Aim.</strong> Swing early to send the ball across your body, late to send it the other way.</li>
-              <li class="for-motion"><strong>Spin.</strong> Brush up for topspin, chop down for backspin. Roll your wrist and the ball curves the way you roll.</li>
+              <li class="for-swings"><strong>Aim.</strong> Swing early to send the ball across your body, late to send it the other way.</li>
+              <li class="for-motion for-swings"><strong>Spin.</strong> Brush up for topspin, chop down for backspin. Roll your wrist and the ball curves the way you roll.</li>
               <li class="for-touch"><strong>Spin.</strong> Swipe upwards for topspin, downwards for backspin. Bend the swipe and the ball curves.</li>
               <li class="for-motion"><strong>No phone?</strong> Swipe or click on the court, or press <kbd>Space</kbd>. <kbd>↑</kbd> is topspin, <kbd>↓</kbd> backspin, <kbd>←</kbd> <kbd>→</kbd> curve.</li>
             </ul>
