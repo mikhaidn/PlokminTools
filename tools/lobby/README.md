@@ -8,6 +8,8 @@ One room for every phone game. Open it on a TV or a computer. Everybody joins on
 
 **The menu.** The host's phone has the same one in every game, so the big screen never needs a mouse. Opening it holds the game still for everybody. It has the game's settings, whatever only this game can do, starting over, picking another game, and the people.
 
+**Coming in late.** Whoever joins while phones are being picked up plays too, if there is room. Jigsaw, FreeCell, Shuriken, Fishing and Hold'em also take people in the middle of a game: they play at once, and at the poker table from the next hand. The others would be spoiled by it, so there people wait for the next game, or for the host to start over.
+
 **Gamepads.** One paired with the big screen's device joins with any button, as Pad 1, Pad 2 and so on, with no phone. Everybody else sees them as one more person, and the first one in is the host like anybody else. What that host can do is in the lower left corner: the cross goes through the games and their settings, <kbd>A</kbd> or <kbd>Start</kbd> starts, <kbd>Y</kbd> opens and ends a vote. In a game <kbd>Start</kbd> is the menu. The buttons of each game are on the screen until everybody has pressed <kbd>A</kbd>, and again in the menu. Texas Hold’em, Crossed Lines and FreeCell need a phone, so there whoever has a gamepad at the big screen watches. A gamepad paired with a phone works the lobby's pages there, and is the controller in that person's games. <kbd>Start</kbd> opens the host's menu.
 
 **The line.** When more people are here than a game has room for, whoever has waited longest plays next. Winning against somebody counts as a win, whichever game it was.
@@ -31,7 +33,7 @@ phone.ts      the phone, served at /join
 
 ## Add a game
 
-1. Give `Phones` a `play(players)` that starts a game for that many people at once. Seats are 0 to `players - 1`.
+1. Give `Phones` a `play(players)` that starts a game for that many people at once. Seats are 0 to `players - 1`. If people can come in later as well, take them in `joined` and say `latecomers: true` in `games.ts`. They usually get the next seat, but a seat may stay empty.
 2. Call `phones.report(playing, winners)` whenever the game is drawn. When `playing` turns false the lobby takes over, and `winners` are the seats that won: several for a tie, none for a game without a winner. Without a winner the lobby shows only a strip at the bottom, so the game can have an ending of its own.
 3. Say people's names with `playerName(seat)` from `src/motion/names.ts`, and take their colours from `--player-1` to `--player-8` on `.stage`, read after creating `Phones`.
 4. Hide what the lobby does, such as "Play again", with `html[data-lobby]`. `.app-header`, `.panel`, `.pair` and the phone's Start button are hidden already.

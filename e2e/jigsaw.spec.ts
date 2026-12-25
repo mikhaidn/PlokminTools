@@ -160,8 +160,7 @@ test('from the lobby, everybody solves it together', async ({ page, context }) =
   await page.goto('./tools/lobby/');
   await expect(page.locator('#code span')).toHaveCount(4);
   const code = (await page.locator('#code').innerText()).replace(/\s/g, '');
-  const phones: Page[] = [];
-  for (const name of ['Ana', 'Ben']) {
+  const enter = async (name: string) => {
     const phone = await context.newPage();
     await phone.setViewportSize({ width: 390, height: 780 });
     await phone.goto('./join/');
@@ -169,9 +168,9 @@ test('from the lobby, everybody solves it together', async ({ page, context }) =
     await phone.getByLabel('Your name').fill(name);
     await phone.getByRole('button', { name: 'Join' }).click();
     await expect(phone.locator('#phone')).toHaveClass(/is-linked/, { timeout: 15_000 });
-    phones.push(phone);
-  }
-  const [ana, ben] = phones as [Page, Page];
+    return phone;
+  };
+  const [ana, ben] = [await enter('Ana'), await enter('Ben')];
   const inside = (p: Page) => p.frameLocator('#frame iframe');
   await ana.locator('.choice', { hasText: 'Jigsaw' }).click();
   await ana.getByRole('button', { name: '24', exact: true }).click();
@@ -185,11 +184,16 @@ test('from the lobby, everybody solves it together', async ({ page, context }) =
   await expect(ana.getByRole('button', { name: 'Lay loose pieces side by side' })).toBeVisible();
   await ana.getByRole('button', { name: 'Carry on' }).click();
 
+  // Somebody who comes in now is at the table at once.
+  const cleo = await enter('Cleo');
+  await expect(inside(cleo).locator('#phone-progress')).toHaveText('0 of 24', { timeout: 15_000 });
+  await expect(inside(page).locator('#crew')).toContainText('Cleo');
+
   await page.bringToFront();
   await page.waitForTimeout(2600);
   const game = { table: dealt(24) };
   const tv = new Player(page, inside(page).locator('#table'), game);
   for (let piece = 0; piece < 24; piece++) await tv.put(piece, 2, 2);
-  await expect(page.locator('#card-title')).toHaveText('Ana and Ben solved it');
+  await expect(page.locator('#card-title')).toHaveText('Ana, Ben and Cleo solved it');
   await expect(ben.getByRole('heading', { name: 'You solved it!' })).toBeVisible();
 });

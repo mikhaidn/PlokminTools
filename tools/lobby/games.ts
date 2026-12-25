@@ -43,6 +43,8 @@ export interface Game {
   art: string;
   /** Which part of the picture to keep when there is little room, from the top. */
   focus: string;
+  /** Somebody who comes in during the game can play at once. Of the others, only the ones that haven't started yet take them. */
+  latecomers?: true;
   /** Everybody wins or nobody does. This is what they did: "solved it". */
   together?: string;
   /** Can't be played with a gamepad at the big screen: there is something to hide, or to draw. */
@@ -97,12 +99,12 @@ export const GAMES: readonly Game[] = [
     actions: [{ id: 'skip', name: 'Pick up for a slow player' }, DELAY],
   },
   {
-    slug: 'shuriken', name: 'Shuriken', about: 'Your phone throws stars', fewest: 1, seats: 8, hash: 'star', thing: 'throwing star', prop: 'star', art: shuriken, focus: '40%',
+    slug: 'shuriken', name: 'Shuriken', about: 'Your phone throws stars', fewest: 1, seats: 8, latecomers: true, hash: 'star', thing: 'throwing star', prop: 'star', art: shuriken, focus: '40%',
     options: [{ id: 'seconds', name: 'Seconds', values: [{ value: '30', name: '30' }, { value: '60', name: '60' }, { value: '90', name: '90' }], usual: '60' }],
     actions: [DELAY],
   },
   {
-    slug: 'fishing', name: 'Fishing', about: 'Your phone is a rod', fewest: 1, seats: 8, hash: 'rod', thing: 'fishing rod', prop: 'rod', art: fishing, focus: '70%',
+    slug: 'fishing', name: 'Fishing', about: 'Your phone is a rod', fewest: 1, seats: 8, latecomers: true, hash: 'rod', thing: 'fishing rod', prop: 'rod', art: fishing, focus: '70%',
     options: [{ id: 'minutes', name: 'Minutes', values: [{ value: '1', name: '1' }, { value: '2', name: '2' }, { value: '3', name: '3' }], usual: '2' }],
   },
   {
@@ -118,7 +120,7 @@ export const GAMES: readonly Game[] = [
     actions: [{ id: 'hurry', name: 'Don’t wait any longer' }],
   },
   {
-    slug: 'jigsaw', name: 'Jigsaw', about: 'One puzzle, all of you', fewest: 1, seats: 8, hash: 'piece', thing: 'pieces', prop: 'piece', art: jigsaw, focus: '20%',
+    slug: 'jigsaw', name: 'Jigsaw', about: 'One puzzle, all of you', fewest: 1, seats: 8, latecomers: true, hash: 'piece', thing: 'pieces', prop: 'piece', art: jigsaw, focus: '20%',
     together: 'solved it',
     options: [
       { id: 'pieces', name: 'Pieces', values: [{ value: '24', name: '24' }, { value: '48', name: '48' }, { value: '96', name: '96' }], usual: '48' },
@@ -128,12 +130,12 @@ export const GAMES: readonly Game[] = [
     actions: [{ id: 'tidy', name: 'Lay loose pieces side by side' }],
   },
   {
-    slug: 'holdem', phoneOnly: true, kind: 'cards', name: 'Hold’em', about: 'Your phone hides your cards', fewest: 2, seats: 8, hash: 'hand', thing: 'cards', prop: 'cards', art: holdem, focus: '62%',
+    slug: 'holdem', phoneOnly: true, kind: 'cards', name: 'Hold’em', about: 'Your phone hides your cards', fewest: 2, seats: 8, latecomers: true, hash: 'hand', thing: 'cards', prop: 'cards', art: holdem, focus: '62%',
     options: [{ id: 'stack', name: 'Chips each', values: [{ value: '500', name: '500' }, { value: '1000', name: '1,000' }, { value: '2000', name: '2,000' }], usual: '500' }],
     actions: [{ id: 'skip', name: 'Skip a slow player' }],
   },
   {
-    slug: 'freecell', phoneOnly: true, kind: 'cards', name: 'FreeCell', about: 'One table, solved together', fewest: 1, seats: 8, hash: 'cards', thing: 'cards', prop: 'cards', art: freecell, focus: '66%',
+    slug: 'freecell', phoneOnly: true, kind: 'cards', name: 'FreeCell', about: 'One table, solved together', fewest: 1, seats: 8, latecomers: true, hash: 'cards', thing: 'cards', prop: 'cards', art: freecell, focus: '66%',
     together: 'solved it', options: [],
   },
 ];

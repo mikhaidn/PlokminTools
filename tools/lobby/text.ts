@@ -102,8 +102,7 @@ export function menuFor(r: Room, me: number): Menu | null {
   if (r.host !== me || !r.paused || !running(r)) return null;
   const game = gameBy(r.pick);
   if (r.phase === 'ready') return { title: `${game.name} is about to start`, close: 'Done', start: 'Start without waiting', again: null, actions: [], note: '' };
-  const left = r.seats.filter((n) => person(r, n)?.here).length;
-  const short = shortOf(r, game, left);
+  const short = shortOf(r, game);
   return { title: 'Paused', close: 'Carry on', start: '', again: { text: short || 'Start over', enabled: !short }, actions: game.actions ?? [], note: game.options.length ? 'Start over to play with a new setting.' : '' };
 }
 

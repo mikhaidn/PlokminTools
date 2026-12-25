@@ -96,6 +96,7 @@ export function startLobby(): () => boolean {
     keep();
     for (const [me, link] of links) send(link, { r: 'room', me, room });
     game?.pause(room.paused);
+    for (const n of room.seats) game?.seat(n);
     draw();
   }
 
@@ -106,6 +107,7 @@ export function startLobby(): () => boolean {
     const known = [...ids].find(([n, x]) => x === id && R.person(room, n))?.[0] ?? (pad ? null : R.comingBack(room, name)) ?? undefined;
     const n = known ?? R.placeFor(room);
     if (n === null) return send(link, { r: 'full' });
+    const playing = room.seats.includes(n);
     const before = links.get(n);
     links.set(n, link);
     ids.set(n, id);
@@ -114,9 +116,11 @@ export function startLobby(): () => boolean {
     const next = known === undefined ? R.enter(room, n, name, pad) : R.setHere(room, n, true);
     // The same room again is news to a phone that has just come back.
     if (next === room) send(link, { r: 'room', me: n, room });
-    else set(next);
+    else set(R.joinIn(next, n));
+    if (!pad) return;
     // A phone says hello to the game by itself.
-    if (pad) game?.meet(n);
+    if (playing) game?.meet(n);
+    else if (room.phase === 'play' && room.seats.includes(n)) sayButtons();
   }
 
   function quiet(link: Link): void {
@@ -152,6 +156,8 @@ export function startLobby(): () => boolean {
   // ---------- Games ----------
 
   interface Running {
+    /** Somebody plays too, from now on. */
+    seat(n: number): void;
     message(n: number, data: unknown): void;
     lost(n: number): void;
     /** Somebody without a page of their own is back. */
@@ -180,7 +186,7 @@ export function startLobby(): () => boolean {
 
   /** Puts a game on. Its page meets the people who are playing as if each of their phones had just connected to it. */
   function run(): Running {
-    const seats = room.seats;
+    const chairs = room.chairs;
     let on: LinkHandlers | null = null;
     let start: ((players: number, options: GameOptions) => void) | null = null;
     let hold: ((on: boolean) => void) | null = null;
@@ -188,14 +194,21 @@ export function startLobby(): () => boolean {
     let act: ((id: string) => void) | null = null;
     let over = false;
     // One per person for the whole game, so the game sees the same phone again after a dropout.
-    const lines = new Map<number, Link>(seats.map((n) => [n, { send: (msg, delivery) => links.get(n)?.send(msg, delivery), close: () => undefined }]));
-    const colours = seats.map((n) => COLOURS[n]!);
+    const lines = new Map<number, Link>();
+    function seat(n: number): void {
+      if (lines.has(n)) return;
+      lines.set(n, { send: (msg, delivery) => links.get(n)?.send(msg, delivery), close: () => undefined });
+      meet(n);
+    }
+    room.seats.forEach(seat);
+    const colours = chairs.map((n) => COLOURS[n]!);
     function meet(n: number): void {
       const line = lines.get(n);
       if (!on || !line) return;
       const hello = { t: 'hello', id: ids.get(n) ?? `gone-place-${n}`, name: R.person(room, n)?.name };
       on.open(line);
       on.message(JSON.stringify(hello), line);
+      if (!links.has(n)) on.close(line);
     }
     const screen: LobbyScreen = {
       colours,
@@ -204,13 +217,11 @@ export function startLobby(): () => boolean {
         queueMicrotask(() => {
           if (over) return;
           on = handlers;
-          for (const [n, line] of lines) {
-            meet(n);
-            if (!links.has(n)) handlers.close(line);
-          }
+          for (const n of lines.keys()) meet(n);
           playIfReady();
         });
       },
+      seatOf: (link) => chairs.indexOf([...lines].find(([, line]) => line === link)![0]),
       onPlay(play) {
         start = play;
       },
@@ -243,6 +254,7 @@ export function startLobby(): () => boolean {
       },
     });
     return {
+      seat,
       message: (n, data) => {
         const line = lines.get(n);
         if (line) on?.message(data, line);
@@ -287,14 +299,22 @@ export function startLobby(): () => boolean {
     set(padsPlaying().filter(({ n }) => knows.has(`${n} ${room.pick}`)).reduce((r, { n }) => R.setReady(r, n), room));
   }
 
-  function playNow(): void {
-    if (room.phase !== 'ready' || !game?.loaded) return;
+  /** What the buttons of gamepads do in this game, for a while. */
+  function sayButtons(): void {
     helpUntil = performance.now() + HELP_MS;
     setTimeout(draw, HELP_MS + 50);
+    draw();
+  }
+
+  function playNow(): void {
+    if (room.phase !== 'ready' || !game?.loaded) return;
     set(R.play(room));
+    sayButtons();
     for (const p of padsPlaying()) knows.add(`${p.n} ${room.pick}`);
     const settings = settingsFor(gameBy(room.pick), room.seats.length, room.options[room.pick]);
     game.play(room.seats.length, Object.fromEntries(settings.map(({ option, value }) => [option.id, value])));
+    // Whoever had to wait for the start.
+    set(R.present(room).reduce((r, p) => R.joinIn(r, p.n), room));
   }
   const playIfReady = () => R.allReady(room) && playNow();
 

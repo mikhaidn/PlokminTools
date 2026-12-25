@@ -148,7 +148,7 @@ export class Phones {
         if (msg.t === 'hello') {
           const pad = this.lobby && on.pad ? padNumber(msg.id) : null;
           if (pad !== null) this.addPad(on.pad!, this.lobby!.pads, pad, link, handlers);
-          const { seat, replaced } = this.seats.sit(msg.id, link);
+          const { seat, replaced } = this.seats.sit(msg.id, link, this.lobby?.seatOf(link));
           if (seat === null) return link.send({ t: 'full' } satisfies ToPhone);
           if (replaced) part(replaced);
           this.names[seat] = msg.name ?? null;

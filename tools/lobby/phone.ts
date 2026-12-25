@@ -90,7 +90,7 @@ function openRound(now: Room): void {
   window.plokminLobby = {
     phone: {
       me: { id: me!.id, name: me!.name },
-      colours: now.seats.map((n) => COLOURS[n]!),
+      colours: now.chairs.map((n) => COLOURS[n]!),
       pads: () => (game === mine && link && inPlay() ? ownPads() : []),
       get held() {
         return held;

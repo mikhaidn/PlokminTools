@@ -103,8 +103,7 @@ test('from the lobby, everybody solves it together', async ({ page, context }) =
   await page.goto('./tools/lobby/');
   await expect(page.locator('#code span')).toHaveCount(4);
   const code = (await page.locator('#code').innerText()).replace(/\s/g, '');
-  const phones: Page[] = [];
-  for (const name of ['Ana', 'Ben']) {
+  const enter = async (name: string) => {
     const phone = await context.newPage();
     await phone.setViewportSize({ width: 390, height: 780 });
     await phone.goto('./join/');
@@ -112,9 +111,9 @@ test('from the lobby, everybody solves it together', async ({ page, context }) =
     await phone.getByLabel('Your name').fill(name);
     await phone.getByRole('button', { name: 'Join' }).click();
     await expect(phone.locator('#phone')).toHaveClass(/is-linked/, { timeout: 15_000 });
-    phones.push(phone);
-  }
-  const [ana, ben] = phones as [Page, Page];
+    return phone;
+  };
+  const [ana, ben] = [await enter('Ana'), await enter('Ben')];
   const inside = (p: Page) => p.frameLocator('#frame iframe').frameLocator('.frame iframe');
   // It shares a poster with the other card games, and the host says which.
   await ana.getByRole('button', { name: 'Cards' }).click();
@@ -128,7 +127,14 @@ test('from the lobby, everybody solves it together', async ({ page, context }) =
   await inside(ben).getByRole('button', { name: 'Move' }).click({ timeout: 15_000 });
   await expect(inside(page).locator('#moves')).toHaveText('1: move 1');
   await expect(page.locator('#card')).toBeHidden();
+
+  // Somebody who comes in now moves cards at once.
+  const cleo = await enter('Cleo');
+  await inside(cleo).getByRole('button', { name: 'Move' }).click({ timeout: 15_000 });
+  await expect(inside(page).locator('#moves')).toHaveText('1: move 1, move 2');
+  await inside(cleo).getByRole('button', { name: 'Pick up' }).click();
+  await expect(inside(ana).locator('#held')).toHaveText('Cleo #62cf6a QS');
   await inside(ana).getByRole('button', { name: 'Solve' }).click();
-  await expect(page.locator('#card-title')).toHaveText('Ana and Ben solved it');
+  await expect(page.locator('#card-title')).toHaveText('Ana, Ben and Cleo solved it');
   await expect(ben.getByRole('heading', { name: 'You solved it!' })).toBeVisible();
 });

@@ -116,6 +116,48 @@ describe('a game', () => {
   });
 });
 
+describe('somebody who comes in during a game', () => {
+  const late = (r: R.Room, n: number) => R.joinIn(R.enter(r, n, `P${n}`), n);
+  const on = (pick: string, seats: number, ...names: string[]) => R.start({ ...roomOf(...names), pick }, seats);
+
+  it('plays at once where the game takes them, in a colour that was theirs from the start', () => {
+    const r = R.play(on('jigsaw', 8, 'Ana', 'Ben'));
+    const now = late(r, 2);
+    expect(now).toMatchObject({ phase: 'play', seats: [0, 1, 2], round: r.round, line: [0, 1, 2] });
+    expect(now.chairs).toBe(r.chairs);
+    expect(R.finish(now, [0, 1, 2]).winners).toEqual([0, 1, 2]);
+    expect(R.joinIn(now, 2)).toBe(now);
+  });
+
+  it('keeps to their own chair when somebody else has left', () => {
+    let r = R.enter(R.leave(roomOf('Ana', 'Ben', 'Cleo'), 1), 1, 'Dan');
+    r = R.setHere(r, 1, false);
+    r = R.play(R.start({ ...r, pick: 'shuriken' }, 8));
+    expect(r).toMatchObject({ seats: [0, 2], chairs: [0, 2, 1, 3, 4, 5, 6, 7] });
+    r = late(r, 3);
+    r = R.joinIn(R.setHere(r, 1, true), 1);
+    expect(r.seats).toEqual([0, 2, 3, 1]);
+    // Seats 2 and 3 of the game.
+    expect(R.finish(r, [2]).winners).toEqual([1]);
+    expect(R.finish(r, [3, 5]).winners).toEqual([3]);
+  });
+
+  it('joins any other game only before it starts, and never where it is full', () => {
+    const waiting = on('kendo', 2, 'Ana');
+    expect(late(waiting, 1).seats).toEqual([0, 1]);
+    expect(late(late(waiting, 1), 2).seats).toEqual([0, 1]);
+    expect(late(R.play(waiting), 1).seats).toEqual([0]);
+    // A game counts its players from the first seat, so nobody leaves a gap.
+    expect(late(waiting, 4).seats).toEqual([0]);
+  });
+
+  it('is in when the game starts over', () => {
+    const r = R.enter(R.play(on('bowling', 8, 'Ana')), 1, 'Ben');
+    expect(R.again(r)).toMatchObject({ phase: 'ready', seats: [0, 1] });
+    expect(R.again({ ...R.enter(r, 2, 'Cleo'), pick: 'kendo' }).seats).toEqual([0, 1]);
+  });
+});
+
 it('gives a newcomer a free place first, then that of someone who has gone', () => {
   let r = roomOf('A', 'B', 'C', 'D', 'E', 'F', 'G');
   expect(R.placeFor(r)).toBe(7);
