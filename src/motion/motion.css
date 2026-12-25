@@ -253,7 +253,8 @@
 }
 .phone[data-step='pickup'] [data-for='pickup'],
 .phone[data-step='aim'] [data-for='aim'],
-.phone[data-step='play'] [data-for='play'] {
+.phone[data-step='play'] [data-for='play'],
+.phone[data-step='tune'] [data-for='tune'] {
   display: flex;
 }
 .phone h1 {
@@ -304,8 +305,30 @@
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
 }
-.phone-buttons .phone-main {
+.phone-buttons :is(.phone-main, .phone-wide) {
   grid-column: 1 / -1;
+}
+.phone-tune {
+  justify-content: safe center;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+.phone-tune > * {
+  flex: none;
+}
+.phone-tune [hidden] {
+  display: none;
+}
+.phone-tune .text-sm {
+  margin-top: var(--space-4);
+  font-size: var(--text-sm);
+}
+.phone-learned {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: var(--text-md);
 }
 
 /* Each phone has its player's colour on the screen. */

@@ -7,6 +7,8 @@ rollback.ts        snapshots, late inputs, replay
 clock.ts           the phone stamps moves on the screen's clock
 quat.ts, peak.ts   attitude maths; bursts of rotation and when each was fastest
 swing.ts           a burst or a swipe -> { when, power, lift, curve }
+takes.ts, feel.ts  separate movements out of a stream; what is remembered about how somebody moves
+tune.ts, record.ts a few normal swings to learn from; the last few as text to paste into a chat
 stance.ts          which side of the body the phone is on
 seats.ts           which phone is which player: two, or as many as eight if a game asks
 protocol.ts        what a controller and a screen say; validated on arrival
@@ -24,6 +26,8 @@ synth.ts           sound; motion.css styles both pages
 A game brings its rules as a pure `(state, inputs) -> state`, something that turns motion into its moves, and a page with the elements `phone.ts` looks for. Moves go as `act` messages with a name only the game understands, and a power, an aim and a curve if it wants them.
 
 **Games without motion** use `player.ts` on the phone instead of `phone.ts`, and say what they like in `game` messages: `Phones.tell(seat, data)` to one phone, `Player.tell(data)` to the screen, at most 16,000 characters each. The receiving side checks them. With `keepSeats`, a seat stays with its phone until the game releases it, even if the screen reloads, so a newcomer never sees what was meant for somebody whose phone went to sleep.
+
+**Tuning.** People swing at very different speeds, and every swing rolls the wrist and climbs a little. A game that sets `tuning` in `startPhone` gets a "Tune my swing" button: a few normal swings go to its `fit`, and the numbers that come back replace the standard ones (`SwingFeel`, `HandFeel`). They stay in this browser, by kind of movement, so they hold in the lobby and on the game's own page. The same step copies the last few movements as text, whether or not the game saw anything in them. `node scripts/read-swings.ts <code>` prints one and plays it through today's detectors.
 
 **Pairing.** The code holds a random secret. Both devices derive a topic and an AES key from it and swap WebRTC offers through three public MQTT brokers at once. The brokers see a random topic, ciphertext and your IP address, as any website does. Google's public STUN server helps the devices find each other. After that everything runs directly between them. Pages in the same browser pair without the internet.
 

@@ -17,6 +17,7 @@ Ten-pin bowling with phones as the balls. **A lane each:** up to eight phones at
 - **Pace** is how fast your arm came forward.
 - **Hook** is your wrist turning as your hand comes forward. The first half of the lane is oiled, so the ball bends late. Slower balls bend more.
 - **Swinging across your body** pulls the ball that way. Up to 12 degrees is forgiven.
+- **Feels off?** Tap **Tune my throw** on the phone and make three normal throws. They become medium and straight, however your arm goes. If it is still off, **Copy my last throws** gives a text to paste into a chat.
 - Taking turns, if everybody has a phone, each bowls only its own player's balls. Otherwise any phone bowls for whoever is up.
 - No motion sensors? Flick the ball up the phone's screen: lean the flick to aim, bend it to hook. No phone? <kbd>←</kbd> <kbd>→</kbd> aim, <kbd>Q</kbd> <kbd>E</kbd> step aside, <kbd>A</kbd> <kbd>D</kbd> hook, and <kbd>Space</kbd> starts and stops the power meter. The keyboard bowls for whoever has no phone.
 - Joined in the middle of a game? You get a lane when the next one starts.
@@ -42,5 +43,5 @@ Phones, clock and rollback come from [src/motion](../../src/motion/README.md).
 
 ## Limits
 
-- The swing speeds, wrist angles and aiming range at the top of `hand.ts` are estimates, not yet tuned on real phones.
+- Until somebody tunes it, their arm is read by `STANDARD_HAND` in `hand.ts`, whose numbers are estimates. So is the aiming range.
 - One screen for everyone, as in the other games.

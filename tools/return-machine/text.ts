@@ -1,5 +1,6 @@
 /** What the machine says about a ball or a set, and the settings it remembers. Pure. */
 import { playerName } from '../../src/motion/names.ts';
+import type { SwingFeel } from '../../src/motion/swing.ts';
 import { COURT } from './tennis/physics.ts';
 import type { GameState } from './tennis/game.ts';
 import { SET_SIZE, summarise, type Config, type Player, type Result, type SimState } from './tennis/sim.ts';
@@ -172,4 +173,25 @@ export function phoneStatus(s: GameState, me: Player): { playing: boolean; title
   if (s.phase === 'over') return { playing, ...wallCall(s, me) };
   if (s.config.players === 1) return { playing, title: `Rally ${s.shots}`, detail: '' };
   return { playing, title: `${s.score[me]} to ${s.score[me === 0 ? 1 : 0]}`, detail: s.shots ? `Rally ${s.shots}` : s.turn === me ? 'You hit first' : 'They hit first' };
+}
+
+// ---------- Tuning, on the phone ----------
+
+/** What the game learned from somebody's normal swings. */
+export function learned(feel: SwingFeel): string[] {
+  const normal = Math.round((feel.full - feel.none) / 10) * 10;
+  const roll = Math.round(Math.abs(feel.roll));
+  const rise = Math.round(Math.abs(feel.rise));
+  return [
+    `Your normal swing turns at about ${normal}° a second. That now hits at medium pace.`,
+    `Anything under ${Math.round(feel.peak / 10) * 10}° a second, such as taking the racket back, isn’t a swing.`,
+    roll > 10 ? `Your wrist rolls about ${roll}° by itself, so only more or less than that curves the ball.` : 'Your wrist stays steady, so rolling it curves the ball.',
+    rise > 10 ? `Your swing ${feel.rise > 0 ? 'climbs' : 'drops'} about ${rise}° by itself, and that is now a flat shot.` : 'You swing level, and that is a flat shot.',
+  ];
+}
+
+/** The timing of this phone's own swing, out of what the screen says about a ball. */
+export function swingOutcome(title: string, detail: string): string | null {
+  const own = /^(?:You swung )?(?:perfect timing|\d+ ms (?:early|late))/.exec(detail)?.[0];
+  return own ? `${/^(?:On target|In|Wide|Long|Into the net|Too early|Too late)/.exec(title)?.[0] ?? ''} ${own}`.trim() : null;
 }

@@ -16,6 +16,7 @@ A prototype of phone-as-controller sports: one big screen, a phone each as the r
 - **Swinging up** the back of the ball gives topspin, down gives backspin, which floats and drops short.
 - **Rolling your wrist** through the swing curves the ball that way.
 - No motion sensors, or permission declined? The phone becomes a swipe pad; bend the swipe to curve the ball. No phone? Swipe or click on the court, or <kbd>Space</kbd> and the arrow keys.
+- **Feels off?** Tap **Tune my swing** on the phone and make four normal swings. They become medium, flat and straight, and taking the racket back stops counting. If it is still off, **Copy my last swings** gives a text to paste into a chat.
 - On a TV that lags, play a set and accept the offer to allow for it, or run `screen-lag 80`.
 
 **Wall rally.** Hit the wall above the line, and the ball must land in the court; the other player then takes it before its second bounce. First to 7. The second phone to scan the code becomes player 2. Alone, you have three misses to build the longest rally you can.
@@ -39,5 +40,5 @@ screen.ts, racket.ts the two pages; main.ts picks one from the link
 
 ## Limits
 
-- Swing thresholds (`START`, `PEAK`, `FULL` in `src/motion/swing.ts`) and the wrist roll that counts as curve (`ROLL_FREE`, `ROLL_FULL`) are estimates, not yet tuned on real phones.
+- Until somebody tunes it, their swing is read by `STANDARD_SWING` in `src/motion/swing.ts`, whose numbers are estimates.
 - Two players share one screen. The simulation runs there only, so two screens playing each other would need inputs exchanged both ways and maths that agrees across browsers.
