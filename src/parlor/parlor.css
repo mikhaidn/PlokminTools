@@ -1,0 +1,170 @@
+/* The Parlor's table and cards. See README.md for where this comes from. */
+@font-face { font-family: Fraunces; font-weight: 500; font-display: swap; src: url(./fonts/fraunces-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: Fraunces; font-weight: 600; font-display: swap; src: url(./fonts/fraunces-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Instrument Sans'; font-weight: 400; font-display: swap; src: url(./fonts/instrument-sans-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Instrument Sans'; font-weight: 600; font-display: swap; src: url(./fonts/instrument-sans-latin-600-normal.woff2) format('woff2'); }
+
+.parlor {
+  --felt: #1f5b43;
+  --felt-deep: #17462f;
+  --felt-line: #8fb9a3;
+  --on-felt: #f4efe3;
+  --on-felt-muted: #bcd2c5;
+  --card-face: #fbf7ec;
+  --card-edge: #d6ccb6;
+  --suit-red: #b3261e;
+  --suit-black: #1d1f1e;
+  --card-back: #7d1f2c;
+  --card-back-line: #a84353;
+  /* Brass means selected, primary or won. Nothing else is brass. */
+  --brass: #d4ad55;
+  --on-brass: #2a2110;
+  --focus-felt: #f4d27a;
+  --font-display: Fraunces, Georgia, 'Times New Roman', serif;
+  --font-ui: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.28);
+  --shadow-lift: 0 10px 22px rgb(0 0 0 / 0.38);
+  font-family: var(--font-ui);
+  color: var(--on-felt);
+  background: var(--felt);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .parlor {
+    --felt: #143a2b;
+    --felt-deep: #0e2a1f;
+    --felt-line: #6f9a85;
+    --on-felt: #ece6d8;
+    --on-felt-muted: #a9c0b3;
+    --card-face: #e9e3d4;
+    --card-edge: #b3a98f;
+    --suit-red: #a8241c;
+    --card-back: #6a1a25;
+    --card-back-line: #8e3442;
+    --brass: #c9a24a;
+    --on-brass: #231b0c;
+    --focus-felt: #f0cc6e;
+  }
+}
+:root[data-theme='dark'] .parlor {
+  --felt: #143a2b;
+  --felt-deep: #0e2a1f;
+  --felt-line: #6f9a85;
+  --on-felt: #ece6d8;
+  --on-felt-muted: #a9c0b3;
+  --card-face: #e9e3d4;
+  --card-edge: #b3a98f;
+  --suit-red: #a8241c;
+  --card-back: #6a1a25;
+  --card-back-line: #8e3442;
+  --brass: #c9a24a;
+  --on-brass: #231b0c;
+  --focus-felt: #f0cc6e;
+}
+
+/* ---------- The card: everything in it is a share of its width ---------- */
+.pl-card,
+.pl-slot {
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
+  width: var(--pl-w);
+  height: calc(var(--pl-w) * 1.39);
+  border-radius: calc(var(--pl-w) * 0.083);
+}
+.pl-card {
+  background: var(--card-face);
+  box-shadow: 0 0 0 1px var(--card-edge) inset, var(--shadow-card);
+  font-family: var(--font-display);
+  font-weight: 600;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pl-slot {
+  background: var(--felt-deep);
+  border: 1.5px solid var(--felt-line);
+}
+.pl-red {
+  color: var(--suit-red);
+}
+.pl-black {
+  color: var(--suit-black);
+}
+.pl-suit {
+  display: block;
+  flex: none;
+  fill: currentColor;
+}
+.pl-corner {
+  position: absolute;
+  inset: calc(var(--pl-w) * 0.05) calc(var(--pl-w) * 0.07) auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(var(--pl-w) * 0.3);
+}
+.pl-corner-bottom {
+  top: auto;
+  bottom: calc(var(--pl-w) * 0.05);
+  transform: rotate(180deg);
+}
+.pl-rank {
+  font-size: calc(var(--pl-w) * 0.28);
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.pl-corner .pl-suit {
+  width: calc(var(--pl-w) * 0.22);
+  height: calc(var(--pl-w) * 0.22);
+}
+.pl-mid {
+  position: absolute;
+  inset: calc(var(--pl-w) * 0.36) calc(var(--pl-w) * 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pl-mid .pl-suit {
+  width: calc(var(--pl-w) * 0.46);
+  height: calc(var(--pl-w) * 0.46);
+}
+.pl-mid.is-ace .pl-suit {
+  width: calc(var(--pl-w) * 0.58);
+  height: calc(var(--pl-w) * 0.58);
+}
+.pl-mid.is-court {
+  border: 1px solid currentColor;
+  border-radius: calc(var(--pl-w) * 0.04);
+}
+.pl-court {
+  font-size: calc(var(--pl-w) * 0.5);
+  font-weight: 500;
+  line-height: 1;
+}
+.pl-back {
+  position: absolute;
+  inset: calc(var(--pl-w) * 0.06);
+  border-radius: calc(var(--pl-w) * 0.05);
+  background:
+    repeating-linear-gradient(45deg, var(--card-back-line) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(-45deg, var(--card-back-line) 0 1px, transparent 1px 7px),
+    var(--card-back);
+}
+
+/* The Parlor's large index: the top corners grow and the bottom ones go, to read from across a room. */
+.pl-large-index .pl-corner {
+  inset-block-start: calc(var(--pl-w) * 0.04);
+  height: calc(var(--pl-w) * 0.42);
+}
+.pl-large-index .pl-rank {
+  font-size: calc(var(--pl-w) * 0.4);
+}
+.pl-large-index .pl-corner .pl-suit {
+  width: calc(var(--pl-w) * 0.3);
+  height: calc(var(--pl-w) * 0.3);
+}
+.pl-large-index .pl-corner-bottom {
+  display: none;
+}
+.pl-large-index .pl-mid {
+  inset: calc(var(--pl-w) * 0.52) calc(var(--pl-w) * 0.16) calc(var(--pl-w) * 0.1);
+}

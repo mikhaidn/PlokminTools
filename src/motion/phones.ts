@@ -11,30 +11,63 @@ import { Seats, type Seat } from './seats.ts';
 
 type Move = Extract<ToScreen, { t: 'swing' | 'act' }>;
 
+/** Long enough for a last message to get out before the connection closes. */
+const PARTING_MS = 500;
+
+/** The same phone has come back on a new connection, so the old one is told and closed. */
+function part(link: Link): void {
+  link.send({ t: 'moved' } satisfies ToPhone);
+  setTimeout(() => link.close(), PARTING_MS);
+}
+
+function readSeats(stored: string | null): { ids: (string | null)[]; names: (string | null)[] } {
+  try {
+    const { ids, names } = JSON.parse(stored ?? '') as { ids: unknown[]; names: unknown[] };
+    const words = (list: unknown[]) => list.map((v) => (typeof v === 'string' ? v : null));
+    return { ids: words(ids), names: words(names) };
+  } catch {
+    return { ids: [], names: [] };
+  }
+}
+
 export interface PhonesOptions {
   /** Where this tab keeps its code, so a reload keeps the phones paired. */
   storageKey: string;
   /** How many phones can play. Two unless the game says otherwise. */
   seats?: number;
+  /** Nobody else gets a phone's seat until the game releases it, even if this page reloads. For games with something to hide. */
+  keepSeats?: boolean;
   /** What the link calls a phone: "#racket=…". */
   hash: string;
   qr: HTMLCanvasElement;
   joined(seat: Seat): void;
   left(seat: Seat): void;
-  pose(seat: Seat, q: Quat): void;
-  press(button: 'start' | 'stop'): void;
+  pose?(seat: Seat, q: Quat): void;
+  press?(button: 'start' | 'stop'): void;
   /** `source` and `msg.seq` together name this move and no other, even after the phone reloads. */
-  move(seat: Seat, source: string, msg: Move): void;
+  move?(seat: Seat, source: string, msg: Move): void;
+  /** The game's own messages. They come from another device, so check them. */
+  game?(seat: Seat, data: unknown): void;
   brokers(joined: number): void;
 }
 
 export class Phones {
   readonly url: string;
   private readonly seats: Seats<Link>;
+  private readonly names: (string | null)[];
   private readonly linkNumbers = new Map<Link, number>();
 
+  /** Remembers whose seat is whose, where that matters. */
+  private readonly remember: () => void;
+
   constructor(on: PhonesOptions) {
-    this.seats = new Seats(on.seats);
+    const seatsKey = `${on.storageKey}:seats`;
+    const { ids, names } = on.keepSeats ? readSeats(sessionStorage.getItem(seatsKey)) : { ids: [], names: [] };
+    this.seats = new Seats(on.seats, on.keepSeats, ids);
+    this.names = names;
+    this.remember = () => {
+      if (on.keepSeats) sessionStorage.setItem(seatsKey, JSON.stringify({ ids: this.seats.ids, names: this.names }));
+    };
     const stored = sessionStorage.getItem(on.storageKey);
     const secret = stored && isSecret(stored) ? stored : newSecret();
     sessionStorage.setItem(on.storageKey, secret);
@@ -53,15 +86,19 @@ export class Phones {
         if (msg.t === 'ping') link.send({ t: 'pong', at: msg.at, now: performance.now() } satisfies ToPhone, 'fast');
         if (msg.t === 'hello') {
           const { seat, replaced } = this.seats.sit(msg.id, link);
-          replaced?.close();
+          if (seat === null) return link.send({ t: 'full' } satisfies ToPhone);
+          if (replaced) part(replaced);
+          this.names[seat] = msg.name ?? null;
+          this.remember();
           this.send(seat, { t: 'seat', player: seat });
           on.joined(seat);
         }
         const seat = this.seats.seatOf(link);
         if (seat === null) return;
-        if (msg.t === 'pose') on.pose(seat, msg.q);
-        else if (msg.t === 'press') on.press(msg.button);
-        else if (msg.t === 'swing' || msg.t === 'act') on.move(seat, `phone-${seat}-${this.linkNumber(link)}`, msg);
+        if (msg.t === 'pose') on.pose?.(seat, msg.q);
+        else if (msg.t === 'press') on.press?.(msg.button);
+        else if (msg.t === 'swing' || msg.t === 'act') on.move?.(seat, `phone-${seat}-${this.linkNumber(link)}`, msg);
+        else if (msg.t === 'game') on.game?.(seat, msg.data);
       },
       brokers: on.brokers,
     });
@@ -73,6 +110,28 @@ export class Phones {
 
   send(seat: Seat, msg: ToPhone): void {
     this.seats.at(seat)?.send(msg);
+  }
+
+  /** Says something only this seat's phone can read. */
+  tell(seat: Seat, data: unknown): void {
+    this.send(seat, { t: 'game', data });
+  }
+
+  /** What the player called themselves, if their phone asked. */
+  nameOf(seat: Seat): string | null {
+    return this.names[seat] ?? null;
+  }
+
+  /** Whether a seat is somebody's, connected or not. */
+  isKept(seat: Seat): boolean {
+    return this.seats.ids[seat] != null;
+  }
+
+  /** Lets someone else have a kept seat. */
+  release(seat: Seat): void {
+    this.names[seat] = null;
+    this.seats.release(seat);
+    this.remember();
   }
 
   /** Keeps a reloaded phone, counting from 0 again, from looking like a repeat. */

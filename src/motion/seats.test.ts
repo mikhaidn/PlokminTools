@@ -32,3 +32,22 @@ it('seats as many as the game asks for', () => {
   expect(s.sit('new', 'n')).toEqual({ seat: 3, replaced: null });
   expect(s.sit('ninth', 'x')).toEqual({ seat: 7, replaced: 'link-7' });
 });
+
+it('keeps a place for its own phone until it is released, where a game asks for that', () => {
+  const s = new Seats<string>(2, true);
+  s.sit('ann', 'a1');
+  s.sit('bob', 'b1');
+  s.leave('a1');
+  // Ann's cards are still on her place, so nobody else gets it, and nobody is pushed out.
+  expect(s.sit('cat', 'c1')).toEqual({ seat: null, replaced: null });
+  expect(s.seatOf('c1')).toBeNull();
+  expect(s.sit('ann', 'a2').seat).toBe(0);
+  expect(s.release(1)).toBe('b1');
+  expect(s.sit('cat', 'c1').seat).toBe(1);
+
+  // After the screen reloads, whoever is back first still gets their own place.
+  const reloaded = new Seats<string>(2, true, s.ids);
+  expect(reloaded.taken).toEqual([]);
+  expect(reloaded.sit('cat', 'c2').seat).toBe(1);
+  expect(reloaded.sit('dan', 'd1').seat).toBeNull();
+});

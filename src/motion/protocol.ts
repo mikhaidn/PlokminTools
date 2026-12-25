@@ -7,7 +7,7 @@ import { MOST_SEATS } from './seats.ts';
 
 export type ToScreen =
   /** First message: which phone this is, so it gets its old place back after a dropout. */
-  | { t: 'hello'; id: string }
+  | { t: 'hello'; id: string; name?: string }
   | { t: 'ping'; at: number }
   /** Phone attitude, turned so that north is towards the screen. Unreliable and frequent. */
   | { t: 'pose'; q: Quat }
@@ -15,7 +15,9 @@ export type ToScreen =
   /** Anything else a game understands, stamped like a swing. What the names mean is the game's business, and which of the numbers it uses: aim and curve are -1 (left) to 1. */
   | { t: 'act'; seq: number; at: number; name: string; power: number; aim: number; curve: number }
   /** A button on the phone. */
-  | { t: 'press'; button: 'start' | 'stop' };
+  | { t: 'press'; button: 'start' | 'stop' }
+  /** Whatever else a game wants to say, such as a bet or a drawing. The game checks what is in it. */
+  | { t: 'game'; data: unknown };
 
 const CUES = ['hit', 'net', 'miss', 'block', 'clash', 'struck', 'strike'] as const;
 export type CueKind = (typeof CUES)[number];
@@ -27,17 +29,32 @@ export type ToPhone =
   /** Something to feel and hear. */
   | { t: 'cue'; kind: CueKind }
   /** What to show in your hand. */
-  | { t: 'status'; playing: boolean; title: string; detail: string };
+  | { t: 'status'; playing: boolean; title: string; detail: string }
+  /** Every place is taken. */
+  | { t: 'full' }
+  /** The same player has joined from somewhere else, so this page should let go. */
+  | { t: 'moved' }
+  /** For one phone's eyes: the game's own message, which its phone page checks. */
+  | { t: 'game'; data: unknown };
+
+/** The longest message a game may send, in characters. Every browser takes one this size in a single piece. */
+export const MOST_GAME_DATA = 16_000;
+export const LONGEST_NAME = 12;
+
+/** A name as it is shown: one line, no longer than there is room for. */
+export const tidyName = (name: string): string => [...name.replace(/[\p{C}\s]+/gu, ' ').trim()].slice(0, LONGEST_NAME).join('').trim();
 
 const num = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && v >= lo && v <= hi;
 const time = (v: unknown): v is number => num(v, 0, Number.MAX_SAFE_INTEGER);
 const short = (v: unknown): v is string => typeof v === 'string' && v.length <= 200;
 
 function parse(data: unknown): Record<string, unknown> | null {
-  if (typeof data !== 'string' || data.length > 2000) return null;
+  if (typeof data !== 'string' || data.length > MOST_GAME_DATA) return null;
   try {
     const m: unknown = JSON.parse(data);
-    return typeof m === 'object' && m !== null ? (m as Record<string, unknown>) : null;
+    if (typeof m !== 'object' || m === null) return null;
+    const msg = m as Record<string, unknown>;
+    return msg.t === 'game' || data.length <= 2000 ? msg : null;
   } catch {
     return null;
   }
@@ -48,7 +65,8 @@ export function readToScreen(data: unknown): ToScreen | null {
   const m = parse(data);
   switch (m?.t) {
     case 'hello':
-      return typeof m.id === 'string' && /^[\w-]{8,64}$/.test(m.id) ? { t: 'hello', id: m.id } : null;
+      if (typeof m.id !== 'string' || !/^[\w-]{8,64}$/.test(m.id)) return null;
+      return short(m.name) && tidyName(m.name) ? { t: 'hello', id: m.id, name: tidyName(m.name) } : { t: 'hello', id: m.id };
     case 'ping':
       return time(m.at) ? { t: 'ping', at: m.at } : null;
     case 'pose':
@@ -64,6 +82,8 @@ export function readToScreen(data: unknown): ToScreen | null {
     }
     case 'press':
       return m.button === 'start' || m.button === 'stop' ? { t: 'press', button: m.button } : null;
+    case 'game':
+      return 'data' in m ? { t: 'game', data: m.data } : null;
     default:
       return null;
   }
@@ -82,6 +102,11 @@ export function readToPhone(data: unknown): ToPhone | null {
     }
     case 'status':
       return typeof m.playing === 'boolean' && short(m.title) && short(m.detail) ? { t: 'status', playing: m.playing, title: m.title, detail: m.detail } : null;
+    case 'full':
+    case 'moved':
+      return { t: m.t };
+    case 'game':
+      return 'data' in m ? { t: 'game', data: m.data } : null;
     default:
       return null;
   }

@@ -112,8 +112,9 @@ export async function host(secret: string, on: LinkHandlers & { brokers(joined: 
   return room;
 }
 
-/** Phone side: keeps offering until the screen answers, and starts over if the link drops. */
-export async function join(secret: string, on: LinkHandlers): Promise<void> {
+/** Phone side: keeps offering until the screen answers, and starts over if the link drops. Call what it returns to leave for good. */
+export async function join(secret: string, on: LinkHandlers): Promise<() => void> {
+  let left = false;
   let attempt: { id: string; pc: RTCPeerConnection; sdp: string | null; born: number; answered: boolean; open: boolean } | null = null;
 
   const begin = async () => {
@@ -147,6 +148,7 @@ export async function join(secret: string, on: LinkHandlers): Promise<void> {
   });
 
   const tick = async () => {
+    if (left) return;
     if (attempt && !attempt.open && performance.now() - attempt.born > OFFER_LIFE_MS) {
       attempt.pc.close();
       attempt = null;
@@ -154,6 +156,12 @@ export async function join(secret: string, on: LinkHandlers): Promise<void> {
     if (!attempt) await begin();
     else if (attempt.sdp && !attempt.answered) await room.send({ t: 'offer', id: attempt.id, sdp: attempt.sdp });
   };
-  setInterval(() => void tick(), OFFER_EVERY_MS);
+  const timer = setInterval(() => void tick(), OFFER_EVERY_MS);
   void tick();
+  return () => {
+    left = true;
+    clearInterval(timer);
+    attempt?.pc.close();
+    room.close();
+  };
 }

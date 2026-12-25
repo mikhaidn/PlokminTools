@@ -13,12 +13,15 @@ protocol.ts        what a controller and a screen say; validated on arrival
 link.ts            WebRTC: a lossy channel for attitude, a reliable one for moves
 room.ts, mqtt.ts   pairing; qr.ts draws the code
 phone.ts           the phone's page: pair, allow motion, point at the screen, play
+player.ts          the phone's page for a game without motion: a name, a seat, and the game's own messages
 touch.ts           fingers on the phone's pad, or on the game itself when there is only one device
 phones.ts          the screen's side of that
 synth.ts           sound; motion.css styles both pages
 ```
 
 A game brings its rules as a pure `(state, inputs) -> state`, something that turns motion into its moves, and a page with the elements `phone.ts` looks for. Moves go as `act` messages with a name only the game understands, and a power, an aim and a curve if it wants them.
+
+**Games without motion** use `player.ts` on the phone instead of `phone.ts`, and say what they like in `game` messages: `Phones.tell(seat, data)` to one phone, `Player.tell(data)` to the screen, at most 16,000 characters each. The receiving side checks them. With `keepSeats`, a seat stays with its phone until the game releases it, even if the screen reloads, so a newcomer never sees what was meant for somebody whose phone went to sleep.
 
 **Pairing.** The code holds a random secret. Both devices derive a topic and an AES key from it and swap WebRTC offers through three public MQTT brokers at once. The brokers see a random topic, ciphertext and your IP address, as any website does. Google's public STUN server helps the devices find each other. After that everything runs directly between them. Pages in the same browser pair without the internet.
 
