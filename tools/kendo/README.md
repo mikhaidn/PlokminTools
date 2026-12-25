@@ -14,7 +14,7 @@ Two phones as swords in front of one screen, both moving at once. Three games: a
 - **Guard.** Level above you covers the head. Upright and leaning left or right covers that side. Pointing ahead covers nothing.
 - **Blocked?** You stand open for 0.8 s, and can neither cut nor guard. Strike back if it was you who blocked.
 - **Clash.** Cuts made within 83 ms of each other meet, and nobody scores. First to two.
-- **Quick cuts.** A bamboo pole springs up with an arrow. Cut the way it points. Your time runs from the pole appearing to the fastest moment of your cut, so a slow TV adds its delay to it.
+- **Quick cuts.** A bamboo pole springs up with an arrow. Cut the way it points. Your time runs from the pole appearing to the fastest moment of your cut, less the TV's delay if that has been checked.
 - No motion sensors? Swipe to cut and rest a finger at the top, left or right to guard. No phone? The arrow keys cut, <kbd>W</kbd> <kbd>A</kbd> <kbd>D</kbd> guard and <kbd>S</kbd> lowers. In a duel the keyboard plays whoever has no phone.
 
 ## How it fits together
@@ -32,6 +32,8 @@ screen.ts, sword.ts the two pages; main.ts picks one from the link
 Phones, clock and rollback come from [src/motion](../../src/motion/README.md).
 
 **Who was first.** Each phone stamps its cut with the moment the blade was fastest, on the screen's clock. The screen files it under that moment, however late it arrives, and replays from there. A cut lands 217 ms after that moment. In that gap the other player can still get a guard up, and a late message can still turn up before anyone sees the result. Later than that, a point already shown can turn into a clash. Run `stats`, then `lag 300`, to see it happen.
+
+**On a TV,** use **Check this TV’s delay** once, or the host's menu in the lobby. Cuts and guards then count from what people saw. It is shared with the other games, and it uses up part of the 217 ms.
 
 **Left and right.** A cut is named for the way the blade travels as the one cutting sees it, a guard for the side it covers as the one holding it sees it. People face each other, so a cut to my left is stopped by your left.
 

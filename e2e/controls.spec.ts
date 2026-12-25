@@ -28,6 +28,8 @@ const setup: Record<string, (page: Page) => Promise<void>> = {
 
 for (const tool of tools.filter((t) => t.status !== 'planned')) {
   test(`every control on ${tool.slug} runs a command`, async ({ page }) => {
+    // FreeCell frames a page of another site, which isn't in the test build.
+    await page.route('**/TheParlor/**', (route) => route.fulfill({ contentType: 'text/html', body: '' }));
     await page.goto(`./tools/${tool.slug}/`);
     expect(await controlsWithoutCommand(page)).toEqual([]);
     await setup[tool.slug]?.(page);

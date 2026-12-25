@@ -1,4 +1,6 @@
 /** The big screen: runs the simulation, draws it, and listens to phones and keys. */
+import { screenDelay } from '../../src/motion/delay.ts';
+import { delayCheck } from '../../src/motion/delay-check.ts';
 import { Phones } from '../../src/motion/phones.ts';
 import type { CueKind } from '../../src/motion/protocol.ts';
 import { headDirection, type Quat } from '../../src/motion/quat.ts';
@@ -44,14 +46,14 @@ export function startScreen(): void {
   /** `time` is when it happened on this page's clock; it may be well in the past. */
   function move(player: Player, source: string, seq: number, time: number, m: Move, power: number): void {
     const arrive = () => {
-      const at = tickAt(time);
+      const at = tickAt(time - screenDelay());
       const before = sim.replayed;
       const data: Input = m.k === 'cut' ? { k: 'cut', player, cut: m.cut, power, peak: at } : { k: 'guard', player, guard: m.guard };
       // A guard too old to rewind to still says how the sword is held now.
       const tick = m.k === 'guard' ? Math.max(sim.oldest, Math.floor(at)) : Math.floor(at);
       const added = sim.add({ tick, source, seq, data });
       void sim.state; // replay now, so the count is this move's
-      if (m.k === 'cut' && added === 'ok') sliced = { cut: m.cut, at };
+      if (m.k === 'cut' && added === 'ok') sliced = { cut: m.cut, at: tickAt(time) }; // drawn from when it was made
       const late = Math.round(performance.now() - time);
       lastMove = `${m.k} arrived ${late} ms after it was made${added === 'ok' ? `, replayed ${sim.replayed - before} ticks` : `: ${added}`}`;
     };
@@ -108,12 +110,14 @@ export function startScreen(): void {
       if (player !== null && m) move(player, source, msg.seq, msg.at, m, msg.power);
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
+    action: (id) => id === 'delay' && void palette.exec('check-delay'),
     play: async (players, { mode = 'practice', level = settings.config.level }) => {
       await palette.exec(`mode ${players > 1 ? 'versus' : mode}`);
       await palette.exec(`level ${level}`);
       await palette.exec('start');
     },
   });
+  const delay = delayCheck(phones);
 
   // ---------- Commands ----------
 
@@ -158,6 +162,7 @@ export function startScreen(): void {
       } },
       choice('mode', 'Choose the game: a duel for two, sparring, or quick cuts', ['versus', 'practice', 'slice']),
       choice('level', 'How hard sparring and quick cuts are', ['calm', 'keen', 'fierce']),
+      ...delay.commands,
       { id: 'lag', title: 'Pretend the network is slow (to see rollback work)', args: '<ms>', run: (a) => {
         const n = Number(a.replace(/\s*ms$/, ''));
         if (a === '' || !Number.isFinite(n) || n < 0 || n > 600) throw new Error('Give a number of milliseconds from 0 to 600');
@@ -290,7 +295,7 @@ export function startScreen(): void {
     const time = performance.now();
     const elapsed = time - lastFrame;
     lastFrame = time;
-    if (phones.paused) return void requestAnimationFrame(frame);
+    if (phones.paused || delay.checking) return void requestAnimationFrame(frame);
     const behind = Math.floor(tickAt(time)) - sim.tick;
     if (behind > MAX_CATCH_UP) origin += (behind - 1) * MS_PER_TICK;
     sim.advance(Math.max(0, Math.min(behind, behind > MAX_CATCH_UP ? 1 : behind)));
@@ -309,7 +314,7 @@ export function startScreen(): void {
     }
     showGame(s);
     const stats = $('#net-stats');
-    if (!stats.hidden) stats.textContent = [`tick ${s.tick}`, `${sim.replayed} ticks replayed in total`, simulatedLag ? `+${simulatedLag} ms pretend lag` : '', lastMove].filter(Boolean).join('\n');
+    if (!stats.hidden) stats.textContent = [`tick ${s.tick}`, `${sim.replayed} ticks replayed in total`, simulatedLag ? `+${simulatedLag} ms pretend lag` : '', screenDelay() ? `${screenDelay()} ms screen delay` : '', lastMove].filter(Boolean).join('\n');
     requestAnimationFrame(frame);
   }
 

@@ -46,6 +46,9 @@ export interface Game {
   actions?: readonly { id: string; name: string }[];
 }
 
+/** For games where people answer what they see. The game's page runs its `check-delay`. */
+const DELAY = { id: 'delay', name: 'Check the TV’s delay' };
+
 export const GAMES: readonly Game[] = [
   {
     slug: 'return-machine', name: 'Tennis', about: 'Your phone is a racket', fewest: 1, seats: 2, hash: 'racket', thing: 'racket', prop: 'racket', art: tennis, focus: '46%',
@@ -53,7 +56,7 @@ export const GAMES: readonly Game[] = [
       { id: 'mode', name: 'On your own', values: [{ value: 'return', name: 'Serves' }, { value: 'practice', name: 'Wall practice' }, { value: 'wall', name: 'Three lives' }], usual: 'return', alone: true },
       { id: 'level', name: 'Speed', values: [{ value: 'rally', name: 'Rally' }, { value: 'club', name: 'Club' }, { value: 'tour', name: 'Tour' }], usual: 'rally' },
     ],
-    actions: [{ id: 'delay', name: 'Check the TV’s delay' }],
+    actions: [DELAY],
   },
   {
     slug: 'kendo', name: 'Kendo', about: 'Your phone is a sword', fewest: 1, seats: 2, hash: 'sword', thing: 'sword', prop: 'sword', art: kendo, focus: '40%',
@@ -61,6 +64,7 @@ export const GAMES: readonly Game[] = [
       { id: 'mode', name: 'On your own', values: [{ value: 'practice', name: 'Sparring' }, { value: 'slice', name: 'Quick cuts' }], usual: 'practice', alone: true },
       { id: 'level', name: 'Level', values: [{ value: 'calm', name: 'Calm' }, { value: 'keen', name: 'Keen' }, { value: 'fierce', name: 'Fierce' }], usual: 'calm', alone: true },
     ],
+    actions: [DELAY],
   },
   {
     slug: 'bowling', name: 'Bowling', about: 'Your phone is the ball', fewest: 1, seats: 8, hash: 'ball', thing: 'bowling ball', prop: 'ball', art: bowling, focus: '64%',
@@ -69,6 +73,7 @@ export const GAMES: readonly Game[] = [
   {
     slug: 'shuriken', name: 'Shuriken', about: 'Your phone throws stars', fewest: 1, seats: 8, hash: 'star', thing: 'throwing star', prop: 'star', art: shuriken, focus: '40%',
     options: [{ id: 'seconds', name: 'Seconds', values: [{ value: '30', name: '30' }, { value: '60', name: '60' }, { value: '90', name: '90' }], usual: '60' }],
+    actions: [DELAY],
   },
   {
     slug: 'fishing', name: 'Fishing', about: 'Your phone is a rod', fewest: 1, seats: 8, hash: 'rod', thing: 'fishing rod', prop: 'rod', art: fishing, focus: '70%',
