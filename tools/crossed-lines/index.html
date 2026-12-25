@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#12423d" />
+    <meta name="description" content="Write it, draw it, guess it, pass it on. A drawing game for two to eight phones, or one that goes around." />
+    <title>Crossed Lines · Plokmin Tools</title>
+    <link rel="icon" href="/icons/crossed.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/crossed-192.png" />
+    <link rel="manifest" href="/tools/crossed-lines/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- The screen: setup, progress and the reveal. Shown unless the link carries a player's code. -->
+    <div id="screen" class="app" hidden>
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Crossed Lines</h1>
+        <span class="spacer"></span>
+        <span id="phone-state" class="badge" role="status">No phones yet</span>
+        <button id="stop" class="btn btn-sm" type="button" data-cmd="stop" hidden>Stop <kbd>Esc</kbd></button>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main stage" data-phase="idle">
+        <section id="panel" class="panel" aria-labelledby="panel-title">
+          <div class="pair">
+            <canvas id="qr" class="qr" role="img" aria-label="QR code that lets a phone join"></canvas>
+            <p class="text-sm">Scan to join with your own phone.</p>
+            <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
+          </div>
+          <div class="setup stack">
+            <div class="row" role="group" aria-label="Phones">
+              <button class="btn" type="button" data-cmd="way each" data-way-choice="each">A phone each</button>
+              <button class="btn" type="button" data-cmd="way around" data-way-choice="around">Pass one around</button>
+            </div>
+            <h2 id="panel-title"></h2>
+            <ul id="joined" class="joined for-each" aria-label="Who is in"></ul>
+            <p id="panel-text" class="muted"></p>
+            <div class="fields">
+              <label class="for-each">First words
+                <select id="first" class="input" data-cmd="first-words">
+                  <option value="write">Write your own</option>
+                  <option value="deal">Dealt from the box</option>
+                </select>
+              </label>
+              <label class="for-each">Clock
+                <select id="pace" class="input" data-cmd="pace"></select>
+              </label>
+              <label class="for-around">Players
+                <select id="people" class="input" data-cmd="people"></select>
+              </label>
+            </div>
+            <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Start <kbd>↵</kbd></button>
+          </div>
+        </section>
+
+        <section id="work" class="work" aria-labelledby="work-title" hidden>
+          <p id="work-step"></p>
+          <h2 id="work-title"></h2>
+          <p id="time" class="time" role="timer"></p>
+          <div id="cord-clock" class="cord-clock" aria-hidden="true"><i class="cord"></i></div>
+          <ul id="crew" class="crew" aria-label="Who has passed theirs on"></ul>
+          <button class="btn btn-sm" type="button" data-cmd="hurry">Don’t wait any longer</button>
+        </section>
+
+        <section id="desk" class="desk" hidden>
+          <div id="cover" class="cover">
+            <h2 id="cover-title"></h2>
+            <p id="cover-text"></p>
+            <button class="btn btn-primary" type="button" data-cmd="uncover">I’ve got it</button>
+          </div>
+          <div id="desk-pad" class="desk-pad"></div>
+        </section>
+
+        <section id="reveal" class="reveal" aria-labelledby="reveal-title" hidden>
+          <header>
+            <h2 id="reveal-title"></h2>
+            <span id="reveal-count"></span>
+          </header>
+          <div id="strip" class="strip" aria-live="polite"></div>
+          <footer>
+            <p id="verdict" class="verdict hand" hidden></p>
+            <span id="reveal-hint"></span>
+            <button id="next" class="btn btn-primary" type="button" data-cmd="next">Next page <kbd>↵</kbd></button>
+          </footer>
+        </section>
+
+        <section id="end" class="end" aria-labelledby="end-title" hidden>
+          <div id="favourite" class="favourite">
+            <div id="favourite-slip"></div>
+            <p id="favourite-text"></p>
+          </div>
+          <div class="ends">
+            <h2 id="end-title">Where every line ended up</h2>
+            <ol id="lines" class="lines"></ol>
+            <div class="row">
+              <button id="again" class="btn btn-primary start" type="button" data-cmd="start">Play again <kbd>↵</kbd></button>
+              <button class="btn start" type="button" data-cmd="stop">Change the game</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- A player's phone, after scanning the code. -->
+    <main id="player" class="phone" data-step="join" hidden>
+      <p id="player-link" class="phone-link" role="status">Not joined yet</p>
+      <section class="phone-step" data-for="join">
+        <h1>Crossed Lines</h1>
+        <p>Write it, draw it, guess it, pass it on.</p>
+        <form class="stack" data-cmd="join">
+          <label for="player-name">Your name</label>
+          <input id="player-name" class="input input-lg" type="text" autocomplete="given-name" autocapitalize="words" enterkeyhint="go" />
+          <button class="btn btn-primary phone-main" type="submit">Join</button>
+        </form>
+        <button id="player-back" class="btn" type="button" data-cmd="rejoin" hidden></button>
+      </section>
+      <section class="phone-step" data-for="full">
+        <h1>All eight places are taken</h1>
+        <p>You’re in as soon as somebody leaves. Keep this page open.</p>
+      </section>
+      <section class="phone-step" data-for="moved">
+        <h1>You’re playing in another tab</h1>
+        <p>This one has let go of your place.</p>
+        <button class="btn btn-primary phone-main" type="button" data-cmd="play-here">Play here instead</button>
+      </section>
+      <section class="phone-step phone-desk" data-for="play" id="desk-phone"></section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

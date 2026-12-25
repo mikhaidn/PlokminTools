@@ -1,6 +1,6 @@
 # Plokmin Tools
 
-Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine, Kendo and Bowling are the ones that talk to another device: your phone, directly. On one phone alone, swipe to play them.)
+Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine, Kendo, Bowling and Crossed Lines are the ones that talk to another device: your phone, directly. On one phone alone, swipe to play them, or pass it around.)
 
 **Live:** https://mikhaidn.github.io/PlokminTools/
 
@@ -10,6 +10,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | [Return Machine](tools/return-machine/) | Return serves, or rally against a wall with a friend, with your phones as the rackets. Scan a code to pair; swings travel over WebRTC and land at the right moment thanks to rollback. |
 | [Kendo](tools/kendo/) | A sword duel for two on one screen, both moving at once, with your phones as the swords. Alone, spar with a practice opponent or time your reactions in Quick cuts. |
 | [Bowling](tools/bowling/) | Ten-pin bowling for up to eight phones at once on a lane each, or taking turns on one. Swing your phone underarm and the ball leaves by itself. |
+| [Crossed Lines](tools/crossed-lines/) | Write it, draw it, guess it, pass it on. Two to eight phones, or one that goes around, and a shared screen that shows how every line went wrong. |
 | [Dojo](tools/dojo/) | Sixteen coding challenges in four levels: one thing at a time, things overlap, things fail, things die. Your code runs in a sealed box with its own clock and database. When an order of events breaks it, you see that order step by step. |
 
 ## Command palette
@@ -23,6 +24,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | Return Machine | `start`, `stop`, `game <return\|wall>`, `players <1\|2>`, `swing [flat\|topspin\|backspin\|left\|right]`, `level`, `spin`, `place`, `hand`, `screen-lag <ms\|auto>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
 | Kendo | `start`, `stop`, `mode <versus\|practice\|slice>`, `level`, `cut <down\|left\|right>`, `guard <head\|left\|right\|none>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
 | Bowling | `start`, `stop`, `mode <together\|turns>`, `players <1-8>`, `frames <3\|5\|10>`, `aim <left\|right\|-100 to 100>`, `step <left\|right> [lane]`, `hook <left\|right\|none>`, `bowl [power]`, `lag <ms>`, `stats`, `mute`, `copy-link` |
+| Crossed Lines | `start`, `stop`, `next`, `hurry`, `way <each\|around>`, `first-words <write\|deal>`, `pace <quick\|normal\|slow\|off>`, `people <2-8>`, `mute`, `copy-link`. On a player’s page: `send`, `change`, `undo`, `clear`, `ink <colour>`, `pen <thin\|medium\|thick>`, `idea`, `stamp <ha\|love\|what>` |
 | Dojo | `run`, `hint`, `next`, `levels`, `challenge <name>`, `line <n>`, `copy`, `start-over`, `bring-back` |
 
 Tools register theirs with `installPalette([...])`. See `src/shared/commands.ts`.

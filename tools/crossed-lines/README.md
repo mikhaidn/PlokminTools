@@ -1,0 +1,44 @@
+# Crossed Lines
+
+Everyone writes something. The next player draws it, the next one says what they see, the next draws that, and so on. Then the shared screen shows how every line went wrong. Two to eight players.
+
+## Play
+
+1. Open the page on a laptop or TV. Everyone scans the same code and types a name.
+2. Start from any phone, or press <kbd>Enter</kbd>. Each phone shows only its own page: write, draw or guess, then **Pass it on**.
+3. In the reveal, whoever started a line turns its pages from their phone and reads them out. Everyone else stamps the pages they like. The page with the most stamps is shown at the end.
+
+**Only one phone?** Open the page on it and choose **Pass one around**. There is one line for everybody, and each page stays hidden until the next player has the phone.
+
+- **Always ends on words**, so there is something to compare with the start. With your own first words that takes an odd number of turns; with words dealt from the box, an even one. Two players are always dealt words. One phone going around gives everybody a turn, so there the number of players decides.
+- **Time's up?** Whatever is on the page goes on. If it's empty, the next player gets the page before it and does the job that was left out.
+- **Dropped out?** Your phone gets its seat, your page and your unfinished drawing back. The others wait 15 seconds at most. The clock stops if everyone is gone or the screen was asleep.
+- **Joined late?** You're in the next game.
+
+## How it fits together
+
+```
+game.ts            pure rules: (state, event, now) -> state. Seats and pages, no phones and no canvas
+ideas.ts           the words in the box
+ink.ts             a drawing as strokes: encoding, simplifying, and sending only what changed
+wire.ts            what each phone may see, and checks on everything that arrives
+text.ts            the words on the screen and the phones
+pad.ts             one player's page, for any element: used by a phone and by the one that goes around
+paint.ts           strokes onto a canvas, or drawn again in order for the reveal
+screen.ts, phone.ts the two pages; main.ts picks one from the link
+```
+
+Pairing, seats and names come from [src/motion](../../src/motion/README.md).
+
+**Who gets what.** At step 0, 1, 2, 3, 4 a line is 0, 1, -1, 2, -2 places from where it began. Nobody sees a line twice, and you rarely follow the same person twice.
+
+**Drawings are strokes**, not pictures: rounded to a 1024-step square, without the points a straight line would pass through anyway. The phone sends each stroke when the finger lifts, as "keep your first n, then add these", which also covers undo and clearing. So the screen always has the drawing so far, and can draw it again in the reveal.
+
+**Secrets.** The screen has every page but shows none until the reveal, and each phone is sent only the page it has to answer.
+
+## Limits
+
+- Reloading the shared screen ends the game. Phones stay paired.
+- The room for the iPhone's keyboard has not been tried on a real one.
+
+The handwriting is [Kalam](https://github.com/itfoundry/kalam), under the [Open Font License](font/OFL.txt).
