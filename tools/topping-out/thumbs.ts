@@ -74,7 +74,7 @@ export function mountThumbs(into: HTMLElement, changed: Tell): Thumbs {
   });
   stick.addEventListener('pointermove', (e) => {
     if (thumb !== e.pointerId) return;
-    // Between two frames there may have been several. A small circle needs them all.
+    // Between two frames there may have been several. A quick swipe needs them all.
     const all = e.getCoalescedEvents?.() ?? [];
     for (const p of all.length ? all : [e]) mover.move(p.clientX, p.clientY, p.timeStamp);
     show();

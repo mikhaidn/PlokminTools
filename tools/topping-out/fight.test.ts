@@ -173,12 +173,18 @@ describe('getting around', () => {
     expect(new Ring().hold(pad(0, 0, 'jump'), 2).hold(pad(0, 0, 'jump', 'grab'), 2).me).toMatchObject({ act: 'move', move: 'grab', floor: SLAB });
   });
 
-  it('slides straight out of a drawn circle, either way', () => {
-    for (const side of [1, -1] as const) {
-      const r = new Ring().put(0, { x: 0 }).put(1, { x: 60 }).step({ k: 'pad', player: 0, hand: 2, pad: { ...REST, cx: side, b: bit('slide') } });
-      r.hold(REST, 30);
-      expect(r.me.x * side).toBeGreaterThan(15);
+  it('slides out of a swipe diagonally down, further when it is flatter', () => {
+    const slide = (degrees: number, side: number) => {
+      const a = (degrees * Math.PI) / 180;
+      const r = new Ring().put(0, { x: 0 }).put(1, { x: 60 }).step({ k: 'pad', player: 0, hand: 2, pad: { ...REST, cx: side * Math.cos(a), cy: -Math.sin(a), b: bit('slide') } });
+      r.hold(REST, 40);
       expect(r.me.floor).toBe(SLAB);
+      return r.me.x * side;
+    };
+    for (const side of [1, -1]) {
+      expect(slide(30, side)).toBeGreaterThan(20);
+      expect(slide(30, side)).toBeGreaterThan(slide(50, side) + 5);
+      expect(slide(50, side)).toBeGreaterThan(slide(68, side) + 3);
     }
   });
 

@@ -319,10 +319,10 @@ function think(f: Fighter, me: Player, foe: Fighter, s: Fight, say: Say): void {
         if (take(f, 'special')) return hoist(f);
         if (take(f, 'heavy')) return begin(f, 'heavyUp');
       }
-      if (take(f, 'slide')) f.wait = f.swipe.x < 0 ? -1 : 1;
+      if (take(f, 'slide')) Object.assign(f, { wait: 1, aim: { ...f.swipe } });
       if (f.t < SQUAT) return;
       f.floor = null;
-      if (f.wait) return void skim(f, f.wait);
+      if (f.wait) return skim(f, f.aim);
       f.vy = holds(f, 'jump') ? JUMP : HOP;
       f.vx = clamp(f.vx * 0.75 + x * 0.7, -1.75, 1.75);
       go(f, 'air');
@@ -482,10 +482,11 @@ function hoist(f: Fighter): void {
   begin(f, 'winch');
 }
 
-/** Off the ground and straight back into it, sideways. */
-function skim(f: Fighter, side: number, steep = 0.4): void {
+/** An air dodge down at an angle. Off the ground and straight back into it, what is left of it sideways is the slide: the flatter, the further. */
+function skim(f: Fighter, way: { x: number; y: number }): void {
   go(f, 'airDodge');
-  Object.assign(f, { vx: side * DODGE_SPEED * 0.92, vy: -DODGE_SPEED * steep, fast: false });
+  f.fast = false;
+  dodgeTo(f, way.x, way.y);
 }
 
 function dodgeTo(f: Fighter, x: number, y: number): void {
@@ -582,7 +583,7 @@ function inAir(f: Fighter, say: Say): void {
   if (f.kind === 'sandbag') return;
   const { x, y, cx, cy } = f.pad;
   const way = meant(f);
-  if (take(f, 'slide')) return skim(f, f.swipe.x < 0 ? -1 : 1, 0.8);
+  if (take(f, 'slide')) return skim(f, f.swipe);
   if (take(f, 'special')) {
     if (way === 'back') f.face = -f.face as 1 | -1;
     if (way === 'down' && !f.stalled) {
