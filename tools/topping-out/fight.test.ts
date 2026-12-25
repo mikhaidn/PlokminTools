@@ -3,22 +3,25 @@ import { Rollback } from '../../src/motion/rollback.ts';
 import { bend, HANG, initialFight, knockback, SHIELD, stepFight, type Fight, type Fighter } from './fight.ts';
 import { MOVES } from './moves.ts';
 import { bit, REST, STOCKS, type Button, type Input, type Kind, type Pad, type Player } from './rules.ts';
-import { EDGE, FLOORS, SLAB } from './site.ts';
+import { SITES, siteFor, SLAB } from './site.ts';
 
+const { floors: FLOORS, edge: EDGE } = SITES[0];
+
+const riggers = (count: number) => Array.from({ length: count }, (): Kind => 'rigger');
 const pad = (x = 0, y = 0, ...buttons: Button[]): Pad => ({ ...REST, x, y, b: buttons.reduce((b, name) => b | bit(name), 0) });
 
 /** A fight to poke at: hold a pad for some ticks, or put somebody somewhere. */
 class Ring {
   s: Fight;
-  constructor(kinds: readonly [Kind, Kind] = ['rigger', 'sandbag']) {
+  constructor(kinds: readonly Kind[] = ['rigger', 'sandbag']) {
     this.s = stepFight(initialFight(), [{ k: 'start', kinds }]);
     while (this.s.phase === 'ready') this.step();
   }
   get me(): Fighter {
-    return this.s.fighters[0];
+    return this.s.fighters[0]!;
   }
   get foe(): Fighter {
-    return this.s.fighters[1];
+    return this.s.fighters[1]!;
   }
   step(...inputs: Input[]): this {
     this.s = stepFight(this.s, inputs);
@@ -33,7 +36,7 @@ class Ring {
     return this.hold(pad(0, 0, ...buttons), 2).hold(REST);
   }
   put(player: Player, change: Partial<Fighter>): this {
-    this.s = { ...this.s, fighters: this.s.fighters.map((f, p) => (p === player ? { ...f, ...change } : f)) as unknown as Fight['fighters'] };
+    this.s = { ...this.s, fighters: this.s.fighters.map((f, p) => (p === player ? { ...f, ...change } : f)) };
     return this;
   }
   /** Until it is so, or a few seconds have gone by. */
@@ -425,21 +428,106 @@ describe('a match', () => {
   });
 });
 
+describe('a crowd', () => {
+  const crowd = (count: number) => new Ring(riggers(count));
+  const { floors, edge } = siteFor(8);
+
+  it('starts side by side on a slab with room for it, facing the middle', () => {
+    for (const count of [3, 4, 5, 8]) {
+      const { site, fighters } = crowd(count).s;
+      expect(site).toBe(siteFor(count));
+      expect(fighters).toHaveLength(count);
+      fighters.forEach((f, p) => {
+        expect(Math.abs(f.x)).toBeLessThan(site.floors[SLAB]!.half);
+        if (p) expect(f.x - fighters[p - 1]!.x).toBeGreaterThan(20);
+        expect(f.x * f.face).toBeLessThanOrEqual(0);
+      });
+    }
+    expect(floors[SLAB]!.half).toBeGreaterThan(SITES[1].floors[SLAB]!.half);
+  });
+
+  it('one swing hits everybody in reach, once each, and says who', () => {
+    const r = crowd(4).put(3, { x: 60 }).put(0, { x: 0, face: 1 }).put(1, { x: 11 }).put(2, { x: 15 }).hold(pad(0, 0, 'heavy'), 2).hold(REST);
+    const whom = new Set<number | undefined>();
+    for (let i = 0; i < 30; i++) for (const e of r.step().s.events) if (e.kind === 'hit') whom.add(e.whom);
+    expect([...whom].sort()).toEqual([1, 2]);
+    expect(r.s.fighters.map((f) => f.damage)).toEqual([0, 18, 18, 0]);
+  });
+
+  it('a rivet stops at the first one in its way', () => {
+    const r = crowd(3).put(0, { x: -40, face: 1 }).put(1, { x: 0 }).put(2, { x: 30 }).hold(pad(0, 0, 'special'), 2).hold(REST, 60);
+    expect(r.s.fighters.map((f) => f.damage)).toEqual([0, 4, 0]);
+  });
+
+  it('of two who grab the same one, one gets them, and throws them', () => {
+    const r = crowd(8).put(0, { x: -10, face: 1 }).put(1, { x: 0 }).put(2, { x: 10, face: -1 });
+    r.step({ k: 'pad', player: 0, pad: pad(0, 0, 'grab') }, { k: 'pad', player: 2, pad: pad(0, 0, 'grab') });
+    for (let i = 0; i < 12; i++) r.step();
+    expect(r.s.fighters.map((f) => f.act).slice(0, 3)).toEqual(['holding', 'held', 'move']);
+    r.hold(REST).hold(pad(1), 25);
+    expect(r.s.fighters[1]!.damage).toBe(8);
+    expect(r.s.fighters[2]!.damage).toBe(0);
+  });
+
+  it('a hit on whoever is holding somebody lets them go', () => {
+    const r = crowd(3).put(0, { x: 0, face: 1 }).put(1, { x: 9 }).put(2, { x: -12, face: 1 }).hold(pad(0, 0, 'grab'), 12);
+    expect(r.s.fighters[1]!.act).toBe('held');
+    r.hold(pad(0, 0, 'hit'), 14, 2);
+    expect(r.me.damage).toBeGreaterThan(0);
+    expect(r.s.fighters[1]!.act).not.toBe('held');
+    expect(r.me.act).not.toBe('holding');
+  });
+
+  it('the next one to reach an edge takes it from whoever hangs there', () => {
+    const { half } = floors[SLAB]!;
+    const falling = { x: half + 4, y: -4, vy: -1, floor: null, act: 'air' } as const;
+    const r = crowd(8).put(0, falling).until((q) => q.me.act === 'hang');
+    r.put(1, falling).until((q) => q.s.fighters[1]!.act === 'hang');
+    expect(r.me).toMatchObject({ act: 'air', jumps: 1 });
+    r.put(2, { ...falling, x: -half - 4 }).until((q) => q.s.fighters[2]!.act === 'hang');
+    expect(r.s.fighters[1]!.act).toBe('hang');
+  });
+
+  it('goes on until one is left', () => {
+    const r = crowd(4);
+    const gone = (p: Player) => r.put(p, { stocks: 1, x: edge.side + 5, y: 0, floor: null, act: 'air' });
+    gone(0).step();
+    expect(r.s).toMatchObject({ phase: 'play', winner: null });
+    gone(3).step();
+    expect(r.s.phase).toBe('play');
+    for (let i = 0; i < 100; i++) r.step();
+    expect(r.me.act).toBe('out');
+    gone(1).step();
+    expect(r.s).toMatchObject({ phase: 'over', winner: 2 });
+  });
+
+  it('nobody wins when the last ones go together', () => {
+    const r = crowd(3).put(0, { stocks: 0, act: 'out', floor: null });
+    for (const p of [1, 2]) r.put(p, { stocks: 1, x: edge.side + 5, floor: null, act: 'air' });
+    expect(r.step().s).toMatchObject({ phase: 'over', winner: null });
+  });
+
+  it('whoever joins in the middle waits for the next one', () => {
+    const r = crowd(3).hold(pad(1, 0, 'hit'), 3, 3);
+    expect(r.s.fighters).toHaveLength(3);
+  });
+});
+
 describe('late inputs', () => {
   /** Nobody in particular, pressing whatever. */
-  function masher(seed: number): { tick: number; player: Player; pad: Pad }[] {
+  function masher(seed: number, count = 2): { tick: number; player: Player; pad: Pad }[] {
     let n = seed;
     const random = () => (n = (n * 48271) % 2147483647) / 2147483647;
     return Array.from({ length: 900 }, (_, i) => ({
       tick: 5 + i * 2,
-      player: (random() < 0.5 ? 0 : 1) as Player,
+      player: Math.min(count - 1, Math.floor(random() * count)),
       pad: { x: Math.round(random() * 2 - 1), y: Math.round(random() * 2 - 1), cx: 0, cy: 0, b: Math.floor(random() * 64) },
     }));
   }
-  const run = (late: number, seed: number) => {
+  const run = (late: number, seed: number, count = 2) => {
     const sim = new Rollback<Fight, Input>(initialFight(), stepFight, 30);
-    sim.add({ tick: 0, source: 'screen', seq: 0, data: { k: 'start', kinds: ['rigger', 'rigger'] } });
-    const presses = masher(seed);
+    sim.add({ tick: 0, source: 'screen', seq: 0, data: { k: 'start', kinds: riggers(count) } });
+    const presses = masher(seed, count);
     for (let t = 0; t < 2000; t++) {
       presses.forEach((p, seq) => p.tick + (late ? (seq * 7) % late : 0) === t && sim.add({ tick: p.tick, source: `p${p.player}`, seq, data: { k: 'pad', player: p.player, pad: p.pad } }));
       sim.advance();
@@ -448,10 +536,10 @@ describe('late inputs', () => {
   };
 
   it('end in the same fight as ones on time, and nothing goes missing or mad', () => {
-    for (const seed of [11, 202, 3003]) {
-      const onTime = run(0, seed);
-      expect(run(20, seed)).toEqual(onTime);
-      expect(onTime.fighters[0].damage + onTime.fighters[1].damage + (6 - onTime.fighters[0].stocks - onTime.fighters[1].stocks)).toBeGreaterThan(0);
+    for (const [seed, count] of [[11, 2], [202, 2], [3003, 2], [44, 8], [55, 5]] as const) {
+      const onTime = run(0, seed, count);
+      expect(run(20, seed, count)).toEqual(onTime);
+      expect(onTime.fighters.reduce((sum, f) => sum + f.damage + (STOCKS - f.stocks), 0)).toBeGreaterThan(0);
       for (const f of onTime.fighters) for (const v of [f.x, f.y, f.vx, f.vy, f.kx, f.ky, f.damage]) expect(Number.isFinite(v)).toBe(true);
     }
   });
@@ -464,7 +552,7 @@ describe('late inputs', () => {
       }
       return v;
     };
-    let s = freeze(stepFight(initialFight(), [{ k: 'start', kinds: ['rigger', 'rigger'] }]));
-    for (const p of masher(77)) s = freeze(stepFight(s, [{ k: 'pad', player: p.player, pad: p.pad }]));
+    let s = freeze(stepFight(initialFight(), [{ k: 'start', kinds: riggers(8) }]));
+    for (const p of masher(77, 8)) s = freeze(stepFight(s, [{ k: 'pad', player: p.player, pad: p.pad }]));
   });
 });

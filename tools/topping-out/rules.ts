@@ -3,10 +3,12 @@ export const TICKS_PER_SECOND = 60;
 export const MS_PER_TICK = 1000 / TICKS_PER_SECOND;
 export const STOCKS = 3;
 
-export type Player = 0 | 1;
+/** As many as can fight at once. */
+export const MOST = 8;
+/** Counts from 0. */
+export type Player = number;
 /** The Sandbag takes whatever is coming and does nothing back. `nobody` is an empty place, for target test. */
 export type Kind = 'rigger' | 'sandbag' | 'nobody';
-export const other = (p: Player): Player => (p === 0 ? 1 : 0);
 
 /** `slide` is a jump straight into an air dodge along the ground, and nothing in the air, `cx` and `cy` say which way. Only a thumb swiping diagonally down has it. */
 export const BUTTONS = ['hit', 'special', 'heavy', 'jump', 'shield', 'grab', 'slide'] as const;
@@ -26,7 +28,7 @@ export const REST: Pad = { x: 0, y: 0, cx: 0, cy: 0, b: 0 };
 export const samePad = (a: Pad, b: Pad): boolean => a.x === b.x && a.y === b.y && a.cx === b.cx && a.cy === b.cy && a.b === b.b;
 
 export type Input =
-  | { k: 'start'; kinds: readonly [Kind, Kind] }
+  | { k: 'start'; kinds: readonly Kind[] }
   | { k: 'stop' }
   /** Puts the Sandbag back in the middle, unhurt. In target test, starts the run again. */
   | { k: 'reset' }
@@ -41,6 +43,8 @@ export interface FightEvent {
   tick: number;
   kind: EventKind;
   player: Player;
+  /** Who a hit landed on. */
+  whom?: Player;
   x: number;
   y: number;
   /** How strong, 0 to 1. */

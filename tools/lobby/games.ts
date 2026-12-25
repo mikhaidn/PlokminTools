@@ -109,7 +109,7 @@ export const GAMES: readonly Game[] = [
     options: [{ id: 'minutes', name: 'Minutes', values: [{ value: '1', name: '1' }, { value: '2', name: '2' }, { value: '3', name: '3' }], usual: '2' }],
   },
   {
-    slug: 'topping-out', name: 'Topping Out', about: 'Knock them off the slab', fewest: 1, seats: 2, hash: 'pad', thing: 'controller', prop: 'spanner', art: topping, focus: '54%',
+    slug: 'topping-out', name: 'Topping Out', about: 'Knock them off the slab', fewest: 1, seats: 8, hash: 'pad', thing: 'controller', prop: 'spanner', art: topping, focus: '54%',
     options: [], actions: [DELAY],
   },
   {

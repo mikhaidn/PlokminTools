@@ -139,7 +139,7 @@ export const tools: Tool[] = [
   {
     slug: 'topping-out',
     name: 'Topping Out',
-    description: 'A fast platform fighter for two on a slab hanging from a crane. Use phones, a keyboard or gamepads, or knock a Sandbag about on your own.',
+    description: 'A fast platform fighter for up to eight on a slab hanging from a crane. Use phones, a keyboard or gamepads, or knock a Sandbag about on your own.',
     icon: '🏗️',
     tags: ['fighter', 'platform', 'game', 'phone', 'keyboard', 'gamepad', 'multiplayer', 'practice', 'sandbag'],
     status: 'beta',

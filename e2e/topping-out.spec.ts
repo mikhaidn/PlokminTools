@@ -27,6 +27,14 @@ async function press(phone: Page, key: string, ms = 60): Promise<void> {
   await phone.mouse.up();
 }
 
+/** Holds the stick over to the right for good. */
+async function walkOff(phone: Page): Promise<void> {
+  const zone = (await phone.locator('.stick').boundingBox())!;
+  await phone.mouse.move(zone.x + 200, zone.y + 200);
+  await phone.mouse.down();
+  await phone.mouse.move(zone.x + 300, zone.y + 200, { steps: 3 });
+}
+
 test('alone on the keyboard you get a Sandbag, which can be put back', async ({ page }) => {
   await page.goto(PAGE);
   await expect(page.locator('#who')).toContainText('Sandbag');
@@ -80,14 +88,41 @@ test('a phone plays the Sandbag until a second one joins, and then they fight', 
   await expect(ana.locator('#pad-damage')).toHaveText('4%');
 
   // Ben walks off the edge, three times over.
-  const zone = (await ben.locator('.stick').boundingBox())!;
-  await ben.mouse.move(zone.x + 200, zone.y + 200);
-  await ben.mouse.down();
-  await ben.mouse.move(zone.x + 300, zone.y + 200, { steps: 3 });
+  await walkOff(ben);
   await expect(page.locator('#call-title')).toHaveText('Ana wins', { timeout: 40_000 });
   await expect(ana.locator('#pad-title')).toHaveText('You win!');
   await expect(page.getByRole('heading', { name: 'Ana won' })).toBeVisible({ timeout: 10_000 });
   await expect(ana.getByRole('button', { name: 'Start' })).toBeVisible();
+});
+
+test('a third one waits for the next fight, and then it is everybody for themselves', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await page.goto(PAGE);
+  await join(page, context, 'Ana');
+  const ben = await join(page, context, 'Ben');
+  await page.getByRole('button', { name: 'Fight' }).click();
+  await expect(stage(page)).toHaveAttribute('data-phase', 'play', { timeout: 10_000 });
+  const cleo = await join(page, context, 'Cleo');
+  await expect(cleo.locator('#pad-detail')).toHaveText('You’re in the next one');
+  await expect(page.locator('.card:visible')).toHaveCount(2);
+
+  await page.bringToFront();
+  // Among phones, an arrow key is nobody.
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#who li')).toHaveText([/^Ana/, /^Ben/, /^Cleo/]);
+  await cleo.getByRole('button', { name: 'Start' }).click();
+  await expect(page.locator('#call-detail')).toHaveText('Three of you. The last one standing wins');
+  await expect(page.locator('.stocks .is-left')).toHaveCount(9);
+  await expect(stage(page)).toHaveAttribute('data-phase', 'play', { timeout: 10_000 });
+
+  // Ben is out first. The other two go on.
+  await walkOff(ben);
+  await expect(ben.locator('#pad-detail')).toHaveText('2 still on the slab', { timeout: 40_000 });
+  await expect(page.locator('.card.is-out')).toHaveText(/Ben/);
+  await expect(stage(page)).toHaveAttribute('data-phase', 'play');
+  await walkOff(cleo);
+  await expect(page.locator('#call-title')).toHaveText('Ana wins', { timeout: 40_000 });
 });
 
 test('two people share a keyboard', async ({ page }) => {
@@ -157,7 +192,7 @@ test('the lobby puts two on the slab, and hears who won', async ({ page, context
   };
   const ana = await enter('Ana');
   const ben = await enter('Ben');
-  await ana.getByRole('button', { name: 'Topping Out 2 at a time' }).click();
+  await ana.getByRole('button', { name: 'Topping Out Up to 8 people' }).click();
   await expect(page.locator('.world.is-ahead')).toContainText('Topping Out');
   await ana.getByRole('button', { name: 'Start Topping Out' }).click();
 

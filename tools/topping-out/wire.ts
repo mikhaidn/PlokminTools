@@ -1,6 +1,6 @@
 /** What the phone and the screen say to each other. It comes from another device, so every message is checked. */
 import { HANDS, type Hand } from './gestures.ts';
-import { ALL_BUTTONS, STOCKS, type Pad } from './rules.ts';
+import { ALL_BUTTONS, MOST, STOCKS, type Pad, type Player } from './rules.ts';
 
 export type FromPhone =
   /** The controller from `at` on, on the screen's clock. Without `at`, from now on. `hand` is the part of it that this is: see Input. */
@@ -16,7 +16,7 @@ export type FromPhone =
 export interface PhoneView {
   k: 'view';
   /** Which player it is, or null while it only watches. */
-  player: 0 | 1 | null;
+  player: Player | null;
   playing: boolean;
   practice: boolean;
   /** Null in target test, where there is none. */
@@ -62,7 +62,7 @@ export function readToPhone(data: unknown): ToPhone | null {
   switch (m?.k) {
     case 'view': {
       const { player, playing, practice, damage, stocks, title, detail } = m;
-      if (!(player === 0 || player === 1 || player === null) || typeof playing !== 'boolean' || typeof practice !== 'boolean') return null;
+      if (!(player === null || (num(player, 0, MOST - 1) && Number.isInteger(player))) || typeof playing !== 'boolean' || typeof practice !== 'boolean') return null;
       return (damage === null || num(damage, 0, 999)) && num(stocks, 0, STOCKS) && words(title) && words(detail) ? { k: 'view', player, playing, practice, damage, stocks, title, detail } : null;
     }
     case 'pong':

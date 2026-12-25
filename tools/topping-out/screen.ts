@@ -9,10 +9,10 @@ import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
 import { handheld } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
-import { deviceOfKey, GAMEPAD_START, KEY_DEVICES, padOfGamepad, padOfKeys, Players, riggerPad, SHAKES, type Device } from './devices.ts';
+import { deviceOfKey, GAMEPAD_START, KEY_DEVICES, padOfGamepad, padOfKeys, Players, riggerPad, seatOf, SHAKES, type Device } from './devices.ts';
 import { initialFight, OVER, stepFight, type Fight } from './fight.ts';
 import { HANDS, type Hand } from './gestures.ts';
-import { MS_PER_TICK, other, REST, samePad, STOCKS, type FightEvent, type Input, type Kind, type Pad, type Player } from './rules.ts';
+import { bit, MOST, MS_PER_TICK, REST, samePad, STOCKS, type FightEvent, type Input, type Kind, type Pad, type Player } from './rules.ts';
 import { buzz, play } from './sound.ts';
 import { callFor, deviceName, nameOf, panelFor, viewFor, type Names } from './text.ts';
 import { clockText, howMany } from './targets.ts';
@@ -25,6 +25,8 @@ const WINDOW = 30;
 const BEST = 'plokmin:topping-out:targets';
 /** After a pause longer than this the fight goes on where it was instead of catching up. */
 const MAX_CATCH_UP = 20;
+/** A keyboard nobody has touched for this long has been left, so a phone can have its place. */
+const LEFT_MS = 20_000;
 /** More than this would show moves that are already half over. */
 const MOST_ALLOWED = 120;
 
@@ -68,20 +70,19 @@ export function startScreen(): void {
 
   // ---------- Who plays ----------
 
-  const seatOf = (device: Device | null): Seat | null => (device?.startsWith('phone-') ? Number(device.slice(6)) : null);
-  const names = (): Names => {
-    const name = (p: Player) => {
-      const seat = seatOf(players.who[p]);
+  const names = (): Names =>
+    players.who.map((device) => {
+      const seat = seatOf(device);
       return seat === null ? null : phones.nameOf(seat);
-    };
-    return [name(0), name(1)];
-  };
+    });
+  /** When each was last touched. */
+  const touched = new Map<Device, number>();
 
   function join(device: Device): void {
     if (players.of(device) !== null) return;
-    const player = players.join(device);
-    if (player === null) return;
+    if (players.join(device, (d) => performance.now() - (touched.get(d) ?? 0) > LEFT_MS) === null) return;
     for (const hand of HANDS) last.delete(`${device}/${hand}`);
+    touched.set(device, performance.now());
     // Somebody to fight at last: the Sandbag can go.
     if (!idle() && sim.state.practice && !sim.state.run && players.count > 1) start();
     showPlayers();
@@ -89,17 +90,16 @@ export function startScreen(): void {
 
   function leave(device: Device): void {
     players.leave(device);
-    // Whoever is left is player 1.
-    if (!players.who[0]) players.who.reverse();
     showPlayers();
   }
 
-  function begin(kinds: readonly [Kind, Kind]): void {
+  function begin(kinds: readonly Kind[]): void {
+    if (phones.inLobby) players.bySeat();
     if (!players.count) players.join(handheld ? 'touch' : 'keys');
     now({ k: 'start', kinds });
     showPlayers();
   }
-  const start = (count = players.count) => begin(['rigger', count > 1 ? 'rigger' : 'sandbag']);
+  const start = (count = players.count) => begin(count > 1 ? Array.from({ length: Math.min(count, MOST) }, (): Kind => 'rigger') : ['rigger', 'sandbag']);
 
   // ---------- Target test ----------
 
@@ -119,6 +119,7 @@ export function startScreen(): void {
   const phoneState = $('#phone-state');
   const phones = new Phones({
     storageKey: 'plokmin:topping-out:room',
+    seats: MOST,
     hash: 'pad',
     qr: $<HTMLCanvasElement>('#qr'),
     joined: (seat) => {
@@ -172,7 +173,7 @@ export function startScreen(): void {
 
   const palette = installPalette(
     [
-      { id: 'start', title: 'Start: a fight for two, or practice with the Sandbag', enabled: idle, run: () => {
+      { id: 'start', title: 'Start: a fight for everybody who is in, or practice with the Sandbag', enabled: idle, run: () => {
         unlockSound();
         start();
       } },
@@ -182,7 +183,7 @@ export function startScreen(): void {
         begin(['rigger', 'nobody']);
       } },
       { id: 'reset', title: 'Put the Sandbag back, or start target test over', enabled: () => !idle() && sim.state.practice, run: () => void now({ k: 'reset' }) },
-      { id: 'leave', title: 'Take a player out', args: '<1 | 2>', enabled: idle, run: (a) => {
+      { id: 'leave', title: 'Take a player out', args: '<1 to 8>', enabled: idle, run: (a) => {
         const device = players.who[Number(a) - 1];
         if (!device) throw new Error('Nobody has that place');
         if (device.startsWith('phone')) throw new Error('Close the page on that phone instead');
@@ -221,13 +222,16 @@ export function startScreen(): void {
   window.addEventListener('keydown', (e) => {
     const device = deviceOfKey(e.code);
     const target = e.target as Element;
-    if (!device || e.metaKey || e.ctrlKey || e.altKey || delay.checking || target.closest('dialog, input, select, textarea')) return;
+    // The lobby decides who plays.
+    if (!device || phones.inLobby || e.metaKey || e.ctrlKey || e.altKey || delay.checking || target.closest('dialog, input, select, textarea')) return;
     // Between fights, Space and the arrows still work the page.
     if (idle() && target.closest('button, a')) return;
     e.preventDefault();
     if (e.repeat) return;
     unlockSound();
-    join(device);
+    // Among phones, a key somebody leant on is nobody. One that hits is.
+    if (phones.taken.length < 2 || padOfKeys(device, new Set([e.code])).b & ~bit('jump')) join(device);
+    touched.set(device, e.timeStamp);
     down.add(e.code);
     holdKeys(e.timeStamp);
   });
@@ -260,7 +264,10 @@ export function startScreen(): void {
   });
 
   const thumbsBox = $('#thumbs');
-  const thumbs = mountThumbs(thumbsBox, (hand, pad, at) => hold('touch', pad, at, hand));
+  const thumbs = mountThumbs(thumbsBox, (hand, pad, at) => {
+    touched.set('touch', at);
+    hold('touch', pad, at, hand);
+  });
 
   // ---------- Words and numbers ----------
 
@@ -275,11 +282,11 @@ export function startScreen(): void {
     // How the thumbs work comes before the code when they are what you play with.
     if (here()) $('.starts').after(tips);
     else $('.pair').append(tips);
-    phoneState.textContent = ['No phone yet', 'Phone connected', 'Two phones connected'][n]!;
+    phoneState.textContent = ['No phone yet', 'Phone connected'][n] ?? `${n} phones connected`;
     phoneState.classList.toggle('badge-accent', n > 0);
-    $('#pair-text').textContent = here() ? 'To play against somebody, let another phone scan this.' : (['Scan this with your phone. It becomes the controller.', 'One phone is in. A second player scans the same code.', 'Both phones are in.'][n] ?? '');
+    $('#pair-text').textContent = here() ? 'To play against somebody, let another phone scan this.' : (['Scan this with your phone. It becomes the controller.', 'One phone is in. Everybody else scans the same code.'][n] ?? (n < MOST ? `${n} phones are in. There is room for ${MOST}.` : 'All eight phones are in.'));
     $('#who').replaceChildren(
-      ...([0, 1] as const).map((p) => {
+      ...Array.from({ length: Math.max(2, players.count) }, (_, p) => {
         const device = players.who[p];
         const label = device ? (names()[p] ?? `Player ${p + 1}`) : p ? 'Sandbag' : 'You';
         const with_ = device ? deviceName(device) : p ? 'until somebody joins' : handheld ? 'press Practise' : 'press any key, or join with a phone';
@@ -290,12 +297,13 @@ export function startScreen(): void {
     shown = '';
   }
 
-  const cards = ([1, 2] as const).map((n) => {
+  const cardsBox = $('#cards');
+  const cards = Array.from({ length: MOST }, (_, p) => {
     const damage = h('strong', { className: 'damage' });
     const name = h('span', { className: 'name' });
     const stocks = h('span', { className: 'stocks' });
-    const card = h('div', { className: 'card', dataset: { player: String(n) } }, h('div', { className: 'card-top' }, name, stocks), damage);
-    $('#cards').append(card);
+    const card = h('div', { className: 'card', dataset: { player: String(p + 1) }, hidden: true }, h('div', { className: 'card-top' }, name, stocks), damage);
+    cardsBox.append(card);
     return { card, damage, name, stocks };
   });
 
@@ -315,7 +323,7 @@ export function startScreen(): void {
     $('#stop').hidden = !playing;
     $('#reset').hidden = !playing || !s.practice;
     $('#reset').firstChild!.textContent = s.run ? 'Start over ' : 'Reset ';
-    $('#cards').hidden = !playing;
+    cardsBox.hidden = !playing;
     const touching = playing && players.of('touch') !== null;
     if (thumbsBox.hidden === touching) {
       thumbsBox.hidden = !touching;
@@ -327,17 +335,20 @@ export function startScreen(): void {
       $('#call-title').textContent = call.title;
       $('#call-detail').textContent = call.detail;
     }
-    s.fighters.forEach((f, p) => {
-      const { card, damage, name, stocks } = cards[p]!;
-      card.hidden = f.kind === 'nobody';
+    cardsBox.toggleAttribute('data-crowd', s.fighters.length > 2);
+    cards.forEach(({ card, damage, name, stocks }, p) => {
+      const f = s.fighters[p];
+      card.hidden = !f || f.kind === 'nobody';
+      if (!f) return;
+      card.classList.toggle('is-out', !s.practice && f.stocks <= 0);
       if (s.run) {
         // The card shows the clock instead: see showClock.
-        name.textContent = nameOf(s, p as Player, who);
+        name.textContent = nameOf(s, p, who);
         damage.style.setProperty('--hurt', '0');
         stocks.replaceChildren(`${howMany(s.run)} left`);
         return;
       }
-      name.textContent = nameOf(s, p as Player, who);
+      name.textContent = nameOf(s, p, who);
       const text = `${Math.round(f.damage)}%`;
       if (damage.textContent !== text) {
         damage.textContent = text;
@@ -359,13 +370,13 @@ export function startScreen(): void {
   }
   /** It changes every frame, unlike everything else. */
   function showClock({ run }: Fight): void {
-    if (run && !$('#cards').hidden) cards[0]!.damage.textContent = clockText(run.ticks);
+    if (run && !cardsBox.hidden) cards[0]!.damage.textContent = clockText(run.ticks);
   }
   /** After a fight, places of phones that never came back are free again. */
   function tidyUp(): void {
     for (const device of [...players.who]) {
       const seat = seatOf(device);
-      if (seat !== null && !phones.taken.includes(seat)) leave(device!);
+      if (seat !== null && !phones.taken.includes(seat)) leave(device);
     }
   }
 
@@ -387,7 +398,7 @@ export function startScreen(): void {
     };
     if (e.kind === 'hit') {
       feel(e.player, 'hit');
-      feel(other(e.player), 'struck');
+      if (e.whom !== undefined) feel(e.whom, 'struck');
     }
     if (e.kind === 'out') feel(e.player, 'out');
   }
@@ -410,9 +421,13 @@ export function startScreen(): void {
     const s = sim.state;
     const at = tickAt(time);
     const upright = innerHeight > innerWidth;
-    view.floor = !thumbsBox.hidden && upright ? thumbsBox.clientHeight : 0;
+    const crowd = s.phase !== 'idle' && s.fighters.length > 2;
+    const called = names();
+    // The cards of a crowd cover the whole bottom of the picture.
+    const under = crowd && cardsBox.offsetTop > stage.clientHeight / 2 ? stage.clientHeight - cardsBox.offsetTop : 0;
+    view.floor = !thumbsBox.hidden && upright ? thumbsBox.clientHeight : under;
     view.room = s.run ? 1.35 : !thumbsBox.hidden && !upright ? 1.3 : 1;
-    view.draw({ from: sim.at(sim.tick - 1) ?? s, to: s, part: Math.min(1, Math.max(0, at - Math.floor(at))), ms: Math.min(100, elapsed), boxes });
+    view.draw({ from: sim.at(sim.tick - 1) ?? s, to: s, part: Math.min(1, Math.max(0, at - Math.floor(at))), ms: Math.min(100, elapsed), tags: crowd ? s.fighters.map((_, p) => called[p] ?? `P${p + 1}`) : [], boxes });
     for (const e of s.events) {
       if (heard.has(e.id)) continue;
       heard.add(e.id);
