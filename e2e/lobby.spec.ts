@@ -225,8 +225,8 @@ test('every game takes every setting the lobby offers', async ({ page, context }
   const code = await openLobby(page);
   const ana = await joinWith(context, code, 'Ana');
   await joinWith(context, code, 'Ben');
-  const chosen: [string, string, string][] = [['Tennis', 'Tour', '#level'], ['Crossed Lines', 'Dealt', '#first'], ['Hold’em', '2,000', '#stack']];
-  const values = ['tour', 'deal', '2000'];
+  const chosen: [string, string, string][] = [['Tennis', 'Tour', '#level'], ['Shuriken', '90', '#seconds'], ['Crossed Lines', 'Dealt', '#first'], ['Hold’em', '2,000', '#stack']];
+  const values = ['tour', '90', 'deal', '2000'];
   for (const [i, [name, value, select]] of chosen.entries()) {
     await ana.locator('.choice', { hasText: name }).click();
     await ana.getByRole('button', { name: value, exact: true }).click();
@@ -257,6 +257,25 @@ test('a game’s page from before the lobby is opened again', async ({ page, con
   await pickUp(ana);
   await expect(page.locator('#card')).toBeHidden({ timeout: 15_000 });
   await expect(game(page).locator('#lane-1')).toBeVisible();
+});
+
+test('after a deploy the big screen reloads itself, but never during a game', async ({ page, context }) => {
+  test.setTimeout(45_000);
+  const code = await openLobby(page);
+  const ana = await joinWith(context, code, 'Ana');
+  await ana.locator('#start').click();
+  await expect(page.locator('#card-title')).toBeVisible();
+  // As the new service worker says it when it takes over.
+  await page.evaluate(() => {
+    document.body.dataset.old = '';
+    navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { build: 'newer' } }));
+  });
+  await page.waitForTimeout(3500);
+  await expect(page.locator('body')).toHaveAttribute('data-old');
+  await ana.getByRole('button', { name: 'Menu', exact: true }).click();
+  await ana.getByRole('button', { name: 'Pick another game' }).click();
+  await expect(page.locator('body')).not.toHaveAttribute('data-old', { timeout: 10_000 });
+  await expect(person(page, 'Ana')).not.toHaveClass(/is-away/, { timeout: 15_000 });
 });
 
 test('a wrong code says so, and the big screen runs from the command palette', async ({ page, context }) => {

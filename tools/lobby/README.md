@@ -20,7 +20,7 @@ phone.ts      the phone, served at /join
 
 **How a game fits in.** The lobby keeps the connections. A game's own page runs in a frame on the big screen, and its phone page in a frame on each phone, unchanged. The lobby's messages have an `r`; everything else is passed on to the game as it came. So nobody joins twice, and a phone that has been pointed at the screen once stays pointed.
 
-**Old pages.** After a deploy, a browser can still have a game's page from before it. The lobby asks for each page by the deploy it belongs to, and opens a page again that doesn't find the lobby around it.
+**Old pages.** After a deploy, a browser can still have a game's page from before it. The lobby asks for each page by the deploy it belongs to, and opens a page again that doesn't find the lobby around it. The lobby, the join page and the list of tools reload themselves after a deploy, as soon as no game is on and nobody is typing.
 
 ## Add a game
 

@@ -6,7 +6,7 @@ import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
 import { handheld } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
-import { abandoned, canStart, favourite, gotThrough, here, initial, lineIsOver, PACES, presenter, reduce, STARTS, waitingFor, WAYS, wordsAt, type Config, type Event, type Page, type State } from './game.ts';
+import { abandoned, canStart, favourite, gotThrough, here, holder, initial, lineIsOver, PACES, presenter, reduce, STARTS, waitingFor, WAYS, wordsAt, type Config, type Event, type Page, type State } from './game.ts';
 import { changes, type Ink } from './ink.ts';
 import { mountPad } from './pad.ts';
 import { fit, paint, replay } from './paint.ts';
@@ -132,29 +132,32 @@ export function startScreen(): void {
   const desk = $('#desk');
   const cover = $('#cover');
   const pad = mountPad($('#desk-pad'), (msg) => {
-    if (msg.k === 'ink' || msg.k === 'words' || msg.k === 'done') act({ ...msg, player: state.step });
+    if (msg.k === 'ink' || msg.k === 'words' || msg.k === 'done') act({ ...msg, player: holder(state, 0) });
     return true;
   });
   /** The turn whose player has said they're holding the phone. */
   let uncovered = 0;
   function showDesk(): void {
     const active = around() && state.phase === 'play';
+    const player = holder(state, 0);
+    // Whoever draws their own words is still holding it.
+    if (active && state.step && uncovered === state.turn - 1 && player === holder(state, 0, state.step - 1)) uncovered = state.turn;
     const covered = state.turn !== uncovered;
     desk.hidden = !active;
     stage.toggleAttribute('data-desk', active && !covered);
     if (!active) return pad.hide();
     cover.hidden = !covered;
-    const { name } = state.players[state.step]!;
-    cover.dataset.player = String(state.step + 1);
+    const { name } = state.players[player]!;
+    cover.dataset.player = String(player + 1);
     $('#cover-title').textContent = state.step ? `Pass it to ${name}` : `${name} starts`;
     $('#cover-text').textContent = state.step ? 'No peeking, everyone else.' : 'Everyone else, look away.';
     if (covered) return pad.hide();
-    pad.show(taskFor(state, state.step)!);
+    pad.show(taskFor(state, player)!);
   }
   function uncover(): void {
     uncovered = state.turn;
     showDesk();
-    for (const piece of changes([], givenInk(state, state.step))) pad.ink({ k: 'ink', turn: state.turn, which: 'given', ...piece });
+    for (const piece of changes([], givenInk(state, holder(state, 0)))) pad.ink({ k: 'ink', turn: state.turn, which: 'given', ...piece });
   }
 
   // ---------- Everyone at work ----------

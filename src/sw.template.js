@@ -1,5 +1,6 @@
 // Generated into dist/sw.js at build time (see vite.config.ts). Plain JS, no bundling.
 const VERSION = '__VERSION__';
+const BUILD = __BUILD__;
 const SHELL = `shell-${VERSION}`;
 const RUNTIME = 'runtime-v1';
 const PRECACHE = __PRECACHE__;
@@ -17,7 +18,10 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => k.startsWith('shell-') && k !== SHELL).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
+      .then(() => self.clients.claim())
+      // Pages from an older deploy can reload themselves (see src/shared/pwa.ts).
+      .then(() => self.clients.matchAll({ includeUncontrolled: true }))
+      .then((pages) => pages.forEach((page) => page.postMessage({ build: BUILD }))),
   );
 });
 

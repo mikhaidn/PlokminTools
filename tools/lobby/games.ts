@@ -4,9 +4,10 @@ import crossed from './art/crossed-lines.webp';
 import holdem from './art/holdem.webp';
 import kendo from './art/kendo.webp';
 import tennis from './art/return-machine.webp';
+import shuriken from './art/shuriken.webp';
 
 /** What a figure waiting for this game holds. */
-export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil';
+export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star';
 
 /** Something the host can choose about a game. The game gets it in `play`. */
 export interface Option {
@@ -56,6 +57,10 @@ export const GAMES: readonly Game[] = [
   {
     slug: 'bowling', name: 'Bowling', about: 'Your phone is the ball', fewest: 1, seats: 8, hash: 'ball', thing: 'bowling ball', prop: 'ball', art: bowling, focus: '64%',
     options: [{ id: 'frames', name: 'Frames', values: [{ value: '3', name: '3' }, { value: '5', name: '5' }, { value: '10', name: '10' }], usual: '3' }],
+  },
+  {
+    slug: 'shuriken', name: 'Shuriken', about: 'Your phone throws stars', fewest: 1, seats: 8, hash: 'star', thing: 'throwing star', prop: 'star', art: shuriken, focus: '40%',
+    options: [{ id: 'seconds', name: 'Seconds', values: [{ value: '30', name: '30' }, { value: '60', name: '60' }, { value: '90', name: '90' }], usual: '60' }],
   },
   {
     slug: 'crossed-lines', name: 'Crossed Lines', about: 'Draw it, guess it, pass it on', fewest: 2, seats: 8, hash: 'play', thing: 'pencil', prop: 'pencil', art: crossed, focus: '50%',

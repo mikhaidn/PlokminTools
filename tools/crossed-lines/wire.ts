@@ -8,10 +8,12 @@ export interface Task {
   kind: Kind;
   step: number;
   steps: number;
-  /** Whose page this is, or empty for words from the box. */
+  /** Whose page this is, "you" for your own words, or empty for words from the box. */
   from: string;
   /** The words to draw. A drawing to guess comes separately, as ink. */
   words: string;
+  /** Words from the box to start with instead of your own, or empty. */
+  offer: string;
   /** Milliseconds, or null without a clock. */
   left: number | null;
   done: boolean;
@@ -61,14 +63,16 @@ export function taskFor(s: State, player: number): Task | null {
   const line = s.lines[at]!;
   const last = line.at(-1);
   const draft = s.drafts[player]!;
+  const kind = kindOf(line);
   return {
     k: 'task',
     turn: s.turn,
-    kind: kindOf(line),
+    kind,
     step: s.step,
     steps: s.steps,
-    from: last?.by == null ? '' : s.players[last.by]!.name,
+    from: last?.by == null ? '' : last.by === player ? 'you' : s.players[last.by]!.name,
     words: last && 'words' in last ? last.words : '',
+    offer: kind === 'write' ? s.offers[at]! : '',
     left: s.ends === null ? null : Math.max(0, s.ends - s.now),
     done: draft.done,
     mine: draft.words,
@@ -133,7 +137,7 @@ export function readFromPhone(m: unknown): FromPhone | null {
 }
 
 const VIEWS: Record<View['k'], readonly string[]> = {
-  task: ['turn', 'kind', 'step', 'steps', 'from', 'words', 'left', 'done', 'mine', 'waiting'],
+  task: ['turn', 'kind', 'step', 'steps', 'from', 'words', 'offer', 'left', 'done', 'mine', 'waiting'],
   lobby: ['ready', 'again', 'names'],
   reveal: ['seen', 'whose', 'turns', 'yours', 'lineOver', 'gameOver', 'stamp'],
   late: [],

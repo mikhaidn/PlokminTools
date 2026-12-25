@@ -43,12 +43,15 @@ export interface PhoneGame {
   cue(kind: CueKind): void;
   /** Every reading, with north turned towards the screen. */
   motion(s: MotionSample): void;
+  /** Fingers on the pad count while moving the phone as well: one hand points, the other swipes. */
+  touchToo?: boolean;
   /** A finger on the pad when swiping: first touch, each move, and lifting off (`done`). */
   swipe(stroke: readonly SwipePoint[], pad: DOMRect, done: boolean): void;
 }
 
 export interface Phone {
-  send(msg: ToScreen): void;
+  /** 'fast' for what the next one replaces anyway, such as an aim. */
+  send(msg: ToScreen, delivery?: 'fast' | 'sure'): void;
   /** This phone's time on the screen's clock, or null until the clocks are matched. */
   toScreenTime(t: number): number | null;
   readonly playing: boolean;
@@ -199,7 +202,7 @@ export function startPhone(game: PhoneGame): Phone {
 
   const pad = $('#pad');
   watchStrokes(pad, {
-    wanted: (e) => !useMotion && !(e.target as Element).closest('button'),
+    wanted: (e) => (!useMotion || !!game.touchToo) && !(e.target as Element).closest('button'),
     stroke: (points, done) => game.swipe(points, pad.getBoundingClientRect(), done),
   });
 
@@ -241,7 +244,7 @@ export function startPhone(game: PhoneGame): Phone {
   }
 
   return {
-    send: (msg) => send(msg),
+    send,
     toScreenTime: (t) => (clock.ready ? clock.toRemote(t) : null),
     get playing() {
       return root.dataset.step === 'play';

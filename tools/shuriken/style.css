@@ -1,0 +1,219 @@
+/* The courtyard keeps its own light in both themes; everything around it uses the tokens. */
+.stage {
+  --sk-sky: #12143c;
+  --sk-sky-low: #6a3f86;
+  --sk-glow: #ffdca8;
+  --sk-moon: #fff1d0;
+  --sk-far: #46347a;
+  --sk-near: #251f56;
+  --sk-roof: #2f3a6e;
+  --sk-roof-line: #212a56;
+  --sk-roof-edge: #465293;
+  --sk-timber: #4a2d3c;
+  --sk-timber-line: #3a2131;
+  --sk-post: #2c1a2b;
+  --sk-paper: #f2a65a;
+  --sk-paper-line: #7a3f35;
+  --sk-floor: #a8674a;
+  --sk-under: #1d1430;
+  --sk-yard: #57609a;
+  --sk-yard-line: #6f79b4;
+  --sk-fence: #3f7d5a;
+  --sk-fence-line: #2b5a45;
+  --sk-rope: #e8d2a0;
+  --sk-ink: #17122b;
+  --sk-straw: #ecc874;
+  --sk-straw-line: #a87a35;
+  --sk-chalk: #fffaf0;
+  --sk-red: #e0322f;
+  --sk-cloth: #2a2f66;
+  --sk-edge: #f3dcb0;
+  --sk-skin: #f7cfa4;
+  --sk-gold: #ffc93c;
+  --sk-china: #fffdf6;
+  --sk-lantern: #ff7a45;
+  background: var(--sk-sky);
+}
+
+/* ---------- Over the courtyard ---------- */
+.board {
+  position: absolute;
+  inset: var(--space-3) var(--space-3) auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  pointer-events: none;
+}
+.board[hidden] {
+  display: none;
+}
+.board ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.board ol:last-child {
+  justify-content: flex-end;
+}
+.board li {
+  min-width: 84px;
+  padding: var(--space-1) var(--space-3);
+  color: var(--stage-on-glass);
+  background: var(--stage-glass);
+  border-bottom: 5px solid var(--who);
+  border-radius: var(--radius-md);
+}
+.board li span {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: space-between;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.board li i {
+  font-style: normal;
+  font-weight: 650;
+  color: #ffd34d;
+}
+.board li b {
+  display: block;
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.clock {
+  min-width: 2.4em;
+  padding: 0 var(--space-4);
+  font-size: clamp(2rem, 4.4vw, 3.5rem);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  color: var(--stage-on-glass);
+  text-align: center;
+  background: var(--stage-glass);
+  border-radius: var(--radius-md);
+}
+.clock.is-rush {
+  color: #1b1430;
+  background: #ffd34d;
+}
+.shout {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  margin: 0;
+  font-size: clamp(3rem, 11vw, 9rem);
+  font-weight: 800;
+  line-height: 1;
+  color: #fff6df;
+  text-align: center;
+  letter-spacing: -0.03em;
+  pointer-events: none;
+  -webkit-text-stroke: 0.14em #17122b;
+  paint-order: stroke fill;
+}
+.shout[hidden] {
+  display: none;
+}
+[data-player='1'] {
+  --who: var(--player-1);
+}
+[data-player='2'] {
+  --who: var(--player-2);
+}
+[data-player='3'] {
+  --who: var(--player-3);
+}
+[data-player='4'] {
+  --who: var(--player-4);
+}
+[data-player='5'] {
+  --who: var(--player-5);
+}
+[data-player='6'] {
+  --who: var(--player-6);
+}
+[data-player='7'] {
+  --who: var(--player-7);
+}
+[data-player='8'] {
+  --who: var(--player-8);
+}
+@media (max-width: 720px) {
+  .board {
+    inset: var(--space-2) var(--space-2) auto;
+    gap: var(--space-2);
+  }
+  .board li {
+    min-width: 64px;
+    padding: var(--space-1) var(--space-2);
+  }
+}
+
+/* ---------- Who has joined ---------- */
+.joined {
+  display: flex;
+  gap: var(--space-1);
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.joined li {
+  width: 24px;
+  height: 24px;
+  font-size: var(--text-sm);
+  font-weight: 650;
+  line-height: 20px;
+  color: var(--text-faint);
+  border: 2px dashed var(--border-strong);
+  border-radius: 50%;
+}
+.joined .is-here {
+  color: #14162a;
+  background: var(--who);
+  border: 2px solid color-mix(in srgb, var(--who) 70%, #14162a);
+}
+
+/* ---------- The phone: a star to throw ---------- */
+.phone-buttons {
+  margin-top: var(--space-4);
+}
+.phone-star {
+  flex: none;
+  align-self: center;
+  width: min(62vw, 32vh);
+  margin-bottom: 14vh;
+  color: var(--who, var(--accent));
+}
+.phone-star.is-thrown {
+  animation: thrown 320ms var(--ease);
+}
+@keyframes thrown {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone-star.is-thrown {
+    animation: none;
+  }
+}
+.phone[data-input='swipe'] .phone-star,
+.phone:not([data-input='swipe']) .phone-swipe-help {
+  display: none;
+}
+.phone-step .phone-swipe-help {
+  text-align: center;
+}
+@media (max-height: 520px) {
+  .phone-star {
+    display: none;
+  }
+}

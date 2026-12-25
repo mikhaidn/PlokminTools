@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abandoned, canStart, favourite, gotThrough, holder, initial, kindOf, lineOf, pageShown, presenter, reduce, startFor, stepsFor, waitingFor, wordsAt, type Config, type Event, type Page, type State } from './game.ts';
+import { abandoned, canStart, favourite, gotThrough, holder, initial, kindOf, lineOf, pageShown, presenter, reduce, stepsFor, waitingFor, wordsAt, type Config, type Event, type Page, type State } from './game.ts';
 import { IDEAS } from './ideas.ts';
 import { encode, type Stroke } from './ink.ts';
 import { LONGEST_WORDS } from './game.ts';
@@ -57,11 +57,20 @@ describe('passing lines around', () => {
   });
 
   it('always ends on words, with as many turns as fit', () => {
-    expect([2, 3, 4, 5, 6, 7, 8].map((n) => stepsFor(startFor(CONFIG, n), n))).toEqual([2, 3, 3, 5, 5, 7, 7]);
-    expect([2, 3, 4, 5, 6, 7, 8].map((n) => stepsFor(startFor({ ...CONFIG, start: 'deal' }, n), n))).toEqual([2, 2, 4, 4, 6, 6, 8]);
-    // One phone going around: everybody gets a turn, so the number of people decides who writes first.
-    expect([2, 3, 4, 5].map((n) => startFor({ ...CONFIG, way: 'around' }, n))).toEqual(['deal', 'write', 'deal', 'write']);
-    expect([2, 3, 4, 5].map((n) => stepsFor(startFor({ ...CONFIG, way: 'around' }, n), n))).toEqual([2, 3, 4, 5]);
+    const steps = (config: Partial<Config>, sizes = [2, 3, 4, 5, 6, 7, 8]) => sizes.map((n) => stepsFor({ ...CONFIG, ...config }, n));
+    // Two draw their own words, so that is a turn more than there are players.
+    expect(steps({ start: 'write' })).toEqual([3, 3, 3, 5, 5, 7, 7]);
+    expect(steps({ start: 'deal' })).toEqual([2, 2, 4, 4, 6, 6, 8]);
+    // One phone going around: everybody gets a turn, and the first of an even number gets two.
+    expect(steps({ way: 'around' }, [2, 3, 4, 5])).toEqual([3, 3, 5, 5]);
+  });
+
+  it('two draw what they chose themselves, and guess at each other’s', () => {
+    const t = new Table(2).start();
+    expect(t.s.lines.map(kindOf)).toEqual(['write', 'write']);
+    t.round().round().round();
+    expect(t.s.phase).toBe('reveal');
+    expect(t.s.lines.map((line) => line.map((p) => p.by))).toEqual([[0, 0, 1], [1, 1, 0]]);
   });
 });
 
@@ -89,11 +98,24 @@ describe('a whole game', () => {
     expect(again.filter((w) => first.includes(w))).toEqual([]);
   });
 
+  it('offers everyone different words from the box, and says where the ones they start with came from', () => {
+    const t = new Table(3).start();
+    const { offers } = t.s;
+    expect(new Set(offers).size).toBe(3);
+    for (const w of offers) expect(IDEAS).toContain(w);
+    t.play(0, offers[0]).play(1, 'my own').play(2, offers[1]);
+    expect(t.s.lines.map(([page]) => page)).toEqual([
+      { words: offers[0], by: null, stamps: {} },
+      { words: 'my own', by: 1, stamps: {} },
+      { words: offers[1], by: 2, stamps: {} },
+    ]);
+  });
+
   it('one device goes from player to player, one line for all', () => {
     const t = new Table(0, { way: 'around', people: 4 }).start();
     expect(t.s.lines).toHaveLength(1);
     expect(t.s.ends).toBeNull();
-    for (let i = 0; i < 4; i++) {
+    for (const i of [0, 0, 1, 2, 3]) {
       expect(waitingFor(t.s)).toEqual([i]);
       t.play(i);
     }
@@ -103,7 +125,7 @@ describe('a whole game', () => {
 
   it('needs two', () => {
     expect(new Table(1).start().s.phase).toBe('idle');
-    expect(kindOf(new Table(2).start().s.lines[0]!)).toBe('draw');
+    expect(kindOf(new Table(2, { start: 'deal' }).start().s.lines[0]!)).toBe('draw');
   });
 });
 
@@ -121,10 +143,10 @@ describe('time and absence', () => {
     expect(t.s.lines.map(kindOf)).toEqual(['draw', 'draw', 'draw']);
   });
 
-  it('starts a line for someone who wrote nothing', () => {
+  it('starts a line with the box’s words for someone who chose nothing', () => {
     const t = new Table(3).start();
     t.play(0).play(1).wait(47_000);
-    expect(IDEAS).toContain(wordsAt(t.s.lines[2]!, 0));
+    expect(wordsAt(t.s.lines[2]!, 0)).toBe(t.s.offers[2]);
     expect(t.s.lines[2]![0]!.by).toBeNull();
   });
 

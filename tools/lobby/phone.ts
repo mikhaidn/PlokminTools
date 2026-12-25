@@ -431,4 +431,5 @@ const mine = readMe(sessionStorage);
 if (secretInLink && mine?.secret === secretInLink) enter(mine);
 // Scanning a new code while the page is open only changes the hash.
 window.addEventListener('hashchange', () => location.reload());
-registerServiceWorker();
+// Reloading keeps your place, but not what you were typing, and not the hold a game had on the phone's sensors.
+registerServiceWorker(() => page.dataset.view === 'out' || (page.dataset.view === 'join' ? !codeBox.value : page.dataset.view === 'room' && room?.phase === 'choose'));

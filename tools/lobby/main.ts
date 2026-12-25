@@ -3,5 +3,4 @@ import './style.css';
 import { registerServiceWorker } from '../../src/shared/pwa.ts';
 import { startLobby } from './screen.ts';
 
-startLobby();
-registerServiceWorker();
+registerServiceWorker(startLobby());

@@ -45,6 +45,8 @@ export interface PhonesOptions {
   joined(seat: Seat): void;
   left(seat: Seat): void;
   pose?(seat: Seat, q: Quat): void;
+  /** For phones that say where they point, -1 to 1, right and up. */
+  aim?(seat: Seat, x: number, y: number): void;
   press?(button: 'start' | 'stop'): void;
   /** `source` and `msg.seq` together name this move and no other, even after the phone reloads. */
   move?(seat: Seat, source: string, msg: Move): void;
@@ -111,6 +113,7 @@ export class Phones {
         const seat = this.seats.seatOf(link);
         if (seat === null) return;
         if (msg.t === 'pose') on.pose?.(seat, msg.q);
+        else if (msg.t === 'aim') on.aim?.(seat, msg.x, msg.y);
         else if (msg.t === 'game') on.game?.(seat, msg.data);
         else if (this.held) return;
         else if (msg.t === 'press') on.press?.(msg.button);

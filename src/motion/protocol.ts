@@ -11,6 +11,8 @@ export type ToScreen =
   | { t: 'ping'; at: number }
   /** Phone attitude, turned so that north is towards the screen. Unreliable and frequent. */
   | { t: 'pose'; q: Quat }
+  /** Where the phone has worked out that it points: -1 to 1, right and up. For games with a mark on the screen. As frequent as a pose. */
+  | { t: 'aim'; x: number; y: number }
   | { t: 'swing'; seq: number; at: number; power: number; lift: number; curve: number }
   /** Anything else a game understands, stamped like a swing. What the names mean is the game's business, and which of the numbers it uses: aim and curve are -1 (left) to 1. */
   | { t: 'act'; seq: number; at: number; name: string; power: number; aim: number; curve: number }
@@ -71,6 +73,8 @@ export function readToScreen(data: unknown): ToScreen | null {
       return time(m.at) ? { t: 'ping', at: m.at } : null;
     case 'pose':
       return Array.isArray(m.q) && m.q.length === 4 && m.q.every((v) => num(v, -1.01, 1.01)) ? { t: 'pose', q: m.q as unknown as Quat } : null;
+    case 'aim':
+      return num(m.x, -1, 1) && num(m.y, -1, 1) ? { t: 'aim', x: m.x, y: m.y } : null;
     case 'swing': {
       const { seq, at, power, lift, curve } = m;
       return time(seq) && time(at) && num(power, 0, 1) && num(lift, -1, 1) && num(curve, -1, 1) ? { t: 'swing', seq, at, power, lift, curve } : null;

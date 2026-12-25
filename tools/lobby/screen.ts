@@ -45,7 +45,8 @@ function load(): Saved | null {
   }
 }
 
-export function startLobby(): void {
+/** Returns whether the page could reload now without anybody noticing: the people are kept, a game isn't. */
+export function startLobby(): () => boolean {
   const saved = load();
   const secret = saved?.secret ?? newSecret();
   const code = saved?.code ?? newCode();
@@ -475,4 +476,5 @@ export function startLobby(): void {
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && stayAwake());
   stayAwake();
   draw();
+  return () => room.phase === 'choose';
 }

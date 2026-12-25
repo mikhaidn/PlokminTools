@@ -473,6 +473,29 @@
   color: var(--ballpoint);
   opacity: 0.45;
 }
+.offer {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  font: inherit;
+  text-align: left;
+  background: var(--page);
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.offer-from {
+  font-size: var(--text-sm);
+  font-weight: 650;
+  color: var(--slip-print);
+}
+.offer[aria-pressed='true'] {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.write[data-taken] .slip-box {
+  opacity: 0.65;
+}
 .pots {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
