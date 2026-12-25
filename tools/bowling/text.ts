@@ -1,6 +1,7 @@
 /** What the page and the phones say, and the settings it remembers. Pure. */
 import { playerName as seatName } from '../../src/motion/names.ts';
 import { cardOf, finished, LENGTHS, MODES, playerUp, PLAYERS, type Config, type GameState, type Lane } from './game.ts';
+import type { HandFeel } from './hand.ts';
 
 /** Best score alone, by length of game. */
 export type Best = Partial<Record<Config['frames'], number>>;
@@ -134,3 +135,19 @@ export function phoneStatus(s: GameState, seat: number, n: number | null): { pla
     }
   }
 }
+
+// ---------- Tuning, on the phone ----------
+
+const sideways = (degrees: number) => `${Math.round(Math.abs(degrees))}° to the ${degrees < 0 ? 'left' : 'right'}`;
+
+/** What the game learned from somebody's normal throws. */
+export function learned(feel: HandFeel): string[] {
+  return [
+    `Your arm comes forward at about ${Math.round((feel.full - feel.none) / 10) * 10}° a second. That is now a medium ball.`,
+    Math.abs(feel.aside) > 5 ? `Your swing goes about ${sideways(feel.aside)} by itself. That now rolls straight.` : 'You swing straight, and the ball goes where you point.',
+    Math.abs(feel.roll) > 10 ? `Your wrist turns about ${sideways(feel.roll)} by itself, so only more or less than that hooks the ball.` : 'Your wrist stays steady, so turning it hooks the ball.',
+  ];
+}
+
+/** How this phone's own ball went, out of what the screen says. */
+export const throwOutcome = (title: string, detail: string): string | null => (detail.endsWith('km/h') ? `${title}, ${detail}` : title === 'Not thrown' || title === 'Split' ? title : null);

@@ -7,7 +7,7 @@ import type { Game } from './games.ts';
 export function openGame(into: HTMLElement, game: Game, secret?: string): HTMLIFrameElement {
   const frame = h('iframe', {
     title: game.name,
-    allow: 'accelerometer; gyroscope; magnetometer; autoplay; screen-wake-lock',
+    allow: 'accelerometer; gyroscope; magnetometer; autoplay; screen-wake-lock; clipboard-write',
     src: `${toolHref(game.slug)}${secret ? `#${game.hash}=${secret}` : ''}`,
   });
   into.replaceChildren(frame);

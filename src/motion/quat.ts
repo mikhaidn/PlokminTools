@@ -55,3 +55,9 @@ export function rollBetween(a: Quat, b: Quat): number {
   const d = mul(conj(a), b);
   return 2 * Math.atan2(Math.sign(d[0] || 1) * d[2], Math.abs(d[0])) * (180 / Math.PI);
 }
+
+/** Degrees it turned about "up"; positive is to the left, seen by the one holding it. */
+export function turnBetween(a: Quat, b: Quat): number {
+  const d = mul(b, conj(a));
+  return 2 * Math.atan2(Math.sign(d[0] || 1) * d[3], Math.abs(d[0])) * (180 / Math.PI);
+}
