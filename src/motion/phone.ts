@@ -41,6 +41,8 @@ export interface PhoneGame {
   /** Anything else its buttons do. */
   commands?: Command[];
   cue(kind: CueKind): void;
+  /** The game's own messages from the screen. Check them. */
+  message?(data: unknown): void;
   /** Every reading, with north turned towards the screen. */
   motion(s: MotionSample): void;
   /** Fingers on the pad count while moving the phone as well: one hand points, the other swipes. */
@@ -103,6 +105,7 @@ export function startPhone(game: PhoneGame): Phone {
         who = ` as player ${msg.player + 1}`;
         root.dataset.player = String(msg.player + 1);
       } else if (msg?.t === 'cue') game.cue(msg.kind);
+      else if (msg?.t === 'game') game.message?.(msg.data);
       else if (msg?.t === 'status') {
         $('#phone-title').textContent = msg.title;
         $('#phone-detail').textContent = msg.detail;

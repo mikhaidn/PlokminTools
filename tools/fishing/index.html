@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#12606b" />
+    <meta name="description" content="One lake, one pier and up to eight rods. Cast with your phone, wind the reel with your finger, and catch the most." />
+    <title>Fishing · Plokmin Tools</title>
+    <link rel="icon" href="/icons/fishing.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/fishing-192.png" />
+    <link rel="manifest" href="/tools/fishing/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- The screen: the lake, the catch and setup. Shown unless the link carries a rod code. -->
+    <div id="screen" class="app" hidden>
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Fishing</h1>
+        <span class="spacer"></span>
+        <span id="phone-state" class="badge" role="status">No phone yet</span>
+        <button id="stop" class="btn btn-sm" type="button" data-cmd="stop" hidden>Stop <kbd>Esc</kbd></button>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main stage" data-phase="idle">
+        <canvas id="lake" aria-label="A lake seen from a pier, with fish under the water" role="img"></canvas>
+
+        <div id="clock" class="call" role="timer" hidden><strong id="clock-title"></strong><span id="clock-detail"></span></div>
+        <div id="news" class="news" role="status" aria-live="polite" hidden><strong id="news-title"></strong><span id="news-detail"></span></div>
+        <ol id="creels" class="creels" aria-label="Who has caught how much"></ol>
+        <p id="hint" class="hint" hidden></p>
+        <div id="deck-dial" class="reel deck-dial" hidden></div>
+        <p id="net-stats" class="net-stats" hidden></p>
+
+        <section id="panel" class="panel" aria-labelledby="panel-title">
+          <div class="pair">
+            <canvas id="qr" class="qr" role="img" aria-label="QR code that turns a phone into a fishing rod"></canvas>
+            <p id="pair-text" class="text-sm"></p>
+            <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
+          </div>
+          <div class="setup stack">
+            <h2 id="panel-title"></h2>
+            <p id="panel-text" class="muted"></p>
+            <ol id="results" class="results" hidden></ol>
+            <div class="fields">
+              <label>Time
+                <select id="minutes" class="input" data-cmd="minutes">
+                  <option value="1">1 minute</option>
+                  <option value="2">2 minutes</option>
+                  <option value="3">3 minutes</option>
+                </select>
+              </label>
+            </div>
+            <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Start <kbd>↵</kbd></button>
+            <ul class="tips text-sm muted">
+              <li class="for-touch"><strong>Cast.</strong> Pull down on the lake, then flick up. A faster flick goes further.</li>
+              <li class="for-motion"><strong>Cast.</strong> Hold your thumb on the phone, tip it back, flick it forward and let go with the thumb. Your hand keeps hold.</li>
+              <li><strong>Shadows are fish.</strong> The bigger the shadow, the heavier the fish, and the further out it swims.</li>
+              <li class="for-motion"><strong>When your phone buzzes,</strong> pull it up. Then wind the reel with a finger, round and round.</li>
+              <li class="for-touch"><strong>When the float goes under,</strong> wind the reel with a finger, round and round.</li>
+              <li><strong>When it pulls, stop winding,</strong> or the line snaps.<span class="for-motion"> Lean the phone the other way to turn it.</span></li>
+              <li class="for-motion"><strong>No phone?</strong> <kbd>←</kbd> <kbd>→</kbd> aim and lean, <kbd>Space</kbd> starts the cast and lets go, and <kbd>↓</kbd> winds.</li>
+            </ul>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- The rod: what the phone shows after scanning the code. -->
+    <main id="phone" class="phone" data-step="pickup" hidden>
+      <p id="phone-link" class="phone-link" role="status">Looking for the screen…</p>
+      <section class="phone-step" data-for="pickup">
+        <h1>Your phone is the rod</h1>
+        <p>Keep your hand around the phone the whole time. To cast, only your thumb lets go. Leave some room around you.</p>
+        <button id="phone-pickup" class="btn btn-primary phone-main" type="button" data-cmd="pick-up">Pick up the rod</button>
+      </section>
+      <section class="phone-step" data-for="aim">
+        <h1>Point it at the screen</h1>
+        <p>Aim the top edge of the phone at the middle of the screen, then tap.</p>
+        <button class="btn btn-primary phone-main" type="button" data-cmd="centre">It’s pointing at the screen</button>
+      </section>
+      <section class="phone-step phone-play" data-for="play" id="pad">
+        <div class="phone-buttons">
+          <button id="phone-start" class="btn btn-primary phone-main" type="button" data-cmd="start">Start</button>
+          <button id="phone-centre" class="btn" type="button" data-cmd="centre">Re-centre</button>
+          <button id="phone-mode" class="btn" type="button" data-cmd="input"></button>
+        </div>
+        <div class="phone-call" role="status" aria-live="polite">
+          <strong id="phone-title">Ready</strong>
+          <span id="phone-detail"></span>
+        </div>
+        <div class="phone-tension" aria-hidden="true"><i></i></div>
+        <div class="phone-hands">
+          <div id="grip" class="grip"><span class="grip-thumb"></span><span class="for-hold">Hold here</span><span class="for-swipe">Pull down, then flick up</span></div>
+          <div id="dial" class="reel" role="img" aria-label="The reel. Go round it with a finger to wind."></div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
