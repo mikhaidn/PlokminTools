@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import type { Way } from '../../src/motion/gamepad.ts';
 import { ANY_GAME, gameBy, POSTERS } from './games.ts';
+import { beside } from './layout.ts';
 import { keyTexts, padMenu, stepIn } from './pads.ts';
 import { readRoom } from './protocol.ts';
 import * as R from './room.ts';
@@ -14,16 +14,14 @@ it('a phone hears who has a gamepad', () => {
   expect(readRoom(JSON.parse(JSON.stringify(mixed)))).toEqual(mixed);
 });
 
-it('the host goes from poster to poster, and stops at the top and the bottom', () => {
-  const from = (slug: string, way: Way) => stepIn(padMenu(R.pick(pads, slug), 0), 0, way).say;
-  expect(from('bowling', 'left')).toEqual({ r: 'choose', game: 'kendo' });
-  expect(from('return-machine', 'left')).toEqual({ r: 'choose', game: POSTERS.at(-1)!.slug });
-  expect(from('return-machine', 'up')).toBeNull();
-  expect(from('return-machine', 'down')).toEqual({ r: 'choose', game: 'mini-golf' });
-  expect(from('fishing', 'down')).toEqual({ r: 'choose', game: 'cards' });
-  // From a game that shares its poster.
-  expect(from('holdem', 'up')).toEqual({ r: 'choose', game: 'fishing' });
-  expect(from('holdem', 'down')).toBeNull();
+it('the host goes to the poster on that side, whichever games there are', () => {
+  const slugs = POSTERS.map((p) => p.slug);
+  for (const { slug, games } of POSTERS)
+    for (const way of ['up', 'down', 'left', 'right'] as const) {
+      const to = beside(slugs, slug, way);
+      // Also from a game that shares its poster.
+      for (const game of games) expect(stepIn(padMenu(R.pick(pads, game.slug), 0), 0, way).say).toEqual(to === slug ? null : { r: 'choose', game: to });
+    }
   expect(keyTexts(padMenu(pads, 0))).toEqual(['Stick: Pick a game', 'A: Start', 'X: Settings', 'Y: Hold a vote']);
   expect(padMenu(pads, 1)).toEqual({ rows: [], keys: [] });
 });
@@ -43,8 +41,9 @@ it('the settings of a game open by themselves, and go round at the ends', () => 
 it('everybody votes for themselves, and the host ends it', () => {
   const r = R.setVoting(pads, true);
   const say = stepIn(padMenu(r, 1), 0, 'right').say;
-  expect(say).toEqual({ r: 'choose', game: 'return-machine' });
-  expect(stepIn(padMenu(R.choose(r, 1, 'return-machine'), 1), 0, 'down').say).toEqual({ r: 'choose', game: 'mini-golf' });
+  // The first press is for the first poster.
+  expect(say).toEqual({ r: 'choose', game: POSTERS[0]!.slug });
+  expect(stepIn(padMenu(R.choose(r, 1, POSTERS[0]!.slug), 1), 0, 'right').say).toEqual({ r: 'choose', game: POSTERS[1]!.slug });
   expect(says(r, 0, 'a')).toBeUndefined();
   expect(says(R.choose(r, 1, 'bowling'), 0, 'a')).toEqual({ r: 'start' });
   expect(says(r, 0, 'y')).toEqual({ r: 'voting', on: false });
