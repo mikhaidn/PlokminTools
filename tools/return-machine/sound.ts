@@ -1,6 +1,9 @@
 /** Court sounds. */
 import { noise, tone } from '../../src/motion/synth.ts';
 
+/** In the hand that swung. */
+export const buzz = (kind: 'hit' | 'net' | 'miss') => void navigator.vibrate?.(kind === 'hit' ? 35 : 12);
+
 export type Sound = 'load' | 'launch' | 'bounce' | 'hit' | 'net' | 'target' | 'miss';
 
 export function play(sound: Sound): void {

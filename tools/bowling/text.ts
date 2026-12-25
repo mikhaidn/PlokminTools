@@ -9,7 +9,8 @@ export interface Settings {
   best: Best;
 }
 
-export function readSettings(json: string | null): Settings {
+/** Swiping on a phone usually means playing alone, or passing it around, so that is where `handheld` starts. */
+export function readSettings(json: string | null, handheld = false): Settings {
   let raw: { config?: Partial<Config>; best?: Record<string, unknown> } = {};
   try {
     raw = (JSON.parse(json ?? '{}') as typeof raw | null) ?? {};
@@ -22,7 +23,7 @@ export function readSettings(json: string | null): Settings {
     const score = raw.best?.[n];
     if (typeof score === 'number' && score > 0 && score <= 300) best[n] = score;
   }
-  return { config: { mode: pick(raw.config?.mode, MODES), players: PLAYERS.find((n) => n === raw.config?.players) ?? 2, frames: pick(raw.config?.frames, LENGTHS) }, best };
+  return { config: { mode: pick(raw.config?.mode ?? (handheld ? 'turns' : null), MODES), players: PLAYERS.find((n) => n === raw.config?.players) ?? (handheld ? 1 : 2), frames: pick(raw.config?.frames, LENGTHS) }, best };
 }
 
 export function newBest(s: GameState, best: Best): number | null {
@@ -96,10 +97,11 @@ export const HOOKS = { left: -0.6, none: 0, right: 0.6 } as const;
 export type HookName = keyof typeof HOOKS;
 
 /** One line under a lane whose ball is waiting: what to do, for whoever bowls there. */
-export function laneHint(s: GameState, lane: Lane, by: 'phone' | 'keys' | 'later', hook: HookName, meter: boolean): string {
+export function laneHint(s: GameState, lane: Lane, by: 'phone' | 'touch' | 'keys' | 'later', hook: HookName, meter: boolean): string {
   if (s.phase !== 'playing' || lane.phase !== 'ready') return '';
   const who = lane.roster.length > 1 ? `${playerName(s, playerUp(lane))}: ` : '';
   if (by === 'later') return 'Up next';
+  if (by === 'touch') return `${who}Flick up the lane to bowl`;
   if (by === 'keys') return who + (meter ? 'Space to let go' : `← → aim, Q E step, A D hook${hook === 'none' ? '' : ` (${hook})`}, Space to bowl`);
   return who + (lane.held || lane.aimed ? 'Swing back, then forward' : 'Point at the pins and hold still');
 }

@@ -13,7 +13,8 @@ export interface Settings {
   best: Best;
 }
 
-export function readSettings(json: string | null): Settings {
+/** Swiping on a phone usually means playing alone, so that is where `handheld` starts. */
+export function readSettings(json: string | null, handheld = false): Settings {
   let raw: { config?: Partial<Config>; best?: Record<string, unknown> } = {};
   try {
     raw = (JSON.parse(json ?? '{}') as typeof raw | null) ?? {};
@@ -26,7 +27,7 @@ export function readSettings(json: string | null): Settings {
     const ms = raw.best?.[level];
     if (typeof ms === 'number' && ms > 0 && ms < 5000) best[level] = ms;
   }
-  return { config: { mode: pick(raw.config?.mode, ['versus', 'practice', 'slice']), level: pick(raw.config?.level, ['calm', 'keen', 'fierce']) }, best };
+  return { config: { mode: pick(raw.config?.mode ?? (handheld ? 'practice' : null), ['versus', 'practice', 'slice']), level: pick(raw.config?.level, ['calm', 'keen', 'fierce']) }, best };
 }
 
 /** An average only counts as a best when most of the poles were cut. */

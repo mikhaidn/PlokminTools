@@ -158,10 +158,16 @@ export class Hand {
   }
 }
 
-/** An upward flick on the glass, for phones without motion sensors. `size` is the pad's shorter side in px. */
+/** Where a finger moving up the glass is aiming, or null while it hasn't gone up far enough to say. */
+export function aimFromSwipe(points: readonly SwipePoint[], size: number): number | null {
+  const [a, b] = [points[0]!, points.at(-1)!];
+  const up = a.y - b.y;
+  return up < size * 0.05 ? null : clamp((Math.atan2(b.x - a.x, up) * deg) / 30);
+}
+
+/** An upward flick on the glass. `size` is the pad's shorter side in px. */
 export function throwFromSwipe(points: readonly SwipePoint[], size: number): Throw | null {
   const swing = swingFromSwipe(points, size);
-  if (!swing || swing.lift <= 0) return null;
-  const [a, b] = [points[0]!, points.at(-1)!];
-  return { power: swing.power, aim: clamp((Math.atan2(b.x - a.x, a.y - b.y) * deg) / 30), hook: swing.curve };
+  const aim = swing && swing.lift > 0 ? aimFromSwipe(points, size) : null;
+  return aim === null ? null : { power: swing!.power, aim, hook: swing!.curve };
 }

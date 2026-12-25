@@ -57,5 +57,8 @@ describe('quick cuts in words', () => {
 
 it('reads back settings and survives damaged ones', () => {
   expect(readSettings('{"config":{"mode":"slice","level":"fierce"},"best":{"keen":412,"calm":"x"}}')).toEqual({ config: { mode: 'slice', level: 'fierce' }, best: { keen: 412 } });
+  // On a phone you start with something for one.
+  expect(readSettings(null, true).config.mode).toBe('practice');
+  expect(readSettings('{"config":{"mode":"versus"}}', true).config.mode).toBe('versus');
   for (const bad of [null, '{', 'null', '{"config":{"mode":"chess"}}']) expect(readSettings(bad)).toEqual({ config: { mode: 'versus', level: 'calm' }, best: {} });
 });

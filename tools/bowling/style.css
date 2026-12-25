@@ -184,6 +184,26 @@
   border-radius: var(--radius-sm);
   transform: translateX(-50%);
 }
+/* Played by swiping: buttons for the feet either side of the hint, in reach of the thumbs. */
+.lane-feet {
+  position: absolute;
+  inset: auto var(--space-3) var(--space-3);
+  display: flex;
+  justify-content: space-between;
+}
+.lane-feet[hidden] {
+  display: none;
+}
+.lane-feet .btn {
+  width: 52px;
+  height: 52px;
+  font-size: var(--text-lg);
+  color: var(--stage-on-glass);
+  pointer-events: auto;
+  touch-action: manipulation;
+  background: var(--stage-glass);
+  border-color: transparent;
+}
 /* Many lanes, many frames or many players. */
 .is-compact .lane {
   padding: var(--space-2);
@@ -216,6 +236,20 @@
 }
 .is-compact .lane-call strong {
   font-size: clamp(1.25rem, 2.2vw, 2.25rem);
+}
+/* A small lane has its ball where the hint goes. */
+.stage[data-touch] .is-compact .lane-hint {
+  top: 20%;
+  bottom: auto;
+}
+/* One lane on a phone on its side: the other corner from the sheet. */
+@media (max-height: 480px) {
+  .stage[data-touch]:not([data-mode='together']) .is-compact .lane-hint {
+    top: var(--space-2);
+    right: var(--space-2);
+    left: auto;
+    transform: none;
+  }
 }
 
 /* ---------- Who has joined ---------- */

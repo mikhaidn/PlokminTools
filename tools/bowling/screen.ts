@@ -5,12 +5,13 @@ import { headDirection, type V3 } from '../../src/motion/quat.ts';
 import { Rollback } from '../../src/motion/rollback.ts';
 import { MOST_SEATS, type Seat } from '../../src/motion/seats.ts';
 import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
+import { handheld, playOn } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { cardOf, finished, initialGame, LENGTHS, MODES, MS_PER_TICK, playerUp, PLAYERS, stepGame, type Config, type GameEvent, type GameState, type Input } from './game.ts';
-import { aimOf } from './hand.ts';
+import { aimFromSwipe, aimOf, throwFromSwipe } from './hand.ts';
 import { framesShown, gridFor } from './layout.ts';
-import { play } from './sound.ts';
+import { feel, play } from './sound.ts';
 import { HOOKS, laneCall, laneHint, newBest, panelFor, phoneStatus, playerName, readSettings, type HookName } from './text.ts';
 import { AlleyView, type LaneLook } from './view.ts';
 
@@ -28,7 +29,7 @@ const HELD_MS = 250;
 
 export function startScreen(): void {
   $('#screen').hidden = false;
-  const settings = readSettings(localStorage.getItem(SETTINGS_KEY));
+  const settings = readSettings(localStorage.getItem(SETTINGS_KEY), handheld);
   const save = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
   // ---------- Simulation and clock ----------
@@ -68,6 +69,11 @@ export function startScreen(): void {
     return own && playerUp(sim.state.lanes[0]!) !== seat ? null : 0;
   }
 
+  /** Played by swiping on this very screen. */
+  const swiping = () => handheld && !phones.taken.length;
+  /** Fingers may bowl on any lane without a phone of its own. */
+  const forFingers = (lane: number) => !together() || !phones.taken.includes(lane);
+
   /** The keyboard bowls for whoever has no phone. With no phones at all it goes back and forth. */
   function keyboardLane(): number | null {
     if (meter) return meter.lane;
@@ -91,10 +97,11 @@ export function startScreen(): void {
   const phoneState = $('#phone-state');
   function showPhones(): void {
     const n = phones.taken.length;
-    phoneState.textContent = ['No phone yet', '1 phone connected'][n] ?? `${n} phones connected`;
+    stage.toggleAttribute('data-touch', swiping());
+    phoneState.textContent = [swiping() ? 'Swipe to play' : 'No phone yet', '1 phone connected'][n] ?? `${n} phones connected`;
     phoneState.classList.toggle('badge-accent', n > 0);
     const { players } = settings.config;
-    $('#pair-text').textContent = n < players ? (players === 1 ? 'Scan this with your phone. It becomes the ball. More people can scan it too, up to 8.' : 'Everyone scans this same code, up to 8 phones.') : players === 1 ? 'Your phone is ready.' : `All ${players} phones are ready.`;
+    $('#pair-text').textContent = swiping() ? 'You can play right here. Other phones can scan this to become the balls.' : n < players ? (players === 1 ? 'Scan this with your phone. It becomes the ball. More people can scan it too, up to 8.' : 'Everyone scans this same code, up to 8 phones.') : players === 1 ? 'Your phone is ready.' : `All ${players} phones are ready.`;
     const joined = $('#joined');
     joined.replaceChildren(...Array.from({ length: players }, (_, i) => h('li', { className: phones.taken.includes(i) ? 'is-here' : '', dataset: { player: String(i + 1) } }, String(i + 1))));
   }
@@ -109,6 +116,7 @@ export function startScreen(): void {
     configure({ players: wanted });
   }
 
+  const stage = $('.stage');
   const phones = new Phones({
     storageKey: 'plokmin:bowling:room',
     hash: 'ball',
@@ -213,10 +221,13 @@ export function startScreen(): void {
         if (a === '' || !Number.isFinite(to)) throw new Error('Aim left, right, or a number from -100 to 100');
         aims[lane] = Math.min(1, Math.max(-1, to));
       } },
-      { id: 'step', title: 'Step to the side before bowling', args: '<left | right>', enabled: () => !idle(), run: (a) => {
-        const way = { left: -1, right: 1 }[a.toLowerCase()];
+      { id: 'step', title: 'Step to the side before bowling', args: '<left | right> [lane]', enabled: () => !idle(), run: (a) => {
+        const [side = '', on] = a.toLowerCase().split(/\s+/);
+        const way = { left: -1, right: 1 }[side];
         if (!way) throw new Error('Step left or right');
-        move('keys', inputs++, performance.now(), { k: 'step', lane: bowlingLane(), way });
+        const lane = on === undefined ? bowlingLane() : Number(on) - 1;
+        if (!sim.state.lanes[lane]) throw new Error('There is no such lane');
+        move('keys', inputs++, performance.now(), { k: 'step', lane, way });
       } },
       { id: 'hook', title: 'Hook the next ball; the same way again turns it off', args: '<left | right | none>', enabled: () => !idle(), run: (a) => {
         const to = a.toLowerCase();
@@ -260,9 +271,28 @@ export function startScreen(): void {
     if (e.key === ' ' && meter && performance.now() - meter.at > HELD_MS) void palette.exec('bowl');
   });
 
+  // ---------- Fingers on the lanes ----------
+
+  const alley = $<HTMLCanvasElement>('#alley');
+  playOn(alley, {
+    playing: () => !idle(),
+    stroke: (points, done) => {
+      const { left, top, width, height } = alley.getBoundingClientRect();
+      const { lanes } = sim.state;
+      const { cols, rows } = gridFor(lanes.length, width, height);
+      const [w, tall] = [width / cols, height / rows];
+      const n = Math.floor((points[0]!.y - top) / tall) * cols + Math.floor((points[0]!.x - left) / w);
+      if (lanes[n]?.phase !== 'ready' || !forFingers(n)) return;
+      const size = Math.min(w, tall);
+      // The line on the lane follows the finger, and is straight again for the next ball.
+      aims[n] = done ? 0 : (aimFromSwipe(points, size) ?? 0);
+      const thrown = done ? throwFromSwipe(points, size) : null;
+      if (thrown) move('touch', inputs++, points.at(-1)!.t, { k: 'bowl', lane: n, ...thrown });
+    },
+  });
+
   // ---------- Words and numbers ----------
 
-  const stage = $('.stage');
   function showSettings(): void {
     const { mode, players, frames } = settings.config;
     stage.dataset.mode = mode;
@@ -308,7 +338,9 @@ export function startScreen(): void {
     const rows = h('tbody', { id: `sheet-${i + 1}` });
     const call = h('div', { id: `call-${i + 1}`, className: 'lane-call', role: 'status', ariaLive: 'polite', hidden: true });
     const hint = h('p', { id: `hint-${i + 1}`, className: 'lane-hint', hidden: true });
-    return { root: h('section', { id: `lane-${i + 1}`, className: 'lane', ariaLabel: `Lane ${i + 1}`, hidden: true }, h('table', { className: 'sheet' }, rows), call, hint), sheet: rows, call, hint };
+    const foot = (way: 'left' | 'right') => h('button', { className: 'btn', type: 'button', ariaLabel: `Step ${way}`, dataset: { cmd: `step ${way} ${i + 1}` } }, way === 'left' ? '◀' : '▶');
+    const feet = h('div', { className: 'lane-feet', hidden: true }, foot('left'), foot('right'));
+    return { root: h('section', { id: `lane-${i + 1}`, className: 'lane', ariaLabel: `Lane ${i + 1}`, hidden: true }, h('table', { className: 'sheet' }, rows), call, hint, feet), sheet: rows, call, hint, feet };
   });
   const lanesBox = $('#lanes');
   lanesBox.append(...boxes.map((b) => b.root));
@@ -320,7 +352,7 @@ export function startScreen(): void {
       const lane = s.lanes[i];
       if (!lane || !playing) return null;
       const phone = phones.taken.some((seat) => !together() || seat === i);
-      return { call: laneCall(s, lane), hint: laneHint(s, lane, phone ? 'phone' : keys === i ? 'keys' : 'later', hook, meter?.lane === i) };
+      return { call: laneCall(s, lane), hint: laneHint(s, lane, phone ? 'phone' : swiping() ? 'touch' : keys === i ? 'keys' : 'later', hook, meter?.lane === i) };
     });
     const place = places(s);
     const key = JSON.stringify([place, s.phase, s.rolls, s.config, lanes, s.lanes.map((l) => [l.phase, l.up, l.aimed, l.held !== null, l.dropped]), phones.taken]);
@@ -343,6 +375,7 @@ export function startScreen(): void {
         box.call.replaceChildren(h('strong', {}, lane.call.title), h('span', {}, lane.call.detail));
         box.call.dataset.tone = lane.call.tone;
       }
+      box.feet.hidden = !swiping() || s.lanes[i]!.phase !== 'ready';
       box.hint.hidden = !lane.hint;
       box.hint.textContent = lane.hint;
     });
@@ -363,7 +396,7 @@ export function startScreen(): void {
 
   // ---------- Frame loop ----------
 
-  const view = new AlleyView($<HTMLCanvasElement>('#alley'));
+  const view = new AlleyView(alley);
   const heard = new Set<string>();
   let lastFrame = performance.now();
 
@@ -375,12 +408,13 @@ export function startScreen(): void {
     const once = `cue:${id.slice(0, id.lastIndexOf(':'))}`;
     if (!cue || heard.has(once)) return;
     heard.add(once);
+    if (swiping()) feel(cue);
     for (const seat of phones.taken) if (laneAt(seat) === lane) phones.send(seat, { t: 'cue', kind: cue });
   }
 
   function look(n: number, time: number): LaneLook {
     const phone = pointing[n] && time - pointing[n].at < POSE_LIFE_MS ? pointing[n] : null;
-    const mine = keyboardLane() === n;
+    const mine = keyboardLane() === n || swiping();
     const anyone = mine || phones.taken.some((seat) => laneAt(seat) === n);
     return { aim: anyone ? (sim.state.lanes[n]!.held?.aim ?? aims[n]!) : null, meter: meter?.lane === n ? meterPower(time) : null, arm: phone?.arm ?? null };
   }

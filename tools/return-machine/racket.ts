@@ -1,7 +1,7 @@
 /** The phone: turns motion (or swipes) into swings and sends them to the screen. */
 import { startPhone } from '../../src/motion/phone.ts';
 import { SwingDetector, swingFromSwipe, type Swing } from '../../src/motion/swing.ts';
-import { play } from './sound.ts';
+import { buzz, play } from './sound.ts';
 
 export function startRacket(secret: string): void {
   document.title = 'Racket · Return Machine';
@@ -21,7 +21,7 @@ export function startRacket(secret: string): void {
     cue: (kind) => {
       if (kind !== 'hit' && kind !== 'net' && kind !== 'miss') return;
       play(kind);
-      navigator.vibrate?.(kind === 'hit' ? 35 : 12);
+      buzz(kind);
     },
     motion: (s) => {
       const swing = detector.feed(s);

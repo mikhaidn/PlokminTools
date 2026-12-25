@@ -8,12 +8,14 @@ A prototype of phone-as-controller sports: one big screen, a phone each as the r
 2. Tap **Pick up the racket**, allow motion, point the top edge at the court and tap to centre.
 3. Start from either device. Swing as the ball reaches you.
 
+**Only one phone?** Open the page on it, press Start and swipe on the court as the ball reaches you. Upwards is topspin, downwards backspin, a bent swipe curves, and a tap is a flat swing. You walk to the ball by yourself.
+
 - **Hold the racket on the side you want to hit from.** You line up with the ball on that side, so left or right of your body is your choice.
 - **Timing steers.** Early pulls the ball across the court, late sends it down your side. Far off and you mishit or miss.
 - **Speed of the swing** sets pace and depth. Flat out needs topspin to stay in.
 - **Swinging up** the back of the ball gives topspin, down gives backspin, which floats and drops short.
 - **Rolling your wrist** through the swing curves the ball that way.
-- No motion sensors, or permission declined? The phone becomes a swipe pad; bend the swipe to curve the ball. No phone? Click, or <kbd>Space</kbd> and the arrow keys.
+- No motion sensors, or permission declined? The phone becomes a swipe pad; bend the swipe to curve the ball. No phone? Swipe or click on the court, or <kbd>Space</kbd> and the arrow keys.
 - On a TV that lags, play a set and accept the offer to allow for it, or run `screen-lag 80`.
 
 **Wall rally.** Hit the wall above the line, and the ball must land in the court; the other player then takes it before its second bounce. First to 7. The second phone to scan the code becomes player 2. Alone, you have three misses to build the longest rally you can.
