@@ -13,7 +13,7 @@ import { registerServiceWorker } from '../../src/shared/pwa.ts';
 import { COLOURS, inkOn } from './colours.ts';
 import { drawFigure } from './figure.ts';
 import { openGame } from './frame.ts';
-import { gameBy, GAMES } from './games.ts';
+import { gameBy, optionOf, posterBy, POSTERS, posterSlug } from './games.ts';
 import { readFromLobby, type ToLobby } from './protocol.ts';
 import { person, running, type Room } from './room.ts';
 import { menuFor, optionsNow, phoneScreen, troubleText, winsText } from './text.ts';
@@ -125,13 +125,13 @@ function closeRound(): void {
 // ---------- The room ----------
 
 const choices = new Map(
-  GAMES.map((g) => {
+  POSTERS.map((g) => {
     const who = h('span', { className: 'dots' });
     const el = h(
       'button',
       { type: 'button', className: 'choice', dataset: { cmd: `choose ${g.slug}` }, style: `--focus: ${g.focus}` },
       h('img', { src: g.art, alt: '' }),
-      h('span', { className: 'choice-text' }, h('strong', {}, g.name), h('span', {}, g.seats > 2 ? `Up to ${g.seats} people` : `${g.seats} at a time`)),
+      h('span', { className: 'choice-text' }, h('strong', {}, g.name), h('span', {}, g.which ? g.about : g.games[0]!.seats > 2 ? `Up to ${g.games[0]!.seats} people` : `${g.games[0]!.seats} at a time`)),
       who,
     );
     $('#choices').append(el);
@@ -170,7 +170,7 @@ function draw(): void {
 
   $('#choices').hidden = screen.view !== 'choose';
   for (const [slug, { el, who }] of choices) {
-    el.setAttribute('aria-pressed', String(now.voting ? mine?.vote === slug : now.pick === slug));
+    el.setAttribute('aria-pressed', String(now.voting ? mine?.vote === slug : posterSlug(now.pick) === slug));
     const voters = now.voting ? now.people.filter((p) => p.here && p.vote === slug) : [];
     who.replaceChildren(...voters.map((p) => h('span', { title: p.name, style: `background: ${COLOURS[p.n]}` })));
     who.setAttribute('aria-label', voters.map((p) => p.name).join(', '));
@@ -203,7 +203,7 @@ function draw(): void {
   $('#menu-note').textContent = menu?.note ?? '';
   drawOptions($('#menu-options'), menu ? now : null);
   // During a game they are in the menu.
-  drawOptions($('#room-options'), host && !running(now) && !(now.phase === 'choose' && now.voting) ? now : null);
+  drawOptions($('#room-options'), host && !running(now) ? now : null);
   $('#bar-name').textContent = mine?.name ?? me.name;
 
   $('#people').replaceChildren(...peopleRows(now, host));
@@ -213,14 +213,14 @@ function draw(): void {
 /** What the host can choose about the game, with a button for every choice. Only redrawn when it changes, so a button keeps its focus. */
 function drawOptions(into: HTMLElement, now: Room | null): void {
   const found = now && optionsNow(now);
-  const key = JSON.stringify(found && [found.game.slug, found.options.map((o) => [o.option.id, o.value])]);
+  const key = JSON.stringify(found?.map((o) => [o.of, o.option.id, o.value]) ?? null);
   if (into.dataset.shown === key) return;
   into.dataset.shown = key;
-  into.hidden = !found?.options.length;
+  into.hidden = !found?.length;
   const focused = (into.contains(document.activeElement) && (document.activeElement as HTMLElement).dataset.cmd) || null;
   into.replaceChildren(
-    ...(found?.options ?? []).map(({ option, value }) =>
-      h('div', { className: 'option', role: 'group', ariaLabel: option.name }, h('span', {}, option.name), h('div', { className: 'values' }, ...option.values.map((v) => h('button', { type: 'button', ariaPressed: String(v.value === value), dataset: { cmd: `option ${found!.game.slug} ${option.id} ${v.value}` } }, v.name)))),
+    ...(found ?? []).map(({ of, option, value }) =>
+      h('div', { className: 'option', role: 'group', ariaLabel: option.name }, h('span', {}, option.name), h('div', { className: 'values' }, ...option.values.map((v) => h('button', { type: 'button', ariaPressed: String(v.value === value), dataset: { cmd: `option ${of} ${option.id} ${v.value}` } }, v.name)))),
     ),
   );
   if (focused) into.querySelector<HTMLElement>(`[data-cmd="${focused}"]`)?.focus();
@@ -392,8 +392,8 @@ const palette = installPalette([
     history.replaceState(null, '', location.pathname);
     location.reload();
   } },
-  { id: 'choose', title: 'Choose a game', args: `<${GAMES.map((g) => g.slug).join(' | ')}>`, enabled: inRoom, run: (a) => {
-    if (!GAMES.some((g) => g.slug === a)) throw new Error(`Choose one of: ${GAMES.map((g) => g.slug).join(', ')}`);
+  { id: 'choose', title: 'Choose a game', args: `<${POSTERS.map((g) => g.slug).join(' | ')}>`, enabled: inRoom, run: (a) => {
+    if (!posterBy(a)) throw new Error(`Choose one of: ${POSTERS.map((g) => g.slug).join(', ')}`);
     if (!room!.voting && !hosting()) throw new Error('The host picks the game');
     say({ r: 'choose', game: a });
   } },
@@ -418,7 +418,7 @@ const palette = installPalette([
   } },
   { id: 'option', title: 'Change a setting of a game', args: '<game> <option> <value>', enabled: hosting, run: (a) => {
     const [slug = '', id = '', value = ''] = a.split(' ');
-    const option = GAMES.find((g) => g.slug === slug)?.options.find((o) => o.id === id);
+    const option = optionOf(slug, id);
     if (!option?.values.some((v) => v.value === value)) throw new Error('That is not something to choose');
     say({ r: 'option', game: slug, id, value });
   } },

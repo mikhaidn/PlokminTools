@@ -1,5 +1,6 @@
 /** The games the lobby offers. A game appears here once it can be played in a frame (src/motion/lobby.ts). */
 import bowling from './art/bowling.webp';
+import cards from './art/cards.webp';
 import crossed from './art/crossed-lines.webp';
 import fishing from './art/fishing.webp';
 import freecell from './art/freecell.webp';
@@ -41,10 +42,22 @@ export interface Game {
   focus: string;
   /** Everybody wins or nobody does. This is what they did: "solved it". */
   together?: string;
+  /** Shares a poster with the others of its kind (KINDS). */
+  kind?: string;
   options: readonly Option[];
   /** Anything else the host can do while it is played. The game gets the id in `action`. */
   actions?: readonly { id: string; name: string }[];
 }
+
+/** What hangs in the lobby: one game, or several of a kind. People vote for a poster, and the host chooses the game on it. */
+export interface Poster extends Pick<Game, 'slug' | 'name' | 'about' | 'prop' | 'art' | 'focus'> {
+  games: readonly Game[];
+  /** Which of its games, when there are several. */
+  which?: Option;
+}
+
+/** One poster for all games with this slug as their `kind`. */
+const KINDS: readonly Pick<Game, 'slug' | 'name' | 'prop' | 'art' | 'focus'>[] = [{ slug: 'cards', name: 'Cards', prop: 'cards', art: cards, focus: '50%' }];
 
 /** For games where people answer what they see. The game's page runs its `check-delay`. */
 const DELAY = { id: 'delay', name: 'Check the TV’s delay' };
@@ -88,15 +101,34 @@ export const GAMES: readonly Game[] = [
     actions: [{ id: 'hurry', name: 'Don’t wait any longer' }],
   },
   {
-    slug: 'holdem', name: 'Hold’em', about: 'Your phone hides your cards', fewest: 2, seats: 8, hash: 'hand', thing: 'cards', prop: 'cards', art: holdem, focus: '62%',
+    slug: 'holdem', kind: 'cards', name: 'Hold’em', about: 'Your phone hides your cards', fewest: 2, seats: 8, hash: 'hand', thing: 'cards', prop: 'cards', art: holdem, focus: '62%',
     options: [{ id: 'stack', name: 'Chips each', values: [{ value: '500', name: '500' }, { value: '1000', name: '1,000' }, { value: '2000', name: '2,000' }], usual: '500' }],
     actions: [{ id: 'skip', name: 'Skip a slow player' }],
   },
   {
-    slug: 'freecell', name: 'FreeCell', about: 'One table, solved together', fewest: 1, seats: 8, hash: 'cards', thing: 'cards', prop: 'cards', art: freecell, focus: '66%',
+    slug: 'freecell', kind: 'cards', name: 'FreeCell', about: 'One table, solved together', fewest: 1, seats: 8, hash: 'cards', thing: 'cards', prop: 'cards', art: freecell, focus: '66%',
     together: 'solved it', options: [],
   },
 ];
+
+/** In the order of the games. A kind hangs where its first game is. */
+export const POSTERS: readonly Poster[] = GAMES.flatMap((game, i): Poster[] => {
+  const kind = KINDS.find((k) => k.slug === game.kind);
+  if (!kind) return [{ ...game, games: [game] }];
+  if (GAMES.findIndex((g) => g.kind === kind.slug) < i) return [];
+  const games = GAMES.filter((g) => g.kind === kind.slug);
+  return [{ ...kind, about: games.map((g) => g.name).join(', '), games, which: { id: 'game', name: 'Game', values: games.map((g) => ({ value: g.slug, name: g.name })), usual: game.slug } }];
+});
+
+/** By its own slug, or by a game that is on it. */
+export const posterBy = (slug: string): Poster | undefined => POSTERS.find((p) => p.slug === slug || p.games.some((g) => g.slug === slug));
+export const posterSlug = (slug: string): string => posterBy(slug)?.slug ?? slug;
+
+/** An option of a game, or which game of a poster. */
+export function optionOf(slug: string, id: string): Option | undefined {
+  const which = POSTERS.find((p) => p.slug === slug)?.which;
+  return which?.id === id ? which : GAMES.find((g) => g.slug === slug)?.options.find((o) => o.id === id);
+}
 
 export const gameBy = (slug: string): Game => GAMES.find((g) => g.slug === slug) ?? GAMES[0]!;
 

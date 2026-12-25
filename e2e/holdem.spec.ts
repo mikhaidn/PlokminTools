@@ -141,7 +141,7 @@ test('in the lobby it is a short tournament that nobody has to set up', async ({
     return phone;
   };
   const [ana, ben] = [await joinWith('Ana'), await joinWith('Ben')];
-  await ana.getByRole('button', { name: 'Hold’em' }).click();
+  await ana.getByRole('button', { name: 'Cards' }).click();
   await ana.getByRole('button', { name: 'Start Hold’em' }).click();
 
   const game = (p: Page) => p.frameLocator('iframe');

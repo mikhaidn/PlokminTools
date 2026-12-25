@@ -1,5 +1,6 @@
 /** Who is in the room, who decides, and who plays next. Pure: every change returns a new room. */
 import { MOST_SEATS } from '../../src/motion/seats.ts';
+import { posterBy, posterSlug } from './games.ts';
 
 export interface Person {
   /** Their place in the room, from 0, which is also their colour. */
@@ -7,13 +8,13 @@ export interface Person {
   name: string;
   here: boolean;
   wins: number;
-  /** The game they are standing at during a vote. */
+  /** The poster they are standing at during a vote. */
   vote: string | null;
 }
 
 export type Phase = 'choose' | 'ready' | 'play' | 'over';
 
-/** What the host has chosen, by game and then by option. Whatever is missing is as usual. */
+/** What the host has chosen, by game (or by poster, for which game on it) and then by option. Whatever is missing is as usual. */
 export type Chosen = Readonly<Record<string, Readonly<Record<string, string>>>>;
 
 export interface Room {
@@ -23,7 +24,7 @@ export interface Room {
   /** Whose role that is: the first person in, or whoever they handed it to. While their phone is away, somebody else stands in as host. */
   owner: number | null;
   phase: Phase;
-  /** What the host has picked, or what was played last. */
+  /** The game the host has picked, or what was played last. */
   pick: string;
   voting: boolean;
   /** Whoever has waited longest is first. */
@@ -87,10 +88,26 @@ export const makeHost = (r: Room, n: number): Room => (person(r, n)?.here ? { ..
 
 // ---------- Choosing a game ----------
 
+/** The game on this poster that would start: what the host chose there, or else the first that enough people are here for. */
+function gameOn(r: Room, slug: string): string {
+  const poster = posterBy(slug);
+  if (!poster?.which) return slug;
+  const { games, which } = poster;
+  const chosen = games.find((g) => g.slug === r.options[poster.slug]?.[which.id]) ?? games.find((g) => g.fewest <= present(r).length);
+  return (chosen ?? games[0]!).slug;
+}
+
+/** `slug` is a poster, or one of several games on a poster. */
+export function pick(r: Room, slug: string): Room {
+  const poster = posterBy(slug);
+  const next = poster?.which && poster.slug !== slug ? setOption(r, poster.slug, poster.which.id, slug) : r;
+  return { ...next, pick: gameOn(next, slug) };
+}
+
 export function choose(r: Room, by: number, slug: string): Room {
   if (r.phase !== 'choose') return r;
-  if (r.voting) return change(r, by, { vote: slug });
-  return by === r.host ? { ...r, pick: slug } : r;
+  if (r.voting) return change(r, by, { vote: posterSlug(slug) });
+  return by === r.host ? pick(r, slug) : r;
 }
 
 export function setVoting(r: Room, voting: boolean): Room {
@@ -106,7 +123,7 @@ export function votes(r: Room): Map<string, number> {
   return count;
 }
 
-/** The games with the most votes. */
+/** The posters with the most votes. */
 export function leading(r: Room): string[] {
   const count = votes(r);
   const most = Math.max(0, ...count.values());
@@ -117,8 +134,8 @@ export function leading(r: Room): string[] {
 export function ahead(r: Room): string | null {
   if (!r.voting) return r.pick;
   const tied = leading(r);
-  if (tied.length === 1) return tied[0]!;
-  return tied.find((slug) => slug === person(r, r.host)?.vote) ?? null;
+  const first = tied.length === 1 ? tied[0] : tied.find((slug) => slug === person(r, r.host)?.vote);
+  return first ? gameOn(r, first) : null;
 }
 
 // ---------- Playing ----------
@@ -149,7 +166,13 @@ export function again(r: Room): Room {
 
 export const running = (r: Room): boolean => r.phase === 'ready' || r.phase === 'play';
 export const pause = (r: Room, paused: boolean): Room => (running(r) && r.paused !== paused ? { ...r, paused } : r);
-export const setOption = (r: Room, game: string, id: string, value: string): Room => ({ ...r, options: { ...r.options, [game]: { ...r.options[game], [id]: value } } });
+
+export function setOption(r: Room, of: string, id: string, value: string): Room {
+  const next = { ...r, options: { ...r.options, [of]: { ...r.options[of], [id]: value } } };
+  // Choosing another game on the poster that is picked picks that game.
+  const which = r.phase === 'choose' && posterBy(r.pick)?.slug === of && posterBy(of)?.which?.id === id;
+  return which ? { ...next, pick: value } : next;
+}
 
 export function setReady(r: Room, n: number): Room {
   return r.phase === 'ready' && r.seats.includes(n) && !r.ready.includes(n) ? { ...r, ready: [...r.ready, n] } : r;
