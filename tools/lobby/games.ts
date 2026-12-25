@@ -5,6 +5,7 @@ import crossed from './art/crossed-lines.webp';
 import fishing from './art/fishing.webp';
 import freecell from './art/freecell.webp';
 import holdem from './art/holdem.webp';
+import jigsaw from './art/jigsaw.webp';
 import kendo from './art/kendo.webp';
 import golf from './art/mini-golf.webp';
 import tennis from './art/return-machine.webp';
@@ -12,7 +13,7 @@ import shuriken from './art/shuriken.webp';
 import topping from './art/topping-out.webp';
 
 /** What a figure waiting for this game holds. */
-export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner';
+export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece';
 
 /** Something the host can choose about a game. The game gets it in `play`. */
 export interface Option {
@@ -113,6 +114,16 @@ export const GAMES: readonly Game[] = [
       { id: 'pace', name: 'Clock', values: [{ value: 'quick', name: 'Quick' }, { value: 'normal', name: 'Normal' }, { value: 'slow', name: 'Slow' }, { value: 'off', name: 'Off' }], usual: 'normal' },
     ],
     actions: [{ id: 'hurry', name: 'Don’t wait any longer' }],
+  },
+  {
+    slug: 'jigsaw', name: 'Jigsaw', about: 'One puzzle, all of you', fewest: 1, seats: 8, hash: 'piece', thing: 'pieces', prop: 'piece', art: jigsaw, focus: '20%',
+    together: 'solved it',
+    options: [
+      { id: 'pieces', name: 'Pieces', values: [{ value: '24', name: '24' }, { value: '48', name: '48' }, { value: '96', name: '96' }], usual: '48' },
+      { id: 'picture', name: 'Picture', values: [{ value: 'any', name: 'Any' }, { value: 'harbour', name: 'Harbour' }, { value: 'reef', name: 'Reef' }, { value: 'balloons', name: 'Sky' }], usual: 'any' },
+      { id: 'guide', name: 'On the board', values: [{ value: 'on', name: 'Faint picture' }, { value: 'off', name: 'Nothing' }], usual: 'on' },
+    ],
+    actions: [{ id: 'tidy', name: 'Lay loose pieces side by side' }],
   },
   {
     slug: 'holdem', kind: 'cards', name: 'Hold’em', about: 'Your phone hides your cards', fewest: 2, seats: 8, hash: 'hand', thing: 'cards', prop: 'cards', art: holdem, focus: '62%',

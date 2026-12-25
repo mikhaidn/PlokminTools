@@ -1,6 +1,6 @@
 # Plokmin Tools
 
-Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine, Kendo, Bowling, Mini Golf, Shuriken, Fishing, Texas Hold’em, FreeCell together, Crossed Lines, Topping Out and the Game Lobby are the ones that talk to another device: your phone, directly. On one phone alone, swipe to play the first six, pass Crossed Lines around, or use the buttons in Topping Out.)
+Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine, Kendo, Bowling, Mini Golf, Shuriken, Fishing, Texas Hold’em, FreeCell together, Jigsaw, Crossed Lines, Topping Out and the Game Lobby are the ones that talk to another device: your phone, directly. On one phone alone, swipe to play the first six, pass Crossed Lines around, drag the pieces in Jigsaw, or use the buttons in Topping Out.)
 
 **Live:** https://mikhaidn.github.io/PlokminTools/
 
@@ -16,6 +16,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | [Fishing](tools/fishing/) | One lake, one pier and up to eight rods at once. Cast by flicking your phone, pull it up when a fish bites, and wind the reel with your finger. The most kilos wins. |
 | [Texas Hold’em](tools/holdem/) | No-limit poker with play chips for up to eight. The table is on the big screen, and each player's cards are on their own phone. |
 | [FreeCell together](tools/freecell/) | One FreeCell for up to eight. The Parlor's table is on the big screen and on every phone, and anyone can move a card. |
+| [Jigsaw](tools/jigsaw/) | One puzzle for up to eight, on the big screen and on every phone at once. Whatever somebody moves is ringed in their colour and carries their name on all of them. |
 | [Crossed Lines](tools/crossed-lines/) | Write it, draw it, guess it, pass it on. Two to eight phones, or one that goes around, and a shared screen that shows how every line went wrong. |
 | [Topping Out](tools/topping-out/) | A fast platform fighter for two on a slab hanging from a crane, with phones, a shared keyboard or gamepads. Alone, you get a Sandbag that does nothing back. |
 | [Dojo](tools/dojo/) | Sixteen coding challenges in four levels: one thing at a time, things overlap, things fail, things die. Your code runs in a sealed box with its own clock and database. When an order of events breaks it, you see that order step by step. |
@@ -37,6 +38,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | Fishing | `start`, `stop`, `minutes <1\|2\|3>`, `aim <left\|right\|-100 to 100>`, `cast [power]`, `reel [turns]`, `lag <ms>`, `stats`, `mute`, `copy-link` |
 | Texas Hold’em | `start`, `stop`, `deal`, `skip`, `pause`, `remove <name>`, `stack <500\|1000\|2000>`, `rise <0\|10\|5>`, `mute`, `copy-link` |
 | FreeCell together | `invite`, `copy-link` |
+| Jigsaw | `start`, `tidy`, `pieces <24\|48\|96>`, `picture <any\|harbour\|reef\|balloons>`, `guide <on\|off>`, `invite`, `zoom`, `mute`, `copy-link`. On a phone: `zoom`, `lid` |
 | Crossed Lines | `start`, `stop`, `next`, `hurry`, `way <each\|around>`, `first-words <write\|deal>`, `pace <quick\|normal\|slow\|off>`, `people <2-8>`, `mute`, `copy-link`. On a player’s page: `send`, `change`, `undo`, `clear`, `ink <colour>`, `pen <thin\|medium\|thick>`, `idea`, `stamp <ha\|love\|what>` |
 | Topping Out | `start`, `stop`, `reset`, `leave <1\|2>`, `check-delay`, `screen-delay <ms>`, `boxes`, `lag <ms>`, `stats`, `mute`, `copy-link` |
 | Dojo | `run`, `hint`, `next`, `levels`, `challenge <name>`, `line <n>`, `copy`, `start-over`, `bring-back` |

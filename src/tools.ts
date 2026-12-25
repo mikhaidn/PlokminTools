@@ -129,6 +129,14 @@ export const tools: Tool[] = [
     status: 'beta',
   },
   {
+    slug: 'jigsaw',
+    name: 'Jigsaw',
+    description: 'One puzzle for up to eight, on the big screen and on everybody’s phone at once. You see who is moving which piece, as they move it.',
+    icon: '🧩',
+    tags: ['jigsaw', 'puzzle', 'game', 'phone', 'multiplayer', 'co-op', 'relaxing'],
+    status: 'beta',
+  },
+  {
     slug: 'topping-out',
     name: 'Topping Out',
     description: 'A fast platform fighter for two on a slab hanging from a crane. Use phones, a keyboard or gamepads, or knock a Sandbag about on your own.',

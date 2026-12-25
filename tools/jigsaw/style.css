@@ -1,0 +1,185 @@
+/* A walnut table. The canvas draws it, and the words around it sit on dark glass. */
+:is(.stage, .phone) {
+  --wood: #251915;
+  --glass: rgb(26 17 14 / 0.8);
+  --on-wood: #f6ebdc;
+  --on-wood-muted: #c9b6a4;
+}
+.stage {
+  background: var(--wood);
+}
+.progress {
+  margin: 0;
+  color: var(--on-wood);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- The big screen ---------- */
+.hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1.4vw, 28px);
+  height: 5.6vh;
+  min-height: 34px;
+  padding: 0 clamp(10px, 1.4vw, 28px);
+  font-size: clamp(0.875rem, 2.5vh, 1.75rem);
+  background: linear-gradient(var(--glass), rgb(26 17 14 / 0.55));
+  pointer-events: none;
+}
+.crew {
+  display: flex;
+  flex: 1;
+  gap: clamp(6px, 0.7vw, 14px);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+.crew li {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: baseline;
+  gap: 0.45em;
+  min-width: 0;
+  padding: 0.12em 0.7em;
+  font-size: 0.82em;
+  color: var(--on-wood);
+  border: 2px solid var(--colour);
+  border-radius: 999px;
+  transition: background var(--dur), color var(--dur);
+}
+.crew strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crew span {
+  font-variant-numeric: tabular-nums;
+}
+/* Holding something right now. */
+.crew .is-busy {
+  color: var(--ink);
+  background: var(--colour);
+}
+.again,
+.zoom {
+  position: absolute;
+  bottom: var(--space-4);
+}
+.again {
+  left: 50%;
+  transform: translateX(-50%);
+  height: 48px;
+  padding: 0 var(--space-5);
+  font-size: var(--text-lg);
+}
+.zoom {
+  left: var(--space-4);
+  height: 44px;
+}
+.fields .wide {
+  grid-column: 1 / -1;
+}
+
+/* ---------- A phone ---------- */
+.phone[data-step='join'] [data-for='join'],
+.phone[data-step='moved'] [data-for='moved'],
+.phone[data-step='left'] [data-for='left'] {
+  display: flex;
+}
+.phone[data-step='play'] {
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  background: var(--wood);
+}
+.phone[data-step='play'] .phone-link {
+  padding: var(--space-1) var(--space-3) 0;
+  font-size: var(--text-xs);
+  color: var(--on-wood-muted);
+}
+.phone-table {
+  gap: 0;
+  min-height: 0;
+}
+.phone-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+.phone-bar .progress {
+  flex: 1;
+  font-size: var(--text-lg);
+  color: var(--on-wood);
+}
+.phone-bar .btn {
+  height: 44px;
+  color: var(--on-wood);
+  background: rgb(255 235 215 / 0.12);
+  border-color: rgb(255 235 215 / 0.28);
+}
+.phone-bar .btn:hover {
+  background: rgb(255 235 215 / 0.2);
+}
+.phone-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.phone-view > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+#phone-start {
+  position: absolute;
+  bottom: var(--space-5);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 200px;
+  height: 56px;
+  font-size: var(--text-lg);
+}
+.lid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  width: 100%;
+  padding: var(--space-3);
+  background: rgb(20 12 10 / 0.72);
+  border: 0;
+}
+.lid canvas {
+  width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border: 6px solid #fffaf0;
+  border-radius: 4px;
+  box-shadow: 0 10px 40px rgb(0 0 0 / 0.5);
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .phone-table {
+    flex-direction: row;
+  }
+  .phone-bar {
+    flex-direction: column;
+    align-items: stretch;
+    order: 1;
+    width: 132px;
+  }
+}
+
+/* ---------- Inside the lobby ---------- */
+/* It starts the games there, and shows everybody's names and the letters itself. */
+html[data-lobby] :is(#again, #phone-start) {
+  display: none !important;
+}

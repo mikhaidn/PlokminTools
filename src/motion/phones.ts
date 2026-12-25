@@ -150,13 +150,13 @@ export class Phones {
     return this.seats.taken;
   }
 
-  send(seat: Seat, msg: ToPhone): void {
-    this.seats.at(seat)?.send(msg);
+  send(seat: Seat, msg: ToPhone, delivery?: 'fast' | 'sure'): void {
+    this.seats.at(seat)?.send(msg, delivery);
   }
 
-  /** Says something only this seat's phone can read. */
-  tell(seat: Seat, data: unknown): void {
-    this.send(seat, { t: 'game', data });
+  /** Says something only this seat's phone can read. 'fast' for what the next one replaces anyway. */
+  tell(seat: Seat, data: unknown, delivery?: 'fast' | 'sure'): void {
+    this.send(seat, { t: 'game', data }, delivery);
   }
 
   /** Turns every phone into something to tap, for as long as somebody listens. For delay-check.ts. */
