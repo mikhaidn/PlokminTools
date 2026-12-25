@@ -1,12 +1,14 @@
 /** What the phone and the screen say to each other. It comes from another device, so every message is checked. */
+import { HANDS, type Hand } from './gestures.ts';
 import { ALL_BUTTONS, STOCKS, type Pad } from './rules.ts';
 
 export type FromPhone =
-  /** The controller from `at` on, on the screen's clock. Without `at`, from now on. Only a gamepad has a second stick. */
-  | { k: 'pad'; seq: number; at: number | null; pad: Pad }
+  /** The controller from `at` on, on the screen's clock. Without `at`, from now on. `hand` is the part of it that this is: see Input. */
+  | { k: 'pad'; seq: number; at: number | null; pad: Pad; hand: Hand }
   | { k: 'ping'; at: number }
   | { k: 'start' }
   | { k: 'reset' }
+  | { k: 'targets' }
   /** A finger landing during the check of the TV's delay. */
   | { k: 'tap'; at: number };
 
@@ -17,7 +19,8 @@ export interface PhoneView {
   player: 0 | 1 | null;
   playing: boolean;
   practice: boolean;
-  damage: number;
+  /** Null in target test, where there is none. */
+  damage: number | null;
   stocks: number;
   title: string;
   detail: string;
@@ -38,15 +41,16 @@ export function readFromPhone(data: unknown): FromPhone | null {
   const m = fields(data);
   switch (m?.k) {
     case 'pad': {
-      const { seq, at, x, y, cx = 0, cy = 0, b } = m;
-      if (!time(seq) || !(at === null || time(at)) || ![x, y, cx, cy].every((v) => num(v, -1, 1)) || !num(b, 0, ALL_BUTTONS) || !Number.isInteger(b)) return null;
-      return { k: 'pad', seq, at, pad: { x, y, cx, cy, b } as Pad };
+      const { seq, at, x, y, cx = 0, cy = 0, b, hand = 0 } = m;
+      if (!time(seq) || !(at === null || time(at)) || ![x, y, cx, cy].every((v) => num(v, -1, 1)) || !num(b, 0, ALL_BUTTONS) || !Number.isInteger(b) || !HANDS.includes(hand as Hand)) return null;
+      return { k: 'pad', seq, at, pad: { x, y, cx, cy, b } as Pad, hand: hand as Hand };
     }
     case 'ping':
     case 'tap':
       return time(m.at) ? { k: m.k, at: m.at } : null;
     case 'start':
     case 'reset':
+    case 'targets':
       return { k: m.k };
     default:
       return null;
@@ -59,7 +63,7 @@ export function readToPhone(data: unknown): ToPhone | null {
     case 'view': {
       const { player, playing, practice, damage, stocks, title, detail } = m;
       if (!(player === 0 || player === 1 || player === null) || typeof playing !== 'boolean' || typeof practice !== 'boolean') return null;
-      return num(damage, 0, 999) && num(stocks, 0, STOCKS) && words(title) && words(detail) ? { k: 'view', player, playing, practice, damage, stocks, title, detail } : null;
+      return (damage === null || num(damage, 0, 999)) && num(stocks, 0, STOCKS) && words(title) && words(detail) ? { k: 'view', player, playing, practice, damage, stocks, title, detail } : null;
     }
     case 'pong':
       return time(m.at) && time(m.now) ? { k: 'pong', at: m.at, now: m.now } : null;

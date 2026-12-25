@@ -1,105 +1,114 @@
-/** Two thumbs on glass: a stick that starts wherever the left one lands, and five buttons for the right one. On a phone's own page, or over the fight itself. */
+/** Two thumbs on glass: the left half is all movement, the right half is four big buttons that can be swiped. On a phone's own page, or over the fight itself. */
 import { h } from '../../src/shared/dom.ts';
-import { bit, REST, samePad, type Button, type Pad } from './rules.ts';
+import { HANDS, MoveThumb, PressThumb, type Tell } from './gestures.ts';
+import { REST, samePad, type Button } from './rules.ts';
 
-/** How far the thumb goes for all the way, in CSS pixels. */
-const REACH = 46;
-/** A thumb this much further out than a button's edge still means that button. */
-const NEAR = 1.45;
-const LABELS: readonly (readonly [Button, string])[] = [['hit', 'Hit'], ['heavy', 'Heavy'], ['special', 'Special'], ['jump', 'Jump'], ['shield', 'Shield']];
+/** The two used most are where the thumb rests. */
+const LABELS: readonly (readonly [Button, string])[] = [['shield', 'Shield'], ['heavy', 'Heavy'], ['special', 'Special'], ['hit', 'Hit']];
+const TURNS = [0, 90, 180, 270] as const;
 
 export interface Thumbs {
   /** Lets go of everything. */
   release(): void;
 }
 
-export function mountThumbs(into: HTMLElement, changed: (pad: Pad, at: number) => void): Thumbs {
+export function mountThumbs(into: HTMLElement, changed: Tell): Thumbs {
   const knob = h('i', { className: 'knob' });
   const ring = h('div', { className: 'ring' }, knob);
   const stick = h('div', { className: 'stick', ariaHidden: 'true' }, ring);
-  const buttons = LABELS.map(([name, label]) => h('span', { className: 'key', dataset: { key: name } }, label));
+  const buttons = LABELS.map(([name, label]) => {
+    const arrows = TURNS.map((turn) => {
+      const arrow = h('i');
+      arrow.style.setProperty('--turn', `${turn}deg`);
+      return arrow;
+    });
+    return h('span', { className: 'key', dataset: { key: name } }, h('b', {}, label), ...arrows);
+  });
   const keys = h('div', { className: 'keys', ariaHidden: 'true' }, ...buttons);
   into.append(stick, keys);
 
-  let pad = REST;
-  let thumb: { id: number; x: number; y: number } | null = null;
-  const pressing = new Map<number, Button | null>();
+  const pads = HANDS.map(() => REST);
+  const tell: Tell = (hand, pad, at) => {
+    if (samePad(pads[hand]!, pad)) return;
+    pads[hand] = pad;
+    changed(hand, pad, at);
+  };
+  const mover = new MoveThumb(tell);
+  const presser = new PressThumb(tell);
 
-  function tell(change: Partial<Pad>, at: number): void {
-    const next = { ...pad, ...change };
-    if (samePad(next, pad)) return;
-    pad = next;
-    changed(pad, at);
+  /** Some things mean something only once a moment has passed without anything else happening. */
+  let ticking = false;
+  function tick(): void {
+    const now = performance.now();
+    mover.wait(now);
+    presser.wait(now);
+    ticking = mover.busy || presser.busy;
+    if (ticking) requestAnimationFrame(tick);
+  }
+  function show(): void {
+    const { at } = mover;
+    stick.classList.toggle('is-held', at !== null);
+    const box = stick.getBoundingClientRect();
+    ring.style.translate = at ? `${at.middle.x - box.left}px ${at.middle.y - box.top}px` : '';
+    knob.style.translate = at ? `${at.thumb.x - at.middle.x}px ${at.thumb.y - at.middle.y}px` : '';
+    for (const el of buttons) {
+      const aim = presser.held.findLast((f) => f.button === el.dataset.key)?.aim;
+      el.classList.toggle('is-down', aim !== undefined);
+      const turn = aim && (aim.x || aim.y) ? (Math.round(Math.atan2(aim.x, aim.y) / (Math.PI / 2)) * 90 + 360) % 360 : null;
+      el.querySelectorAll('i').forEach((arrow, i) => arrow.classList.toggle('is-aimed', TURNS[i] === turn));
+    }
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(tick);
+    }
   }
 
-  // ---------- The stick ----------
-  const centre = (x: number, y: number) => {
-    const box = stick.getBoundingClientRect();
-    ring.style.translate = `${x - box.left}px ${y - box.top}px`;
-  };
+  // ---------- The left half ----------
+  let thumb: number | null = null;
   stick.addEventListener('pointerdown', (e) => {
-    if (thumb) return;
+    if (thumb !== null) return;
     stick.setPointerCapture(e.pointerId);
-    thumb = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    stick.classList.add('is-held');
-    centre(e.clientX, e.clientY);
+    thumb = e.pointerId;
+    mover.down(e.clientX, e.clientY, e.timeStamp);
+    show();
   });
   stick.addEventListener('pointermove', (e) => {
-    if (thumb?.id !== e.pointerId) return;
-    let [dx, dy] = [e.clientX - thumb.x, e.clientY - thumb.y];
-    const far = Math.hypot(dx, dy);
-    if (far > REACH) {
-      // The middle comes along, so turning round never takes more than one thumb's width.
-      thumb.x = e.clientX - (dx * REACH) / far;
-      thumb.y = e.clientY - (dy * REACH) / far;
-      [dx, dy] = [e.clientX - thumb.x, e.clientY - thumb.y];
-      centre(thumb.x, thumb.y);
-    }
-    knob.style.translate = `${dx}px ${dy}px`;
-    const step = (v: number) => Math.round((v / REACH) * 20) / 20 || 0;
-    tell({ x: step(dx), y: step(-dy) }, e.timeStamp);
+    if (thumb !== e.pointerId) return;
+    // Between two frames there may have been several. A small circle needs them all.
+    const all = e.getCoalescedEvents?.() ?? [];
+    for (const p of all.length ? all : [e]) mover.move(p.clientX, p.clientY, p.timeStamp);
+    show();
   });
-  const letGo = (at: number) => {
-    thumb = null;
-    stick.classList.remove('is-held');
-    ring.style.translate = knob.style.translate = '';
-    tell({ x: 0, y: 0 }, at);
-  };
-  for (const end of ['pointerup', 'pointercancel'] as const) stick.addEventListener(end, (e) => thumb?.id === e.pointerId && letGo(e.timeStamp));
+  for (const end of ['pointerup', 'pointercancel'] as const)
+    stick.addEventListener(end, (e) => {
+      if (thumb !== e.pointerId) return;
+      thumb = null;
+      mover.lift(e.timeStamp);
+      show();
+    });
 
-  // ---------- The buttons ----------
-  /** The one under the thumb, or the closest if it is only just beside one. */
-  function under(e: PointerEvent): Button | null {
-    let best: Button | null = null;
-    let least = NEAR;
-    for (const el of buttons) {
+  // ---------- The right half ----------
+  /** The one under the thumb, or the closest: the gaps and edges belong to somebody. */
+  function under(e: PointerEvent): Button {
+    const off = (el: HTMLElement) => {
       const { left, top, width, height } = el.getBoundingClientRect();
-      const off = Math.hypot(e.clientX - left - width / 2, e.clientY - top - height / 2) / (width / 2);
-      if (off < least) [least, best] = [off, el.dataset.key as Button];
-    }
-    return best;
+      return Math.hypot((e.clientX - left - width / 2) / width, (e.clientY - top - height / 2) / height);
+    };
+    return buttons.reduce((a, b) => (off(b) < off(a) ? b : a)).dataset.key as Button;
   }
-  const press = (at: number) => {
-    const down = new Set(pressing.values());
-    for (const el of buttons) el.classList.toggle('is-down', down.has(el.dataset.key as Button));
-    tell({ b: LABELS.reduce((sum, [name]) => sum | (down.has(name) ? bit(name) : 0), 0) }, at);
-  };
   keys.addEventListener('pointerdown', (e) => {
     keys.setPointerCapture(e.pointerId);
-    pressing.set(e.pointerId, under(e));
-    press(e.timeStamp);
+    presser.down(e.pointerId, under(e), e.clientX, e.clientY, e.timeStamp);
+    show();
   });
-  // Thumbs slide from one button to the next without lifting.
   keys.addEventListener('pointermove', (e) => {
-    if (!pressing.has(e.pointerId)) return;
-    const now = under(e);
-    if (now === null || now === pressing.get(e.pointerId)) return;
-    pressing.set(e.pointerId, now);
-    press(e.timeStamp);
+    presser.move(e.pointerId, e.clientX, e.clientY, e.timeStamp);
+    show();
   });
   for (const end of ['pointerup', 'pointercancel'] as const)
     keys.addEventListener(end, (e) => {
-      if (pressing.delete(e.pointerId)) press(e.timeStamp);
+      presser.lift(e.pointerId, e.timeStamp);
+      show();
     });
 
   // Otherwise a long press selects or magnifies, and a swipe from the edge can leave the page.
@@ -108,9 +117,11 @@ export function mountThumbs(into: HTMLElement, changed: (pad: Pad, at: number) =
 
   return {
     release: () => {
-      pressing.clear();
-      letGo(performance.now());
-      press(performance.now());
+      const now = performance.now();
+      thumb = null;
+      mover.drop(now);
+      presser.drop(now);
+      show();
     },
   };
 }

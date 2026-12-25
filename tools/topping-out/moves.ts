@@ -77,9 +77,12 @@ export const THROWS: Partial<Record<MoveName, Pick<Hit, 'damage' | 'angle' | 'ba
   throwDown: { at: 14, damage: 6, angle: 76, base: 54, growth: 38 },
 };
 export const SHOT = { at: 11, x: 10, y: 9, speed: 3.6, life: 46, r: 2, hit: { damage: 4, angle: 30, base: 14, growth: 14 } };
-export const WINCH = { at: 14, until: 34, speed: 3.15 };
+/** With the edge within `snap` of where you would hang, the hook takes it and reels you in. */
+export const WINCH = { at: 14, until: 34, speed: 3.15, snap: 34, reel: 3.9 };
 /** A weld can be jumped out of from here. */
 export const WELD_JUMP = 4;
+/** A direction and a hit this close together are one heavy hit. */
+export const TOGETHER = 4;
 export const JAB_AGAIN = 7;
 /** Holding a heavy hit for this long makes it this much stronger. */
 export const WIND_UP = { ticks: 60, more: 0.4 };

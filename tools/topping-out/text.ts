@@ -2,6 +2,7 @@
 import type { Device } from './devices.ts';
 import type { Fight } from './fight.ts';
 import { other, STOCKS, type Player } from './rules.ts';
+import { clockText, howMany, TARGETS } from './targets.ts';
 import type { PhoneView } from './wire.ts';
 
 /** What each player is called, or null for a place nobody has. */
@@ -21,11 +22,14 @@ export interface Call {
   detail: string;
 }
 
-export function callFor(s: Fight, names: Names): Call | null {
+/** `best` is the best time so far in target test, in ticks. */
+export function callFor(s: Fight, names: Names, best: number | null = null): Call | null {
+  if (s.run && s.phase === 'ready') return { title: 'Ready', detail: `Break all ${TARGETS.length} targets` };
+  if (s.run && s.phase === 'over') return { title: clockText(s.run.ticks), detail: best === null || s.run.ticks <= best ? 'Your best yet' : `Your best is ${clockText(best)}` };
   if (s.phase === 'ready') return { title: 'Ready', detail: `${nameOf(s, 0, names)} against ${nameOf(s, 1, names)}` };
   if (s.phase === 'over') return s.winner === null ? { title: 'Both out!', detail: 'Nobody wins this one' } : { title: `${nameOf(s, s.winner, names)} wins`, detail: stocksLeft(s.fighters[s.winner].stocks) };
   if (s.phase !== 'play') return null;
-  if (!s.practice && s.events.some((e) => e.kind === 'go')) return { title: 'Go!', detail: '' };
+  if ((s.run || !s.practice) && s.events.some((e) => e.kind === 'go')) return { title: 'Go!', detail: '' };
   const [me, foe] = s.fighters;
   if (s.practice && foe.combo.hits > 1 && me.act !== 'out') return { title: `${foe.combo.hits} hits`, detail: `${Math.round(foe.combo.damage)}% in a row` };
   return null;
@@ -33,7 +37,8 @@ export function callFor(s: Fight, names: Names): Call | null {
 
 const stocksLeft = (n: number) => (n === STOCKS ? 'Without losing a stock' : n === 1 ? 'With one stock left' : `With ${n} stocks left`);
 
-export function panelFor(s: Fight, players: number, names: Names): { title: string; text: string; start: string } {
+export function panelFor(s: Fight, players: number, names: Names, best: number | null = null): { title: string; text: string; start: string } {
+  if (s.run && !s.run.left) return { title: `All targets in ${clockText(s.run.ticks)}`, text: best === null || s.run.ticks <= best ? 'Your best yet. Can you beat it?' : `Your best is ${clockText(best)}.`, start: players > 1 ? 'Fight' : 'Practise' };
   if (!s.practice && s.winner !== null) return { title: `${nameOf(s, s.winner, names)} won`, text: 'Same again?', start: players > 1 ? 'Rematch' : 'Practise' };
   if (players > 1) return { title: 'Two on the slab', text: `Three stocks each. The more somebody has taken, the further they fly.`, start: 'Fight' };
   return { title: 'Knock them off the slab', text: 'Alone, you get a Sandbag that does nothing back. As soon as somebody else joins, it’s the two of you.', start: 'Practise' };
@@ -43,8 +48,9 @@ export function panelFor(s: Fight, players: number, names: Names): { title: stri
 export function viewFor(s: Fight, player: Player | null, players: number, names: Names): PhoneView {
   const playing = s.phase !== 'idle';
   const f = player === null ? null : s.fighters[player];
-  const base = { k: 'view' as const, player, playing, practice: s.practice, damage: Math.round(f?.damage ?? 0), stocks: Math.max(0, f?.stocks ?? 0) };
+  const base = { k: 'view' as const, player, playing, practice: s.practice, damage: s.run ? null : Math.round(f?.damage ?? 0), stocks: Math.max(0, f?.stocks ?? 0) };
   if (player === null) return { ...base, title: 'Watching', detail: 'Two are playing already' };
+  if (playing && s.run) return { ...base, title: s.phase === 'over' ? clockText(s.run.ticks) : player ? 'Watching' : `${howMany(s.run)} left`, detail: s.phase === 'over' ? 'All of them!' : '' };
   if (playing) return { ...base, title: s.phase === 'over' ? (s.winner === player ? 'You win!' : s.winner === null ? 'Both out!' : 'Out!') : '', detail: '' };
   const foe = names[other(player)];
   return players > 1 ? { ...base, title: 'Ready to fight', detail: `Against ${foe ?? `player ${other(player) + 1}`}` } : { ...base, title: 'You’re on the slab', detail: 'Start with the Sandbag, or wait for somebody' };

@@ -39,22 +39,26 @@
             <p id="pair-text" class="text-sm"></p>
             <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
             <ul class="tips text-sm muted">
-              <li><strong>Every button changes with the stick.</strong> Special fires a rivet, charges sideways, flies up on the winch, or flashes the welder below.</li>
-              <li><strong>Getting back.</strong> Jump again in the air, then Special with the stick up. Edges can be caught.</li>
-              <li><strong>Grab.</strong> Shield, then Hit. On a phone, slide your thumb from one to the other. Throw with the stick.</li>
+              <li><strong>Left thumb.</strong> Slide to walk, flick to dash, swipe up to hop or jump. A small circle slides that way.</li>
+              <li><strong>Right thumb.</strong> Tap or swipe: every button does something else in each direction. Shield upwards grabs.</li>
+              <li><strong>Getting back.</strong> Jump again in the air, then Special upwards. It takes hold of an edge nearby.</li>
             </ul>
           </div>
           <div class="setup stack">
             <h2 id="panel-title"></h2>
             <p id="panel-text" class="muted"></p>
             <ol id="who" class="who" aria-label="Players"></ol>
-            <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Practise <kbd>↵</kbd></button>
+            <div class="row starts">
+              <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Practise <kbd>↵</kbd></button>
+              <button class="btn start" type="button" data-cmd="targets">Target test <kbd>T</kbd></button>
+            </div>
+            <p id="best" class="text-sm muted" hidden></p>
             <table class="controls text-sm">
               <thead>
                 <tr><th scope="col">Phone</th><th scope="col">Keyboard</th><th scope="col">Second player</th><th scope="col">Gamepad</th></tr>
               </thead>
               <tbody>
-                <tr><th scope="row">Stick</th><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></td><td>Left stick</td></tr>
+                <tr><th scope="row">Left thumb</th><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></td><td>Left stick</td></tr>
                 <tr><th scope="row">Hit</th><td><kbd>F</kbd> or <kbd>J</kbd></td><td><kbd>,</kbd></td><td>A</td></tr>
                 <tr><th scope="row">Special</th><td><kbd>G</kbd> or <kbd>K</kbd></td><td><kbd>.</kbd></td><td>B</td></tr>
                 <tr><th scope="row">Heavy</th><td><kbd>H</kbd> or <kbd>L</kbd></td><td><kbd>/</kbd></td><td>Right stick</td></tr>
@@ -99,6 +103,7 @@
             <span id="pad-detail"></span>
           </div>
           <button id="pad-start" class="btn btn-primary" type="button" data-cmd="start" hidden>Start</button>
+          <button id="pad-targets" class="btn" type="button" data-cmd="targets" hidden>Target test</button>
           <button id="pad-reset" class="btn" type="button" data-cmd="reset" hidden>Reset Sandbag</button>
         </div>
         <div id="pad-thumbs" class="thumbs"></div>

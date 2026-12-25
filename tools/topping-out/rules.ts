@@ -4,16 +4,17 @@ export const MS_PER_TICK = 1000 / TICKS_PER_SECOND;
 export const STOCKS = 3;
 
 export type Player = 0 | 1;
-/** The Sandbag takes whatever is coming and does nothing back. */
-export type Kind = 'rigger' | 'sandbag';
+/** The Sandbag takes whatever is coming and does nothing back. `nobody` is an empty place, for target test. */
+export type Kind = 'rigger' | 'sandbag' | 'nobody';
 export const other = (p: Player): Player => (p === 0 ? 1 : 0);
 
-export const BUTTONS = ['hit', 'special', 'heavy', 'jump', 'shield', 'grab'] as const;
+/** `slide` is a jump straight into an air dodge along the ground, `cx` says which way. Only a thumb drawing a circle has it. */
+export const BUTTONS = ['hit', 'special', 'heavy', 'jump', 'shield', 'grab', 'slide'] as const;
 export type Button = (typeof BUTTONS)[number];
 export const bit = (b: Button): number => 1 << BUTTONS.indexOf(b);
 export const ALL_BUTTONS = (1 << BUTTONS.length) - 1;
 
-/** Everything a controller says: a stick, a second stick that aims heavy hits, and which buttons are down. Up is positive. */
+/** Everything a controller says: a stick, a second stick that aims whatever is pressed, and which buttons are down. Up is positive. */
 export interface Pad {
   x: number;
   y: number;
@@ -27,12 +28,12 @@ export const samePad = (a: Pad, b: Pad): boolean => a.x === b.x && a.y === b.y &
 export type Input =
   | { k: 'start'; kinds: readonly [Kind, Kind] }
   | { k: 'stop' }
-  /** Puts the Sandbag back in the middle, unhurt. */
+  /** Puts the Sandbag back in the middle, unhurt. In target test, starts the run again. */
   | { k: 'reset' }
-  /** What a controller looks like from now on. */
-  | { k: 'pad'; player: Player; pad: Pad };
+  /** What a controller looks like from now on. Thumbs on glass say it in parts, a `hand` each, which add up. */
+  | { k: 'pad'; player: Player; pad: Pad; hand?: 0 | 1 | 2 };
 
-export type EventKind = 'ready' | 'go' | 'jump' | 'land' | 'swing' | 'hit' | 'guard' | 'break' | 'clean' | 'shot' | 'weld' | 'grab' | 'throw' | 'ledge' | 'tech' | 'out' | 'over';
+export type EventKind = 'ready' | 'go' | 'jump' | 'land' | 'swing' | 'hit' | 'guard' | 'break' | 'clean' | 'shot' | 'weld' | 'grab' | 'throw' | 'ledge' | 'tech' | 'out' | 'over' | 'target';
 
 export interface FightEvent {
   /** The same event keeps its id when history is replayed, so it is heard once. */

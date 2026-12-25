@@ -41,6 +41,9 @@ export function play({ kind, power }: Pick<FightEvent, 'kind' | 'power'>): void 
       return tone(420, 300, 0.07, 0.2, 'triangle');
     case 'tech':
       return tone(800, 1200, 0.08, 0.2, 'triangle');
+    case 'target':
+      noise(4200, 0.12, 0.8);
+      return tone(880, 1320, 0.12, 0.2, 'triangle');
     case 'out':
       noise(300, 0.6, 1.6);
       return tone(520, 40, 0.7, 0.6, 'sawtooth');
