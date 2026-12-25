@@ -2,13 +2,13 @@
 import { BODY, HANG, liveHits, shieldSize, type Fight, type Fighter } from './fight.ts';
 import { MOVES, SHOT, WINCH } from './moves.ts';
 import { blend, joints, poseOf, STREAKS, type Joints, type Pose } from './rig.ts';
-import { clamp, mix, type FightEvent, type Player } from './rules.ts';
+import { clamp, mix, MOST, type FightEvent, type Player } from './rules.ts';
 import { isUp, spotOf, TARGET_SIZE, TARGETS } from './targets.ts';
-import { BEAM, centreOf, DEPTH, EDGE, FLOORS, SLAB } from './site.ts';
+import { centreOf, DEPTH, SITES, SLAB, type Site } from './site.ts';
 
 type P = readonly [x: number, y: number];
 
-const COLORS = ['sky', 'haze', 'sun', 'far', 'mid', 'near', 'glass', 'concrete', 'concrete-low', 'steel', 'steel-low', 'timber', 'timber-low', 'warn', 'rope', 'ink', 'denim', 'denim-low', 'boot', 'glove', 'hat', 'band', 'metal', 'skin-1', 'skin-2', 'sack', 'sack-low', 'patch', 'spark', 'dust'] as const;
+const COLORS = ['sky', 'haze', 'sun', 'far', 'mid', 'near', 'glass', 'concrete', 'concrete-low', 'steel', 'steel-low', 'timber', 'timber-low', 'warn', 'rope', 'ink', 'denim', 'denim-low', 'boot', 'glove', 'hat', 'band', 'metal', 'skin-1', 'skin-2', 'skin-3', 'skin-4', 'sack', 'sack-low', 'patch', 'spark', 'dust'] as const;
 type Colors = Record<(typeof COLORS)[number], string>;
 
 /** A short-lived something: dust, sparks, sand. Its life is in milliseconds. */
@@ -42,6 +42,8 @@ export interface Frame {
   part: number;
   /** Since the last frame. */
   ms: number;
+  /** What to write over each head, in a crowd. */
+  tags: readonly string[];
   /** Shows where hits land, and where bodies are. */
   boxes: boolean;
 }
@@ -51,28 +53,33 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const CLOSEST = 198;
 const HEAD = 2.6;
 const MARGIN = { x: 44, up: 40, down: 30 };
+/** In a crowd, the picture follows people this far past the slab. From there on, an arrow does. */
+const STRAY = { side: 58, up: 60, down: -56 };
+/** Skins to go round, by player. */
+const SKINS = ['skin-1', 'skin-2', 'skin-3', 'skin-4'] as const;
 
 export class SiteView {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly c: Colors;
-  private readonly players: readonly [string, string];
+  private readonly players: readonly string[];
   private w = 0;
   private h = 0;
   private ratio = 1;
-  /** Pixels at the bottom under somebody's thumbs. */
+  /** Pixels at the bottom under somebody's thumbs, or under the cards of a crowd. */
   floor = 0;
   /** Shows this much more of the site, where thumbs cover its sides. */
   room = 1;
+  private edge = SITES[0].edge;
   private cam = { x: 0, y: 26, wide: 230 };
   private scale = 1;
   private shake = 0;
   private layers: HTMLCanvasElement[] = [];
   private bits: Bit[] = [];
   private flashes: Flash[] = [];
-  private readonly poses: [Pose | null, Pose | null] = [null, null];
+  private readonly poses: (Pose | null)[] = Array.from({ length: MOST }, () => null);
   /** How far each is drawn from where they are, after history was rewritten. It fades. */
-  private readonly off: [P, P] = [[0, 0], [0, 0]];
+  private readonly off: P[] = Array.from({ length: MOST }, () => [0, 0]);
   private squash = 0;
   private sackTurn = 0;
 
@@ -81,7 +88,7 @@ export class SiteView {
     this.ctx = canvas.getContext('2d', { alpha: false })!;
     const css = getComputedStyle(canvas);
     this.c = Object.fromEntries(COLORS.map((n) => [n, css.getPropertyValue(`--to-${n}`).trim()])) as Colors;
-    this.players = [css.getPropertyValue('--player-1').trim(), css.getPropertyValue('--player-2').trim()];
+    this.players = Array.from({ length: MOST }, (_, p) => css.getPropertyValue(`--player-${p + 1}`).trim());
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
   }
@@ -97,17 +104,17 @@ export class SiteView {
 
   /** A late input has changed where somebody is. Slide them there instead of jumping. */
   corrected(before: Fight, after: Fight): void {
-    for (const p of [0, 1] as const) {
-      const [a, b] = [before.fighters[p], after.fighters[p]];
-      const [dx, dy] = [this.off[p][0] + a.x - b.x, this.off[p][1] + a.y - b.y];
+    after.fighters.forEach((b, p) => {
+      const a = before.fighters[p] ?? b;
+      const [dx, dy] = [this.off[p]![0] + a.x - b.x, this.off[p]![1] + a.y - b.y];
       this.off[p] = Math.hypot(dx, dy) < 40 ? [dx, dy] : [0, 0];
-    }
+    });
   }
 
   // ---------- What just happened ----------
 
   happened(e: FightEvent): void {
-    const color = this.players[e.player];
+    const color = this.players[e.player]!;
     if (e.kind === 'hit') {
       const life = 160 + e.power * 260;
       this.flashes.push({ kind: 'hit', x: e.x, y: e.y, angle: e.angle, power: e.power, color, life, full: life });
@@ -117,7 +124,7 @@ export class SiteView {
     }
     if (e.kind === 'target') {
       this.flashes.push({ kind: 'ring', x: e.x, y: e.y, angle: 0, power: 0.5, color: this.c.hat, life: 260, full: 260 });
-      for (let i = 0; i < 12; i++) this.puff(e.x, e.y, Math.cos(i * 0.52) * (20 + Math.random() * 40), Math.sin(i * 0.52) * 40 + 20, 0.8 + Math.random() * 1.2, i % 2 ? this.c.hat : this.players[0], 500, 160);
+      for (let i = 0; i < 12; i++) this.puff(e.x, e.y, Math.cos(i * 0.52) * (20 + Math.random() * 40), Math.sin(i * 0.52) * 40 + 20, 0.8 + Math.random() * 1.2, i % 2 ? this.c.hat : this.players[0]!, 500, 160);
     }
     if (e.kind === 'guard') this.flashes.push({ kind: 'ring', x: e.x, y: e.y, angle: 0, power: 0.25 + e.power * 0.3, color, life: 200, full: 200 });
     if (e.kind === 'weld') this.flashes.push({ kind: 'weld', x: e.x, y: e.y + 8, angle: Math.random() * 6, power: 1, color, life: 190, full: 190 });
@@ -127,7 +134,7 @@ export class SiteView {
       this.shake = 8;
     }
     if (e.kind === 'out') {
-      this.flashes.push({ kind: 'beam', x: clamp(e.x, -EDGE.side, EDGE.side), y: clamp(e.y, EDGE.bottom, EDGE.top), angle: e.angle, power: 1, color, life: 750, full: 750 });
+      this.flashes.push({ kind: 'beam', x: clamp(e.x, -this.edge.side, this.edge.side), y: clamp(e.y, this.edge.bottom, this.edge.top), angle: e.angle, power: 1, color, life: 750, full: 750 });
       this.shake = 16;
     }
     const puffs = e.kind === 'land' || e.kind === 'clean' ? 3 + e.power * 7 : e.kind === 'jump' ? 5 : 0;
@@ -146,13 +153,15 @@ export class SiteView {
   draw(f: Frame): void {
     const { ctx } = this;
     const time = mix(f.from.tick, f.to.tick, f.part);
-    const spots = ([0, 1] as const).map((p): P => {
-      const [a, b] = [f.from.fighters[p], f.to.fighters[p]];
+    this.edge = f.to.site.edge;
+    const spots = f.to.fighters.map((b, p): P => {
+      const a = f.from.fighters[p] ?? b;
       const same = Math.hypot(a.x - b.x, a.y - b.y) < 12;
       const fade = Math.exp(-f.ms / 45);
-      this.off[p] = [this.off[p][0] * fade, this.off[p][1] * fade];
-      return [(same ? mix(a.x, b.x, f.part) : b.x) + this.off[p][0], (same ? mix(a.y, b.y, f.part) : b.y) + this.off[p][1]];
-    }) as [P, P];
+      const off: P = [this.off[p]![0] * fade, this.off[p]![1] * fade];
+      this.off[p] = off;
+      return [(same ? mix(a.x, b.x, f.part) : b.x) + off[0], (same ? mix(a.y, b.y, f.part) : b.y) + off[1]];
+    });
     this.look(f, spots);
 
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
@@ -164,32 +173,37 @@ export class SiteView {
     ctx.setTransform(s, 0, 0, -s, (this.w / 2 - this.cam.x * this.scale + (Math.random() - 0.5) * jolt) * this.ratio, (mid + this.cam.y * this.scale + (Math.random() - 0.5) * jolt) * this.ratio);
     ctx.lineCap = ctx.lineJoin = 'round';
 
-    this.site(time);
+    this.site(f.to.site, time);
     this.dust(f.ms);
     // Whoever is swinging is in front.
-    const order: readonly Player[] = f.to.fighters[1].act === 'held' || (f.to.fighters[0].act === 'move' && f.to.fighters[1].act !== 'move') ? [1, 0] : [0, 1];
-    for (const p of order) this.fighter(p, f, spots[p], time);
+    const front = (p: Player) => ({ held: 0, move: 2 } as Partial<Record<string, number>>)[f.to.fighters[p]!.act] ?? 1;
+    const order = spots.map((_, p) => p).sort((a, b) => front(a) - front(b));
+    for (const p of order) this.fighter(p, f, spots[p]!, time);
     this.targets(f);
     this.shots(f, time);
     this.effects(f.ms);
     if (f.boxes) this.boxes(f.to);
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
-    for (const p of [0, 1] as const) this.outOfSight(p, f.to.fighters[p], spots[p], mid);
+    f.tags.forEach((tag, p) => this.tag(tag, p, f.to.fighters[p], spots[p], mid));
+    f.to.fighters.forEach((s, p) => this.outOfSight(p, s, spots[p]!, mid));
     this.targetsOutOfSight(f.to, mid);
   }
 
-  /** Keeps both in the picture, without showing much of what is past the edge. */
-  private look(f: Frame, spots: readonly [P, P]): void {
+  /** Keeps everybody in the picture, without showing much of what is past the edge. */
+  private look(f: Frame, spots: readonly P[]): void {
+    const { edge, floors } = f.to.site;
+    const { half } = floors[SLAB]!;
     const aspect = this.w / Math.max(1, this.h - this.floor);
-    const seen = f.to.phase === 'idle' ? [] : spots.filter((_, p) => f.to.fighters[p]!.act !== 'out');
+    const top = Math.max(...floors.map((floor) => floor.y)) + STRAY.up;
+    const seen = (f.to.phase === 'idle' ? [] : spots.filter((_, p) => f.to.fighters[p]!.act !== 'out')).map(([x, y]): P => (spots.length > 2 ? [clamp(x, -half - STRAY.side, half + STRAY.side), clamp(y, STRAY.down, top)] : [x, y]));
     // Wherever they are, the middle of the slab stays part of the picture.
-    const xs = [...seen.map(([x]) => x), seen.length ? clamp((seen[0]![0] + (seen[1]?.[0] ?? 0)) / 2, -30, 30) : 0];
+    const xs = [...seen.map(([x]) => x), seen.length ? clamp(seen.reduce((sum, [x]) => sum + x, 0) / Math.max(2, seen.length), -30, 30) : 0];
     const ys = [...seen.map(([, y]) => y), 4];
-    const left = Math.max(-EDGE.side + 6, Math.min(...xs) - MARGIN.x);
-    const right = Math.min(EDGE.side - 6, Math.max(...xs) + MARGIN.x);
-    const low = Math.max(EDGE.bottom + 20, Math.min(...ys) - MARGIN.down);
-    const high = Math.min(EDGE.top + 6, Math.max(...ys, seen.length ? 0 : 60) + MARGIN.up);
-    const wide = Math.min(this.room * Math.max(right - left, (high - low) * aspect, Math.min(CLOSEST, 116 * aspect), seen.length ? 0 : 190), EDGE.side * 2 - 12);
+    const left = Math.max(-edge.side + 6, Math.min(...xs) - MARGIN.x);
+    const right = Math.min(edge.side - 6, Math.max(...xs) + MARGIN.x);
+    const low = Math.max(edge.bottom + 20, Math.min(...ys) - MARGIN.down);
+    const high = Math.min(edge.top + 6, Math.max(...ys, seen.length ? 0 : 60) + MARGIN.up);
+    const wide = Math.min(this.room * Math.max(right - left, (high - low) * aspect, Math.min(CLOSEST, 116 * aspect), seen.length ? 0 : half * 2 + 54), edge.side * 2 - 12);
     const k = 1 - Math.exp(-f.ms / (f.to.phase === 'idle' ? 600 : 170));
     this.cam = { x: mix(this.cam.x, (left + right) / 2, k), y: mix(this.cam.y, (low + high) / 2, k), wide: mix(this.cam.wide, wide, k) };
     this.scale = this.w / this.cam.wide;
@@ -278,7 +292,7 @@ export class SiteView {
     });
   }
 
-  private site(time: number): void {
+  private site(site: Site, time: number): void {
     const { ctx, c } = this;
     const line = (x0: number, y0: number, x1: number, y1: number, color: string, width: number) => {
       ctx.strokeStyle = color;
@@ -292,20 +306,24 @@ export class SiteView {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w, h);
     };
-    const { half } = FLOORS[SLAB]!;
+    const { half } = site.floors[SLAB]!;
+    const above = site.floors.map((floor, i) => ({ ...floor, x: centreOf(site, i, time) })).slice(1);
+    const planks = above.filter((floor) => !floor.sway);
+    const beams = above.filter((floor) => floor.sway);
 
     // What it all hangs from.
-    for (const side of [-1, 1]) {
-      line(side * (half - 5), 0, side * 24, 300, c.rope, 0.6);
-      line(side * 39 - 12, 26, side * 39, 44, c.rope, 0.45);
-      line(side * 39 + 12, 26, side * 39, 44, c.rope, 0.45);
-      line(side * 39, 44, side * 36, 300, c.rope, 0.6);
+    for (const side of [-1, 1]) line(side * (half - 5), 0, side * (half - 44), 300, c.rope, 0.6);
+    for (const { x, y, half: r } of planks) {
+      line(x - r + 3, y, x, y + 18, c.rope, 0.45);
+      line(x + r - 3, y, x, y + 18, c.rope, 0.45);
+      line(x, y + 18, x * 0.92, 300, c.rope, 0.6);
     }
-    const beam = centreOf(BEAM, time);
-    line(beam - 10, 52, beam, 66, c.rope, 0.45);
-    line(beam + 10, 52, beam, 66, c.rope, 0.45);
-    line(beam, 66, beam, 300, c.rope, 0.7);
-    box(beam - 1.6, 65, 3.2, 3.4, c.warn);
+    for (const { x, y, half: r } of beams) {
+      line(x - r + 4, y, x, y + 14, c.rope, 0.45);
+      line(x + r - 4, y, x, y + 14, c.rope, 0.45);
+      line(x, y + 14, x, 300, c.rope, 0.7);
+      box(x - 1.6, y + 13, 3.2, 3.4, c.warn);
+    }
 
     // The slab: concrete on two girders, with a warning on each edge where hands can hold on.
     ctx.lineWidth = 1;
@@ -319,7 +337,7 @@ export class SiteView {
     for (let x = -half + 13; x < half - 8; x += 13.5) box(x - 0.7, -DEPTH, 1.4, DEPTH - 5.4, c.steel);
     box(-half, -5.4, half * 2, 5.4, c['concrete-low']);
     box(-half, -1.7, half * 2, 1.7, c.concrete);
-    for (const x of [-34, 0, 34]) box(x - 0.2, -5.4, 0.4, 3.7, c.steel);
+    for (let x = -34 * Math.floor((half - 20) / 34); x < half - 20; x += 34) box(x - 0.2, -5.4, 0.4, 3.7, c.steel);
     ctx.save();
     ctx.beginPath();
     ctx.rect(-half, -5.4, 9, 3.7);
@@ -330,26 +348,26 @@ export class SiteView {
     ctx.restore();
 
     // The planks, and the beam that slides.
-    for (const i of [1, 2]) {
-      const [x, { half: r, y }] = [centreOf(i, time), FLOORS[i]!];
+    ctx.strokeStyle = c.ink;
+    ctx.lineWidth = 1;
+    for (const { x, y, half: r } of planks) {
       ctx.strokeRect(x - r, y - 2.2, r * 2, 2.2);
       box(x - r, y - 2.2, r * 2, 2.2, c['timber-low']);
       box(x - r, y - 1.1, r * 2, 1.1, c.timber);
-      for (const at of [-11, 11]) box(x + at - 0.5, y - 2.2, 1, 2.2, c.ink);
+      for (const at of [4 - r, r - 4]) box(x + at - 0.5, y - 2.2, 1, 2.2, c.ink);
     }
-    const { half: r, y } = FLOORS[BEAM]!;
-    ctx.beginPath();
-    ctx.rect(beam - r, y - 3.4, r * 2, 3.4);
-    ctx.stroke();
-    box(beam - r, y - 3.4, r * 2, 3.4, c.steel);
-    box(beam - r, y - 2.6, r * 2, 1.7, c['steel-low']);
+    for (const { x, y, half: r } of beams) {
+      ctx.strokeRect(x - r, y - 3.4, r * 2, 3.4);
+      box(x - r, y - 3.4, r * 2, 3.4, c.steel);
+      box(x - r, y - 2.6, r * 2, 1.7, c['steel-low']);
+    }
   }
 
   // ---------- Who is on it ----------
 
   private fighter(p: Player, f: Frame, [x, y]: P, time: number): void {
     const { ctx } = this;
-    const s = f.to.fighters[p];
+    const s = f.to.fighters[p]!;
     if (s.act === 'out') {
       this.poses[p] = null;
       return;
@@ -362,7 +380,7 @@ export class SiteView {
     // Nothing can hit them right now.
     if (s.safe > 2) ctx.globalAlpha = 0.62 + 0.3 * Math.sin(time * 0.9);
     if (s.kind === 'sandbag') this.sandbag(s, x + tremble, y, f.ms, speed);
-    else this.rigger(p, s, x + tremble, y, time, f.ms);
+    else this.rigger(p, s, f.to.site, x + tremble, y, time, f.ms);
     ctx.restore();
     if (s.act === 'shield') this.bubble(p, s, x, y);
     if (s.act === 'dazed') this.stars(x, y + 19, time);
@@ -388,10 +406,10 @@ export class SiteView {
     ctx.beginPath();
     ctx.arc(x, y + 7.5, shieldSize(s), 0, 7);
     ctx.globalAlpha = 0.38;
-    ctx.fillStyle = this.players[p];
+    ctx.fillStyle = this.players[p]!;
     ctx.fill();
     ctx.globalAlpha = 0.95;
-    ctx.strokeStyle = s.wait > 0 ? this.c.hat : this.players[p];
+    ctx.strokeStyle = s.wait > 0 ? this.c.hat : this.players[p]!;
     ctx.lineWidth = 0.8;
     ctx.stroke();
     ctx.globalAlpha = 1;
@@ -417,19 +435,19 @@ export class SiteView {
     ctx.stroke();
   }
 
-  private rigger(p: Player, s: Fighter, x: number, y: number, time: number, ms: number): void {
+  private rigger(p: Player, s: Fighter, site: Site, x: number, y: number, time: number, ms: number): void {
     const { ctx, c } = this;
     const target = poseOf(s, time);
-    const before = this.poses[p];
+    const before = this.poses[p] ?? null;
     // Moves are quick on purpose. Everything else takes a moment to change into.
     const k = s.freeze ? 1 : 1 - Math.exp(-ms / (s.act === 'move' || s.act === 'dash' || s.act === 'run' ? 6 : 34));
     const pose = before ? { ...blend(before, target, k), spin: target.spin } : target;
     this.poses[p] = pose;
     const j = joints(pose, x, y, s.face);
     this.streak(s, x, y, time);
-    if (s.act === 'move' && s.move === 'winch' && s.t >= WINCH.at && s.t < WINCH.until + 4) this.cable(s, j);
+    if (s.act === 'move' && s.move === 'winch' && s.t >= WINCH.at && s.t < WINCH.until + 4) this.cable(s, j, site);
 
-    const jacket = this.players[p];
+    const jacket = this.players[p]!;
     const [front, back] = j.arms;
     const [near, far] = j.legs;
     const shoulder: P = [mix(j.hip[0], j.neck[0], 0.86), mix(j.hip[1], j.neck[1], 0.86)];
@@ -472,7 +490,7 @@ export class SiteView {
     ctx.lineCap = 'butt';
     this.limb([[bx - Math.cos(across) * 2.2, by - Math.sin(across) * 2.2], [bx + Math.cos(across) * 2.2, by + Math.sin(across) * 2.2]], 1.3, c.band);
     ctx.lineCap = 'round';
-    this.head(j, s.face, c[p ? 'skin-2' : 'skin-1'], jacket, s.act === 'hurt' || s.act === 'tumble' || s.act === 'dazed' || s.act === 'held');
+    this.head(j, s.face, c[SKINS[p % SKINS.length]!], jacket, s.act === 'hurt' || s.act === 'tumble' || s.act === 'dazed' || s.act === 'held');
     this.spanner(j.tool, c.metal, 0);
     this.limb([shoulder, ...front], 2, jacket);
     this.dot(front[1], 1.25, c.glove);
@@ -549,12 +567,12 @@ export class SiteView {
     ctx.fillRect(Math.min(x, x + face * 2.4), y + 0.1, 2.4, 1.2);
   }
 
-  private cable(s: Fighter, j: Joints): void {
+  private cable(s: Fighter, j: Joints, site: Site): void {
     const { ctx, c } = this;
     const hand = j.arms[0][1];
     const long = 30 * clamp((WINCH.until + 4 - s.t) / 14);
     // With hold of the edge, it is as long as it takes.
-    const tip: P = s.hook ? [s.hook * FLOORS[SLAB]!.half, -3] : [hand[0] + s.aim.x * long, hand[1] + s.aim.y * long];
+    const tip: P = s.hook ? [s.hook * site.floors[SLAB]!.half, -3] : [hand[0] + s.aim.x * long, hand[1] + s.aim.y * long];
     const way = Math.atan2(tip[1] - hand[1], tip[0] - hand[0]);
     this.limb([hand, tip], 0.6, c.ink);
     ctx.strokeStyle = c.warn;
@@ -639,7 +657,7 @@ export class SiteView {
     ctx.setLineDash([0.7, 0.6]);
     ctx.strokeRect(-4.6, 2.6, 3.8, 3.6);
     ctx.setLineDash([]);
-    ctx.strokeStyle = this.players[1];
+    ctx.strokeStyle = this.players[1]!;
     ctx.lineWidth = 1.1;
     ctx.beginPath();
     ctx.moveTo(-2, 13.3);
@@ -655,7 +673,7 @@ export class SiteView {
 
   /** Painted boards on ropes. */
   private targets(f: Frame): void {
-    const { run, phase } = f.to;
+    const { run, phase, site } = f.to;
     if (!run || phase === 'idle') return;
     const { ctx, c } = this;
     TARGETS.forEach((target, i) => {
@@ -665,9 +683,9 @@ export class SiteView {
       ctx.lineWidth = 0.4;
       ctx.beginPath();
       ctx.moveTo(x, y + TARGET_SIZE);
-      ctx.lineTo(x, y < 0 && Math.abs(x) < FLOORS[SLAB]!.half ? -DEPTH : 400);
+      ctx.lineTo(x, y < 0 && Math.abs(x) < site.floors[SLAB]!.half ? -DEPTH : 400);
       ctx.stroke();
-      const rings = [[1.12, c.ink], [1, c.hat], [0.74, this.players[0]], [0.46, c.hat], [0.2, this.players[0]]] as const;
+      const rings = [[1.12, c.ink], [1, c.hat], [0.74, this.players[0]!], [0.46, c.hat], [0.2, this.players[0]!]] as const;
       for (const [size, color] of rings) this.dot([x, y], TARGET_SIZE * size, color);
     });
   }
@@ -709,7 +727,7 @@ export class SiteView {
       ctx.globalAlpha = 1;
       this.limb([[x - way * 2, shot.y], [x + way * SHOT.r, shot.y]], 2.2, c.ink);
       this.limb([[x - way * 2, shot.y], [x + way * SHOT.r, shot.y]], 1.2, c.metal);
-      this.dot([x - way * 2.2, shot.y + Math.sin(time) * 0.1], 1.3, this.players[shot.owner]);
+      this.dot([x - way * 2.2, shot.y + Math.sin(time) * 0.1], 1.3, this.players[shot.owner]!);
     }
   }
 
@@ -792,6 +810,21 @@ export class SiteView {
     ctx.fill();
   }
 
+  /** Who that is, over their head. */
+  private tag(text: string, p: Player, s: Fighter | undefined, at: P | undefined, mid: number): void {
+    if (!s || !at || s.act === 'out') return;
+    const { ctx } = this;
+    const size = clamp(this.w / 100, 11, 18);
+    ctx.font = `600 ${size}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = size / 4;
+    ctx.strokeStyle = this.c.ink;
+    ctx.fillStyle = this.players[p]!;
+    const spot = [this.w / 2 + (at[0] - this.cam.x) * this.scale, mid - (at[1] + 21 - this.cam.y) * this.scale] as const;
+    ctx.strokeText(text, ...spot);
+    ctx.fillText(text, ...spot);
+  }
+
   /** An arrow at the edge of the picture for whoever is past it. */
   private outOfSight(p: Player, s: Fighter, [x, y]: P, mid: number): void {
     if (s.act === 'out' || s.act === 'ride') return;
@@ -803,7 +836,7 @@ export class SiteView {
     ctx.save();
     ctx.translate(qx, qy);
     ctx.rotate(Math.atan2(py - qy, px - qx));
-    ctx.fillStyle = this.players[p];
+    ctx.fillStyle = this.players[p]!;
     ctx.strokeStyle = this.c.ink;
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -824,7 +857,7 @@ export class SiteView {
       for (const { hit, x, y } of liveHits(f)) this.dot([x, y], hit.r, '#ff2038');
     }
     ctx.globalAlpha = 0.6;
-    this.dot([FLOORS[SLAB]!.half + HANG.x, -HANG.y], 1, '#ff2038');
+    this.dot([s.site.floors[SLAB]!.half + HANG.x, -HANG.y], 1, '#ff2038');
     ctx.globalAlpha = 1;
   }
 }

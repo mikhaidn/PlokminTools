@@ -1,13 +1,14 @@
 # Topping Out
 
-A platform fighter for two, on a concrete slab hanging from a crane. Damage doesn't knock anybody out by itself: it makes every hit send them further, until one sends them past the edge of the picture. Three stocks each.
+A platform fighter for up to eight at once, on a concrete slab hanging from a crane. Damage doesn't knock anybody out by itself: it makes every hit send them further, until one sends them past the edge of the picture. Three stocks each, and with more than two it is everybody for themselves: the last one standing wins.
 
-It is in the [Game Lobby](../lobby/README.md) too, for the next two in line.
+It is in the [Game Lobby](../lobby/README.md) too, with room for everybody in the room.
 
 ## Play
 
 1. Open the page on a laptop or TV and press <kbd>Enter</kbd>. Alone, you get a **Sandbag** that does nothing back.
 2. As soon as somebody else joins, the two of you fight. Join by scanning the code, or by pressing a button on a gamepad or a key on the other half of the keyboard.
+3. Up to eight can join. Whoever comes in during a fight is in the next one. The slab is wider for three or more, and wider again for five or more, with more planks above it.
 
 **Only one phone?** Open the page on it and press **Practise** or **Target test**. The buttons are on the fight itself, and nothing else is needed. Once it has loaded, it works offline too.
 
@@ -32,6 +33,14 @@ It is in the [Game Lobby](../lobby/README.md) too, for the next two in line.
 
 A gamepad can be paired with the big screen's device or with a phone. In the [lobby](../lobby/README.md), both work too.
 
+### With more than two
+
+- One swing hits everybody it reaches. A rivet stops at the first person in its way.
+- An edge has room for one. Between two people, whoever hangs there keeps it. In a crowd, the next one to reach it takes it from them.
+- Nobody else can hit somebody who is being held, but a hit on whoever holds them lets them go.
+- Everybody has their name over their head. Whoever flies far past the slab is an arrow at the edge of the picture, so that the rest stays large enough to see.
+- Once two phones are in, a keyboard joins with a hit, not with an arrow key or Space. A phone takes the place of a keyboard nobody has touched for 20 seconds.
+
 ### For people who have done this before
 
 - Tap jump for a hop, hold it for a jump. Down while falling falls faster. Down on a plank drops through it.
@@ -47,7 +56,7 @@ A gamepad can be paired with the big screen's device or with a phone. In the [lo
 ## How it fits together
 
 ```
-rules.ts, site.ts    what everything agrees on; the slab and its planks
+rules.ts, site.ts    what everything agrees on; the slab and its planks, in three sizes
 moves.ts             every hit as data: when, where, how hard
 fight.ts             pure rules: (state, inputs) -> state at 60 Hz
 devices.ts           keys and gamepads as a pad; which device is which player
@@ -72,6 +81,7 @@ Pairing, seats and rollback come from [src/motion](../../src/motion/README.md), 
 ## Limits
 
 - The numbers in `moves.ts` and at the top of `fight.ts` were set by calculation and scripted fights. They need people.
-- One screen for both players. There is one fighter, in two colours, and one place to fight.
+- One screen for everybody. There is one fighter, in eight colours, and one place to fight, in three sizes. No teams.
+- With more than two it has only been played by scripts, not by people.
 - Some keyboards miss keys when many are down at once, which two people sharing one will notice.
 - There is no computer opponent.

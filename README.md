@@ -18,7 +18,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | [FreeCell together](tools/freecell/) | One FreeCell for up to eight. The Parlor's table is on the big screen and on every phone, and anyone can move a card. |
 | [Jigsaw](tools/jigsaw/) | One puzzle for up to eight, on the big screen and on every phone at once. Whatever somebody moves is ringed in their colour and carries their name on all of them. |
 | [Crossed Lines](tools/crossed-lines/) | Write it, draw it, guess it, pass it on. Two to eight phones, or one that goes around, and a shared screen that shows how every line went wrong. |
-| [Topping Out](tools/topping-out/) | A fast platform fighter for two on a slab hanging from a crane, with phones, a shared keyboard or gamepads. Alone, you get a Sandbag that does nothing back. |
+| [Topping Out](tools/topping-out/) | A fast platform fighter for up to eight on a slab hanging from a crane, with phones, a shared keyboard or gamepads. Alone, you get a Sandbag that does nothing back. |
 | [Exit, Pursued](tools/exit-pursued/) | A fencing tug-of-war for two across a paper theatre: touch the other, then run for your exit. With phones, a shared keyboard or gamepads, or with an understudy alone. |
 | [Dojo](tools/dojo/) | Sixteen coding challenges in four levels: one thing at a time, things overlap, things fail, things die. Your code runs in a sealed box with its own clock and database. When an order of events breaks it, you see that order step by step. |
 

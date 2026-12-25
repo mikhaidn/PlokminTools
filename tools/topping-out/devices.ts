@@ -1,6 +1,6 @@
 /** What people play with: which keys and gamepad buttons do what, and which device is which player. Knows nothing of the page. */
 import type { PadGame } from '../../src/motion/gamepad.ts';
-import { bit, clamp, REST, samePad, type Button, type Pad, type Player } from './rules.ts';
+import { bit, clamp, MOST, REST, samePad, type Button, type Pad, type Player } from './rules.ts';
 import { readToPhone, type ToPhone } from './wire.ts';
 
 /** `keys` is the left half of a keyboard (or all of it, for one), `arrows` the right half, `touch` this very screen. */
@@ -78,32 +78,45 @@ export const riggerPad: PadGame = {
   },
 };
 
-/** Which device is which player. First come, first served. */
+/** Which device is which player. First come, first served, and nobody's place is empty with somebody after it. */
 export class Players {
-  readonly who: [Device | null, Device | null] = [null, null];
+  readonly who: Device[] = [];
 
   of(device: Device): Player | null {
     const i = this.who.indexOf(device);
-    return i < 0 ? null : (i as Player);
+    return i < 0 ? null : i;
   }
 
-  /** The place this device has or gets. A phone was paired on purpose, so it can take the place of something that wasn't. */
-  join(device: Device): Player | null {
+  /**
+   * The place this device has or gets. A phone was paired on purpose, so it can take the place of
+   * something that wasn't: one that `isLeft`, or any at all once every place is taken.
+   */
+  join(device: Device, isLeft: (d: Device) => boolean = () => false): Player | null {
     const own = this.of(device);
     if (own !== null) return own;
-    const free = this.who.indexOf(null);
-    const place = free >= 0 ? free : device.startsWith('phone') ? this.who.findLastIndex((d) => !d!.startsWith('phone')) : -1;
-    if (place < 0) return null;
+    const full = this.who.length >= MOST;
+    const place = isPhone(device) ? this.who.findLastIndex((d) => !isPhone(d) && (full || isLeft(d))) : -1;
+    if (place < 0 && full) return null;
+    if (place < 0) return this.who.push(device) - 1;
     this.who[place] = device;
-    return place as Player;
+    return place;
   }
 
   leave(device: Device): void {
     const i = this.of(device);
-    if (i !== null) this.who[i] = null;
+    if (i !== null) this.who.splice(i, 1);
+  }
+
+  /** Phones in the order of their seats, which is the order of their colours in the lobby. */
+  bySeat(): void {
+    this.who.sort((a, b) => (isPhone(a) && isPhone(b) ? seatOf(a)! - seatOf(b)! : 0));
   }
 
   get count(): number {
-    return this.who.filter(Boolean).length;
+    return this.who.length;
   }
 }
+
+const isPhone = (device: Device) => device.startsWith('phone-');
+/** Which seat this phone has, or null for anything else. */
+export const seatOf = (device: Device | undefined): number | null => (device && isPhone(device) ? Number(device.slice(6)) : null);

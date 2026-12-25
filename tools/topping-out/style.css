@@ -32,6 +32,8 @@
   --to-metal: #c9d2da;
   --to-skin-1: #8d5a3c;
   --to-skin-2: #e3b189;
+  --to-skin-3: #5d3a28;
+  --to-skin-4: #c98d62;
   --to-sack: #d8c08d;
   --to-sack-low: #b0935c;
   --to-patch: #8b9c74;
@@ -76,8 +78,33 @@
   background: rgb(28 34 48 / 0.86);
   border-top: 6px solid var(--player-1);
 }
-.card[data-player='2'] {
-  border-color: var(--player-2);
+/* More than two: narrower, and always in one row. The lobby's code keeps its corner. */
+.cards[data-crowd] {
+  justify-content: center;
+  gap: clamp(4px, 0.7vw, 14px);
+  width: 79vw;
+}
+.cards[data-crowd] .card {
+  flex: 0 1 clamp(84px, 11vw, 210px);
+  min-width: 0;
+  padding-inline: clamp(6px, 0.7vw, 14px);
+}
+.cards[data-crowd] .card-top {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.cards[data-crowd] .name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cards[data-crowd] .damage {
+  font-size: clamp(1.5rem, 3vw, 3.5rem);
+}
+.card.is-out {
+  opacity: 0.45;
 }
 .card-top {
   display: flex;
@@ -153,11 +180,40 @@
   border-left: 6px solid var(--player-1);
   border-radius: var(--radius-sm);
 }
-.who li[data-player='2'] {
-  border-color: var(--player-2);
+.who:has(:nth-child(3)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.who:has(:nth-child(3)) li > .muted {
+  display: none;
+}
+.who strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .who .btn {
   margin-left: auto;
+}
+:is(.card, .who li)[data-player='2'] {
+  border-color: var(--player-2);
+}
+:is(.card, .who li)[data-player='3'] {
+  border-color: var(--player-3);
+}
+:is(.card, .who li)[data-player='4'] {
+  border-color: var(--player-4);
+}
+:is(.card, .who li)[data-player='5'] {
+  border-color: var(--player-5);
+}
+:is(.card, .who li)[data-player='6'] {
+  border-color: var(--player-6);
+}
+:is(.card, .who li)[data-player='7'] {
+  border-color: var(--player-7);
+}
+:is(.card, .who li)[data-player='8'] {
+  border-color: var(--player-8);
 }
 .controls {
   width: 100%;
@@ -338,10 +394,38 @@
   }
 }
 
+/* Eight on a small screen: whose card it is, is up to its colour. */
+@media (max-width: 720px), (max-height: 480px) {
+  .stage .cards[data-crowd] {
+    width: calc(100vw - 2 * var(--space-2));
+  }
+  .stage .cards[data-crowd] .card {
+    display: block;
+    flex: 1 1 0;
+    padding: 4px 5px 0;
+  }
+  .stage .cards[data-crowd] .name {
+    display: none;
+  }
+  .stage .cards[data-crowd] .stocks {
+    gap: 3px;
+    font-size: 0.5625rem;
+  }
+  .stage .cards[data-crowd] .damage {
+    font-size: 1.0625rem;
+  }
+}
+
 /* ---------- The phone ---------- */
 .pad-page {
   --player-1: #ff6a2b;
   --player-2: #2fc4e0;
+  --player-3: #62cf6a;
+  --player-4: #f06ab8;
+  --player-5: #ffd23f;
+  --player-6: #a78bff;
+  --player-7: #f4f2ff;
+  --player-8: #d81e3f;
   position: fixed;
   inset: 0;
   color: var(--to-hat);
@@ -358,6 +442,24 @@
 }
 .pad-page[data-side='2'] {
   --mine: var(--player-2);
+}
+.pad-page[data-side='3'] {
+  --mine: var(--player-3);
+}
+.pad-page[data-side='4'] {
+  --mine: var(--player-4);
+}
+.pad-page[data-side='5'] {
+  --mine: var(--player-5);
+}
+.pad-page[data-side='6'] {
+  --mine: var(--player-6);
+}
+.pad-page[data-side='7'] {
+  --mine: var(--player-7);
+}
+.pad-page[data-side='8'] {
+  --mine: var(--player-8);
 }
 .pad-link {
   margin: 0;

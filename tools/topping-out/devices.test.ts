@@ -39,15 +39,28 @@ describe('gamepads', () => {
 describe('places', () => {
   it('go to whoever comes first', () => {
     const p = new Players();
-    expect([p.join('phone-0'), p.join('keys'), p.join('phone-0'), p.join('arrows')]).toEqual([0, 1, 0, null]);
+    expect([p.join('phone-0'), p.join('keys'), p.join('phone-0'), p.join('arrows')]).toEqual([0, 1, 0, 2]);
+    p.leave('phone-0');
+    expect(p.who).toEqual(['keys', 'arrows']);
   });
 
-  it('a phone takes the place of a keyboard somebody leant on, but not of another phone', () => {
+  it('a phone takes the place of a keyboard that was left, but not of another phone', () => {
     const p = new Players();
     p.join('keys');
-    p.join('phone-0');
-    expect(p.join('phone-1')).toBe(0);
-    expect(p.who).toEqual(['phone-1', 'phone-0']);
-    expect(p.join('phone-2')).toBeNull();
+    expect(p.join('phone-0', () => false)).toBe(1);
+    expect(p.join('phone-1', () => true)).toBe(0);
+    expect(p.join('phone-2', () => true)).toBe(2);
+    expect(p.who).toEqual(['phone-1', 'phone-0', 'phone-2']);
+    p.bySeat();
+    expect(p.who).toEqual(['phone-0', 'phone-1', 'phone-2']);
+  });
+
+  it('run out after eight, and then only a phone gets in, for a keyboard', () => {
+    const p = new Players();
+    p.join('keys');
+    for (let i = 0; i < 7; i++) p.join(`phone-${i}`);
+    expect(p.join('arrows')).toBeNull();
+    expect(p.join('phone-7')).toBe(0);
+    expect(p.join('phone-8')).toBeNull();
   });
 });
