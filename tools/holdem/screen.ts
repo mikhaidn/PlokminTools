@@ -1,4 +1,5 @@
 /** The table on the big screen: keeps the game, deals, and tells each phone only what is its own. */
+import { musicCommand } from '../../src/motion/music.ts';
 import { Phones } from '../../src/motion/phones.ts';
 import { drawQr } from '../../src/motion/qr.ts';
 import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
@@ -7,6 +8,7 @@ import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { faceOf, shuffled, type Card } from './cards.ts';
 import { seatPlaces } from './layout.ts';
+import { TUNE } from './music.ts';
 import { dueFor, dueKey } from './pace.ts';
 import { play, soundOf } from './sound.ts';
 import { canDeal, DEFAULTS, leaders, MOST_PLAYERS, newTable, playerAt, potsOf, potTotal, RISES, STACKS, step, TOURNAMENT, type Config, type Table, type TableEvent } from './table.ts';
@@ -38,6 +40,7 @@ export function startScreen(): void {
   const phones = new Phones({
     storageKey: 'plokmin:holdem:room',
     hash: 'hand',
+    music: TUNE,
     seats: MOST_PLAYERS,
     keepSeats: true,
     qr: $<HTMLCanvasElement>('#qr'),
@@ -173,6 +176,7 @@ export function startScreen(): void {
       choice('stack', 'How many chips everyone starts with', STACKS),
       choice('rise', 'How many hands before the blinds go up (0 is never)', RISES),
       { id: 'mute', title: 'Sound on or off', run: () => (toggleMute() ? 'Sound off' : 'Sound on') },
+      musicCommand,
       { id: 'copy-link', title: 'Copy the link that gives a phone a seat', run: async () => {
         await navigator.clipboard.writeText(phones.url);
         return 'Link copied. Open it on your phone.';

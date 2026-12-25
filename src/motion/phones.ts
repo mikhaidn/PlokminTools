@@ -5,12 +5,14 @@
 import { helpLine, isPadId, ownPads, padId, padNumber, padOut, rumble, watchPads, type PadGame, type PadHand, type PadMoment, type PadSource } from './gamepad.ts';
 import { host, type Link, type LinkHandlers } from './link.ts';
 import { lobbyScreen, type GameOptions } from './lobby.ts';
+import { music, setMusic, type Mood } from './music.ts';
 import { setName } from './names.ts';
 import { PadFocus } from './pad-focus.ts';
 import { readToScreen, type CueKind, type ToPhone, type ToScreen } from './protocol.ts';
 import type { Quat, V3 } from './quat.ts';
 import { drawQr } from './qr.ts';
 import { isSecret, newSecret } from './room.ts';
+import type { Score } from './score.ts';
 import { Seats, type Seat } from './seats.ts';
 import { setLoudness, unlockSound } from './synth.ts';
 import { h } from '../shared/dom.ts';
@@ -102,6 +104,8 @@ export interface PhonesOptions {
   pause?(on: boolean): void;
   /** How loud the host of the lobby wants it, 0 to 1. Only for a game with sounds that aren't from synth.ts, which does this by itself. */
   loudness?(to: number): void;
+  /** Plays while the game is on, quieter while it is held. */
+  music?: Score;
   /** The host picked one of the game's own `actions` (tools/lobby/games.ts) from the menu, which has closed. */
   action?(id: string): void;
 }
@@ -116,11 +120,14 @@ export class Phones {
   private held = false;
   private onTap: ((seat: Seat, at: number) => void) | null = null;
   private readonly pads = new Map<Link, PadPlayer>();
+  private readonly tune: ((mood: Mood) => void) | null;
+  private hushed = false;
 
   /** Remembers whose seat is whose, where that matters. */
   private readonly remember: () => void;
 
   constructor(on: PhonesOptions) {
+    this.tune = on.music ? music(on.music) : null;
     const seatsKey = `${on.storageKey}:seats`;
     // In the lobby every game starts with new people, so there is nothing to remember.
     const keep = on.keepSeats && !this.lobby;
@@ -176,14 +183,16 @@ export class Phones {
       this.lobby.host(handlers);
       if (on.play) this.lobby.onPlay(on.play);
       if (on.action) this.lobby.onAction(on.action);
-      this.lobby.onLoudness((loudness) => {
+      this.lobby.onLoudness((loudness, withMusic) => {
         setLoudness(loudness);
+        setMusic(withMusic);
         // Whoever tapped or pressed a key on the lobby's page allowed it for this one too.
         unlockSound();
         on.loudness?.(loudness);
       });
       this.lobby.onPause((held) => {
         this.held = held;
+        this.retune();
         on.pause?.(held);
       });
       if (on.pad) {
@@ -273,6 +282,17 @@ export class Phones {
   report(playing: boolean, winners: readonly Seat[]): void {
     if (this.playing && !playing) this.lobby?.finished(winners);
     this.playing = playing;
+    this.retune();
+  }
+
+  private retune(): void {
+    this.tune?.(!this.playing || this.hushed ? 'off' : this.held ? 'held' : 'on');
+  }
+
+  /** No music for now, although the game is on. */
+  hush(on: boolean): void {
+    this.hushed = on;
+    this.retune();
   }
 
   /** The lobby is holding the game still: draw nothing new, and let no time pass. */
@@ -300,6 +320,7 @@ export class Phones {
   hearTaps(hear: ((seat: Seat, at: number) => void) | null): void {
     if (!hear && !this.onTap) return;
     this.onTap = hear;
+    this.hush(hear !== null);
     for (const seat of this.taken) this.send(seat, { t: 'taps', on: hear !== null });
   }
 

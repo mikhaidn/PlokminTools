@@ -4,6 +4,13 @@ let muted = false;
 /** From 0 to 1. */
 let loudness = 1;
 let out: GainNode | null = null;
+/** Music goes through here on its way out. */
+let bed: GainNode | null = null;
+/** How far music steps back for any other sound, how fast, and how slowly it returns. */
+const ASIDE = 0.4;
+const ASIDE_S = 0.012;
+const RETURN_S = 0.3;
+let asideUntil = 0;
 
 /** Browsers only allow sound after a tap or key press, so call this from one. */
 export function unlockSound(): void {
@@ -13,6 +20,7 @@ export function unlockSound(): void {
 
 export function toggleMute(): boolean {
   muted = !muted;
+  if (out) out.gain.value = muted ? 0 : loudness;
   return muted;
 }
 
@@ -23,16 +31,36 @@ export const soundAllowed = (): boolean => ctx?.state === 'running';
 export function setLoudness(to: number): void {
   if (to !== loudness) muted = false;
   loudness = to;
-  if (out) out.gain.value = to;
+  if (out) out.gain.value = muted ? 0 : to;
 }
 
 /** Everything goes through here. */
 function speaker(): GainNode {
   if (!out) {
-    out = new GainNode(ctx!, { gain: loudness });
+    out = new GainNode(ctx!, { gain: muted ? 0 : loudness });
     out.connect(ctx!.destination);
   }
   return out;
+}
+
+/** What music plays into: behind everything else. Null until sound has been unlocked. */
+export function musicOut(): GainNode | null {
+  if (!ctx) return null;
+  if (!bed) {
+    bed = new GainNode(ctx);
+    bed.connect(speaker());
+  }
+  return bed;
+}
+
+/** Music makes room for a sound this long, so that whatever a player has to hear is heard. */
+function aside(seconds: number): void {
+  if (!bed) return;
+  const now = ctx!.currentTime;
+  asideUntil = Math.max(asideUntil, now + Math.min(seconds, 0.5));
+  bed.gain.cancelScheduledValues(now);
+  bed.gain.setTargetAtTime(ASIDE, now, ASIDE_S);
+  bed.gain.setTargetAtTime(1, asideUntil, RETURN_S);
 }
 
 /** Unlocked and not muted. */
@@ -40,6 +68,7 @@ const audible = () => !muted && ctx?.state === 'running';
 
 export function tone(from: number, to: number, seconds: number, volume: number, type: OscillatorType = 'sine'): void {
   if (!audible()) return;
+  aside(seconds);
   const osc = new OscillatorNode(ctx!, { type, frequency: from });
   const gain = new GainNode(ctx!, { gain: volume });
   const t = ctx!.currentTime;
@@ -52,6 +81,7 @@ export function tone(from: number, to: number, seconds: number, volume: number, 
 
 export function noise(frequency: number, seconds: number, volume: number): void {
   if (!audible()) return;
+  aside(seconds);
   const buffer = ctx!.createBuffer(1, Math.ceil(ctx!.sampleRate * seconds), ctx!.sampleRate);
   const data = buffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 3;
@@ -64,6 +94,7 @@ export function noise(frequency: number, seconds: number, volume: number): void 
 /** Something heavy rolling closer: low noise that swells until it stops, `beats` times a second a little louder. */
 export function rumble(frequency: number, seconds: number, volume: number, beats: number): void {
   if (!audible()) return;
+  aside(seconds);
   const rate = ctx!.sampleRate;
   const buffer = ctx!.createBuffer(1, Math.ceil(rate * seconds), rate);
   const data = buffer.getChannelData(0);

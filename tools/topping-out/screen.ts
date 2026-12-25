@@ -2,6 +2,7 @@
 import { delayCheck } from '../../src/motion/delay-check.ts';
 import { screenDelay } from '../../src/motion/delay.ts';
 import { ownPads, rumble } from '../../src/motion/gamepad.ts';
+import { musicCommand } from '../../src/motion/music.ts';
 import { Phones } from '../../src/motion/phones.ts';
 import { Rollback } from '../../src/motion/rollback.ts';
 import type { Seat } from '../../src/motion/seats.ts';
@@ -13,6 +14,7 @@ import { deviceOfKey, GAMEPAD_START, KEY_DEVICES, padOfGamepad, padOfKeys, Playe
 import { initialFight, OVER, stepFight, type Fight } from './fight.ts';
 import { HANDS, type Hand } from './gestures.ts';
 import { bit, MOST, MS_PER_TICK, REST, samePad, STOCKS, type FightEvent, type Input, type Kind, type Pad, type Player } from './rules.ts';
+import { TUNE } from './music.ts';
 import { buzz, play } from './sound.ts';
 import { callFor, deviceName, nameOf, panelFor, viewFor, type Names } from './text.ts';
 import { clockText, howMany } from './targets.ts';
@@ -121,6 +123,7 @@ export function startScreen(): void {
     storageKey: 'plokmin:topping-out:room',
     seats: MOST,
     hash: 'pad',
+    music: TUNE,
     qr: $<HTMLCanvasElement>('#qr'),
     joined: (seat) => {
       join(`phone-${seat}`);
@@ -154,6 +157,7 @@ export function startScreen(): void {
     },
     hearTaps: (hear) => {
       hearTap = hear;
+      phones.hush(hear !== null);
       for (const seat of phones.taken) tell(seat, { k: 'taps', on: hear !== null });
     },
   });
@@ -199,6 +203,7 @@ export function startScreen(): void {
       } },
       { id: 'stats', title: 'Show or hide network and rollback numbers', run: () => void ($('#net-stats').hidden = !$('#net-stats').hidden) },
       { id: 'mute', title: 'Sound on or off', run: () => (toggleMute() ? 'Sound off' : 'Sound on') },
+      musicCommand,
       { id: 'copy-link', title: 'Copy the link that turns a phone into a controller', run: async () => {
         await navigator.clipboard.writeText(phones.url);
         return 'Link copied. Open it on your phone.';

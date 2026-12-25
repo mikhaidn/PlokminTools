@@ -132,7 +132,7 @@ test('from the lobby, everybody solves it together', async ({ page, context }) =
   // Its sounds are The Parlor's, and the host's menu sets those as well.
   await expect(inside(page).locator('#loudness')).toHaveText('1');
   await ana.getByRole('button', { name: 'Menu', exact: true }).click();
-  await ana.locator('#menu-sound').getByRole('button', { name: 'Off' }).click();
+  await ana.getByRole('group', { name: 'TV sound' }).filter({ visible: true }).getByRole('button', { name: 'Off' }).click();
   await expect(inside(page).locator('#loudness')).toHaveText('0');
   await expect(inside(ana).locator('#loudness')).toBeEmpty();
   await ana.getByRole('button', { name: 'Carry on' }).click();

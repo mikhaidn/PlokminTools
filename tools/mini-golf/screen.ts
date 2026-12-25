@@ -1,6 +1,7 @@
 /** The big screen: runs the simulation, draws it, and listens to phones and keys. */
 import { delayCheck } from '../../src/motion/delay-check.ts';
 import { screenDelay } from '../../src/motion/delay.ts';
+import { musicCommand } from '../../src/motion/music.ts';
 import { Phones } from '../../src/motion/phones.ts';
 import type { CueKind } from '../../src/motion/protocol.ts';
 import { Rollback } from '../../src/motion/rollback.ts';
@@ -13,6 +14,7 @@ import { HOLES } from './course.ts';
 import { AIM_FULL, finished, holeNumber, holeOf, initialGame, LENGTHS, loudest, mayPutt, MODES, MOST_PUTTS, MS_PER_TICK, overPar, PLAYERS, stepGame, totalOf, type Config, type GameEvent, type GameState, type Input } from './game.ts';
 import { METER_MS, putterPad } from './gamepad.ts';
 import { gridFor } from './layout.ts';
+import { TUNE } from './music.ts';
 import { pullFrom, readClub, type Club } from './putter.ts';
 import { fanfare, feel, murmur, play } from './sound.ts';
 import { against, callFor, hintFor, introFor, leaders, panelFor, phoneStatus, playerName, readSettings, type Hand } from './text.ts';
@@ -148,6 +150,7 @@ export function startScreen(): void {
   const phones = new Phones({
     storageKey: 'plokmin:mini-golf:room',
     hash: 'putter',
+    music: TUNE,
     seats: MOST_SEATS,
     qr: $<HTMLCanvasElement>('#qr'),
     pad: putterPad,
@@ -285,6 +288,7 @@ export function startScreen(): void {
       } },
       { id: 'stats', title: 'Show or hide network and rollback numbers', run: () => void ($('#net-stats').hidden = !$('#net-stats').hidden) },
       { id: 'mute', title: 'Sound on or off', run: () => (toggleMute() ? 'Sound off' : 'Sound on') },
+      musicCommand,
       { id: 'copy-link', title: 'Copy the link that turns a phone into a putter', run: async () => {
         await navigator.clipboard.writeText(phones.url);
         return 'Link copied. Open it on your phone.';

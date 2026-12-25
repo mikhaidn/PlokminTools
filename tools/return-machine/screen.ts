@@ -3,6 +3,7 @@ import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { MOST_DELAY, screenDelay } from '../../src/motion/delay.ts';
 import { delayCheck } from '../../src/motion/delay-check.ts';
+import { musicCommand } from '../../src/motion/music.ts';
 import { Phones } from '../../src/motion/phones.ts';
 import { nlerp, type Quat, type V3 } from '../../src/motion/quat.ts';
 import { Rollback } from '../../src/motion/rollback.ts';
@@ -12,6 +13,7 @@ import { swingFromSwipe, tapFrom } from '../../src/motion/swing.ts';
 import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
 import { handheld, playOn } from '../../src/motion/touch.ts';
 import { racketPad } from './gamepad.ts';
+import { TUNE } from './music.ts';
 import { buzz, play } from './sound.ts';
 import { hudFor, phoneStatus, readSettings } from './text.ts';
 import type { Vec } from './tennis/physics.ts';
@@ -119,6 +121,7 @@ export function startScreen(): void {
   const phones = new Phones({
     storageKey: SECRET_KEY,
     hash: 'racket',
+    music: TUNE,
     qr: $<HTMLCanvasElement>('#qr'),
     pad: racketPad,
     joined: () => {
@@ -216,6 +219,7 @@ export function startScreen(): void {
       } },
       { id: 'stats', title: 'Show or hide network and rollback numbers', run: () => void ($('#net-stats').hidden = !$('#net-stats').hidden) },
       { id: 'mute', title: 'Sound on or off', run: () => (toggleMute() ? 'Sound off' : 'Sound on') },
+      musicCommand,
       { id: 'copy-link', title: 'Copy the link that turns a phone into the racket', run: async () => {
         await navigator.clipboard.writeText(phones.url);
         return 'Link copied. Open it on your phone.';
