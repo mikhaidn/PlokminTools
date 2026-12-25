@@ -5,7 +5,7 @@ import { $, h, shortcut } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { registerServiceWorker } from '../../src/shared/pwa.ts';
 import { challengeById, challenges, functionsIn, levels, skills, type Challenge } from './challenges.ts';
-import { closing, highlight, indent, newline, type Edit } from './editor.ts';
+import { closing, highlight, indent, newline, refill, type Edit } from './editor.ts';
 import { inLanes } from './lanes.ts';
 import { bringBack, codeFor, edited, forReview, hasPassed, minutes, nextUp, parseProgress, pass, startOver, workOn } from './progress.ts';
 import { Sandbox, type Outcome } from './sandbox/frame.ts';
@@ -115,6 +115,7 @@ function renderChallenge(c: Challenge): void {
     ),
     h('section', { className: 'bench stack' }, h('div', { className: 'code', dataset: { empty: 'false' } }, numbers, h('div', { className: 'code-body' }, colours, code)), actions, results),
   );
+  if (workOn(progress, c.id).code === undefined) code.value = refill(code.value, columns(colours));
   paint();
   renderHints();
   renderActions();
@@ -125,6 +126,16 @@ function renderChallenge(c: Challenge): void {
     save();
   });
   code.addEventListener('keydown', (e) => onKey(e, code));
+}
+
+/** How many characters fit on a line of the editor. Only a narrow one wraps, and a wide one takes the comments as they are. */
+function columns(colours: HTMLElement): number {
+  const style = getComputedStyle(colours);
+  if (style.whiteSpace !== 'pre-wrap') return 72;
+  const pen = document.createElement('canvas').getContext('2d')!;
+  pen.font = style.font;
+  const room = colours.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  return Math.min(72, Math.floor(room / pen.measureText('0').width));
 }
 
 let tabLeaves = false;

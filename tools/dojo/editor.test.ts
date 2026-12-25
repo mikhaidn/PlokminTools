@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { closing, highlight, indent, newline, type Edit } from './editor.ts';
+import { challenges } from './challenges.ts';
+import { closing, highlight, indent, newline, refill, type Edit } from './editor.ts';
 import { inLanes } from './lanes.ts';
 
 /** Applies an edit to text where | marks the cursor, and marks the new selection with | or [ ]. */
@@ -55,5 +56,47 @@ describe('lanes', () => {
   it('lets numbered ones share a lane when there are too many', () => {
     const { lanes } = inLanes(['pool', ...Array.from({ length: 20 }, (_, i) => `job ${i}`)].map(line));
     expect(lanes).toEqual(['pool', 'job']);
+  });
+});
+
+describe('refill', () => {
+  it('fills comments to the width, and keeps paragraphs, tags and code apart', () => {
+    const code = `// One two three four five six
+// seven.
+//
+// Eight.
+/**
+ * @param {Db} db  The database, shared
+ *   by all
+ * @returns {void}
+ */
+function f(db) {
+  // Nine ten eleven twelve.
+  return 'a line of code that stays as long as it was';
+}`;
+    expect(refill(code, 20)).toBe(`// One two three
+// four five six
+// seven.
+//
+// Eight.
+/**
+ * @param {Db} db
+ *   The database,
+ *   shared by all
+ * @returns {void}
+ */
+function f(db) {
+  // Nine ten eleven
+  // twelve.
+  return 'a line of code that stays as long as it was';
+}`);
+  });
+
+  it.each(challenges.map((c) => [c.id, c.start] as const))('%s: changes no word and no line of code', (_, start) => {
+    const words = (code: string) => code.replace(/^\s*(\/\/|\*) /gm, '').split(/\s+/).join(' ');
+    const rest = (code: string) => code.split('\n').filter((l) => !/^\s*(\/\/|\*) /.test(l));
+    const narrow = refill(start, 36);
+    expect(words(narrow)).toBe(words(start));
+    expect(rest(narrow)).toEqual(rest(start));
   });
 });

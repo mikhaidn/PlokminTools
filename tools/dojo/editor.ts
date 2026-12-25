@@ -68,3 +68,36 @@ export function closing(code: string, start: number, end: number, bracket: strin
   const text = line.slice(INDENT.length) + bracket;
   return { from, to: start, text, start: from + text.length, end: from + text.length };
 }
+
+/** Refills the comments for a narrower screen, so no line leaves a word or two behind. Code stays as it is. */
+export function refill(code: string, width: number): string {
+  const out: string[] = [];
+  let words: string[] = [];
+  let lead = ''; // every line of this paragraph starts with it: "  // " or "   * "
+  let first = ''; // how far its first line goes in, and the ones after that
+  let rest = '';
+  const flush = () => {
+    let line = '';
+    for (const word of words) {
+      if (line && `${lead}${line} ${word}`.length > width) {
+        out.push(lead + line);
+        line = rest + word;
+      } else line = line ? `${line} ${word}` : first + word;
+    }
+    if (line) out.push(lead + line);
+    words = [];
+  };
+  for (const line of code.split('\n')) {
+    const [, start, inset, text] = /^(\s*(?:\/\/|\*) )( *)(\S.*)$/.exec(line) ?? [];
+    const tag = !!text?.startsWith('@');
+    if (start === undefined || start !== lead || tag) flush();
+    if (start === undefined) {
+      out.push(line);
+      continue;
+    }
+    if (!words.length) [lead, first, rest] = tag ? [start, '', '  '] : [start, inset!, inset!];
+    words.push(...text!.split(' ').filter(Boolean));
+  }
+  flush();
+  return out.join('\n');
+}

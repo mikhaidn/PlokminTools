@@ -194,7 +194,7 @@
   background: color-mix(in srgb, var(--accent) 28%, transparent);
 }
 .hl-comment {
-  color: var(--text-faint);
+  color: var(--text-muted);
 }
 .hl-string {
   color: var(--success);
@@ -372,6 +372,21 @@ summary.check-head:hover {
   }
   .trace-at {
     width: 5ch;
+  }
+  /* Lines wrap here, so there's no scrolling sideways through every comment. Wrapped lines and
+     line numbers don't line up, so the numbers go. The text and its colours must break alike. */
+  .code-numbers {
+    display: none;
+  }
+  .code-body {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .code-colours,
+  .code-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-break: auto;
   }
 }
 /* Fingers need bigger targets, and iOS zooms into fields with text under 16px. */

@@ -88,7 +88,7 @@ export const limiter: Suite = {
           ensure(err, `Caller ${i + 1} gave up after 20 ms, and take() still resolved.`);
           ensure(env.now() < 60, `Caller ${i + 1} gave up after 20 ms, and heard back only after ${env.now()}.`);
         });
-        const behind = l.take().then(() => env.now());
+        const behind = Promise.resolve(l.take()).then(() => env.now());
         world.note('caller 6', 'waits behind them');
         await Promise.all(quit);
         const at: number = await behind;
