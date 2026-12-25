@@ -15,7 +15,14 @@ let asideUntil = 0;
 /** Browsers only allow sound after a tap or key press, so call this from one. */
 export function unlockSound(): void {
   ctx ??= new AudioContext();
-  if (ctx.state === 'suspended') void ctx.resume();
+  // Safari also stops it for a phone call or another app, and has its own word for that.
+  if (ctx.state !== 'running') ctx.resume().catch(() => undefined);
+}
+
+/** Calls back whenever the browser starts or stops letting this page make sound, and tries to have it start now. */
+export function watchSound(changed: () => void): void {
+  unlockSound();
+  ctx!.addEventListener('statechange', changed);
 }
 
 export function toggleMute(): boolean {

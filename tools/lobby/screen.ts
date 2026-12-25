@@ -6,7 +6,7 @@ import type { GameOptions, LobbyScreen } from '../../src/motion/lobby.ts';
 import { music, setMusic } from '../../src/motion/music.ts';
 import { drawQr } from '../../src/motion/qr.ts';
 import { isSecret, newSecret } from '../../src/motion/room.ts';
-import { setLoudness, soundAllowed, tone, unlockSound } from '../../src/motion/synth.ts';
+import { setLoudness, soundAllowed, tone, unlockSound, watchSound } from '../../src/motion/synth.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { COLOURS, inkOn } from './colours.ts';
@@ -530,13 +530,17 @@ export function startLobby(): () => boolean {
     );
   }
 
-  /** Music once somebody is here, softer while phones are being picked up. Then the game has its own. */
+  /** Most browsers keep a page silent until somebody has touched it, and here everybody is holding a phone instead. */
+  const askForSound = () => ($('#sound').hidden = soundAllowed() || !loudness());
+
+  /** Music from the start, softer while phones are being picked up. Then the game has its own. */
   function playMusic(): void {
     // Also when it was a click on a game's page that allowed it.
     if (navigator.userActivation?.hasBeenActive) unlockSound();
     setLoudness(loudness());
     setMusic(withMusic());
-    tune(!room.people.length || room.phase === 'play' ? 'off' : room.phase === 'ready' ? 'held' : 'on');
+    askForSound();
+    tune(room.phase === 'play' ? 'off' : room.phase === 'ready' ? 'held' : 'on');
   }
 
   function draw(): void {
@@ -658,21 +662,20 @@ export function startLobby(): () => boolean {
         await navigator.clipboard.writeText(joinUrl);
         return 'Link copied. Anyone who has it can join.';
       } },
-      { id: 'sound', title: 'Allow the games to make sound', gesture: true, run: () => void ($('#sound').hidden = true) },
+      { id: 'sound', title: 'Allow the games to make sound', gesture: true, run: unlockSound },
     ],
     { keymap: [{ key: 'Escape', run: 'back', when: 'playing' }], when: (cond) => cond === 'playing' && room.phase !== 'choose' },
   );
 
-  // Browsers keep a page silent until somebody has touched it, and here everybody is holding a phone instead.
-  $('#sound').hidden = navigator.userActivation?.hasBeenActive ?? true;
   for (const event of ['pointerup', 'keydown'])
     document.addEventListener(event, () => {
       // Not every key counts: Escape doesn't.
       if (event === 'keydown' && navigator.userActivation?.hasBeenActive === false) return;
-      $('#sound').hidden = true;
       unlockSound();
       playMusic();
     });
+  // An installed app, or a site that is played on a lot, may start by itself.
+  watchSound(askForSound);
 
   const stayAwake = () => void navigator.wakeLock?.request('screen').catch(() => undefined);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && stayAwake());

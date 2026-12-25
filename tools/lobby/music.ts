@@ -1,4 +1,4 @@
-/** Before the first game and between two: an electric piano in no hurry, soft enough to talk over. */
+/** Before the first game and between two: an electric piano in no hurry. */
 import { bars, bass, strum, times, type Score } from '../../src/motion/score.ts';
 
 const REST = '. . . . . . . .';
@@ -9,7 +9,7 @@ const roots = bars(bass(low, 'G2 D3', 'F#2 C#3', 'E2 B2', 'A2 E3', 'G2 D3', 'F#2
 const tune = bars('. . B4 D5 - - F#5 -', 'E5 - - C#5 - - - .', '. . B4 D5 - - E5 -', 'F#5 - E5 C#5 - - - .', '. . B4 D5 - - A5 -', 'F#5 - E5 - C#5 - A4 -', 'B4 - D5 - C#5 - E5 -', 'D5 - - - - - . .');
 
 export const TUNE: Score = {
-  bpm: 92, bar: 4, swing: 0.58, level: 0.6,
+  bpm: 92, bar: 4, swing: 0.58, level: 1.1,
   parts: [
     { voice: 'electric', volume: 0.3, pan: -0.15, step: 0.5, notes: bars(chords, chords, strum(comp, BM, E, EM, A, BM, E, EM, A), chords) },
     { voice: 'vibes', volume: 0.36, pan: 0.2, step: 0.5, notes: bars(times(8, REST), tune, times(8, REST), tune) },
