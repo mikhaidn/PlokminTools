@@ -30,6 +30,6 @@ phone.ts      the phone, served at /join
 4. Hide what the lobby does, such as "Play again", with `html[data-lobby]`. `.app-header`, `.panel`, `.pair` and the phone's Start button are hidden already.
 5. Never show a setup, a QR code or a start button of the game's own there. List what the host can choose under `options` in `games.ts`, and take it as the second argument of `play`: `{ frames: '5' }`. Something the host can do in the middle of the game, such as skipping somebody, goes under `actions` and arrives in the `action` option of `Phones`.
 6. Stand still while `phones.paused`. In a frame loop that is one line after the time has been read: `if (phones.paused) return void requestAnimationFrame(frame);`. `Phones` passes no swings or buttons on meanwhile, and the lobby covers the other phones. A game with a clock of its own uses the `pause` option too. Starting over loads the page again, so there is nothing to reset.
-7. Add an entry to `games.ts`, with an upright picture of the game (720 × 900) in `art/`. `fewest` is how many people it needs: the lobby doesn't start it with less.
+7. Add an entry to `games.ts`, with an upright picture of the game (720 × 900) in `art/`. `fewest` is how many people it needs: the lobby doesn't start it with less. If everybody wins or nobody does, say what they did in `together`: `'solved it'`.
 
 A game that isn't about motion uses `startPlayer` on the phone. In the lobby it skips the name and is ready at once.

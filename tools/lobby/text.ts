@@ -5,7 +5,7 @@ import { ahead, leading, names, nextUp, person, present, running, votes, type Ro
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const winsText = (n: number) => (n ? plural(n, 'win') : '');
 const hostName = (r: Room) => person(r, r.host)?.name ?? 'The host';
-const wins = (r: Room) => `${names(r, r.winners)} ${r.winners.length > 1 ? 'tie' : r.winners.length ? 'wins' : ''}`.trim();
+const wins = (r: Room) => `${names(r, r.winners)} ${!r.winners.length ? '' : (gameBy(r.pick).together ?? (r.winners.length > 1 ? 'tie' : 'wins'))}`.trim();
 
 /** "Needs 2 more people", or nothing when there are enough. */
 export function shortOf(r: Room, game: Game, people = present(r).length): string {
@@ -41,7 +41,7 @@ export interface Card {
 /** Over the game: while phones get ready, and when it has ended. */
 export function cardFor(r: Room): Card | null {
   const game = gameBy(r.pick);
-  if (r.phase === 'ready') return { title: `Pick up your ${game.thing}${r.seats.length > 1 ? 's' : ''}`, detail: r.paused ? `${hostName(r)} has the menu open` : 'It starts when everyone is ready' };
+  if (r.phase === 'ready') return { title: `Pick up your ${game.thing}${r.seats.length > 1 && !game.thing.endsWith('s') ? 's' : ''}`, detail: r.paused ? `${hostName(r)} has the menu open` : 'It starts when everyone is ready' };
   if (r.paused) return { title: 'Paused', detail: `${hostName(r)} has the menu open` };
   if (r.phase !== 'over') return null;
   const next = nextUp(r, game.seats);
@@ -128,7 +128,7 @@ export function phoneScreen(r: Room, me: number): PhoneScreen {
 
   if (r.phase === 'over') {
     const won = r.winners.includes(me);
-    const title = won ? (r.winners.length > 1 ? 'It’s a tie' : 'You win!') : next.includes(me) && !seated ? 'You’re up next' : wins(r) || 'Good game';
+    const title = won ? (game.together ? `You ${game.together}!` : r.winners.length > 1 ? 'It’s a tie' : 'You win!') : next.includes(me) && !seated ? 'You’re up next' : wins(r) || 'Good game';
     const detail = next.length ? `Next up: ${names(r, next)}` : host ? '' : `${hostName(r)} picks what’s next`;
     return { view: 'wait', title, detail, start: host ? { text: shortOf(r, game) || (next.length ? 'Start the next game' : 'Play again'), enabled: !shortOf(r, game) } : null, ...goodBye };
   }

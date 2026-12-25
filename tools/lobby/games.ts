@@ -2,6 +2,7 @@
 import bowling from './art/bowling.webp';
 import crossed from './art/crossed-lines.webp';
 import fishing from './art/fishing.webp';
+import freecell from './art/freecell.webp';
 import holdem from './art/holdem.webp';
 import kendo from './art/kendo.webp';
 import tennis from './art/return-machine.webp';
@@ -38,6 +39,8 @@ export interface Game {
   art: string;
   /** Which part of the picture to keep when there is little room, from the top. */
   focus: string;
+  /** Everybody wins or nobody does. This is what they did: "solved it". */
+  together?: string;
   options: readonly Option[];
   /** Anything else the host can do while it is played. The game gets the id in `action`. */
   actions?: readonly { id: string; name: string }[];
@@ -79,6 +82,10 @@ export const GAMES: readonly Game[] = [
     slug: 'holdem', name: 'Hold’em', about: 'Your phone hides your cards', fewest: 2, seats: 8, hash: 'hand', thing: 'cards', prop: 'cards', art: holdem, focus: '62%',
     options: [{ id: 'stack', name: 'Chips each', values: [{ value: '500', name: '500' }, { value: '1000', name: '1,000' }, { value: '2000', name: '2,000' }], usual: '500' }],
     actions: [{ id: 'skip', name: 'Skip a slow player' }],
+  },
+  {
+    slug: 'freecell', name: 'FreeCell', about: 'One table, solved together', fewest: 1, seats: 8, hash: 'cards', thing: 'cards', prop: 'cards', art: freecell, focus: '66%',
+    together: 'solved it', options: [],
   },
 ];
 
