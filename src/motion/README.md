@@ -9,6 +9,7 @@ quat.ts, peak.ts   attitude maths; bursts of rotation and when each was fastest
 swing.ts           a burst or a swipe -> { when, power, lift, curve }
 takes.ts, feel.ts  separate movements out of a stream; what is remembered about how somebody moves
 tune.ts, record.ts a few normal swings to learn from; the last few as text to paste into a chat
+delay.ts           how far behind this screen’s picture is; delay-check.ts measures it
 stance.ts          which side of the body the phone is on
 seats.ts           which phone is which player: two, or as many as eight if a game asks
 protocol.ts        what a controller and a screen say; validated on arrival
@@ -32,6 +33,8 @@ A motion game can tell a phone more than words and cues: `Phones.tell(seat, data
 **Games without motion** use `player.ts` on the phone instead of `phone.ts`, and say what they like in `game` messages: `Phones.tell(seat, data)` to one phone, `Player.tell(data)` to the screen, at most 16,000 characters each. The receiving side checks them. With `keepSeats`, a seat stays with its phone until the game releases it, even if the screen reloads, so a newcomer never sees what was meant for somebody whose phone went to sleep.
 
 **Tuning.** People swing at very different speeds, and every swing rolls the wrist and climbs a little. A game that sets `tuning` in `startPhone` gets a "Tune my swing" button: a few normal swings go to its `fit`, and the numbers that come back replace the standard ones (`SwingFeel`, `HandFeel`). They stay in this browser, by kind of movement, so they hold in the lobby and on the game's own page. The same step copies the last few movements as text, whether or not the game saw anything in them. `node scripts/read-swings.ts <code>` prints one and plays it through today's detectors.
+
+**A slow screen.** A TV can show the picture a tenth of a second late, so people move that much late too. `screenDelay()` in `delay.ts` gives the milliseconds, measured once per browser and shared by every game. Take it off the time of a move that answers the picture (`msg.at - screenDelay()`), before looking up its tick. To offer the check, spread the `commands` of `delayCheck(phones, changed)` into the palette and hold the frame loop while it is `checking`. `checkDelay(phones, into)` is the check alone: it covers an element, and gives the milliseconds, or null if nobody answered. It works with phones that run `startPhone`. Return Machine is the example.
 
 **Pairing.** The code holds a random secret. Both devices derive a topic and an AES key from it and swap WebRTC offers through three public MQTT brokers at once. The brokers see a random topic, ciphertext and your IP address, as any website does. Google's public STUN server helps the devices find each other. After that everything runs directly between them. Pages in the same browser pair without the internet.
 

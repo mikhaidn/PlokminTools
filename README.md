@@ -8,7 +8,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | --- | --- |
 | [PDF Viewer](tools/pdf-viewer/) | Open PDFs (picker, drag & drop, or "Open with" once installed), multi-select pages with ⌘/Ctrl/Shift-click, open selections or ranges (`1-3, 8, 12-`) in split panes, compare documents side by side, pop a pane out to another window. Installable PWA. |
 | [Game Lobby](tools/lobby/) | One room for every phone game. Everybody joins once, by scanning or with four letters, and the host picks what to play or puts it to a vote. Whoever doesn't fit waits in line. |
-| [Return Machine](tools/return-machine/) | Return serves, or rally against a wall with a friend, with your phones as the rackets. Scan a code to pair; swings travel over WebRTC and land at the right moment thanks to rollback. |
+| [Return Machine](tools/return-machine/) | Return serves, or hit against a wall, alone or with a friend, with your phones as the rackets. Scan a code to pair; swings travel over WebRTC and land at the right moment thanks to rollback. |
 | [Kendo](tools/kendo/) | A sword duel for two on one screen, both moving at once, with your phones as the swords. Alone, spar with a practice opponent or time your reactions in Quick cuts. |
 | [Bowling](tools/bowling/) | Ten-pin bowling for up to eight phones at once on a lane each, or taking turns on one. Swing your phone underarm and the ball leaves by itself. |
 | [Shuriken](tools/shuriken/) | Up to eight phones throw stars at the same targets against the clock. Point the phone to aim, swipe up on it to throw, and mind the cat. |
@@ -27,7 +27,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | Everywhere | `home`, `design`, `theme <light\|dark\|auto>`, `<tool-slug>` to open a tool |
 | PDF Viewer | `open`, `set-col <1-15\|auto\|stacked>`, `page-cols <1-15>`, `pop [range]`, `popout`, `close`, `close-all`, `zoom <in\|out\|fit\|150%>`, `goto <page>`, `select <range\|all\|none>`, `doc <name>` |
 | Game Lobby | `pick <game>`, `vote <on\|off>`, `start`, `back`, `host <name>`, `remove <name>`, `copy-link` |
-| Return Machine | `start`, `stop`, `game <return\|wall>`, `players <1\|2>`, `swing [flat\|topspin\|backspin\|left\|right]`, `level`, `spin`, `place`, `hand`, `screen-lag <ms\|auto>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
+| Return Machine | `start`, `stop`, `game <return\|wall\|practice>`, `players <1\|2>`, `swing [flat\|topspin\|backspin\|left\|right]`, `level`, `spin`, `place`, `hand`, `check-delay`, `screen-delay <ms>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
 | Kendo | `start`, `stop`, `mode <versus\|practice\|slice>`, `level`, `cut <down\|left\|right>`, `guard <head\|left\|right\|none>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
 | Bowling | `start`, `stop`, `mode <together\|turns>`, `players <1-8>`, `frames <3\|5\|10>`, `aim <left\|right\|-100 to 100>`, `step <left\|right> [lane]`, `hook <left\|right\|none>`, `bowl [power]`, `lag <ms>`, `stats`, `mute`, `copy-link` |
 | Shuriken | `start`, `stop`, `seconds <30\|60\|90>`, `aim <left\|right\|up\|down\|x y>`, `throw [x y]`, `lag <ms>`, `stats`, `mute`, `copy-link` |

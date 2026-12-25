@@ -36,6 +36,22 @@ async function swipe(phone: Page, from: [number, number], to: [number, number]):
   await phone.mouse.up();
 }
 
+test('somebody alone practises against the wall, and checks the TV from the host’s menu', async ({ page, context }) => {
+  const ana = await joinWith(context, await openLobby(page), 'Ana');
+  await ana.getByRole('button', { name: 'Tennis 2 at a time' }).click();
+  await ana.getByRole('button', { name: 'Wall practice' }).click();
+  await ana.getByRole('button', { name: 'Start Tennis' }).click();
+  await pickUp(ana);
+  await expect(game(page).locator('.stage')).toHaveAttribute('data-game', 'practice');
+  await expect(game(page).locator('.stage')).toHaveAttribute('data-phase', /ready|rally/);
+  await ana.getByRole('button', { name: 'Menu', exact: true }).click();
+  await ana.getByRole('button', { name: 'Check the TV’s delay' }).click();
+  await expect(game(page).getByRole('heading', { name: 'Tap when the ball lands' })).toBeVisible();
+  await expect(game(ana).getByRole('heading', { name: 'Tap when the ball lands' })).toBeVisible();
+  await game(page).getByRole('button', { name: 'Close' }).click();
+  await expect(game(ana).locator('#phone')).toHaveAttribute('data-step', 'play');
+});
+
 test('four people join with the code, vote, and play Kendo two at a time', async ({ page, context }) => {
   test.setTimeout(120_000);
   const code = await openLobby(page);

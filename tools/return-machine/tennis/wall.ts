@@ -1,12 +1,13 @@
 /**
  * The wall game as a pure function. One or two players hit in turn against a wall; the ball
- * may bounce once on the floor before the next player reaches it. Same rules of purity as sim.ts.
+ * may bounce once on the floor before the next player reaches it. Practice is the same for one,
+ * without lines, misses or an end: any ball that comes back counts. Same rules of purity as sim.ts.
  *
  * Same axes too: the wall stands at z = 0 and the players at +z, hitting towards -z.
  */
 import { random } from '../../../src/motion/random.ts';
 import { between, bounce, DT, fly, RADIUS, type Ball, type Vec } from './physics.ts';
-import { ARM, COMMIT, describeSpin, LEVELS, MS_PER_TICK, sidespin, type Config, type GameEvent, type Input, type Level, type Player, type Side, type Swing } from './sim.ts';
+import { ARM, COMMIT, contact, describeSpin, LEVELS, MS_PER_TICK, sidespin, type Config, type Contact, type GameEvent, type Input, type Level, type Player, type Side, type Swing } from './sim.ts';
 
 export const WALL = {
   halfWidth: 4.6,
@@ -24,6 +25,9 @@ const HOME: readonly Vec[] = [
   { x: 1.4, y: 0, z: 9.9 },
 ];
 const RUN = 3.4;
+/** Practice is about the hit and not the legs. */
+const EASY_RUN = 6;
+const EASY_REACH = 0.7;
 /** Metres short of the ball at which a player is stretched, and beaten. */
 const STRETCH = 0.4;
 const BEATEN = 1.7;
@@ -53,7 +57,7 @@ export interface WallPlayer {
 }
 
 export interface WallState {
-  game: 'wall';
+  game: 'wall' | 'practice';
   tick: number;
   config: Config;
   rng: number;
@@ -76,22 +80,28 @@ export interface WallState {
   score: readonly [number, number];
   /** How the last rally ended. `player` made the mistake. */
   end: { player: Player; fault: Fault; timing: number | null } | null;
-  lastHit: { player: Player; timing: number; kmh: number; spin: string } | null;
+  lastHit: { player: Player; timing: number; kmh: number; spin: string; tick: number; side: Side; force: number } | null;
+  contact: Contact | null;
+  /** Where the ball last hit the wall, newest last. */
+  marks: readonly { x: number; y: number }[];
   timings: readonly { player: Player; timing: number; good: boolean }[];
   events: readonly GameEvent[];
 }
 
-const READY = 110;
-const OVER = 170;
+/** How long to wait before a ball is fed, and after one is lost. */
+const WAIT = { wall: { ready: 110, over: 170 }, practice: { ready: 60, over: 80 } };
+const MARKS = 8;
 const MISS_AFTER = 48;
 
 const other = (p: Player): Player => (p === 0 ? 1 : 0);
-export const matchOver = (s: Pick<WallState, 'score' | 'config'>) => (s.config.players === 1 ? s.score[1] >= LIVES : Math.max(...s.score) >= WIN_AT);
+/** One person against the wall. */
+export const alone = (s: Pick<WallState, 'game' | 'config'>) => s.game === 'practice' || s.config.players === 1;
+export const matchOver = (s: Pick<WallState, 'game' | 'score' | 'config'>) => (s.game === 'practice' ? false : s.config.players === 1 ? s.score[1] >= LIVES : Math.max(...s.score) >= WIN_AT);
 
 export function initialWall(rng: number, config: Config): WallState {
   const at = (p: Player): WallPlayer => ({ x: HOME[p]!.x, z: HOME[p]!.z, to: HOME[p]!, swing: null, stance: null });
   return {
-    game: 'wall',
+    game: config.game === 'practice' ? 'practice' : 'wall',
     tick: 0,
     config,
     rng,
@@ -109,12 +119,14 @@ export function initialWall(rng: number, config: Config): WallState {
     score: [0, 0],
     end: null,
     lastHit: null,
+    contact: null,
+    marks: [],
     timings: [],
     events: [],
   };
 }
 
-const emit = (s: WallState, kind: GameEvent['kind'], detail: number | string = ''): WallState => ({ ...s, events: [...s.events.slice(-7), { id: `${s.since}:${s.shots}:${kind}${detail}`, kind }] });
+const emit = (s: WallState, kind: GameEvent['kind'], detail: number | string = '', force = 0.5): WallState => ({ ...s, events: [...s.events.slice(-7), { id: `${s.since}:${s.shots}:${kind}${detail}`, kind, force }] });
 
 const withPlayer = (s: WallState, p: Player, change: Partial<WallPlayer>): WallState => {
   const next = { ...s.players[p], ...change };
@@ -124,15 +136,16 @@ const withPlayer = (s: WallState, p: Player, change: Partial<WallPlayer>): WallS
 export function stepWall(prev: WallState, inputs: readonly Input[]): WallState {
   let s = prev;
   for (const i of inputs) s = applyInput(s, i);
-  s = { ...s, tick: s.tick + 1, players: [run(s.players[0]), run(s.players[1])] };
+  s = { ...s, tick: s.tick + 1, players: [run(s.players[0], s.game), run(s.players[1], s.game)] };
   const elapsed = s.tick - s.since;
+  const wait = WAIT[s.game];
   switch (s.phase) {
     case 'idle':
       return s;
     case 'ready':
-      return elapsed >= READY ? feed(s) : s;
+      return elapsed >= wait.ready ? feed(s) : s;
     case 'over':
-      if (elapsed < OVER) return moveBall(s);
+      if (elapsed < wait.over) return moveBall(s);
       return matchOver(s) ? { ...s, phase: 'idle', since: s.tick, ball: null } : ready(s);
     case 'rally':
       return moveBall(s);
@@ -142,7 +155,7 @@ export function stepWall(prev: WallState, inputs: readonly Input[]): WallState {
 function applyInput(s: WallState, i: Input): WallState {
   switch (i.k) {
     case 'start':
-      return ready({ ...s, number: 0, score: [0, 0], longest: 0, end: null, timings: [] });
+      return ready({ ...s, number: 0, score: [0, 0], longest: 0, end: null, lastHit: null, marks: [], timings: [] });
     case 'stop':
       return { ...s, phase: 'idle', since: s.tick, ball: null, arrival: null };
     case 'config':
@@ -154,19 +167,19 @@ function applyInput(s: WallState, i: Input): WallState {
   }
 }
 
-function run(p: WallPlayer): WallPlayer {
+function run(p: WallPlayer, game: WallState['game']): WallPlayer {
   const dx = p.to.x - p.x;
   const dz = p.to.z - p.z;
   const far = Math.hypot(dx, dz);
-  const pace = Math.min(far, RUN * DT);
+  const pace = Math.min(far, (game === 'practice' ? EASY_RUN : RUN) * DT);
   return far < 1e-6 ? p : { ...p, x: p.x + (dx / far) * pace, z: p.z + (dz / far) * pace };
 }
 
 /** Both walk home; players take it in turns to receive the first ball. */
 function ready(s: WallState): WallState {
   const number = s.number + 1;
-  const turn: Player = s.config.players === 1 || number % 2 === 1 ? 0 : 1;
-  let n: WallState = { ...s, phase: 'ready', since: s.tick, number, turn, ball: null, bounces: 0, touchedWall: false, arrival: null, shots: 0, end: null, lastHit: null };
+  const turn: Player = alone(s) || number % 2 === 1 ? 0 : 1;
+  let n: WallState = { ...s, phase: 'ready', since: s.tick, number, turn, ball: null, bounces: 0, touchedWall: false, arrival: null, shots: 0, end: null, lastHit: s.game === 'practice' ? s.lastHit : null };
   for (const p of [0, 1] as const) n = withPlayer(n, p, { to: HOME[p]! });
   return emit(n, 'load');
 }
@@ -204,21 +217,25 @@ export function move(ball: Ball): Moved {
   return { ball: next, touched: null, at: next.p };
 }
 
-const wallFault = ({ x, y }: Vec): Fault | null => (y < WALL.line ? 'low' : y > WALL.top ? 'high' : Math.abs(x) > WALL.halfWidth ? 'wide' : null);
-const floorFault = ({ x, z }: Vec): Fault | null => (Math.abs(x) > WALL.halfWidth || z > WALL.back ? 'out' : null);
+/** With `easy`, as in practice, a ball may hit the wall anywhere and land anywhere. */
+const wallFault = ({ x, y }: Vec, easy: boolean): Fault | null => (y < WALL.line && !easy ? 'low' : y > WALL.top ? 'high' : Math.abs(x) > WALL.halfWidth ? 'wide' : null);
+const floorFault = ({ x, z }: Vec, easy: boolean): Fault | null => (!easy && (Math.abs(x) > WALL.halfWidth || z > WALL.back) ? 'out' : null);
+/** How often the ball may touch the floor on its way to the wall. */
+const mayBounce = (easy: boolean) => (easy ? 2 : 0);
 
-/** Follows a shot off the racket to its first floor bounce. `fault` is the first rule it breaks. */
-export function outcome(ball: Ball): { fault: Fault | null; at: Vec; wall: Vec | null } {
+/** Follows a shot off the racket to its first floor bounce after the wall. `fault` is the first rule it breaks. */
+export function outcome(ball: Ball, easy = false): { fault: Fault | null; at: Vec; wall: Vec | null } {
   let b = ball;
   let wall: Vec | null = null;
   let fault: Fault | null = null;
+  let early = 0;
   for (let i = 0; i < 700; i++) {
     const m = move(b);
     if (m.touched === 'wall') {
       wall = m.at;
-      fault ??= wallFault(m.at);
+      fault ??= wallFault(m.at, easy);
     }
-    if (m.touched === 'floor') return { fault: fault ?? (wall ? floorFault(m.at) : 'short'), at: m.at, wall };
+    if (m.touched === 'floor' && (wall || ++early > mayBounce(easy))) return { fault: fault ?? (wall ? floorFault(m.at, easy) : 'short'), at: m.at, wall };
     b = m.ball;
   }
   return { fault: 'high', at: b.p, wall };
@@ -232,8 +249,8 @@ export function meet(ball: Ball, bounces: number): { at: Vec; ticks: number } {
   for (let ticks = 1; ticks < 700; ticks++) {
     const m = move(b);
     b = m.ball;
+    if (b.v.z <= 0) continue; // still on its way to the wall
     if (m.touched === 'floor' && --left === 0) break;
-    if (b.v.z <= 0) continue;
     // On the full if it carries that far, otherwise after the bounce while it is still at a good height.
     // The last such moment gives the player the longest to get there.
     if (left === 1 && (!best || b.p.y >= 0.75 || b.p.y > best.at.y)) best = { at: b.p, ticks };
@@ -261,20 +278,30 @@ function moveBall(s: WallState): WallState {
   if (!s.ball) return s;
   const { ball, touched, at } = move(s.ball);
   let n: WallState = { ...s, ball };
-  if (touched) n = emit({ ...n, touchedWall: n.touchedWall || touched === 'wall', bounces: s.bounces + (touched === 'floor' ? 1 : 0) }, 'bounce', s.tick);
+  if (touched) {
+    const { v } = s.ball;
+    // Backspin digs in: the ball gives up a good part of its pace where it lands.
+    const bite = touched === 'floor' && s.ball.w.x * v.z < 0 && Math.abs(v.z) - Math.abs(ball.v.z) > 1.8;
+    const touch = contact(n.tick, at, touched, touched === 'wall' ? v.z : v.y, bite);
+    n = { ...n, contact: touch, bounces: touched === 'wall' ? 0 : s.bounces + 1 };
+    if (touched === 'wall') n = { ...n, touchedWall: true, marks: [...n.marks.slice(1 - MARKS), { x: at.x, y: at.y }] };
+    n = emit(n, touched === 'wall' ? 'wall' : bite ? 'bite' : 'bounce', s.tick, touch.force);
+  }
   if (s.phase !== 'rally') return n;
 
   // Did the last shot break a rule?
   if (touched && s.shots > 0) {
-    const fault = touched === 'wall' ? wallFault(at) : !s.touchedWall ? 'short' : s.bounces === 0 ? floorFault(at) : null;
-    if (fault && !(touched === 'floor' && s.bounces > 0)) return finish(n, s.config.players === 1 ? 0 : other(s.turn), fault, s.lastHit?.timing ?? null);
+    const easy = s.game === 'practice';
+    const fault = touched === 'wall' ? wallFault(at, easy) : !s.touchedWall ? (n.bounces > mayBounce(easy) ? 'short' : null) : s.bounces === 0 ? floorFault(at, easy) : null;
+    if (fault) return finish(n, alone(s) ? 0 : other(s.turn), fault, s.lastHit?.timing ?? null);
   }
 
   const a = s.arrival;
   if (!a) return n;
   const player = n.players[n.turn];
+  const reached = s.game === 'practice' ? Math.max(EASY_REACH, reach(player)) : reach(player);
   if (n.tick === a.tick) {
-    const window = LEVELS[s.config.level].window * reach(player);
+    const window = LEVELS[s.config.level].window * reached;
     const { swing } = player;
     if (swing && Math.abs(swing.peak - a.tick) <= window) return strike(n, swing, a, window);
     return n;
@@ -282,7 +309,7 @@ function moveBall(s: WallState): WallState {
   if (n.tick - a.tick >= MISS_AFTER) {
     const swing = player.swing && player.swing.peak > a.tick - 90 ? player.swing : null;
     const timing = swing ? (swing.peak - a.tick) * MS_PER_TICK : null;
-    const beaten = reach(player) === 0 || (swing && Math.abs(swing.peak - a.tick) <= LEVELS[s.config.level].window);
+    const beaten = reached === 0 || (swing && Math.abs(swing.peak - a.tick) <= LEVELS[s.config.level].window);
     return finish(n, n.turn, beaten ? 'beaten' : timing === null ? 'no-swing' : timing < 0 ? 'early' : 'late', timing);
   }
   return n;
@@ -324,17 +351,20 @@ function strike(s: WallState, swing: Swing, a: Arrival, window: number): WallSta
   const back = Math.max(0, -swing.lift);
   const top = Math.max(0, swing.lift);
   // Rallies quicken as they go on. Backspin takes pace off and drops short.
-  const pace = PACE[s.config.level] * Math.min(1.25, 1 + s.shots * 0.015);
-  let speed = (15 + 13 * swing.power) * pace * (0.85 + 0.15 * quality) * (1 - 0.25 * back);
+  const pace = PACE[s.config.level] * (s.game === 'practice' ? 1 : Math.min(1.25, 1 + s.shots * 0.015));
+  const easy = s.game === 'practice';
+  // In practice a gentle swing is gentler and a full one fuller, so the ball answers to effort.
+  let speed = (easy ? 13 + 19 * swing.power : 15 + 13 * swing.power) * pace * (0.85 + 0.15 * quality) * (1 - 0.25 * back);
   const to = {
     x: a.at.x * 0.15 + a.side * error * 4.4,
-    z: Math.max(1.8, 3.6 + 3.4 * swing.power + 0.8 * top - 3.2 * back),
+    // In practice backspin still lands within reach, so there is time to see it dig in.
+    z: easy ? 4.8 + 3.2 * swing.power + 0.8 * top - 1.4 * back : Math.max(1.8, 3.6 + 3.4 * swing.power + 0.8 * top - 3.2 * back),
   };
   const spin = 6 + 36 * top - 46 * back;
   let ball = aimOffWall(a.at, to, speed, spin);
   // A clean hit always gets there: harder if it would fall short of the wall, deeper if it would go under the line.
   for (let i = 1; quality >= 0.5 && i <= 14; i++) {
-    const { fault } = outcome(ball);
+    const { fault } = outcome(ball, easy);
     if (fault !== 'low' && fault !== 'short') break;
     speed *= fault === 'short' ? 1.08 : 0.98;
     ball = aimOffWall(a.at, { ...to, z: to.z + 0.5 * i }, speed, spin);
@@ -346,6 +376,7 @@ function strike(s: WallState, swing: Swing, a: Arrival, window: number): WallSta
   ball = { ...ball, w: { ...ball.w, y: sidespin(swing.curve) } };
 
   const hitter = s.turn;
+  const touch = contact(s.tick, a.at, 'strings', speed);
   const timing = (swing.peak - a.tick) * MS_PER_TICK;
   let n: WallState = {
     ...s,
@@ -354,20 +385,21 @@ function strike(s: WallState, swing: Swing, a: Arrival, window: number): WallSta
     touchedWall: false,
     shots: s.shots + 1,
     longest: Math.max(s.longest, s.shots + 1),
-    turn: s.config.players === 1 ? 0 : other(hitter),
+    turn: alone(s) ? 0 : other(hitter),
     arrival: null,
-    lastHit: { player: hitter, timing, kmh: speed * 3.6, spin: describeSpin(swing) },
+    contact: touch,
+    lastHit: { player: hitter, timing, kmh: speed * 3.6, spin: describeSpin(swing), tick: s.tick, side: a.side, force: touch.force },
     timings: [...s.timings.slice(-7), { player: hitter, timing, good: true }],
   };
-  n = withPlayer(n, hitter, { to: s.config.players === 1 ? { x: 0, z: HOME[0]!.z } : HOME[hitter]!, swing: null });
-  if (!outcome(ball).fault) n = expect(n);
-  return emit(n, 'hit');
+  n = withPlayer(n, hitter, { to: alone(s) ? { x: 0, z: HOME[0]!.z } : HOME[hitter]! });
+  if (!outcome(ball, easy).fault) n = expect(n);
+  return emit(n, 'hit', '', touch.force);
 }
 
 function finish(s: WallState, player: Player, fault: Fault, timing: number | null): WallState {
   const winner = other(player);
   const missed = fault === 'late' || fault === 'early';
-  const score: [number, number] = s.config.players === 1 ? [s.longest, s.score[1] + 1] : [s.score[0] + (winner === 0 ? 1 : 0), s.score[1] + (winner === 1 ? 1 : 0)];
+  const score: [number, number] = alone(s) ? [s.longest, s.score[1] + 1] : [s.score[0] + (winner === 0 ? 1 : 0), s.score[1] + (winner === 1 ? 1 : 0)];
   return emit(
     {
       ...s,

@@ -4,7 +4,7 @@ import type { SwingFeel } from '../../src/motion/swing.ts';
 import { COURT } from './tennis/physics.ts';
 import type { GameState } from './tennis/game.ts';
 import { SET_SIZE, summarise, type Config, type Player, type Result, type SimState } from './tennis/sim.ts';
-import { LIVES, matchOver, WIN_AT, type Fault, type WallState } from './tennis/wall.ts';
+import { alone, LIVES, matchOver, WIN_AT, type Fault, type WallState } from './tennis/wall.ts';
 
 const early = (ms: number) => (Math.abs(ms) < 15 ? 'perfect timing' : `${Math.round(Math.abs(ms))} ms ${ms < 0 ? 'early' : 'late'}`);
 
@@ -62,12 +62,10 @@ export function coach(results: readonly Result[]): Coaching {
 
 export interface Settings {
   config: Config;
-  /** Milliseconds between the simulation and what you see. */
-  screenLag: number;
 }
 
 export function readSettings(json: string | null): Settings {
-  let raw: { config?: Partial<Config>; screenLag?: unknown } = {};
+  let raw: { config?: Partial<Config> } = {};
   try {
     raw = (JSON.parse(json ?? '{}') as typeof raw | null) ?? {};
   } catch {
@@ -77,14 +75,13 @@ export function readSettings(json: string | null): Settings {
   const c = raw.config ?? {};
   return {
     config: {
-      game: pick(c.game, ['return', 'wall']),
+      game: pick(c.game, ['return', 'wall', 'practice']),
       players: c.players === 2 ? 2 : 1,
       level: pick(c.level, ['rally', 'club', 'tour']),
       spin: pick(c.spin, ['mix', 'flat', 'kick', 'slice']),
       place: pick(c.place, ['mix', 'wide', 'body', 't']),
       hand: pick(c.hand, ['right', 'left']),
     },
-    screenLag: typeof raw.screenLag === 'number' && raw.screenLag >= 0 && raw.screenLag <= 400 ? raw.screenLag : 0,
   };
 }
 
@@ -107,7 +104,7 @@ export function wallCall(s: WallState, me?: Player): { title: string; detail: st
   if (!s.end) return { title: '', detail: '' };
   const { player, fault, timing } = s.end;
   const what = FAULTS[fault](Math.round(Math.abs(timing ?? 0)));
-  if (s.config.players === 1) return { title: `Rally of ${s.shots}`, detail: `You ${what}` };
+  if (alone(s)) return { title: s.shots ? `Rally of ${s.shots}` : 'Have another go', detail: `You ${what}` };
   const winner: Player = player === 0 ? 1 : 0;
   const won = matchOver(s);
   const title = me === undefined ? (won ? `${playerName(winner)} wins` : `Point to ${playerName(winner)}`) : won ? (me === winner ? 'You win' : 'You lose') : me === winner ? 'Your point' : 'Their point';
@@ -124,14 +121,15 @@ export interface Hud {
   panel: Coaching;
 }
 
-const INTRO: Record<'return' | 'solo' | 'duo', Coaching> = {
+const INTRO: Record<'return' | 'practice' | 'solo' | 'duo', Coaching> = {
   return: { title: 'Return ten serves', text: 'Swing as the ball reaches you. Land it in the marked circle for 3 points, anywhere in for 1.', maybeLag: 0 },
+  practice: { title: 'Hit against the wall', text: 'No lines and nothing to lose. Every ball that comes back is yours again, for as long as you like.', maybeLag: 0 },
   solo: { title: 'Keep the rally going', text: `Hit the wall above the line. The ball may bounce once before you hit it again. ${LIVES} misses and it’s over.`, maybeLag: 0 },
   duo: { title: `First to ${WIN_AT}`, text: 'Take turns hitting the wall above the line. The ball may bounce once. The ring takes the colour of whoever is next.', maybeLag: 0 },
 };
 
 export function hudFor(s: GameState): Hud {
-  return s.game === 'wall' ? wallHud(s) : returnHud(s);
+  return s.game === 'return' ? returnHud(s) : wallHud(s);
 }
 
 function returnHud(s: SimState): Hud {
@@ -146,21 +144,26 @@ function returnHud(s: SimState): Hud {
 }
 
 function wallHud(s: WallState): Hud {
-  const solo = s.config.players === 1;
+  const practice = s.game === 'practice';
+  const solo = alone(s);
   const over = matchOver(s);
   const maybeLag = steadyLateness(s.timings.map((t) => t.timing));
   const hint = maybeLag ? ` Swings were about ${maybeLag} ms late nearly every time. A TV can add that much delay by itself.` : '';
   const winner: Player = s.score[0] > s.score[1] ? 0 : 1;
-  const finished: Coaching = solo
+  const finished: Coaching = practice
+    ? { title: `Longest rally: ${s.longest}`, text: `Chop down for backspin, and watch it dig in where it lands.${hint}`, maybeLag }
+    : solo
     ? { title: `Longest rally: ${s.longest}`, text: `Backspin drops the ball short, curve drags it wide.${hint}`, maybeLag }
     : { title: `${playerName(winner)} wins, ${Math.max(...s.score)} to ${Math.min(...s.score)}`, text: `Longest rally: ${s.longest} hits.${hint}`, maybeLag };
   return {
-    chips: solo
+    chips: practice
+      ? [['Rally', String(s.shots)], ['Best', String(s.longest)], ['Last hit', s.lastHit ? `${Math.round(s.lastHit.kmh)} km/h${s.lastHit.spin ? ` ${s.lastHit.spin}` : ''}` : '–']]
+      : solo
       ? [['Rally', String(s.shots)], ['Best', String(s.longest)], ['Misses', `${s.score[1]}/${LIVES}`]]
       : [[playerName(0), String(s.score[0])], [playerName(1), String(s.score[1])], ['Rally', String(s.shots)]],
     call: s.phase === 'over' && s.end ? { ...wallCall(s), tone: over ? 'great' : 'plain' } : null,
     dots: s.timings,
-    panel: over ? finished : INTRO[solo ? 'solo' : 'duo'],
+    panel: over || (practice && s.longest) ? finished : INTRO[practice ? 'practice' : solo ? 'solo' : 'duo'],
   };
 }
 
@@ -168,10 +171,11 @@ function wallHud(s: WallState): Hud {
 export function phoneStatus(s: GameState, me: Player): { playing: boolean; title: string; detail: string } {
   const playing = s.phase !== 'idle';
   const hud = hudFor(s);
-  if (!playing) return { playing, title: 'Ready', detail: hud.panel === INTRO.return || hud.panel === INTRO.solo || hud.panel === INTRO.duo ? '' : hud.panel.title };
+  if (!playing) return { playing, title: 'Ready', detail: Object.values(INTRO).includes(hud.panel) ? '' : hud.panel.title };
   if (s.game === 'return') return { playing, title: hud.call?.title ?? `Ball ${s.number}`, detail: hud.call?.detail ?? '' };
   if (s.phase === 'over') return { playing, ...wallCall(s, me) };
-  if (s.config.players === 1) return { playing, title: `Rally ${s.shots}`, detail: '' };
+  if (s.game === 'practice') return { playing, title: `Rally ${s.shots}`, detail: s.shots && s.lastHit ? [early(s.lastHit.timing), s.lastHit.spin].filter(Boolean).join(', ') : '' };
+  if (alone(s)) return { playing, title: `Rally ${s.shots}`, detail: '' };
   return { playing, title: `${s.score[me]} to ${s.score[me === 0 ? 1 : 0]}`, detail: s.shots ? `Rally ${s.shots}` : s.turn === me ? 'You hit first' : 'They hit first' };
 }
 

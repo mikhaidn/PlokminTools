@@ -16,6 +16,8 @@ export type ToScreen =
   | { t: 'swing'; seq: number; at: number; power: number; lift: number; curve: number }
   /** Anything else a game understands, stamped like a swing. What the names mean is the game's business, and which of the numbers it uses: aim and curve are -1 (left) to 1. */
   | { t: 'act'; seq: number; at: number; name: string; power: number; aim: number; curve: number }
+  /** A finger landing, while the screen is having its delay checked (delay-check.ts). */
+  | { t: 'tap'; at: number }
   /** A button on the phone. */
   | { t: 'press'; button: 'start' | 'stop' }
   /** Whatever else a game wants to say, such as a bet or a drawing. The game checks what is in it. */
@@ -28,8 +30,10 @@ export type ToPhone =
   /** Which player this phone is, counting from 0. */
   | { t: 'seat'; player: number }
   | { t: 'pong'; at: number; now: number }
-  /** Something to feel and hear. */
-  | { t: 'cue'; kind: CueKind }
+  /** Something to feel and hear. `force` is 0 to 1, for games where it matters how hard. */
+  | { t: 'cue'; kind: CueKind; force?: number }
+  /** Tap in time with the ball on the screen, until it says to stop. */
+  | { t: 'taps'; on: boolean }
   /** What to show in your hand. */
   | { t: 'status'; playing: boolean; title: string; detail: string }
   /** Every place is taken. */
@@ -84,6 +88,8 @@ export function readToScreen(data: unknown): ToScreen | null {
       if (!time(seq) || !time(at) || typeof name !== 'string' || !/^[a-z-]{1,24}$/.test(name)) return null;
       return num(power, 0, 1) && num(aim, -1, 1) && num(curve, -1, 1) ? { t: 'act', seq, at, name, power, aim, curve } : null;
     }
+    case 'tap':
+      return time(m.at) ? { t: 'tap', at: m.at } : null;
     case 'press':
       return m.button === 'start' || m.button === 'stop' ? { t: 'press', button: m.button } : null;
     case 'game':
@@ -102,8 +108,11 @@ export function readToPhone(data: unknown): ToPhone | null {
       return time(m.at) && time(m.now) ? { t: 'pong', at: m.at, now: m.now } : null;
     case 'cue': {
       const kind = CUES.find((k) => k === m.kind);
-      return kind ? { t: 'cue', kind } : null;
+      if (!kind) return null;
+      return num(m.force, 0, 1) ? { t: 'cue', kind, force: m.force } : { t: 'cue', kind };
     }
+    case 'taps':
+      return typeof m.on === 'boolean' ? { t: 'taps', on: m.on } : null;
     case 'status':
       return typeof m.playing === 'boolean' && short(m.title) && short(m.detail) ? { t: 'status', playing: m.playing, title: m.title, detail: m.detail } : null;
     case 'full':

@@ -25,12 +25,11 @@ describe('coach', () => {
 });
 
 it('settings survive damage', () => {
-  const defaults = { config: { level: 'rally', spin: 'mix', place: 'mix', hand: 'right', game: 'return', players: 1 }, screenLag: 0 };
+  const defaults = { config: { level: 'rally', spin: 'mix', place: 'mix', hand: 'right', game: 'return', players: 1 } };
   expect(readSettings(null)).toEqual(defaults);
   expect(readSettings('{oops')).toEqual(defaults);
   expect(readSettings('null')).toEqual(defaults);
-  expect(readSettings('{"config":{"level":"tour","hand":"foot"},"screenLag":9999}')).toEqual({ ...defaults, config: { ...defaults.config, level: 'tour' } });
-  expect(readSettings('{"screenLag":80}').screenLag).toBe(80);
+  expect(readSettings('{"config":{"level":"tour","hand":"foot"}}')).toEqual({ ...defaults, config: { ...defaults.config, level: 'tour' } });
 });
 
 describe('wall game words', () => {
@@ -42,6 +41,14 @@ describe('wall game words', () => {
     expect(phoneStatus(point(), 0)).toMatchObject({ title: 'Your point', detail: 'Player 2 swung 142 ms late' });
     expect(phoneStatus(point(), 1)).toMatchObject({ title: 'Their point', detail: 'You swung 142 ms late' });
     expect(wallCall(point({ score: [7, 2] })).title).toBe('Player 1 wins');
+  });
+
+  it('says what every ball in practice was like, and never that it is over', () => {
+    const lastHit = { player: 0 as const, timing: 31.7, kmh: 61.6, spin: 'backspin', tick: 1, side: 1 as const, force: 0.5 };
+    const s = point({ game: 'practice', phase: 'rally', score: [9, 40], longest: 9, shots: 4, end: null, lastHit });
+    expect(hudFor(s).chips).toEqual([['Rally', '4'], ['Best', '9'], ['Last hit', '62 km/h backspin']]);
+    expect(phoneStatus(s, 0)).toMatchObject({ title: 'Rally 4', detail: '32 ms late, backspin' });
+    expect(hudFor(point({ game: 'practice', score: [9, 40] })).call!.tone).toBe('plain');
   });
 
   it('sums up a finished match and a solo run', () => {

@@ -1,6 +1,8 @@
 /** The big screen: runs the simulation, draws it, and listens to phones and keys. */
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
+import { MOST_DELAY, screenDelay } from '../../src/motion/delay.ts';
+import { delayCheck } from '../../src/motion/delay-check.ts';
 import { Phones } from '../../src/motion/phones.ts';
 import { nlerp, type Quat } from '../../src/motion/quat.ts';
 import { Rollback } from '../../src/motion/rollback.ts';
@@ -10,11 +12,12 @@ import { swingFromSwipe, tapFrom } from '../../src/motion/swing.ts';
 import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
 import { handheld, playOn } from '../../src/motion/touch.ts';
 import { buzz, play } from './sound.ts';
-import { hudFor, median, phoneStatus, readSettings } from './text.ts';
+import { hudFor, phoneStatus, readSettings } from './text.ts';
 import type { Vec } from './tennis/physics.ts';
 import { initialGame, stepGame, type GameState } from './tennis/game.ts';
+import { Linger } from './tennis/linger.ts';
 import { LEVELS, MS_PER_TICK, SWING_LEAD, type Config, type Input, type Player, type Swing } from './tennis/sim.ts';
-import { matchOver } from './tennis/wall.ts';
+import { alone, matchOver } from './tennis/wall.ts';
 import { CourtView } from './tennis/view.ts';
 
 const SETTINGS_KEY = 'plokmin:return-machine';
@@ -23,8 +26,9 @@ const SECRET_KEY = 'plokmin:return-machine:room';
 const WINDOW = 90;
 /** After a pause longer than this the game resumes where it was instead of catching up. */
 const MAX_CATCH_UP = 30;
-/** How long a rewind takes to settle on screen. */
+/** How long a rewind takes to settle on screen, and the ball to be back on the strings that hit it. */
 const SLIP_MS = 70;
+const STRINGS_MS = 18;
 const TRAIL = 14;
 const NO_SLIP: Vec = { x: 0, y: 0, z: 0 };
 
@@ -46,7 +50,7 @@ export function startScreen(): void {
   /** `time` is when the swing peaked on this page's clock; it may be well in the past. */
   function swing(player: Player, source: string, seq: number, time: number, shot: Omit<Swing, 'peak'>): void {
     const arrive = () => {
-      const peak = tickAt(time - settings.screenLag);
+      const peak = tickAt(time - screenDelay());
       const before = sim.replayed;
       const added = sim.add({ tick: Math.floor(peak) - SWING_LEAD, source, seq, data: { k: 'swing', player, peak, ...shot } });
       void sim.state; // replay now, so the count is this swing's
@@ -73,7 +77,7 @@ export function startScreen(): void {
   /** The keyboard, or a finger on the court, plays for whoever has no phone, or whoever's turn it is. */
   function keyboardPlayer(): Player {
     const s = sim.state;
-    if (s.game === 'return' || s.config.players === 1) return 0;
+    if (s.game === 'return' || alone(s)) return 0;
     return phones.taken.length === 1 ? (phones.taken[0] === 0 ? 1 : 0) : s.turn;
   }
 
@@ -122,12 +126,18 @@ export function startScreen(): void {
       if (player !== null && msg.t === 'swing') swing(player, source, msg.seq, msg.at, { power: msg.power, lift: msg.lift, curve: msg.curve });
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
-    play: async (players, { level = settings.config.level }) => {
-      await palette.exec(`game ${players > 1 ? 'wall' : 'return'}`);
-      if (players > 1) await palette.exec('players 2');
+    action: (id) => id === 'delay' && void palette.exec('check-delay'),
+    play: async (players, { level = settings.config.level, mode = 'return' }) => {
+      await palette.exec(`game ${players > 1 ? 'wall' : mode}`);
+      await palette.exec(`players ${players > 1 ? 2 : 1}`);
       await palette.exec(`level ${level}`);
       await palette.exec('start');
     },
+  });
+
+  const delay = delayCheck(phones, () => {
+    $('#allow-lag').hidden = true;
+    showDelay();
   });
 
   // ---------- Commands ----------
@@ -174,22 +184,13 @@ export function startScreen(): void {
         if (!shot) throw new Error(`Swing ${Object.keys(SHOTS).join(', ')}`);
         swing(keyboardPlayer(), 'keys', inputs++, performance.now(), shot);
       } },
-      { ...choice('game', 'Choose the game', ['return', 'wall']), enabled: () => sim.state.phase === 'idle' },
+      { ...choice('game', 'Choose the game', ['return', 'wall', 'practice']), enabled: () => sim.state.phase === 'idle' },
       { ...choice('players', 'Players in the wall game', [1, 2]), enabled: () => sim.state.phase === 'idle' },
       choice('level', 'Serve speed', ['rally', 'club', 'tour']),
       choice('spin', 'Serve spin', ['mix', 'flat', 'kick', 'slice']),
       choice('place', 'Serve placement', ['mix', 'wide', 'body', 't']),
       choice('hand', 'Racket hand', ['right', 'left']),
-      { id: 'screen-lag', title: 'Allow for a slow screen (TVs lag)', args: '<ms | auto>', run: (a) => {
-        if (a.toLowerCase() === 'auto') {
-          const timing = median(hudFor(sim.state).dots.map((d) => d.timing));
-          if (timing === null) throw new Error('Play a few balls first, then I can measure it');
-          settings.screenLag = Math.min(400, Math.max(0, Math.round(settings.screenLag + timing)));
-        } else settings.screenLag = milliseconds(a, 400);
-        save();
-        $('#allow-lag').hidden = true;
-        return `Allowing for ${settings.screenLag} ms of screen lag`;
-      } },
+      ...delay.commands,
       { id: 'lag', title: 'Pretend the network is slow (to see rollback work)', args: '<ms>', run: (a) => {
         simulatedLag = milliseconds(a, 600);
         return `Swings now arrive ${simulatedLag} ms later`;
@@ -228,9 +229,15 @@ export function startScreen(): void {
 
   // ---------- Words and numbers ----------
 
+  function showDelay(): void {
+    const ms = screenDelay();
+    $('#delay-text').textContent = ms ? `Allowing for ${ms} ms.` : 'A TV can be a tenth of a second behind.';
+  }
+
   function showSettings(): void {
     const { level, spin, place, hand, players, game } = settings.config;
     $('.stage').dataset.game = game;
+    showDelay();
     for (const b of document.querySelectorAll<HTMLElement>('[data-game-choice]')) b.ariaPressed = String(b.dataset.gameChoice === game);
     for (const [id, value] of Object.entries({ level, spin, place, hand, players: String(players) })) $<HTMLSelectElement>(`#${id}`).value = value;
     // Share of the strip that counts as a hit; the strip spans 200 ms either way.
@@ -281,7 +288,9 @@ export function startScreen(): void {
       $('#panel-text').textContent = hud.panel.text;
       const lag = $('#allow-lag');
       lag.hidden = !hud.panel.maybeLag;
-      lag.textContent = `Allow for ${hud.panel.maybeLag} ms of screen lag`;
+      const ms = Math.min(MOST_DELAY, screenDelay() + hud.panel.maybeLag);
+      lag.dataset.cmd = `screen-delay ${ms}`;
+      lag.textContent = `Allow for ${ms} ms of delay`;
       $('#start').firstChild!.textContent = s.number ? 'Play again ' : 'Start ';
     }
     sendStatus();
@@ -294,54 +303,70 @@ export function startScreen(): void {
   let drawn: GameState | null = null;
   const shownPoses: [Quat | null, Quat | null] = [null, null];
   let slip = NO_SLIP;
+  let settling = SLIP_MS;
+  const linger = new Linger();
   let lastFrame = performance.now();
 
   /** Lets the phone that caused a sound feel it too. */
-  function cue(player: Player, kind: 'hit' | 'net' | 'miss'): void {
-    for (const seat of phones.taken) if (playerAt(seat) === player) phones.send(seat, { t: 'cue', kind });
-    if (swiping()) buzz(kind);
+  function cue(player: Player, kind: 'hit' | 'net' | 'miss', force?: number): void {
+    for (const seat of phones.taken) if (playerAt(seat) === player) phones.send(seat, { t: 'cue', kind, force });
+    if (swiping()) buzz(kind, force);
   }
 
   function hear(s: GameState): void {
     for (const e of s.events) {
       if (heard.has(e.id)) continue;
       heard.add(e.id);
-      const player = s.game === 'wall' ? (e.kind === 'result' ? s.end?.player : s.lastHit?.player) ?? 0 : 0;
+      const player = s.game !== 'return' ? (e.kind === 'result' ? s.end?.player : s.lastHit?.player) ?? 0 : 0;
       if (e.kind === 'result') {
+        if (s.game === 'practice') continue; // the next ball is on its way
         const target = s.game === 'return' && s.results.at(-1)?.outcome === 'target';
-        const missed = s.game === 'wall' || s.results.at(-1)?.outcome === 'miss';
+        const missed = s.game !== 'return' || s.results.at(-1)?.outcome === 'miss';
         if (target) play('target');
         if (missed) {
           play('miss');
           cue(player, 'miss');
         }
       } else {
-        play(e.kind);
-        if (e.kind === 'hit' || e.kind === 'net') cue(player, e.kind);
+        play(e.kind, e.force);
+        if (e.kind === 'hit' || e.kind === 'net') cue(player, e.kind, e.force);
       }
     }
+  }
+
+  /** When the ball gets to a player, and when it last left one. */
+  function awaited(s: GameState): { due: number | null; hit: { tick: number; force: number } | null } {
+    if (s.game === 'return') return { due: s.phase === 'serve' ? (s.crossing?.tick ?? s.serve?.arrives.tick ?? null) : null, hit: s.hit };
+    return { due: s.phase === 'rally' ? (s.arrival?.tick ?? null) : null, hit: s.lastHit };
   }
 
   function frame(): void {
     const time = performance.now();
     const elapsed = time - lastFrame;
     lastFrame = time;
-    if (phones.paused) return void requestAnimationFrame(frame);
-
-    // Did a late swing rewrite the moment we drew last? Then slide from the old ball to the new one.
-    const redone = drawn && sim.at(drawn.tick);
-    slip = scale(slip, Math.exp(-elapsed / SLIP_MS));
-    if (drawn?.ball && redone?.ball && redone !== drawn && redone.number === drawn.number) {
-      const a = drawn.ball.p;
-      const b = redone.ball.p;
-      slip = { x: slip.x + a.x - b.x, y: slip.y + a.y - b.y, z: slip.z + a.z - b.z };
-    }
+    if (phones.paused || delay.checking) return void requestAnimationFrame(frame);
 
     const behind = Math.floor(tickAt(time)) - sim.tick;
     if (behind > MAX_CATCH_UP) origin += (behind - 1) * MS_PER_TICK;
     sim.advance(Math.max(0, Math.min(behind, behind > MAX_CATCH_UP ? 1 : behind)));
 
-    const s = sim.state;
+    // The rules are at the present. What is drawn and heard waits by the racket for word of a swing.
+    const present = sim.state;
+    const inPlay = present.ball !== null && present.phase !== 'idle';
+    const { tick, fresh } = inPlay ? linger.at({ now: tickAt(time), ...awaited(present), delay: screenDelay() / MS_PER_TICK }) : { tick: linger.reset(tickAt(time)), fresh: false };
+    const whole = Math.min(sim.tick, Math.floor(tick));
+    const s = sim.at(whole) ?? present;
+
+    // Did a late swing rewrite the moment we drew last? Then slide from the old ball to the new one.
+    const redone = drawn && sim.at(drawn.tick);
+    slip = scale(slip, Math.exp(-elapsed / settling));
+    if (fresh && drawn?.ball && s.ball) {
+      slip = plus(slip, drawn.ball.p, s.ball.p);
+      settling = STRINGS_MS;
+    } else if (drawn?.ball && redone?.ball && redone !== drawn && redone.number === drawn.number) {
+      slip = plus(slip, drawn.ball.p, redone.ball.p);
+      settling = SLIP_MS;
+    }
     if (s.phase === 'windup' || s.phase === 'ready' || !s.ball) slip = NO_SLIP;
     const trail: Vec[] = [];
     for (let i = 1; i <= TRAIL; i++) {
@@ -354,12 +379,12 @@ export function startScreen(): void {
       shownPoses[seat] = to && (from ? nlerp(from, to, Math.min(1, elapsed / 25)) : to);
     }
     const byPlayer = ([0, 1] as const).map((p) => shownPoses[([0, 1] as const).find((seat) => playerAt(seat) === p) ?? 0]);
-    view.draw({ state: s, part: Math.min(1, Math.max(0, tickAt(time) - s.tick)), trail, slip, poses: [byPlayer[0]!, byPlayer[1]!] });
+    view.draw({ state: s, part: Math.min(1, Math.max(0, tick - whole)), trail, slip, poses: [byPlayer[0]!, byPlayer[1]!] });
     hear(s);
     showGame(s);
     drawn = s;
     const stats = $('#net-stats');
-    if (!stats.hidden) stats.textContent = [`tick ${s.tick}`, `${sim.replayed} ticks replayed in total`, simulatedLag ? `+${simulatedLag} ms pretend lag` : '', settings.screenLag ? `${settings.screenLag} ms screen lag` : '', lastSwing].filter(Boolean).join('\n');
+    if (!stats.hidden) stats.textContent = [`tick ${s.tick}`, `${sim.replayed} ticks replayed in total`, simulatedLag ? `+${simulatedLag} ms pretend lag` : '', screenDelay() ? `${screenDelay()} ms screen delay` : '', lastSwing].filter(Boolean).join('\n');
     requestAnimationFrame(frame);
   }
 
@@ -369,3 +394,5 @@ export function startScreen(): void {
 }
 
 const scale = (a: Vec, k: number): Vec => ({ x: a.x * k, y: a.y * k, z: a.z * k });
+/** What has to be added to `offset` to go on drawing from `a` when the ball is really at `b`. */
+const plus = (offset: Vec, a: Vec, b: Vec): Vec => ({ x: offset.x + a.x - b.x, y: offset.y + a.y - b.y, z: offset.z + a.z - b.z });

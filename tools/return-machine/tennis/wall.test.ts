@@ -107,6 +107,65 @@ describe('a match', () => {
   });
 });
 
+describe('practice', () => {
+  const alone: Config = { ...duo, game: 'practice', players: 1 };
+
+  it('never ends, however many are missed', () => {
+    let lost = 0;
+    let n = 0;
+    const s = play(alone, () => (++n % 3 ? flat : null), (g) => (g.phase === 'over' && g.ball !== null && g.tick === g.since ? ++lost > 12 : false) || g.phase === 'idle');
+    expect(lost).toBe(13);
+    expect(s.phase).toBe('over');
+  });
+
+  it('has no lines: a mistimed ball low on the wall is still in play', () => {
+    const s = play(alone, () => ({ ...flat, ms: -140 }), (g) => g.shots === 4 || g.phase === 'over');
+    expect(s.shots).toBe(4);
+  });
+
+  it('can go on for a long time with every kind of shot', () => {
+    let k = 1;
+    const rnd = () => (k = (k * 16807) % 2147483647) / 2147483647;
+    let lost = 0;
+    const s = play(alone, () => ({ power: rnd(), lift: rnd() * 2 - 1, curve: rnd() < 0.3 ? rnd() * 2 - 1 : 0, ms: (rnd() - 0.5) * 120 }), (g) => {
+      if (g.phase === 'over' && g.tick === g.since) lost++;
+      return g.tick > 40_000;
+    });
+    expect(s.longest).toBeGreaterThan(20);
+    expect(lost).toBeLessThan(15);
+  });
+
+  it('answers to effort', () => {
+    const kmh = (power: number) => play(alone, () => ({ ...flat, power }), (s) => s.shots === 1).lastHit!.kmh;
+    expect(kmh(1)).toBeGreaterThan(kmh(0.2) * 1.7);
+  });
+});
+
+describe('what the ball runs into', () => {
+  /** The first thing it touches on the floor, after coming off the wall. */
+  const landing = (lift: number) => {
+    let before = 0;
+    const s = play({ ...duo, game: 'practice', players: 1 }, () => ({ power: 0.4, lift, curve: 0 }), (g) => {
+      if (g.shots === 1 && g.contact?.on === 'floor' && g.touchedWall) return true;
+      before = g.ball?.v.z ?? 0;
+      return false;
+    });
+    return { bite: s.contact!.bite, kept: s.ball!.v.z / before, sound: s.events.at(-1)!.kind };
+  };
+
+  it('backspin digs into the floor and gives up its pace, and topspin runs on', () => {
+    expect(landing(-0.8)).toMatchObject({ bite: true, sound: 'bite' });
+    expect(landing(-0.8).kept).toBeLessThan(0.55);
+    expect(landing(0.8)).toMatchObject({ bite: false, sound: 'bounce' });
+    expect(landing(0.8).kept).toBeGreaterThan(0.75);
+  });
+
+  it('a harder ball hits the wall harder', () => {
+    const thud = (power: number) => play({ ...duo, game: 'practice' }, () => ({ ...flat, power }), (s) => s.shots === 1 && s.contact?.on === 'wall').contact!.force;
+    expect(thud(1)).toBeGreaterThan(thud(0) + 0.3);
+  });
+});
+
 describe('two phones with different delays', () => {
   it('end up in exactly the same match as two instant ones', () => {
     const run = (delays: [number, number]) => {

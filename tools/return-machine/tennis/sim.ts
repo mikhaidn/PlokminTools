@@ -15,7 +15,8 @@ export type Player = 0 | 1;
 export type Side = 1 | -1;
 
 export interface Config {
-  game: 'return' | 'wall';
+  /** Practice is the wall game without rules, for one. */
+  game: 'return' | 'wall' | 'practice';
   /** In the wall game: one person against the wall, or two taking turns. */
   players: 1 | 2;
   level: Level;
@@ -94,8 +95,24 @@ export interface Serve {
 export interface GameEvent {
   /** Stable across replays, so each plays once. */
   id: string;
-  kind: 'load' | 'launch' | 'bounce' | 'hit' | 'net' | 'result';
+  kind: 'load' | 'launch' | 'bounce' | 'bite' | 'wall' | 'hit' | 'net' | 'result';
+  /** How hard, 0 to 1. */
+  force: number;
 }
+
+/** The last thing the ball ran into: what gives it weight on screen. */
+export interface Contact {
+  tick: number;
+  at: Vec;
+  on: 'floor' | 'wall' | 'strings';
+  force: number;
+  /** Backspin caught the floor and held the ball back. */
+  bite: boolean;
+}
+
+const FULL_FORCE = { floor: 9, wall: 26, strings: 34 };
+/** `speed` is straight into whatever it hit, or off the strings, in metres a second. */
+export const contact = (tick: number, at: Vec, on: Contact['on'], speed: number, bite = false): Contact => ({ tick, at, on, force: Math.min(1, Math.abs(speed) / FULL_FORCE[on]), bite });
 
 export interface SimState {
   game: 'return';
@@ -118,7 +135,8 @@ export interface SimState {
   playerTo: number;
   swing: Swing | null;
   zone: number;
-  hit: { timing: number; quality: number; kmh: number; spin: string } | null;
+  contact: Contact | null;
+  hit: { timing: number; quality: number; kmh: number; spin: string; tick: number; force: number } | null;
   results: readonly Result[];
   /** Things worth a sound. */
   events: readonly GameEvent[];
@@ -151,6 +169,7 @@ export function initialState(seed: number, config: Config): SimState {
     playerTo: READY_X,
     swing: null,
     zone: 1,
+    contact: null,
     hit: null,
     results: [],
     events: [],
@@ -190,9 +209,9 @@ function applyInput(s: SimState, i: Input): SimState {
   }
 }
 
-const emit = (s: SimState, kind: GameEvent['kind'], detail: number | string = ''): SimState => ({
+const emit = (s: SimState, kind: GameEvent['kind'], detail: number | string = '', force = 0.5): SimState => ({
   ...s,
-  events: [...s.events.slice(-7), { id: `${s.since}:${kind}${detail}`, kind }],
+  events: [...s.events.slice(-7), { id: `${s.since}:${kind}${detail}`, kind, force }],
 });
 
 /** Machine takes the next ball; the returner walks to the other court. */
@@ -308,7 +327,10 @@ function moveBall(s: SimState): SimState {
   const from = s.ball.p;
   const { ball, bounced } = moveThroughAir(s.ball);
   let n: SimState = { ...s, ball };
-  if (bounced) n = emit({ ...n, bounces: s.bounces + 1 }, 'bounce', s.bounces);
+  if (bounced) {
+    const touch = contact(n.tick, bounced, 'floor', s.ball.v.y);
+    n = emit({ ...n, bounces: s.bounces + 1, contact: touch }, 'bounce', s.bounces, touch.force);
+  }
 
   if (s.phase === 'serve') {
     if (!s.crossing && ball.p.z >= STRIKE_Z) {
@@ -377,9 +399,12 @@ function strike(s: SimState, swing: NonNullable<SimState['swing']>, crossing: No
   }
   // Curve is not aimed for: it bends the ball away from where timing sent it.
   ball = { ...ball, w: { ...ball.w, y: sidespin(swing.curve) } };
+  const touch = contact(s.tick, crossing.at, 'strings', speed);
   return emit(
-    { ...s, phase: 'return', since: s.tick, ball, bounces: 0, hit: { timing: (swing.peak - crossing.tick) * MS_PER_TICK, quality, kmh: speed * 3.6, spin: describeSpin(swing) } },
+    { ...s, phase: 'return', since: s.tick, ball, bounces: 0, contact: touch, hit: { timing: (swing.peak - crossing.tick) * MS_PER_TICK, quality, kmh: speed * 3.6, spin: describeSpin(swing), tick: s.tick, force: touch.force } },
     'hit',
+    '',
+    touch.force,
   );
 }
 
