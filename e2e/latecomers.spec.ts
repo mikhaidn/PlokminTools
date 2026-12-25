@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { fakePads, press, shakes } from './pads.ts';
 
 // Jigsaw and FreeCell have this in their own tests.
 // As in lobby.spec.ts: no internet, phones pair over a BroadcastChannel and then real WebRTC.
@@ -84,4 +85,24 @@ test('Hold’em deals them in from the next hand', async ({ page, context }) => 
   await game(ana).locator('.hand-actions').getByRole('button', { name: 'Fold' }).click();
   await expect(game(page).locator('#hand-text')).toContainText('Hand 2', { timeout: 15_000 });
   await expect(game(cleo).locator('.hand-cards .pl-card')).toHaveCount(2);
+});
+
+test('a gamepad is in as soon as one of its buttons is pressed', async ({ page, context }) => {
+  await fakePads(context);
+  const enter = await room(page, context);
+  const ana = await enter('Ana');
+  await ana.locator('.choice', { hasText: 'Shuriken' }).click();
+  await ana.getByRole('button', { name: 'Start Shuriken' }).click();
+  await pickUp(ana);
+  await expect(page.locator('#card')).toBeHidden();
+  await page.bringToFront();
+  await expect(page.locator('#pad-help')).toBeHidden();
+  await press(page, 'x');
+  await expect(game(page).locator('#score-2')).toContainText('Pad 1');
+  await expect(page.locator('#pad-help')).toBeVisible();
+  // Its star flies too.
+  await expect(async () => {
+    await press(page, 'a');
+    expect(await shakes(page)).toBeGreaterThan(0);
+  }).toPass({ timeout: 15_000 });
 });
