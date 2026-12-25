@@ -320,7 +320,7 @@ export function startScreen(): void {
   let drawn = '';
   function showGame(s: LakeState, time: number): void {
     const playing = !idle();
-    phones.report(playing, finished(s) ? leaders(s) : []);
+    phones.report(playing, finished(s) ? leaders(s) : [], s.lines.map(totalOf));
     tellPhones(s, time);
     showCreels(s);
     showNews(s, time);

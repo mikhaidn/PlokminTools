@@ -3,6 +3,7 @@ import type { StageId } from './site.ts';
 /** What every part of the fight agrees on. One tick is one frame, 60 a second; one unit is about a tenth of a fighter's reach. */
 export const TICKS_PER_SECOND = 60;
 export const MS_PER_TICK = 1000 / TICKS_PER_SECOND;
+/** How many each of them has, unless the fight is to be a short one. */
 export const STOCKS = 3;
 
 /** As many as can fight at once. */
@@ -30,7 +31,7 @@ export const REST: Pad = { x: 0, y: 0, cx: 0, cy: 0, b: 0 };
 export const samePad = (a: Pad, b: Pad): boolean => a.x === b.x && a.y === b.y && a.cx === b.cx && a.cy === b.cy && a.b === b.b;
 
 export type Input =
-  | { k: 'start'; kinds: readonly Kind[]; stage?: StageId }
+  | { k: 'start'; kinds: readonly Kind[]; stage?: StageId; stocks?: number }
   /** Between fights: goes and stands somewhere else. */
   | { k: 'stage'; stage: StageId }
   | { k: 'stop' }

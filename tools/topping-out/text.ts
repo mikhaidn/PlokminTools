@@ -1,6 +1,6 @@
 /** Every word on the screen and the phones that depends on how the fight is going. */
 import type { Device } from './devices.ts';
-import type { Fight } from './fight.ts';
+import type { Fight, Fighter } from './fight.ts';
 import { STOCKS, type Player } from './rules.ts';
 import { clockText, howMany, TARGETS } from './targets.ts';
 import type { PhoneView } from './wire.ts';
@@ -30,14 +30,17 @@ export function callFor(s: Fight, names: Names, best: number | null = null): Cal
   if (s.run && s.phase === 'over') return { title: clockText(s.run.ticks), detail: best === null || s.run.ticks <= best ? 'Your best yet' : `Your best is ${clockText(best)}` };
   const crowd = s.fighters.length > 2;
   if (s.phase === 'ready' && crowd) return { title: 'Ready', detail: `${COUNT[s.fighters.length]} of you. The last one standing wins` };
-  if (s.phase === 'ready') return { title: 'Ready', detail: `${nameOf(s, 0, names)} against ${nameOf(s, 1, names)}` };
-  if (s.phase === 'over') return s.winner === null ? { title: allOut(s), detail: 'Nobody wins this one' } : { title: `${nameOf(s, s.winner, names)} wins`, detail: stocksLeft(s.fighters[s.winner]!.stocks) };
+  if (s.phase === 'ready') return { title: 'Ready', detail: `${nameOf(s, 0, names)} against ${nameOf(s, 1, names)}${s.stocks === 1 ? ', one stock each' : ''}` };
+  if (s.phase === 'over') return s.winner === null ? { title: allOut(s), detail: 'Nobody wins this one' } : { title: `${nameOf(s, s.winner, names)} wins`, detail: s.stocks === 1 ? 'The last one standing' : stocksLeft(s.fighters[s.winner]!.stocks) };
   if (s.phase !== 'play') return null;
   if ((s.run || !s.practice) && s.events.some((e) => e.kind === 'go')) return { title: 'Go!', detail: '' };
   const [me, foe] = s.fighters;
   if (me && foe && s.practice && foe.combo.hits > 1 && me.act !== 'out') return { title: `${foe.combo.hits} hits`, detail: `${Math.round(foe.combo.damage)}% in a row` };
   return null;
 }
+
+/** For a table afterwards: who lasted longer has the higher score. */
+export const lasted = (f: Pick<Fighter, 'stocks' | 't'>): number => (f.stocks > 0 ? 100_000 : Math.max(1, 99_999 - f.t));
 
 const allOut = (s: Fight) => (s.fighters.length > 2 ? 'All out!' : 'Both out!');
 const stocksLeft = (n: number) => (n === STOCKS ? 'Without losing a stock' : n === 1 ? 'With one stock left' : `With ${n} stocks left`);
@@ -56,7 +59,7 @@ export function panelFor(s: Fight, players: number, names: Names, best: number |
 export function viewFor(s: Fight, player: Player | null, players: number, names: Names, stage: string): PhoneView {
   const playing = s.phase !== 'idle';
   const f = player === null ? undefined : s.fighters[player];
-  const base = { k: 'view' as const, player, playing, practice: s.practice, damage: s.run ? null : Math.round(f?.damage ?? 0), stocks: Math.max(0, f?.stocks ?? 0), stage };
+  const base = { k: 'view' as const, player, playing, practice: s.practice, damage: s.run ? null : Math.round(f?.damage ?? 0), stocks: Math.max(0, f?.stocks ?? 0), most: s.stocks, stage };
   if (player === null) return { ...base, title: 'Watching', detail: 'Eight are playing already' };
   if (playing && !f) return { ...base, title: 'Watching', detail: 'You’re in the next one' };
   if (playing && s.run) return { ...base, title: s.phase === 'over' ? clockText(s.run.ticks) : player ? 'Watching' : `${howMany(s.run)} left`, detail: s.phase === 'over' ? 'All of them!' : '' };

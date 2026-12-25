@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { readToPhone, readToScreen } from '../../src/motion/protocol.ts';
 import { MOST_SEATS } from '../../src/motion/seats.ts';
 import { readFromLobby, readToLobby } from './protocol.ts';
-import { emptyRoom, enter, start } from './room.ts';
+import { aside, emptyRoom, enter, play, start } from './room.ts';
 
 const wire = (msg: unknown) => JSON.stringify(msg);
 
@@ -21,6 +21,13 @@ it('understands a big screen from before there was a menu', () => {
   expect(readFromLobby(wire({ r: 'room', me: 0, room: older }))).toMatchObject({ room: { paused: false, options: {} } });
   const room = { ...older, options: { bowling: { frames: '5', x: { y: 1 } }, '../x': { a: 'b' }, kendo: 3 } };
   expect(readFromLobby(wire({ r: 'room', me: 0, room }))).toMatchObject({ room: { options: { bowling: { frames: '5' }, kendo: {} } } });
+});
+
+it('knows which game goes on after this one', () => {
+  const board = play(start(enter(enter(emptyRoom('lamplighters'), 0, 'Ana'), 1, 'Ben'), 8));
+  const room = aside(board, 'kendo', [1, 0]);
+  expect(readFromLobby(wire({ r: 'room', me: 0, room }))).toEqual({ r: 'room', me: 0, room });
+  expect(readFromLobby(wire({ r: 'room', me: 0, room: { ...room, outer: { pick: '../x', seats: [0], chairs: [] } } }))).toMatchObject({ room: { outer: null } });
 });
 
 it('takes only what a phone may say', () => {

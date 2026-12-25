@@ -1,6 +1,6 @@
 # Plokmin Tools
 
-Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine, Kendo, Bowling, Mini Golf, Shuriken, Fishing, Texas Hold’em, FreeCell together, Jigsaw, Crossed Lines, Paperweight, Topping Out, Exit, Pursued and the Game Lobby are the ones that talk to another device: your phone, directly. On one phone alone, swipe to play the first six, pass Crossed Lines around, drag the pieces in Jigsaw, use the buttons in Topping Out, or both thumbs in Exit, Pursued.)
+Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine, Kendo, Bowling, Mini Golf, Shuriken, Fishing, Texas Hold’em, FreeCell together, Jigsaw, Crossed Lines, Paperweight, Topping Out, Exit, Pursued, Lamplighters and the Game Lobby are the ones that talk to another device: your phone, directly. On one phone alone, swipe to play the first six, pass Crossed Lines around, drag the pieces in Jigsaw, use the buttons in Topping Out, or both thumbs in Exit, Pursued.)
 
 **Live:** https://mikhaidn.github.io/PlokminTools/
 
@@ -21,6 +21,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | [Paperweight](tools/paperweight/) | Draw a fighter who deserves a silly title, and send it into the ring. Whoever didn’t draw either one votes, and every vote is a punch. Three to eight phones. |
 | [Topping Out](tools/topping-out/) | A fast platform fighter for up to eight on a slab hanging from a crane, with phones, a shared keyboard or gamepads. Alone, you get a Sandbag that does nothing back. |
 | [Exit, Pursued](tools/exit-pursued/) | A fencing tug-of-war for two across a paper theatre: touch the other, then run for your exit. With phones, a shared keyboard or gamepads, or with an understudy alone. |
+| [Lamplighters](tools/lamplighters/) | A board game for two to eight in the Game Lobby. Throw a die, light the town in your colour, and win the matches for it in short rounds of the other games between turns. |
 | [Dojo](tools/dojo/) | Sixteen coding challenges in four levels: one thing at a time, things overlap, things fail, things die. Your code runs in a sealed box with its own clock and database. When an order of events breaks it, you see that order step by step. |
 
 **Gamepads.** An Xbox controller, or any other that browsers lay out the same way, plays the phone games too, over Bluetooth or a cable. Pair it with the TV's computer and press any button to join, or pair it with your phone and it takes over from motion and touch. In the Game Lobby it can do everything the host's phone does. Texas Hold’em, FreeCell, Crossed Lines and Paperweight need a phone, where a gamepad works the buttons.
@@ -47,6 +48,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | Paperweight | `start`, `stop`, `hurry`, `titles <write\|deal>`, `pace <quick\|normal\|slow\|off>`, `mute`, `music`, `copy-link`. On a player’s page: `send`, `change`, `undo`, `clear`, `ink <colour>`, `pen <thin\|medium\|thick>`, `take`, `vote <left\|right>` |
 | Topping Out | `start`, `stop`, `reset`, `leave <1\|2>`, `check-delay`, `screen-delay <ms>`, `boxes`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
 | Exit, Pursued | `start`, `stop`, `length <3\|5\|7>`, `level <calm\|keen\|fierce>`, `leave <1\|2>`, `check-delay`, `screen-delay <ms>`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
+| Lamplighters | `throw <player>`, `pick <player> <number>`, `go-on`, `mute`, `music`. On a phone: `throw`, `pick <number>` |
 | Dojo | `run`, `hint`, `next`, `levels`, `challenge <name>`, `line <n>`, `copy`, `start-over`, `bring-back` |
 
 Tools register theirs with `installPalette([...])`. See `src/shared/commands.ts`.

@@ -6,6 +6,7 @@ import { MOVES } from './moves.ts';
 import { bit, REST, STOCKS, type Button, type Input, type Kind, type Pad, type Player } from './rules.ts';
 import { heightOf, over, siteFor, SLAB, STAGE_IDS, topOf, type StageId } from './site.ts';
 import { CHOICES, choiceName, stageFor } from './stages.ts';
+import { lasted } from './text.ts';
 
 const { floors: FLOORS, edge: EDGE } = siteFor(2);
 
@@ -505,6 +506,24 @@ describe('a crowd', () => {
     expect(r.me.act).toBe('out');
     gone(1).step();
     expect(r.s).toMatchObject({ phase: 'over', winner: 2 });
+  });
+
+  it('can be with one stock each, and whoever lasts longer comes higher', () => {
+    const r = new Ring();
+    r.s = stepFight(initialFight(), [{ k: 'start', kinds: riggers(3), stocks: 1 }]);
+    r.until((q) => q.s.phase === 'play');
+    expect(r.s.fighters.map((f) => f.stocks)).toEqual([1, 1, 1]);
+    for (const p of [2, 0] as const) {
+      r.put(p, { x: edge.side + 5, y: 0, floor: null, act: 'air' });
+      for (let i = 0; i < 90; i++) r.step();
+    }
+    expect(r.s).toMatchObject({ winner: 1, stocks: 1 });
+    r.until((q) => q.s.phase === 'idle');
+    const [a, b, c] = r.s.fighters.map(lasted) as [number, number, number];
+    expect(b).toBeGreaterThan(a);
+    expect(a).toBeGreaterThan(c);
+    // The next one has the usual three again.
+    expect(r.step({ k: 'start', kinds: riggers(3) }).s.fighters.map((f) => f.stocks)).toEqual([3, 3, 3]);
   });
 
   it('nobody wins when the last ones go together', () => {

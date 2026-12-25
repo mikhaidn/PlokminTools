@@ -24,6 +24,8 @@ export interface PhoneView {
   /** Null in target test, where there is none. */
   damage: number | null;
   stocks: number;
+  /** How many stocks everybody started with. */
+  most: number;
   /** What the next fight's stage is called. */
   stage: string;
   title: string;
@@ -66,9 +68,9 @@ export function readToPhone(data: unknown): ToPhone | null {
   const m = fields(data);
   switch (m?.k) {
     case 'view': {
-      const { player, playing, practice, damage, stocks, stage, title, detail } = m;
+      const { player, playing, practice, damage, stocks, most, stage, title, detail } = m;
       if (!(player === null || (num(player, 0, MOST - 1) && Number.isInteger(player))) || typeof playing !== 'boolean' || typeof practice !== 'boolean') return null;
-      return (damage === null || num(damage, 0, 999)) && num(stocks, 0, STOCKS) && words(stage) && words(title) && words(detail) ? { k: 'view', player, playing, practice, damage, stocks, stage, title, detail } : null;
+      return (damage === null || num(damage, 0, 999)) && num(stocks, 0, STOCKS) && num(most, 1, STOCKS) && words(stage) && words(title) && words(detail) ? { k: 'view', player, playing, practice, damage, stocks, most, stage, title, detail } : null;
     }
     case 'pong':
       return time(m.at) && time(m.now) ? { k: 'pong', at: m.at, now: m.now } : null;

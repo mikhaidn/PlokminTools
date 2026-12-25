@@ -1,0 +1,752 @@
+@font-face {
+  font-family: 'Caprasimo';
+  src: url('./font/caprasimo.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Rubik';
+  src: url('../lobby/fonts/rubik.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+}
+
+/* The town keeps its own light in both themes; everything around it uses the tokens. */
+.stage,
+.lamp-page {
+  --ink: #121826;
+  --cream: #fff0cf;
+  --flame: #ffd23f;
+  --story: 'Caprasimo', Georgia, serif;
+  --plain: 'Rubik', var(--font-sans);
+  color: var(--cream);
+  font-family: var(--plain);
+}
+.stage {
+  background: #1f4a6b;
+}
+.backdrop,
+.board {
+  position: absolute;
+  inset: 0;
+}
+.board[hidden] {
+  display: none;
+}
+.town {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* ---------- The town ---------- */
+.sky {
+  fill: #0a1030;
+  opacity: 0.42;
+  transition: 2.5s;
+  transition-property: fill, opacity;
+}
+[data-hour='dusk'] .sky {
+  fill: #48174a;
+  opacity: 0.34;
+}
+[data-hour='late'] .sky {
+  fill: #060a26;
+  opacity: 0.55;
+}
+[data-hour='dawn'] .sky {
+  fill: #ff9d5c;
+  opacity: 0.2;
+}
+.pool {
+  opacity: 0;
+  transition: opacity 0.8s;
+}
+.pool.is-lit {
+  opacity: 0.85;
+}
+.lamp {
+  color: #55617a;
+  transition: color 0.3s;
+}
+.lamp .glass {
+  transition: fill 0.3s;
+}
+.lamp.is-lit .glass {
+  stroke: #fffbe8;
+}
+.town text {
+  font: 800 16px var(--plain);
+  fill: #121826;
+}
+.town .letter {
+  font-size: 30px;
+}
+.cat-spot,
+.pawn {
+  transition: transform 0.28s linear;
+}
+.cat-spot {
+  transition-duration: 1.2s;
+  transition-timing-function: var(--ease);
+}
+.cat path {
+  paint-order: stroke;
+}
+.pawn .ring {
+  fill: none;
+  stroke: none;
+  transform: scaleY(0.4);
+}
+.pawn.is-up .ring {
+  stroke: var(--cream);
+  stroke-width: 7;
+  animation: pulse 1s infinite alternate var(--ease);
+}
+@keyframes pulse {
+  to {
+    transform: scale(1.35, 0.54);
+    opacity: 0.4;
+  }
+}
+
+/* ---------- Over it. Lengths are in units of a 1600 × 900 picture. ---------- */
+.board {
+  container-type: size;
+}
+.board > * {
+  --u: min(100cqw / 1600, 100cqh / 900);
+}
+.board :where(p, h2, ul, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.board i {
+  display: inline-block;
+  font-style: normal;
+}
+.board svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.plate {
+  position: absolute;
+  top: calc(12 * var(--u));
+  padding: calc(5 * var(--u)) calc(22 * var(--u));
+  background: var(--ink);
+  border-radius: calc(16 * var(--u));
+}
+.round {
+  left: calc(24 * var(--u));
+  font-size: calc(28 * var(--u));
+  font-weight: 700;
+}
+.headline {
+  left: 50%;
+  display: flex;
+  align-items: baseline;
+  gap: calc(18 * var(--u));
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: calc(26 * var(--u));
+}
+.headline[hidden] {
+  display: none;
+}
+.headline strong {
+  font-family: var(--story);
+  font-size: calc(38 * var(--u));
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--them);
+}
+.headline span:empty {
+  display: none;
+}
+.board .chips {
+  position: absolute;
+  left: calc(24 * var(--u));
+  right: calc(196 * var(--u));
+  bottom: calc(18 * var(--u));
+  display: flex;
+  gap: calc(10 * var(--u));
+}
+.chip {
+  position: relative;
+  display: grid;
+  flex: 1 1 0;
+  align-content: start;
+  min-width: 0;
+  max-width: calc(210 * var(--u));
+  height: calc(104 * var(--u));
+  box-sizing: border-box;
+  padding: calc(6 * var(--u)) calc(12 * var(--u));
+  background: var(--ink);
+  border-top: calc(8 * var(--u)) solid var(--them);
+  border-radius: calc(14 * var(--u));
+  font-size: calc(24 * var(--u));
+  line-height: 1.2;
+  transition: transform 0.2s var(--ease);
+}
+.chip.is-up {
+  transform: translateY(calc(-14 * var(--u)));
+  background: #2a3550;
+}
+.chip > b,
+.status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.holds {
+  display: flex;
+  align-items: center;
+  gap: calc(5 * var(--u));
+  font-size: calc(28 * var(--u));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.holds .light {
+  margin-right: calc(10 * var(--u));
+}
+.is-first .light {
+  color: var(--flame);
+}
+.icon {
+  flex: none;
+  width: calc(26 * var(--u));
+  height: calc(26 * var(--u));
+}
+.lamp-icon {
+  width: calc(18 * var(--u));
+  height: calc(34 * var(--u));
+  color: var(--them, var(--flame));
+}
+.lamp-icon path {
+  stroke: #7e8aa6;
+}
+.lamp-icon path:last-child {
+  fill: #7e8aa6;
+}
+.status {
+  font-size: calc(20 * var(--u));
+  font-weight: 500;
+}
+.thrown {
+  position: absolute;
+  /* On the edge, where it covers nothing of what is written there. */
+  top: calc(-42 * var(--u));
+  right: calc(10 * var(--u));
+  width: calc(48 * var(--u));
+  height: calc(48 * var(--u));
+  animation: tumble 0.5s var(--ease);
+}
+@keyframes tumble {
+  from {
+    transform: translateY(calc(-90 * var(--u))) rotate(-300deg);
+  }
+}
+/* The same shape as the picture of the town, so that a place there is a place here. */
+.over-town {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(1600 * var(--u));
+  height: calc(900 * var(--u));
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.bubble {
+  position: absolute;
+  left: calc(var(--x) * var(--u));
+  top: calc((var(--y) - 104) * var(--u));
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: calc(440 * var(--u));
+  padding: calc(8 * var(--u)) calc(22 * var(--u)) calc(12 * var(--u));
+  color: var(--ink);
+  background: var(--cream);
+  border: calc(6 * var(--u)) solid var(--them);
+  border-radius: calc(22 * var(--u));
+  text-align: center;
+  font-size: calc(28 * var(--u));
+  font-weight: 700;
+  line-height: 1.2;
+  transform: translate(-50%, -100%);
+  animation: pop 0.25s var(--ease);
+}
+.bubble.is-below {
+  top: calc((var(--y) + 34) * var(--u));
+  transform: translate(-50%, 0);
+}
+.bubble[hidden] {
+  display: none;
+}
+.bubble strong {
+  font-family: var(--story);
+  font-size: calc(40 * var(--u));
+  font-weight: 400;
+  line-height: 1.15;
+}
+.bubble span:empty {
+  display: none;
+}
+@keyframes pop {
+  from {
+    scale: 0.6;
+    opacity: 0;
+  }
+}
+
+/* What comes between turns lies over the town. */
+.sheet {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  display: grid;
+  justify-items: center;
+  gap: calc(16 * var(--u));
+  width: max-content;
+  max-width: calc(1360 * var(--u));
+  box-sizing: border-box;
+  padding: calc(28 * var(--u)) calc(52 * var(--u)) calc(36 * var(--u));
+  color: var(--cream);
+  background: var(--ink);
+  border-radius: calc(32 * var(--u));
+  box-shadow: 0 0 0 100vmax rgb(8 12 32 / 0.45);
+  font-size: calc(30 * var(--u));
+  line-height: 1.3;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+.sheet[hidden] {
+  display: none;
+}
+.sheet h2 {
+  font-family: var(--story);
+  font-size: calc(64 * var(--u));
+  font-weight: 400;
+  line-height: 1.1;
+}
+.sheet[data-kind='intro'] h2 {
+  font-size: calc(104 * var(--u));
+  color: var(--flame);
+}
+.board .rules {
+  display: grid;
+  gap: calc(18 * var(--u));
+  max-width: calc(860 * var(--u));
+  text-align: left;
+}
+.rules li {
+  display: grid;
+  grid-template-columns: calc(64 * var(--u)) 1fr;
+  gap: calc(18 * var(--u));
+  align-items: center;
+}
+.rules .icon {
+  width: calc(52 * var(--u));
+  height: calc(52 * var(--u));
+  justify-self: center;
+}
+.rules .rule-lamp {
+  width: calc(32 * var(--u));
+  height: calc(68 * var(--u));
+  color: var(--flame);
+}
+.rule-lamp path {
+  stroke: #7e8aa6;
+}
+.rule-lamp path:last-child {
+  fill: #7e8aa6;
+}
+.rules .times {
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  background: var(--flame);
+  border-radius: 50%;
+}
+.line-up,
+.duel {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: calc(26 * var(--u));
+}
+.duel {
+  gap: calc(70 * var(--u));
+}
+.fighter {
+  display: grid;
+  justify-items: center;
+  min-width: calc(120 * var(--u));
+  padding: calc(10 * var(--u));
+  border: calc(6 * var(--u)) solid transparent;
+  border-radius: calc(20 * var(--u));
+  font-size: calc(30 * var(--u));
+}
+.fighter.is-at {
+  border-color: var(--flame);
+}
+.figure {
+  width: calc(104 * var(--u));
+  height: calc(184 * var(--u));
+}
+/* They wear black, and so does the night. */
+.figure svg {
+  filter: drop-shadow(0 0 calc(3 * var(--u)) #8f9cc4);
+}
+.duel .figure {
+  width: calc(150 * var(--u));
+  height: calc(270 * var(--u));
+}
+.duel .fighter:last-child .figure {
+  scale: -1 1;
+}
+.backers {
+  display: flex;
+  gap: calc(6 * var(--u));
+  height: calc(28 * var(--u));
+  margin-top: calc(6 * var(--u));
+}
+.backers i {
+  width: calc(28 * var(--u));
+  height: calc(28 * var(--u));
+  border-radius: 50%;
+}
+.posters {
+  display: flex;
+  gap: calc(24 * var(--u));
+}
+.poster {
+  position: relative;
+  width: calc(270 * var(--u));
+  height: calc(338 * var(--u));
+  overflow: hidden;
+  border: calc(8 * var(--u)) solid #2a3550;
+  border-radius: calc(24 * var(--u));
+}
+.posters:has(:nth-child(4)) .poster {
+  width: calc(182 * var(--u));
+  height: calc(300 * var(--u));
+}
+.poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.poster b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: calc(6 * var(--u));
+  background: var(--ink);
+  font-size: calc(26 * var(--u));
+  line-height: 1.2;
+}
+.poster.is-at {
+  border-color: var(--flame);
+}
+.posters:has(.is-chosen) .poster:not(.is-chosen) {
+  opacity: 0.3;
+}
+.poster.is-chosen {
+  animation: chosen 0.5s var(--ease);
+}
+@keyframes chosen {
+  40% {
+    scale: 1.12;
+  }
+}
+.pays {
+  display: grid;
+  gap: calc(8 * var(--u));
+  min-width: calc(620 * var(--u));
+}
+.pays:has(:nth-child(5)) {
+  grid-template-columns: 1fr 1fr;
+}
+.pays li {
+  display: flex;
+  align-items: center;
+  gap: calc(16 * var(--u));
+  padding: calc(6 * var(--u)) calc(20 * var(--u)) calc(6 * var(--u)) calc(16 * var(--u));
+  min-width: calc(540 * var(--u));
+  box-sizing: border-box;
+  min-height: calc(58 * var(--u));
+  background: #232d47;
+  border-left: calc(12 * var(--u)) solid var(--them);
+  border-radius: calc(14 * var(--u));
+  text-align: left;
+}
+.pays b {
+  flex: 1;
+}
+.pays strong {
+  font-size: calc(36 * var(--u));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.pays .nth {
+  min-width: calc(34 * var(--u));
+}
+.lights b {
+  flex: none;
+  width: calc(180 * var(--u));
+}
+.lamps {
+  display: flex;
+  flex: 1;
+  gap: calc(8 * var(--u));
+}
+.lamps .icon {
+  animation: pop 0.4s calc(0.5s + var(--nth) * 0.15s) backwards var(--ease);
+}
+.lamps .is-cat {
+  position: relative;
+  margin-right: calc(24 * var(--u));
+}
+.lamps .is-cat::after {
+  content: '×2';
+  position: absolute;
+  left: 100%;
+  top: calc(-2 * var(--u));
+  font-size: calc(22 * var(--u));
+  font-weight: 800;
+  color: var(--flame);
+}
+.lights strong {
+  color: var(--flame);
+}
+.lights .left {
+  display: flex;
+  align-items: center;
+  width: calc(74 * var(--u));
+}
+/* The lobby says who won above it. */
+.sheet[data-kind='dawn'] {
+  top: calc(50% - 190 * var(--u));
+  transform: translate(-50%, 0);
+  box-shadow: none;
+}
+.sheet[data-kind='dawn'] h2 {
+  font-size: calc(48 * var(--u));
+}
+.stage[data-phase='dawn'] .chips,
+.stage[data-phase='over'] .chips {
+  display: none;
+}
+
+/* ---------- The phone ---------- */
+.lamp-page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+  overflow: hidden auto;
+  background: var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+.lamp-page[hidden],
+.lamp-page [hidden] {
+  display: none;
+}
+.lamp-page :is(h1, p) {
+  margin: 0;
+}
+.lamp-page h1 {
+  font-family: var(--story);
+  font-size: 1.7rem;
+  font-weight: 400;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.lamp-page p {
+  font-size: 1.1rem;
+  line-height: 1.4;
+}
+.step {
+  display: none;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  min-height: 0;
+}
+.lamp-page[data-step='join'] [data-for='join'],
+.lamp-page[data-step='moved'] [data-for='moved'],
+.lamp-page[data-step='left'] [data-for='join'],
+.lamp-page[data-step='full'] [data-for='join'],
+.lamp-page[data-step='play'] [data-for='play'] {
+  display: flex;
+}
+.mine {
+  display: flex;
+  gap: 24px;
+}
+.tally {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.05rem;
+}
+.tally b {
+  font-size: 1.7rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.tally svg {
+  width: 26px;
+  height: 34px;
+}
+#my-light svg {
+  color: var(--flame);
+}
+#my-light path {
+  stroke: #7e8aa6;
+}
+#my-light path:last-child {
+  fill: #7e8aa6;
+}
+.map {
+  flex: 1 1 200px;
+  min-height: 150px;
+  max-height: 88vw;
+  overflow: hidden;
+  background: #1f4a6b;
+  border-radius: 18px;
+}
+.map.is-all {
+  flex: none;
+  aspect-ratio: 16 / 9;
+}
+.map .town {
+  overflow: hidden;
+}
+.say {
+  display: grid;
+  gap: 4px;
+}
+.acts {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+}
+.act,
+.die-button {
+  box-sizing: border-box;
+  font: inherit;
+  color: var(--ink);
+  background: var(--cream);
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.act {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 14px;
+  font-size: 1.05rem;
+  line-height: 1.25;
+  text-align: left;
+  text-decoration: none;
+  border-radius: 18px;
+}
+.act strong {
+  display: block;
+  font-size: 1.2rem;
+}
+.act:active,
+.die-button:active {
+  transform: scale(0.98);
+}
+.lamp-page button:disabled {
+  opacity: 0.55;
+}
+.lamp-page :is(button, a):focus-visible {
+  outline: 4px solid var(--flame);
+  outline-offset: 2px;
+}
+.act i {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+.act.person {
+  justify-content: center;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--on-them);
+  background: var(--them);
+}
+.acts[data-kind='challenge'] {
+  grid-template-columns: 1fr 1fr;
+}
+.die-button {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 18px;
+  min-height: 156px;
+  font-family: var(--story);
+  font-size: 2.4rem;
+  background: var(--flame);
+  border-radius: 28px;
+}
+.die-button svg {
+  grid-row: span 2;
+  width: 104px;
+  height: 104px;
+  rotate: -10deg;
+}
+.die-button span:last-of-type {
+  align-self: end;
+}
+.die-button small {
+  align-self: start;
+  font-family: var(--plain);
+  font-size: 1rem;
+  font-weight: 500;
+  visibility: hidden;
+}
+.acts[data-shake] small {
+  visibility: visible;
+}
+.rolled {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: 64px;
+  height: 64px;
+  animation: roll 0.5s var(--ease);
+}
+@keyframes roll {
+  from {
+    transform: translateY(80px) rotate(300deg);
+  }
+}
+.link-line:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .town *,
+  .board * {
+    animation: none;
+  }
+}

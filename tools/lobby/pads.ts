@@ -57,6 +57,7 @@ export function padMenu(r: Room, n: number, settings = false): PadMenu {
     return { poster, rows: options(r), keys: [...start('Start'), { key: 'x', does: 'Settings', say: null }, { key: 'y', does: r.voting ? 'End the vote' : 'Hold a vote', say: { r: 'voting', on: !r.voting } }] };
   }
   const back: Key = { key: 'b', does: 'Back to the lobby', say: { r: 'back' } };
+  if (r.phase === 'over' && r.outer) return { rows: [], keys: [] };
   if (r.phase === 'over') return { rows: [], keys: host ? [...start('Play on'), back] : [] };
   const menu = menuFor(r, n);
   if (menu) {

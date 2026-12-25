@@ -5,7 +5,7 @@ import { startPlayer } from '../../src/motion/player.ts';
 import { $ } from '../../src/shared/dom.ts';
 import { padOfGamepad, SHAKES } from './devices.ts';
 import { HANDS, STICK, type Hand } from './gestures.ts';
-import { REST, samePad, STOCKS, type Pad } from './rules.ts';
+import { REST, samePad, type Pad } from './rules.ts';
 import { buzz } from './sound.ts';
 import { mountThumbs } from './thumbs.ts';
 import { readToPhone, type FromPhone, type PhoneView } from './wire.ts';
@@ -45,7 +45,7 @@ export function startPad(secret: string): void {
     $('#pad-reset').hidden = !v.playing || !v.practice || v.player !== 0;
     $('#pad-reset').textContent = v.damage === null ? 'Start over' : 'Reset Sandbag';
     $('#pad-damage').textContent = v.playing && v.damage !== null ? `${v.damage}%` : '';
-    $('#pad-stocks').replaceChildren(...(v.playing && !v.practice ? Array.from({ length: STOCKS }, (_, i) => Object.assign(document.createElement('i'), { className: i < v.stocks ? 'is-left' : '' })) : []));
+    $('#pad-stocks').replaceChildren(...(v.playing && !v.practice ? Array.from({ length: v.most }, (_, i) => Object.assign(document.createElement('i'), { className: i < v.stocks ? 'is-left' : '' })) : []));
   }
 
   /** The time on the screen's clock, once that is known. */

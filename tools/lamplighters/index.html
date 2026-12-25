@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#121826" />
+    <meta name="description" content="A board game for two to eight in the Game Lobby. Walk through town, win matches in short rounds of the other games, and light the most lamps before dawn." />
+    <title>Lamplighters · Plokmin Tools</title>
+    <link rel="icon" href="/icons/lamplighters.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/lamplighters-192.png" />
+    <link rel="manifest" href="/tools/lamplighters/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- The screen: the town everybody walks through. Shown unless the link carries a code. -->
+    <div id="screen" class="app" hidden>
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Lamplighters</h1>
+        <span class="spacer"></span>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main stage" data-phase="over">
+        <div id="town" class="backdrop"></div>
+        <div id="board" class="board" hidden>
+          <p id="round" class="plate round"></p>
+          <div id="headline" class="plate headline" role="status"><strong></strong><span></span></div>
+          <ol id="chips" class="chips" aria-label="Players"></ol>
+          <div class="over-town">
+            <div id="bubble" class="bubble" role="status" hidden><strong></strong><span></span></div>
+          </div>
+          <section id="sheet" class="sheet" role="status" hidden></section>
+        </div>
+        <section id="panel" class="panel" aria-labelledby="panel-title">
+          <div class="setup stack">
+            <h2 id="panel-title">Light the town before dawn</h2>
+            <p class="muted">Two to eight people walk through a town on the big screen. Between turns you play short rounds of Bowling, Shuriken and Fishing for matches, and duel at Kendo, Tennis or Exit, Pursued. Matches light lamps, and whoever has lit the most at dawn wins.</p>
+            <p>It needs the other games, so it is played in the Game Lobby. Everybody joins there once, and then the host picks Lamplighters.</p>
+            <a class="btn btn-primary" href="../lobby/">Open the Game Lobby</a>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- The phone: your die, and which way you go. -->
+    <main id="player" class="lamp-page" data-step="play" hidden>
+      <p id="player-link" class="link-line" role="status"></p>
+      <input id="player-name" hidden />
+      <button id="player-back" type="button" data-cmd="rejoin" hidden></button>
+      <section class="step" data-for="join">
+        <h1>Join in the Game Lobby</h1>
+        <p>Lamplighters is played there. Type the four letters from the big screen.</p>
+        <a class="act" href="../../join/">Join a room</a>
+      </section>
+      <section class="step" data-for="moved">
+        <h1>You’re playing in another tab</h1>
+        <button class="act" type="button" data-cmd="play-here">Play here instead</button>
+      </section>
+      <section class="step play" data-for="play">
+        <div class="mine"><span id="my-light" class="tally"></span><span id="my-matches" class="tally"></span></div>
+        <div id="map" class="map"></div>
+        <div class="say" role="status" aria-live="polite"><h1 id="title"></h1><p id="detail"></p></div>
+        <div id="acts" class="acts"></div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

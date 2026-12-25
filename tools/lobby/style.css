@@ -296,6 +296,10 @@ body.hand {
   height: 100%;
   border: 0;
 }
+/* It waits for the game on top of it. */
+.frame.is-behind {
+  visibility: hidden;
+}
 .card {
   position: absolute;
   left: 0;
@@ -810,8 +814,9 @@ body.hand {
   line-height: 1.25;
 }
 .choice-text strong {
-  font-size: 1rem;
-  line-height: 1.15;
+  font-size: 0.9375rem;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
 }
 .dots {
   position: absolute;

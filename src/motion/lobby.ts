@@ -11,6 +11,21 @@ import type { Seat } from './seats.ts';
 /** What the host has chosen, by the ids the game has in tools/lobby/games.ts. Ones the host hasn't seen are missing. */
 export type GameOptions = Readonly<Record<string, string>>;
 
+/** Another game, put on in the middle of this one for some of its players. */
+export interface Aside {
+  /** Its folder under tools/. */
+  game: string;
+  seats: readonly Seat[];
+  /** May be ones that the host is never offered, such as a very short round. */
+  options: GameOptions;
+}
+/** How that went, by this game's own seats. */
+export interface AsideResult {
+  winners: readonly Seat[];
+  /** The higher the better. Missing for games that only have a winner. */
+  scores: ReadonlyMap<Seat, number>;
+}
+
 /** What the lobby gives a game on the big screen. */
 export interface LobbyScreen {
   /** The colour of each player, by seat. */
@@ -25,7 +40,10 @@ export interface LobbyScreen {
   onPause(pause: (on: boolean) => void): void;
   /** Something only this game has, which the host picked from the menu. */
   onAction(act: (id: string) => void): void;
-  finished(winners: readonly Seat[]): void;
+  /** `scores` are by seat, the higher the better, for games that have them. */
+  finished(winners: readonly Seat[], scores?: readonly number[]): void;
+  /** Puts another game on over this one, which stands still until it is over. Null when it was called off. */
+  aside(ask: Aside): Promise<AsideResult | null>;
   /** How loud the host wants the big screen, 0 to 1, and whether with music: now, and whenever that changes. */
   onLoudness(set: (loudness: number, music: boolean) => void): void;
   /** Gamepads at the big screen. None while the lobby itself is listening to them. */

@@ -18,7 +18,7 @@ import { openGame } from './frame.ts';
 import { ANY_GAME, gameBy, optionOf, posterBy, POSTERS, posterSlug, SOUND } from './games.ts';
 import { readFromLobby, type ToLobby } from './protocol.ts';
 import { person, running, type Room } from './room.ts';
-import { alwaysNow, menuFor, optionsNow, phoneScreen, pictureOf, soundNow, troubleText, winsText, type Setting } from './text.ts';
+import { alwaysNow, menuFor, optionsNow, phoneScreen, pictureOf, SKIP, soundNow, troubleText, winsText, type Setting } from './text.ts';
 
 /** Per tab, so two tabs can be two people, and in this browser, for when a new tab wants its old place. */
 const ME_KEY = 'plokmin:lobby:me';
@@ -228,6 +228,7 @@ function draw(): void {
   $('#menu-again').hidden = !menu?.again;
   $('#menu-again').textContent = menu?.again?.text ?? '';
   $<HTMLButtonElement>('#menu-again').disabled = !menu?.again?.enabled;
+  $('#menu-back').textContent = menu?.back ?? '';
   $('#menu-actions').replaceChildren(...(menu?.actions ?? []).map((a) => h('button', { type: 'button', className: 'line-button', dataset: { cmd: `do ${a.id}` } }, a.name)));
   $('#menu-note').hidden = !menu?.note;
   $('#menu-note').textContent = menu?.note ?? '';
@@ -444,7 +445,7 @@ const palette = installPalette([
   } },
   { id: 'start-over', title: 'Start the game over', enabled: () => hosting() && running(room!), run: () => say({ r: 'again' }) },
   { id: 'do', title: 'Do something only this game has', args: '<action>', enabled: () => hosting() && running(room!), run: (a) => {
-    if (!gameBy(room!.pick).actions?.some((x) => x.id === a)) throw new Error('This game has nothing like that');
+    if (!(a === SKIP && room!.outer) && !gameBy(room!.pick).actions?.some((x) => x.id === a)) throw new Error('This game has nothing like that');
     say({ r: 'act', id: a });
   } },
   { id: 'option', title: 'Change a setting of a game', args: '<game> <option> <value>', enabled: hosting, run: (a) => {

@@ -9,6 +9,7 @@ import freecell from './art/freecell.webp';
 import holdem from './art/holdem.webp';
 import jigsaw from './art/jigsaw.webp';
 import kendo from './art/kendo.webp';
+import lamplighters from './art/lamplighters.webp';
 import golf from './art/mini-golf.webp';
 import paperweight from './art/paperweight.webp';
 import tennis from './art/return-machine.webp';
@@ -16,7 +17,7 @@ import shuriken from './art/shuriken.webp';
 import topping from './art/topping-out.webp';
 
 /** What a figure waiting for this game holds. */
-export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil';
+export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp';
 
 /** Something the host can choose about a game. The game gets it in `play`. */
 export interface Option {
@@ -118,6 +119,7 @@ export const GAMES: readonly Game[] = [
     options: [
       { id: 'mode', name: 'On your own', values: [{ value: 'practice', name: 'Sandbag' }, { value: 'targets', name: 'Target test' }], usual: 'practice', alone: true },
       { id: 'stage', name: 'Stage', values: [{ value: 'slab', name: 'Slab' }, { value: 'span', name: 'Span' }, { value: 'lifts', name: 'Lifts' }, { value: 'any', name: 'Random' }], usual: 'slab' },
+      { id: 'stocks', name: 'Stocks', values: [{ value: '1', name: '1' }, { value: '3', name: '3' }], usual: '3' },
     ], actions: [DELAY],
   },
   {
@@ -162,6 +164,10 @@ export const GAMES: readonly Game[] = [
   {
     slug: 'freecell', phoneOnly: true, kind: 'cards', name: 'FreeCell', about: 'One table, solved together', fewest: 1, seats: 8, latecomers: true, hash: 'cards', thing: 'cards', prop: 'cards', art: freecell, focus: '66%',
     together: 'solved it', options: [],
+  },
+  {
+    slug: 'lamplighters', name: 'Lamplighters', about: 'A board game around the others', fewest: 2, seats: 8, latecomers: true, hash: 'lamp', thing: 'matches', prop: 'lamp', art: lamplighters, focus: '40%',
+    options: [{ id: 'rounds', name: 'Rounds', values: [{ value: '4', name: '4' }, { value: '6', name: '6' }, { value: '8', name: '8' }], usual: '6' }],
   },
 ];
 

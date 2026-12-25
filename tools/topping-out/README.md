@@ -12,7 +12,7 @@ It is in the [Game Lobby](../lobby/README.md) too, with room for everybody in th
 
 **Only one phone?** Open the page on it and press **Practise** or **Target test**. The buttons are on the fight itself, and nothing else is needed. Once it has loaded, it works offline too.
 
-**Stages.** Choose one under **Start**, or on the phone of player 1. In the lobby, the host chooses.
+**Stages.** Choose one under **Start**, or on the phone of player 1. In the lobby, the host chooses, and can also make it a short fight with one stock each.
 
 | | |
 | --- | --- |

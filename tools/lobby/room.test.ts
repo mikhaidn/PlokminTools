@@ -189,3 +189,35 @@ it('knows somebody by name when their phone doesn’t', () => {
   expect(R.comingBack(R.setHere(r, 0, false), 'ana')).toBe(0);
   expect(R.comingBack(R.setHere(r, 0, false), 'Cleo')).toBeNull();
 });
+
+describe('a game that is a part of another', () => {
+  const board = R.play(R.start(R.choose(roomOf('Ana', 'Ben', 'Cleo', 'Dev'), 0, 'lamplighters'), 8));
+  const duel = R.aside(board, 'kendo', [3, 1]);
+
+  it('seats only the ones it is for, and remembers the board', () => {
+    expect(duel).toMatchObject({ phase: 'ready', pick: 'kendo', seats: [1, 3], outer: { pick: 'lamplighters', seats: [0, 1, 2, 3] }, round: board.round + 1 });
+    expect(R.isPlaying(duel, 0)).toBe(true);
+    expect(R.joinIn(duel, 0)).toBe(duel);
+  });
+
+  it('gives nobody a win for the evening, and then goes back to the board', () => {
+    const done = R.finish(R.play(duel), [1]);
+    expect(done).toMatchObject({ phase: 'over', winners: [3] });
+    expect(done.people.map((p) => p.wins)).toEqual([0, 0, 0, 0]);
+    const on = R.resume(done);
+    expect(on).toMatchObject({ phase: 'play', pick: 'lamplighters', seats: [0, 1, 2, 3], winners: [], outer: null });
+    expect(on.round).toBeGreaterThan(duel.round);
+    expect(R.finish(on, [2]).people.map((p) => p.wins)).toEqual([0, 0, 1, 0]);
+  });
+
+  it('is not possible with too few, inside another one, or before the board is on', () => {
+    expect(R.aside(board, 'kendo', [2])).toBe(board);
+    expect(R.aside(R.setHere(board, 1, false), 'kendo', [3, 1])).toMatchObject({ phase: 'play', outer: null });
+    expect(R.aside(duel, 'bowling', [3, 1])).toBe(duel);
+    expect(R.aside(R.back(board), 'bowling', [0, 1]).phase).toBe('choose');
+  });
+
+  it('ends together with the board', () => {
+    expect(R.back(duel)).toMatchObject({ phase: 'choose', pick: 'lamplighters', outer: null, seats: [] });
+  });
+});

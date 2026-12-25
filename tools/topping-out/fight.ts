@@ -89,6 +89,8 @@ export interface Fight {
   phase: 'idle' | 'ready' | 'play' | 'over';
   /** Ticks left of `ready` or `over`. */
   clock: number;
+  /** How many stocks each of them started with. */
+  stocks: number;
   /** Alone: no stocks, and nobody to win. */
   practice: boolean;
   /** Target test, or how the last one went. */
@@ -149,14 +151,14 @@ const CHEST = 8;
 export const HANG = { x: 3.2, y: 14.5 };
 const NEVER = 999;
 
-const spawn = (x: number, kind: Kind): Fighter => ({
+const spawn = (x: number, kind: Kind, stocks = STOCKS): Fighter => ({
   kind, act: kind === 'nobody' ? 'out' : 'stand', t: 0, wait: 0, move: null, x, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, face: x > 0 ? -1 : 1, floor: SLAB,
-  jumps: 1, damage: 0, stocks: STOCKS, shield: SHIELD, freeze: 0, launch: null, safe: 0, cool: 0, fast: false, stalled: false, struck: 0, charge: 0, partner: null,
+  jumps: 1, damage: 0, stocks, shield: SHIELD, freeze: 0, launch: null, safe: 0, cool: 0, fast: false, stalled: false, struck: 0, charge: 0, partner: null,
   aim: { x: 0, y: 1 }, hook: 0, pad: REST, hands: [REST, REST, REST], slid: false, swipe: { x: 0, y: 0 }, since: BUTTONS.map(() => NEVER), flickX: NEVER, flickY: NEVER, flickC: NEVER, combo: { hits: 0, damage: 0 },
 });
 
 export const initialFight = (): Fight => ({
-  tick: 0, phase: 'idle', clock: 0, practice: true, run: null, site: siteFor(2), fighters: [spawn(-24, 'rigger'), spawn(24, 'sandbag')], shots: [], winner: null, events: [], said: {},
+  tick: 0, phase: 'idle', clock: 0, stocks: STOCKS, practice: true, run: null, site: siteFor(2), fighters: [spawn(-24, 'rigger'), spawn(24, 'sandbag')], shots: [], winner: null, events: [], said: {},
 });
 
 // ---------- Small questions ----------
@@ -220,10 +222,11 @@ export function stepFight(prev: Fight, inputs: readonly Input[]): Fight {
     s.site = siteFor(kinds.length, stage);
     // Whoever was in the last one may be holding something already.
     const hands = kinds.map((_, p) => ({ pad: fighters[p]?.pad ?? REST, hands: fighters[p]?.hands ?? ([REST, REST, REST] as const) }));
-    fighters.splice(0, fighters.length, ...kinds.map((kind, p) => ({ ...spawn(placeOf(p, kinds.length, s.site), kind), ...hands[p] })));
+    fighters.splice(0, fighters.length, ...kinds.map((kind, p) => ({ ...spawn(placeOf(p, kinds.length, s.site), kind, s.stocks), ...hands[p] })));
     shots = [];
   };
-  const start = (kinds: readonly Kind[], stage?: StageId) => {
+  const start = (kinds: readonly Kind[], stage?: StageId, stocks = STOCKS) => {
+    s.stocks = stocks;
     place(kinds, stage);
     const targets = kinds.includes('nobody');
     const atOnce = kinds.includes('sandbag');
@@ -231,7 +234,7 @@ export function stepFight(prev: Fight, inputs: readonly Input[]): Fight {
     say(atOnce ? 'go' : 'ready', 0, 0, 0);
   };
   for (const input of inputs) {
-    if (input.k === 'start') start(input.kinds, input.stage);
+    if (input.k === 'start') start(input.kinds, input.stage, input.stocks);
     else if (input.k === 'stage') s.phase === 'idle' && place(s.fighters.map((f) => f.kind), input.stage);
     else if (input.k === 'stop') s.phase = 'idle';
     else if (input.k === 'reset' && s.run) start(['rigger', 'nobody']);
