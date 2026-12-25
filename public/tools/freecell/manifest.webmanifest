@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Plokmin FreeCell together",
+  "short_name": "FreeCell",
+  "description": "Solve one FreeCell between you. The table is on the big screen and on everybody’s phone.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#143a2b",
+  "theme_color": "#17462f",
+  "icons": [
+    { "src": "../../icons/freecell.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "../../icons/freecell-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../../icons/freecell-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

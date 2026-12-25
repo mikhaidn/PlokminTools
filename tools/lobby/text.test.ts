@@ -34,6 +34,14 @@ it('follows a game from start to finish', () => {
   expect(phoneScreen(r, 0)).toMatchObject({ title: 'Ben wins', start: { text: 'Start the next game' }, back: true });
 });
 
+it('lets everybody win a game that is solved together', () => {
+  const r = R.start(R.choose(three, 0, 'freecell'), 8);
+  expect(cardFor(r)?.title).toBe('Pick up your cards');
+  const done = R.finish(R.play(r), [0, 1, 2]);
+  expect(cardFor(done)?.title).toBe('Ana, Ben and Cleo solved it');
+  expect(phoneScreen(done, 1).title).toBe('You solved it!');
+});
+
 it('says how many more people a game needs', () => {
   const alone = R.setHere(R.setHere(three, 1, false), 2, false);
   const forThree = { ...gameBy('kendo'), fewest: 3 };

@@ -112,6 +112,14 @@ export const tools: Tool[] = [
     tags: ['poker', 'cards', 'game', 'phone', 'multiplayer', 'party'],
     status: 'beta',
   },
+  {
+    slug: 'freecell',
+    name: 'FreeCell together',
+    description: 'Solve one FreeCell between you. The table is on the big screen and on everybody’s phone, and any of you can move a card.',
+    icon: '🃏',
+    tags: ['freecell', 'solitaire', 'cards', 'game', 'phone', 'multiplayer', 'co-op'],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 

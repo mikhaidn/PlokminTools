@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#17462f" />
+    <meta name="description" content="Solve one FreeCell together. The Parlor’s table is on the big screen and on everybody’s phone, and any of you can move a card." />
+    <title>FreeCell together · Plokmin Tools</title>
+    <link rel="icon" href="/icons/freecell.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/freecell-192.png" />
+    <link rel="manifest" href="/tools/freecell/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- The screen: the table everybody sees. Shown unless the link carries a code. -->
+    <div id="screen" class="app" hidden>
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">FreeCell together</h1>
+        <span class="spacer"></span>
+        <span id="phone-state" class="badge" role="status">No phones yet</span>
+        <button id="invite" class="btn btn-sm" type="button" data-cmd="invite">Add a phone</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main stage parlor">
+        <div id="parlor" class="frame"></div>
+        <p id="wait" class="wait" role="status">Getting the cards…</p>
+        <section id="panel" class="panel" aria-labelledby="panel-title">
+          <div class="pair">
+            <canvas id="qr" class="qr" role="img" aria-label="QR code that makes a phone part of the table"></canvas>
+            <p class="text-sm">Everyone scans this same code, up to 8 phones.</p>
+            <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
+          </div>
+          <div class="setup stack">
+            <h2 id="panel-title">FreeCell together</h2>
+            <p class="muted">Your phone shows the same table as this screen. Anyone can move a card, and everyone sees who has picked up what.</p>
+            <p class="muted">Undo, hints and a new deal work from any phone too.</p>
+            <button class="btn btn-primary" type="button" data-cmd="invite">Start without a phone</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- The phone: the same table. -->
+    <main id="player" class="hand-page parlor" data-step="join" hidden>
+      <div class="hand-link"><p id="player-link" role="status"></p><button class="hand-leave" type="button" data-cmd="leave">Leave</button></div>
+      <section class="hand-step" data-for="join">
+        <h1>Join the table</h1>
+        <button id="player-back" class="hand-btn is-main" type="button" data-cmd="rejoin" hidden></button>
+        <form data-cmd="join">
+          <label for="player-name">Your name</label>
+          <input id="player-name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" />
+          <button class="hand-btn is-main" type="submit">Sit down</button>
+        </form>
+        <p>Your name shows on the cards you pick up.</p>
+      </section>
+      <section class="hand-step" data-for="full">
+        <h1>The table is full</h1>
+        <p>All eight places are taken. Keep this open and you’ll get the first one that comes free.</p>
+      </section>
+      <section class="hand-step" data-for="moved">
+        <h1>You’re playing in another tab</h1>
+        <button class="hand-btn is-main" type="button" data-cmd="play-here">Play here instead</button>
+      </section>
+      <section class="hand-step" data-for="left">
+        <h1>You left the table</h1>
+        <button class="hand-btn is-main" type="button" data-cmd="play-here">Sit down again</button>
+      </section>
+      <section class="hand-step table-step" data-for="play">
+        <p id="phone-wait" class="wait" role="status">Getting the cards…</p>
+        <div id="phone-parlor" class="frame"></div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

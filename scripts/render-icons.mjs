@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 const dir = resolve(import.meta.dirname, '../public/icons');
 const browser = await chromium.launch();
 const page = await browser.newPage();
-for (const name of ['icon', 'pdf', 'return', 'kendo', 'bowling', 'shuriken', 'fishing', 'holdem', 'crossed', 'lobby']) {
+for (const name of ['icon', 'pdf', 'return', 'kendo', 'bowling', 'shuriken', 'fishing', 'holdem', 'freecell', 'crossed', 'lobby']) {
   const svg = readFileSync(resolve(dir, `${name}.svg`), 'utf8');
   for (const size of [192, 512]) {
     await page.setViewportSize({ width: size, height: size });

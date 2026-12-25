@@ -1,6 +1,7 @@
 import '../../src/design/index.css';
 import '../../src/motion/motion.css';
 import '../../src/parlor/parlor.css';
+import '../../src/parlor/phone.css';
 import './style.css';
 import { isSecret } from '../../src/motion/room.ts';
 import { registerServiceWorker } from '../../src/shared/pwa.ts';

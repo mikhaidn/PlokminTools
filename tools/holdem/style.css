@@ -293,110 +293,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- The phone ---------- */
-.hand-page {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  padding: calc(var(--space-3) + env(safe-area-inset-top)) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
-  overflow: hidden auto;
-  overscroll-behavior: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-}
-.hand-page h1 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 2rem;
-  font-weight: 600;
-  line-height: 1.15;
-}
-.hand-page p {
-  margin: 0;
-}
-.hand-page :focus-visible {
-  outline: 2px solid var(--focus-felt);
-  outline-offset: 2px;
-  box-shadow: none;
-}
-.hand-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 44px;
-  font-size: var(--text-sm);
-  color: var(--on-felt-muted);
-}
-.hand-leave {
-  height: 44px;
-  padding: 0 0 0 var(--space-4);
-  font: inherit;
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  background: none;
-  border: 0;
-}
-.hand-page:not([data-step='play']) .hand-leave {
-  display: none;
-}
-.hand-step {
-  display: none;
-  flex: 1;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-4);
-  min-height: 0;
-}
-.hand-page[data-step='join'] [data-for='join'],
-.hand-page[data-step='full'] [data-for='full'],
-.hand-page[data-step='moved'] [data-for='moved'],
-.hand-page[data-step='left'] [data-for='left'],
-.hand-page[data-step='play'] [data-for='play'] {
-  display: flex;
-}
-.hand-step form {
-  display: grid;
-  gap: var(--space-3);
-}
-.hand-step input:not([type='range']) {
-  height: 56px;
-  padding: 0 var(--space-4);
-  font: inherit;
-  font-size: 1.25rem;
-  color: var(--suit-black);
-  background: var(--card-face);
-  border: 0;
-  border-radius: var(--radius-md);
-  user-select: text;
-  -webkit-user-select: text;
-}
-.hand-btn {
-  min-width: 0;
-  min-height: 60px;
-  padding: var(--space-2) var(--space-3);
-  font: inherit;
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--on-felt);
-  background: transparent;
-  border: 1.5px solid var(--felt-line);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.hand-btn.is-main {
-  color: var(--on-brass);
-  background: var(--brass);
-  border-color: var(--brass);
-}
-.hand-btn:disabled {
-  opacity: 0.5;
-}
-
+/* ---------- The phone: the page around this is src/parlor/phone.css ---------- */
 .hand {
   display: flex;
   flex: 1;
@@ -550,10 +447,4 @@
       transform: rotateY(80deg);
     }
   }
-}
-
-/* ---------- Inside the lobby ---------- */
-/* Leaving is up to the lobby there, and it says who is connected. */
-html[data-lobby] .hand-link {
-  display: none;
 }
