@@ -1,11 +1,12 @@
 /** The phone: turns motion (or swipes) into swings and sends them to the screen. */
 import { startPhone } from '../../src/motion/phone.ts';
-import { SwingDetector, swingFromSwipe, type Swing } from '../../src/motion/swing.ts';
+import { fitSwing, STANDARD_SWING, SwingDetector, swingFromSwipe, type Swing, type SwingFeel } from '../../src/motion/swing.ts';
 import { buzz, play } from './sound.ts';
+import { learned, swingOutcome } from './text.ts';
 
 export function startRacket(secret: string): void {
   document.title = 'Racket · Return Machine';
-  const detector = new SwingDetector();
+  let detector = new SwingDetector();
   let swings = 0;
 
   function swung(s: Swing | null): void {
@@ -18,6 +19,18 @@ export function startRacket(secret: string): void {
     prop: 'racket',
     swipeHelp: 'swipe to swing. Swipe upwards for topspin, in an arc for curve.',
     modes: { motion: 'Swing instead', swipe: 'Swipe instead' },
+    tuning: {
+      kind: 'racket',
+      standard: STANDARD_SWING,
+      need: 4,
+      one: 'swing',
+      many: 'swings',
+      how: 'Swing as if a ball were coming, and stop for a second after each one. It beeps when it has one.',
+      fit: fitSwing,
+      use: (feel) => (detector = new SwingDetector((feel as SwingFeel | null) ?? undefined)),
+      learned: (feel) => learned(feel as SwingFeel),
+      outcome: swingOutcome,
+    },
     cue: (kind) => {
       if (kind !== 'hit' && kind !== 'net' && kind !== 'miss') return;
       play(kind);

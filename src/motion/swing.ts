@@ -3,7 +3,8 @@
  * when a player feels they hit the ball, not the moment we became sure it was a swing.
  */
 import { PeakFinder, type MotionSample } from './peak.ts';
-import { headDirection, rollBetween, type Quat } from './quat.ts';
+import { headDirection, rollBetween, turnBetween, type Quat } from './quat.ts';
+import { alike, middle, rateBefore, topRate, type Take } from './takes.ts';
 
 export interface Swing {
   /** Time of peak speed, on the clock of the samples (ms). */
@@ -16,40 +17,102 @@ export interface Swing {
   curve: number;
 }
 
-/** Degrees per second. Waving the phone about stays under PEAK; a lazy swing clears it. */
-const START = 220;
-const PEAK = 380;
-const FULL = 1600;
-/** Ignore the follow-through and the racket coming back. */
+/** How one person swings. Speeds are in degrees per second, angles in degrees. */
+export interface SwingFeel {
+  /** A swing begins at the first speed, and has to reach the second to count. */
+  start: number;
+  peak: number;
+  /** The speeds that give no power and full power. */
+  none: number;
+  full: number;
+  /** How far the head climbs in a plain swing, which is therefore neither topspin nor slice. */
+  rise: number;
+  /** How far the wrist rolls by itself in a swing that turns this far to the left. A backhand turns the other way, and so does the wrist. */
+  roll: number;
+  turn: number;
+  /** Roll beyond that which is still not meant as curve. */
+  free: number;
+}
+
+/** For somebody who hasn't been measured. Waving the phone about stays under `peak`; a lazy swing clears it. */
+export const STANDARD_SWING: SwingFeel = { start: 220, peak: 380, none: 380, full: 1600, rise: 0, roll: 0, turn: 0, free: 25 };
+
+/** Ignore the follow-through and the racket coming back, but not a swing this much faster: then the first was only the racket going back. */
 const REST_MS = 420;
+const FASTER = 1.2;
 /** Degrees the head must climb or drop to count as full topspin or slice. */
 const FULL_LIFT = 55;
-
-/** Every swing rolls the wrist a little. Curve starts past the first figure and is full at the second. */
-const ROLL_FREE = 25;
-const ROLL_FULL = 85;
+/** Degrees of roll from no curve to all of it. */
+const ROLL_SPAN = 60;
 
 const deg = 180 / Math.PI;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const elevation = (q: Quat) => Math.asin(clamp(headDirection(q)[2], -1, 1)) * deg;
+const sum = (path: readonly Quat[], between: (a: Quat, b: Quat) => number) => path.slice(1).reduce((total, q, i) => total + between(path[i]!, q), 0);
 
 export class SwingDetector {
-  private readonly bursts = new PeakFinder(START, PEAK);
+  private readonly bursts: PeakFinder;
+  private readonly feel: SwingFeel;
+  private last = { t: -Infinity, rate: 0 };
+
+  constructor(feel: SwingFeel = STANDARD_SWING) {
+    this.feel = feel;
+    this.bursts = new PeakFinder(feel.start, feel.peak);
+  }
 
   /** Feed every sensor reading in time order; returns a swing just after its peak. */
   feed(s: MotionSample): Swing | null {
+    const burst = this.measure(s);
+    if (!burst) return null;
+    const { feel } = this;
+    const usual = feel.turn ? feel.roll * clamp(burst.turn / feel.turn, -1, 1) : feel.roll;
+    const roll = burst.roll - usual;
+    return {
+      t: burst.t,
+      power: clamp((burst.rate - feel.none) / (feel.full - feel.none), 0, 1),
+      lift: clamp((burst.rise - feel.rise) / FULL_LIFT, -1, 1),
+      curve: Math.sign(roll) * clamp((Math.abs(roll) - feel.free) / ROLL_SPAN, 0, 1),
+    };
+  }
+
+  /** The same, as the angles and the speed it had. */
+  measure(s: MotionSample): { t: number; rate: number; rise: number; roll: number; turn: number } | null {
     const burst = this.bursts.feed(s);
     if (!burst) return null;
     const { t, rate, path } = burst;
-    this.bursts.rest(t + REST_MS);
-    const roll = path.slice(1).reduce((sum, q, i) => sum + rollBetween(path[i]!, q), 0);
-    return {
-      t,
-      power: clamp((rate - PEAK) / (FULL - PEAK), 0, 1),
-      lift: clamp((elevation(path.at(-1)!) - elevation(path[0]!)) / FULL_LIFT, -1, 1),
-      curve: Math.sign(roll) * clamp((Math.abs(roll) - ROLL_FREE) / (ROLL_FULL - ROLL_FREE), 0, 1),
-    };
+    if (t < this.last.t + REST_MS && rate < this.last.rate * FASTER) return null;
+    this.last = { t, rate };
+    return { t, rate, rise: elevation(path.at(-1)!) - elevation(path[0]!), roll: sum(path, rollBetween), turn: sum(path, turnBetween) };
   }
+}
+
+/** Slower than this isn't a swing, whoever it is. */
+const SLOWEST = 200;
+/** A normal swing is worth a little over half the power, so there is room above it. */
+const NORMAL_POWER = 0.55;
+
+/** The speeds that give no power and full power, for somebody whose normal is this. */
+export const powerAround = (normal: number) => ({ none: normal * (1 - NORMAL_POWER), full: normal * (2 - NORMAL_POWER) });
+
+/** Learns how somebody swings from a few normal ones. `good` are the takes that were swings. */
+export function fitSwing(takes: readonly Take[]): { good: number; feel: SwingFeel | null } {
+  const good = alike(takes.filter((t) => topRate(t) >= SLOWEST), topRate);
+  if (!good.length) return { good: 0, feel: null };
+  const normal = middle(good.map(topRate));
+  // Quicker than taking the racket back, whether that ran into the swing or was a movement of its own.
+  const back = Math.max(middle(good.map(rateBefore)), ...takes.filter((t) => !good.includes(t)).map(topRate));
+  const peak = clamp(back * 1.15, normal * 0.5, normal * 0.7);
+  const plain: SwingFeel = { ...STANDARD_SWING, ...powerAround(normal), start: Math.min(STANDARD_SWING.start, peak * 0.6), peak };
+  const swings = good.flatMap((take) => {
+    const detector = new SwingDetector(plain);
+    return take.flatMap((s) => detector.measure(s) ?? []).sort((a, b) => b.rate - a.rate).slice(0, 1);
+  });
+  const roll = middle(swings.map((s) => s.roll));
+  const wobble = Math.max(0, ...swings.map((s) => Math.abs(s.roll - roll)));
+  return {
+    good: good.length,
+    feel: { ...plain, rise: middle(swings.map((s) => s.rise)), roll, turn: middle(swings.map((s) => s.turn)), free: clamp(wobble * 1.3, STANDARD_SWING.free, 60) },
+  };
 }
 
 export interface SwipePoint {

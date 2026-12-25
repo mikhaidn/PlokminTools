@@ -14,9 +14,10 @@ import { readToPhone, type CueKind, type ToScreen } from './protocol.ts';
 import { centering, fromDeviceOrientation, IDENTITY, mul, type Quat } from './quat.ts';
 import type { SwipePoint } from './swing.ts';
 import { unlockSound } from './synth.ts';
+import { startTuning, type Tuning } from './tune.ts';
 import { watchStrokes } from './touch.ts';
 
-type Step = 'pickup' | 'aim' | 'play';
+type Step = 'pickup' | 'aim' | 'play' | 'tune';
 /** iOS asks before sharing motion; other browsers don't have these methods. */
 type NeedsPermission = { requestPermission?: () => Promise<PermissionState> };
 
@@ -35,6 +36,8 @@ export interface PhoneGame {
   swipeHelp: string;
   /** Turns the label of the mode button into words, by what tapping it switches to. */
   modes: { motion: string; swipe: string };
+  /** For a game that can learn how somebody moves. It gets a button for that. */
+  tuning?: Tuning;
   /** Anything else its buttons do. */
   commands?: Command[];
   cue(kind: CueKind): void;
@@ -56,12 +59,16 @@ export function startPhone(game: PhoneGame): Phone {
   root.hidden = false;
   const lobby = lobbyPhone(root);
   const go = (to: Step) => (root.dataset.step = to);
+  const tuner = game.tuning && startTuning(game.tuning, root, () => go('tune'), () => go('play'));
 
   // ---------- Link and clock ----------
 
   let link: Link | null = null;
   let clock = new ClockSync();
-  const send = (msg: ToScreen, delivery?: 'fast' | 'sure') => link?.send(msg, delivery);
+  const send = (msg: ToScreen, delivery?: 'fast' | 'sure') => {
+    if (useMotion && (msg.t === 'swing' || msg.t === 'act')) tuner?.sent(msg);
+    link?.send(msg, delivery);
+  };
   const ping = () => send({ t: 'ping', at: performance.now() }, 'fast');
   const linkText = $('#phone-link');
   const id = lobby?.me.id ?? sessionStorage.getItem(ID_KEY) ?? crypto.randomUUID();
@@ -97,6 +104,7 @@ export function startPhone(game: PhoneGame): Phone {
         $('#phone-title').textContent = msg.title;
         $('#phone-detail').textContent = msg.detail;
         $('#phone-start').hidden = msg.playing;
+        tuner?.said(msg.title, msg.detail);
       }
     },
   };
@@ -124,7 +132,9 @@ export function startPhone(game: PhoneGame): Phone {
       const q = mul(turn, attitude);
       // Event times should be on the same clock; trust them only when they are plausible.
       const t = Math.abs(now - e.timeStamp) < 500 ? e.timeStamp : now;
-      game.motion({ t, rate: Math.hypot(r.alpha, r.beta, r.gamma), q });
+      const sample = { t, rate: Math.hypot(r.alpha, r.beta, r.gamma), q };
+      game.motion(sample);
+      if (root.dataset.step === 'play' || root.dataset.step === 'tune') tuner?.feed(sample);
       if (now - lastPose < POSE_MS) return;
       lastPose = now;
       send({ t: 'pose', q: q.map((v) => Math.round(v * 1e4) / 1e4) as unknown as Quat }, 'fast');
@@ -137,6 +147,7 @@ export function startPhone(game: PhoneGame): Phone {
     $('#phone-mode').textContent = motion ? game.modes.swipe : game.modes.motion;
     $('#phone-mode').hidden = !motionWorks;
     $('#phone-centre').hidden = !motion;
+    tuner?.offer(motion);
   }
 
   async function allowMotion(): Promise<boolean> {
@@ -211,6 +222,7 @@ export function startPhone(game: PhoneGame): Phone {
       setMode(!useMotion);
       lobby?.ready({ motion: useMotion, turn });
     } },
+    ...(tuner?.commands ?? []),
     ...(game.commands ?? []),
   ]);
 
