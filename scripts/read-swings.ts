@@ -7,6 +7,7 @@ import { readRecording } from '../src/motion/record.ts';
 import { fitSwing, SwingDetector, type SwingFeel } from '../src/motion/swing.ts';
 import { rateBefore, topRate, type Take } from '../src/motion/takes.ts';
 import { fitHand, Hand, type HandFeel } from '../tools/bowling/hand.ts';
+import { fitPutter, Putter, type PutterFeel } from '../tools/mini-golf/putter.ts';
 
 const given = process.argv.slice(2).join('');
 if (!given) throw new Error('Give the code, or a file holding it');
@@ -27,8 +28,13 @@ const readers: Record<string, (take: Take, feel?: object) => object[]> = {
     const hand = new Hand(by as HandFeel | undefined);
     return take.flatMap((s) => hand.feed(s) ?? []);
   },
+  putter: (take, by) => {
+    // Each movement stands alone here, so it is read as if the line had been chosen.
+    const putter = new Putter(by as PutterFeel | undefined, true);
+    return take.flatMap((s) => putter.feed(s) ?? []);
+  },
 };
-const fits: Record<string, (takes: readonly Take[]) => { good: number; feel: object | null }> = { racket: fitSwing, ball: fitHand };
+const fits: Record<string, (takes: readonly Take[]) => { good: number; feel: object | null }> = { racket: fitSwing, ball: fitHand, putter: fitPutter };
 
 console.log(`${game} on ${browser}\nTuned: ${feel ? words(feel) : 'no'}`);
 moves.forEach(({ take, made }, i) => {

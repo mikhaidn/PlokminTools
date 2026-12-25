@@ -3,7 +3,7 @@ import type { MotionSample } from './peak.ts';
 
 export type Take = readonly MotionSample[];
 
-/** Degrees per second. Anything quicker is a movement; it has ended once it stays below the second for a while. */
+/** Degrees per second. Anything quicker is a movement; it has ended once it stays below the second for a while. A game with gentler movements has its own. */
 const MOVING = 150;
 const QUIET = 80;
 const QUIET_MS = 600;
@@ -14,16 +14,23 @@ const LONGEST_MS = 6000;
 export class TakeFinder {
   private samples: MotionSample[] = [];
   private movedAt: number | null = null;
+  private readonly moving: number;
+  private readonly quiet: number;
+
+  constructor(moving = MOVING, quiet = QUIET) {
+    this.moving = moving;
+    this.quiet = quiet;
+  }
 
   /** Feed every reading in time order; returns a movement once it is over. */
   feed(s: MotionSample): Take | null {
     this.samples.push(s);
     if (this.movedAt === null) {
       while (this.samples[0]!.t < s.t - BEFORE_MS) this.samples.shift();
-      if (s.rate >= MOVING) this.movedAt = s.t;
+      if (s.rate >= this.moving) this.movedAt = s.t;
       return null;
     }
-    if (s.rate >= QUIET) this.movedAt = s.t;
+    if (s.rate >= this.quiet) this.movedAt = s.t;
     if (s.t - this.movedAt < QUIET_MS && s.t - this.samples[0]!.t < LONGEST_MS) return null;
     const take = this.samples;
     this.samples = take.filter((p) => p.t >= s.t - BEFORE_MS);

@@ -6,11 +6,12 @@ import fishing from './art/fishing.webp';
 import freecell from './art/freecell.webp';
 import holdem from './art/holdem.webp';
 import kendo from './art/kendo.webp';
+import golf from './art/mini-golf.webp';
 import tennis from './art/return-machine.webp';
 import shuriken from './art/shuriken.webp';
 
 /** What a figure waiting for this game holds. */
-export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod';
+export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter';
 
 /** Something the host can choose about a game. The game gets it in `play`. */
 export interface Option {
@@ -82,6 +83,14 @@ export const GAMES: readonly Game[] = [
   {
     slug: 'bowling', name: 'Bowling', about: 'Your phone is the ball', fewest: 1, seats: 8, hash: 'ball', thing: 'bowling ball', prop: 'ball', art: bowling, focus: '64%',
     options: [{ id: 'frames', name: 'Frames', values: [{ value: '3', name: '3' }, { value: '5', name: '5' }, { value: '10', name: '10' }], usual: '3' }],
+  },
+  {
+    slug: 'mini-golf', name: 'Mini Golf', about: 'Your phone is a putter', fewest: 1, seats: 8, hash: 'putter', thing: 'putter', prop: 'putter', art: golf, focus: '36%',
+    options: [
+      { id: 'holes', name: 'Holes', values: [{ value: '3', name: '3' }, { value: '6', name: '6' }, { value: '9', name: '9' }], usual: '3' },
+      { id: 'mode', name: 'Play', values: [{ value: 'turns', name: 'In turns' }, { value: 'together', name: 'All at once' }], usual: 'turns' },
+    ],
+    actions: [{ id: 'skip', name: 'Pick up for a slow player' }, DELAY],
   },
   {
     slug: 'shuriken', name: 'Shuriken', about: 'Your phone throws stars', fewest: 1, seats: 8, hash: 'star', thing: 'throwing star', prop: 'star', art: shuriken, focus: '40%',

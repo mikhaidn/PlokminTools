@@ -73,6 +73,14 @@ export const tools: Tool[] = [
     status: 'beta',
   },
   {
+    slug: 'mini-golf',
+    name: 'Mini Golf',
+    description: 'Nine holes for up to eight, taking turns or all at once. Your phone is the putter: point it, let it hang and swing, or pull back with a finger on just one.',
+    icon: '⛳',
+    tags: ['golf', 'putting', 'game', 'phone', 'gyro', 'multiplayer', 'party', 'relaxing'],
+    status: 'beta',
+  },
+  {
     slug: 'shuriken',
     name: 'Shuriken',
     description: 'Up to eight people throw stars at the same targets against the clock. Point your phone to aim and swipe up on it to throw, or tap the targets on just one.',
