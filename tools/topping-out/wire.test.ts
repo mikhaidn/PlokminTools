@@ -5,8 +5,9 @@ import { readFromPhone, readToPhone } from './wire.ts';
 
 describe('messages from another device', () => {
   it('a pad gets through as it was sent, with a second stick if it is a gamepad', () => {
-    expect(readFromPhone({ k: 'pad', seq: 3, at: 12.5, x: -1, y: 0.4, b: 17, cx: 1, who: 2 })).toEqual({ k: 'pad', seq: 3, at: 12.5, pad: { x: -1, y: 0.4, cx: 1, cy: 0, b: 17 } });
+    expect(readFromPhone({ k: 'pad', seq: 3, at: 12.5, x: -1, y: 0.4, b: 17, cx: 1, who: 2, hand: 1 })).toEqual({ k: 'pad', seq: 3, at: 12.5, hand: 1, pad: { x: -1, y: 0.4, cx: 1, cy: 0, b: 17 } });
     expect(readFromPhone({ k: 'pad', seq: 3, at: 1, x: 0, y: 0, cx: 0, cy: -2, b: 0 })).toBeNull();
+    expect(readFromPhone({ k: 'pad', seq: 3, at: 1, x: 0, y: 0, b: 0, hand: 3 })).toBeNull();
     expect(readFromPhone({ k: 'pad', seq: 3, at: null, x: 0, y: 0, b: 0 })).toMatchObject({ at: null });
   });
 

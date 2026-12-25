@@ -42,6 +42,21 @@ test('alone on the keyboard you get a Sandbag, which can be put back', async ({ 
   await expect(page.locator('#panel')).toBeVisible();
 });
 
+test('target test runs against the clock, and starts over', async ({ page }) => {
+  await page.goto(PAGE);
+  await page.keyboard.press('t');
+  await expect(page.locator('#call-detail')).toHaveText('Break all 10 targets');
+  await expect(stage(page)).toHaveAttribute('data-phase', 'play', { timeout: 10_000 });
+  await expect(page.locator('.card').nth(1)).toBeHidden();
+  // The first one is across the slab.
+  await page.keyboard.press('k', { delay: 50 });
+  await expect(page.locator('.card').first()).toContainText('9 left');
+  await page.keyboard.press('r');
+  await expect(page.locator('.card').first()).toContainText('10 left');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Target test' })).toBeVisible();
+});
+
 test('a phone plays the Sandbag until a second one joins, and then they fight', async ({ page, context }) => {
   test.setTimeout(90_000);
   await page.goto(PAGE);
@@ -111,6 +126,16 @@ test.describe('on one phone alone', () => {
     await expect(stage(page)).toHaveAttribute('data-phase', 'play');
     await page.locator('[data-key="special"]').tap();
     await expect(damage(page, 2)).toHaveText('4%');
+
+    // Swiped, it is another move: up is the winch.
+    const { x, y } = (await page.locator('[data-key="special"]').boundingBox())!;
+    const touch = await page.context().newCDPSession(page);
+    const send = (type: string, ...touchPoints: { x: number; y: number }[]) => touch.send('Input.dispatchTouchEvent' as never, { type, touchPoints } as never);
+    await send('touchStart', { x: x + 40, y: y + 60 });
+    await send('touchMove', { x: x + 40, y: y + 20 });
+    await expect(page.locator('[data-key="special"] .is-aimed')).toHaveCount(1);
+    await send('touchEnd');
+    await expect(page.locator('.key.is-down')).toHaveCount(0);
   });
 });
 

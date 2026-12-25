@@ -3,6 +3,7 @@ import { BODY, HANG, liveHits, shieldSize, type Fight, type Fighter } from './fi
 import { MOVES, SHOT, WINCH } from './moves.ts';
 import { blend, joints, poseOf, STREAKS, type Joints, type Pose } from './rig.ts';
 import { clamp, mix, type FightEvent, type Player } from './rules.ts';
+import { isUp, spotOf, TARGET_SIZE, TARGETS } from './targets.ts';
 import { BEAM, centreOf, DEPTH, EDGE, FLOORS, SLAB } from './site.ts';
 
 type P = readonly [x: number, y: number];
@@ -114,6 +115,10 @@ export class SiteView {
       this.shake = Math.max(this.shake, e.power * 9);
       this.squash = Math.max(this.squash, 0.2 + e.power * 0.5);
     }
+    if (e.kind === 'target') {
+      this.flashes.push({ kind: 'ring', x: e.x, y: e.y, angle: 0, power: 0.5, color: this.c.hat, life: 260, full: 260 });
+      for (let i = 0; i < 12; i++) this.puff(e.x, e.y, Math.cos(i * 0.52) * (20 + Math.random() * 40), Math.sin(i * 0.52) * 40 + 20, 0.8 + Math.random() * 1.2, i % 2 ? this.c.hat : this.players[0], 500, 160);
+    }
     if (e.kind === 'guard') this.flashes.push({ kind: 'ring', x: e.x, y: e.y, angle: 0, power: 0.25 + e.power * 0.3, color, life: 200, full: 200 });
     if (e.kind === 'weld') this.flashes.push({ kind: 'weld', x: e.x, y: e.y + 8, angle: Math.random() * 6, power: 1, color, life: 190, full: 190 });
     if (e.kind === 'clean' || e.kind === 'tech') this.flashes.push({ kind: 'shine', x: e.x, y: e.y, angle: 0, power: 1, color: this.c.hat, life: 220, full: 220 });
@@ -164,11 +169,13 @@ export class SiteView {
     // Whoever is swinging is in front.
     const order: readonly Player[] = f.to.fighters[1].act === 'held' || (f.to.fighters[0].act === 'move' && f.to.fighters[1].act !== 'move') ? [1, 0] : [0, 1];
     for (const p of order) this.fighter(p, f, spots[p], time);
+    this.targets(f);
     this.shots(f, time);
     this.effects(f.ms);
     if (f.boxes) this.boxes(f.to);
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     for (const p of [0, 1] as const) this.outOfSight(p, f.to.fighters[p], spots[p], mid);
+    this.targetsOutOfSight(f.to, mid);
   }
 
   /** Keeps both in the picture, without showing much of what is past the edge. */
@@ -642,6 +649,52 @@ export class SiteView {
     ctx.textAlign = 'center';
     ctx.fillText('SAND', 0, -8);
     ctx.restore();
+  }
+
+  /** Painted boards on ropes. */
+  private targets(f: Frame): void {
+    const { run, phase } = f.to;
+    if (!run || phase === 'idle') return;
+    const { ctx, c } = this;
+    TARGETS.forEach((target, i) => {
+      if (!isUp(run, i)) return;
+      const { x, y } = spotOf(target, run.ticks - 1 + f.part);
+      ctx.strokeStyle = c.rope;
+      ctx.lineWidth = 0.4;
+      ctx.beginPath();
+      ctx.moveTo(x, y + TARGET_SIZE);
+      ctx.lineTo(x, y < 0 && Math.abs(x) < FLOORS[SLAB]!.half ? -DEPTH : 400);
+      ctx.stroke();
+      const rings = [[1.12, c.ink], [1, c.hat], [0.74, this.players[0]], [0.46, c.hat], [0.2, this.players[0]]] as const;
+      for (const [size, color] of rings) this.dot([x, y], TARGET_SIZE * size, color);
+    });
+  }
+
+  /** A small mark at the edge of the picture for each target past it. */
+  private targetsOutOfSight({ run, phase }: Fight, mid: number): void {
+    if (!run || phase === 'idle') return;
+    const { ctx } = this;
+    TARGETS.forEach((target, i) => {
+      if (!isUp(run, i)) return;
+      const { x, y } = spotOf(target, run.ticks);
+      const [px, py] = [this.w / 2 + (x - this.cam.x) * this.scale, mid - (y - this.cam.y) * this.scale];
+      const [qx, qy] = [clamp(px, 14, this.w - 14), clamp(py, 14, this.h - this.floor - 14)];
+      if (Math.hypot(px - qx, py - qy) < 8) return;
+      ctx.fillStyle = this.c.hat;
+      ctx.strokeStyle = this.c.ink;
+      ctx.lineWidth = 2;
+      ctx.save();
+      ctx.translate(qx, qy);
+      ctx.rotate(Math.atan2(py - qy, px - qx));
+      ctx.beginPath();
+      ctx.moveTo(11, 0);
+      ctx.lineTo(-6, -8);
+      ctx.lineTo(-6, 8);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+      ctx.restore();
+    });
   }
 
   private shots(f: Frame, time: number): void {

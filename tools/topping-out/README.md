@@ -11,19 +11,22 @@ It is in the [Game Lobby](../lobby/README.md) too, for the next two in line.
 
 **Only one phone?** Open the page on it. The buttons are on the fight itself.
 
+**Target test** (<kbd>T</kbd>) is for one: ten targets around the slab, always in the same places, against the clock. A fall costs only the time it takes. <kbd>R</kbd> starts over, and the best time stays on the device.
+
 | | Phone | Keyboard | Second player | Gamepad |
 | --- | --- | --- | --- | --- |
-| Move | Left thumb | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Arrows | Left stick or cross |
-| Hit | Hit | <kbd>F</kbd> or <kbd>J</kbd> | <kbd>,</kbd> | A |
-| Special | Special | <kbd>G</kbd> or <kbd>K</kbd> | <kbd>.</kbd> | B |
-| Heavy | Heavy | <kbd>H</kbd> or <kbd>L</kbd> | <kbd>/</kbd> | Right stick |
-| Jump | Jump | <kbd>Space</kbd> | <kbd>;</kbd> | X or Y |
-| Shield | Shield | <kbd>E</kbd> or <kbd>I</kbd> | <kbd>'</kbd> | LB or a trigger |
-| Grab | Slide from Shield to Hit | Shield and Hit | Shield and Hit | RB |
+| Move | Left thumb: slide to walk, flick to dash | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Arrows | Left stick or cross |
+| Hit | Hit, tapped or swiped | <kbd>F</kbd> or <kbd>J</kbd> | <kbd>,</kbd> | A |
+| Special | Special, tapped or swiped | <kbd>G</kbd> or <kbd>K</kbd> | <kbd>.</kbd> | B |
+| Heavy | Heavy, tapped or swiped | <kbd>H</kbd> or <kbd>L</kbd> | <kbd>/</kbd> | Right stick |
+| Jump | Left thumb: swipe up, short for a hop | <kbd>Space</kbd> | <kbd>;</kbd> | X or Y |
+| Shield | Shield, held. Swiped, it rolls or dodges | <kbd>E</kbd> or <kbd>I</kbd> | <kbd>'</kbd> | LB or a trigger |
+| Grab | Swipe Shield up | Shield and Hit | Shield and Hit | RB |
 
-- **Hit** and **Heavy** change with the stick, and again in the air. Hold Heavy on the ground to wind it up.
+- **Hit** and **Heavy** change with the stick, and again in the air. A direction and Hit at the same moment is a heavy hit too. Hold it on the ground to wind it up.
+- **On a phone,** the direction is where you swipe the button. The left thumb is free to go somewhere else.
 - **Special** fires a rivet. Sideways it is a charge, up is the winch, which flies the way the stick points, and down is a flash of the welder.
-- **Getting back.** One more jump in the air, then the winch. The edges with stripes can be caught, once you are falling.
+- **Getting back.** One more jump in the air, then the winch. The edges with stripes can be caught, once you are falling. The winch takes hold of one that is near, unless you hold down.
 - **Shield** wears down, and breaks. With the stick it rolls or dodges. In the air it is a dodge in any direction.
 
 A gamepad can be paired with the big screen's device or with a phone. In the [lobby](../lobby/README.md), both work too.
@@ -31,7 +34,9 @@ A gamepad can be paired with the big screen's device or with a phone. In the [lo
 ### For people who have done this before
 
 - Tap jump for a hop, hold it for a jump. Down while falling falls faster. Down on a plank drops through it.
-- An air dodge into the ground slides. Straight out of a jump, sideways is enough.
+- An air dodge into the ground slides. Straight out of a jump, sideways is enough. On a phone, draw a small circle: clockwise goes right.
+- A rivet that is out before you land costs no landing time. Nor does a move in the air that has not begun to hit, or is almost over.
+- The crouch before a jump can become a grab, the winch or an upwards heavy hit.
 - Shield up to 8 ticks before landing halves the landing of a move. A white flash says it worked.
 - Shield before hitting the ground out of a tumble lands you on your feet, or rolls with the stick.
 - The welder's flash hits on its first tick and can be jumped out of.
@@ -45,7 +50,9 @@ rules.ts, site.ts    what everything agrees on; the slab and its planks
 moves.ts             every hit as data: when, where, how hard
 fight.ts             pure rules: (state, inputs) -> state at 60 Hz
 devices.ts           keys and gamepads as a pad; which device is which player
-thumbs.ts            the stick and buttons on glass
+gestures.ts          what thumbs on glass mean: points and times -> pads
+thumbs.ts            the left half and the four buttons, drawn and wired up
+targets.ts           target test: where they are, and the time
 wire.ts              what the phone and the screen say, checked on arrival
 rig.ts               a pose for every tick of everything
 view.ts              canvas drawing: site, people, camera, sparks
@@ -56,6 +63,8 @@ screen.ts, phone.ts  the two pages; main.ts picks one from the link
 Pairing, seats and rollback come from [src/motion](../../src/motion/README.md), through `startPlayer`, the phone page for games without motion.
 
 **Late presses.** A controller's state goes out whenever it changes, stamped with the screen's clock. The screen files it under the tick it was made in and replays from there. The simulation runs one tick ahead of what is drawn, so even a key on the same computer goes through rollback, and nothing waits for the next tick. When a late press moves somebody, they are drawn sliding there. Run `stats`, then `lag 100`, to see it.
+
+**Gestures** are only clear once they are under way, so they are dated back to when the thumb began, and rollback does the rest. The left thumb, the jumps it makes and the right thumb are three separate streams, so that one can be dated back past another.
 
 **On a TV,** use **Check this TV's delay** once. Presses then count from what was on the screen, up to 120 ms back, so a move comes up already under way instead of late.
 

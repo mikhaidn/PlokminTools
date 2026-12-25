@@ -10,16 +10,19 @@ import { handheld } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { deviceOfKey, GAMEPAD_START, KEY_DEVICES, padOfGamepad, padOfKeys, Players, riggerPad, SHAKES, type Device } from './devices.ts';
-import { initialFight, stepFight, type Fight } from './fight.ts';
-import { MS_PER_TICK, other, REST, samePad, STOCKS, type FightEvent, type Input, type Pad, type Player } from './rules.ts';
+import { initialFight, OVER, stepFight, type Fight } from './fight.ts';
+import { HANDS, type Hand } from './gestures.ts';
+import { MS_PER_TICK, other, REST, samePad, STOCKS, type FightEvent, type Input, type Kind, type Pad, type Player } from './rules.ts';
 import { buzz, play } from './sound.ts';
 import { callFor, deviceName, nameOf, panelFor, viewFor, type Names } from './text.ts';
+import { clockText, howMany } from './targets.ts';
 import { mountThumbs } from './thumbs.ts';
 import { SiteView } from './view.ts';
 import { readFromPhone, type ToPhone } from './wire.ts';
 
 /** Half a second of history: a press can be this late and still count from when it was made. */
 const WINDOW = 30;
+const BEST = 'plokmin:topping-out:targets';
 /** After a pause longer than this the fight goes on where it was instead of catching up. */
 const MAX_CATCH_UP = 20;
 /** More than this would show moves that are already half over. */
@@ -39,22 +42,23 @@ export function startScreen(): void {
   const idle = () => sim.state.phase === 'idle';
 
   const players = new Players();
-  const last = new Map<Device, { pad: Pad; tick: number; seq: number }>();
+  const last = new Map<string, { pad: Pad; tick: number; seq: number }>();
   let simulatedLag = 0;
   let lastPress = '';
 
-  /** `device` looks like this since `time`, on this page's clock. That may be well in the past. */
-  function hold(device: Device, pad: Pad, time: number): void {
+  /** `device`, or one `hand` on it, looks like this since `time`, on this page's clock. That may be well in the past. */
+  function hold(device: Device, pad: Pad, time: number, hand: Hand = 0): void {
+    const source = `${device}/${hand}`;
     const arrive = () => {
       const player = players.of(device);
-      const before = last.get(device) ?? { pad: REST, tick: 0, seq: 0 };
+      const before = last.get(source) ?? { pad: REST, tick: 0, seq: 0 };
       if (player === null || samePad(before.pad, pad)) return;
       const wanted = Math.floor(tickAt(time - Math.min(MOST_ALLOWED, screenDelay())));
       // Letting go never comes before pressing, even if the two clocks are put right in between.
       const tick = Math.max(sim.oldest, before.tick, Math.min(sim.tick, wanted));
-      last.set(device, { pad, tick, seq: before.seq + 1 });
+      last.set(source, { pad, tick, seq: before.seq + 1 });
       const [was, replayed] = [sim.state, sim.replayed];
-      sim.add({ tick, source: device, seq: before.seq, data: { k: 'pad', player, pad } });
+      sim.add({ tick, source, seq: before.seq, data: { k: 'pad', player, pad, hand } });
       view.corrected(was, sim.state);
       if (device.startsWith('phone')) lastPress = `a press arrived ${Math.round(performance.now() - time)} ms after it was made, replayed ${sim.replayed - replayed} ticks`;
     };
@@ -77,9 +81,9 @@ export function startScreen(): void {
     if (players.of(device) !== null) return;
     const player = players.join(device);
     if (player === null) return;
-    last.delete(device);
+    for (const hand of HANDS) last.delete(`${device}/${hand}`);
     // Somebody to fight at last: the Sandbag can go.
-    if (!idle() && sim.state.practice && players.count > 1) start();
+    if (!idle() && sim.state.practice && !sim.state.run && players.count > 1) start();
     showPlayers();
   }
 
@@ -90,10 +94,22 @@ export function startScreen(): void {
     showPlayers();
   }
 
-  function start(count = players.count): void {
+  function begin(kinds: readonly [Kind, Kind]): void {
     if (!players.count) players.join(handheld ? 'touch' : 'keys');
-    now({ k: 'start', kinds: ['rigger', count > 1 ? 'rigger' : 'sandbag'] });
+    now({ k: 'start', kinds });
     showPlayers();
+  }
+  const start = (count = players.count) => begin(['rigger', count > 1 ? 'rigger' : 'sandbag']);
+
+  // ---------- Target test ----------
+
+  /** The best time in ticks, or null before the first. */
+  let best: number | null = Number(localStorage.getItem(BEST)) || null;
+  function keepTime(s: Fight): void {
+    // Once it is too long ago for a late press to change it.
+    if (s.phase !== 'over' || !s.run || s.clock > OVER - WINDOW || (best !== null && s.run.ticks >= best)) return;
+    best = s.run.ticks;
+    localStorage.setItem(BEST, String(best));
   }
 
   // ---------- Phones ----------
@@ -113,7 +129,7 @@ export function startScreen(): void {
     },
     left: (seat) => {
       const device: Device = `phone-${seat}`;
-      hold(device, REST, performance.now());
+      for (const hand of HANDS) hold(device, REST, performance.now(), hand);
       if (idle()) leave(device);
       else if (players.of(device) !== null) toast(phones.dropText(seat));
       showPlayers();
@@ -121,9 +137,9 @@ export function startScreen(): void {
     game: (seat, data) => {
       const msg = readFromPhone(data);
       if (msg?.k === 'ping') tell(seat, { k: 'pong', at: msg.at, now: performance.now() });
-      else if (msg?.k === 'pad') hold(`phone-${seat}`, msg.pad, Math.min(performance.now(), msg.at ?? Infinity));
+      else if (msg?.k === 'pad') hold(`phone-${seat}`, msg.pad, Math.min(performance.now(), msg.at ?? Infinity), msg.hand);
       else if (msg?.k === 'tap') hearTap?.(seat, msg.at);
-      else if ((msg?.k === 'start' || msg?.k === 'reset') && players.of(`phone-${seat}`) !== null) void palette.exec(msg.k);
+      else if ((msg?.k === 'start' || msg?.k === 'reset' || msg?.k === 'targets') && players.of(`phone-${seat}`) !== null) void palette.exec(msg.k);
     },
     pad: riggerPad,
     ownPads: true,
@@ -161,7 +177,11 @@ export function startScreen(): void {
         start();
       } },
       { id: 'stop', title: 'Stop playing', enabled: () => !idle(), run: () => void now({ k: 'stop' }) },
-      { id: 'reset', title: 'Put the Sandbag back in the middle', enabled: () => !idle() && sim.state.practice, run: () => void now({ k: 'reset' }) },
+      { id: 'targets', title: 'Target test: break them all against the clock', enabled: idle, run: () => {
+        unlockSound();
+        begin(['rigger', 'nobody']);
+      } },
+      { id: 'reset', title: 'Put the Sandbag back, or start target test over', enabled: () => !idle() && sim.state.practice, run: () => void now({ k: 'reset' }) },
       { id: 'leave', title: 'Take a player out', args: '<1 | 2>', enabled: idle, run: (a) => {
         const device = players.who[Number(a) - 1];
         if (!device) throw new Error('Nobody has that place');
@@ -189,6 +209,7 @@ export function startScreen(): void {
         { key: 'escape', run: 'stop', when: 'playing' },
         { key: 'r', run: 'reset', when: 'playing' },
         { key: 'enter', run: 'start', when: 'idle' },
+        { key: 't', run: 'targets', when: 'idle' },
       ],
     },
   );
@@ -239,7 +260,7 @@ export function startScreen(): void {
   });
 
   const thumbsBox = $('#thumbs');
-  const thumbs = mountThumbs(thumbsBox, (pad, at) => hold('touch', pad, at));
+  const thumbs = mountThumbs(thumbsBox, (hand, pad, at) => hold('touch', pad, at, hand));
 
   // ---------- Words and numbers ----------
 
@@ -272,8 +293,8 @@ export function startScreen(): void {
   let shown = '';
   function showFight(s: Fight): void {
     const who = names();
-    const call = callFor(s, who);
-    const key = JSON.stringify([s.phase, s.practice, s.winner, call, who, s.fighters.map((f) => [f.kind, f.stocks, f.damage])]);
+    const call = callFor(s, who, best);
+    const key = JSON.stringify([s.phase, s.practice, s.winner, call, who, s.run?.left, best, s.fighters.map((f) => [f.kind, f.stocks, f.damage])]);
     if (key === shown) return;
     const phase = stage.dataset.phase;
     shown = key;
@@ -284,6 +305,7 @@ export function startScreen(): void {
     $('#panel').hidden = playing;
     $('#stop').hidden = !playing;
     $('#reset').hidden = !playing || !s.practice;
+    $('#reset').firstChild!.textContent = s.run ? 'Start over ' : 'Reset ';
     $('#cards').hidden = !playing;
     const touching = playing && players.of('touch') !== null;
     if (thumbsBox.hidden === touching) {
@@ -297,7 +319,15 @@ export function startScreen(): void {
       $('#call-detail').textContent = call.detail;
     }
     s.fighters.forEach((f, p) => {
-      const { damage, name, stocks } = cards[p]!;
+      const { card, damage, name, stocks } = cards[p]!;
+      card.hidden = f.kind === 'nobody';
+      if (s.run) {
+        // The card shows the clock instead: see showClock.
+        name.textContent = nameOf(s, p as Player, who);
+        damage.style.setProperty('--hurt', '0');
+        stocks.replaceChildren(`${howMany(s.run)} left`);
+        return;
+      }
       name.textContent = nameOf(s, p as Player, who);
       const text = `${Math.round(f.damage)}%`;
       if (damage.textContent !== text) {
@@ -310,11 +340,17 @@ export function startScreen(): void {
     });
     if (!playing) {
       if (phase !== 'idle') tidyUp();
-      const panel = panelFor(s, players.count, who);
+      const panel = panelFor(s, players.count, who, best);
       $('#panel-title').textContent = panel.title;
       $('#panel-text').textContent = panel.text;
+      $('#best').hidden = best === null || s.run?.left === 0;
+      if (best !== null) $('#best').textContent = `Best target test: ${clockText(best)}`;
       $('#start').firstChild!.textContent = `${panel.start} `;
     }
+  }
+  /** It changes every frame, unlike everything else. */
+  function showClock({ run }: Fight): void {
+    if (run && !$('#cards').hidden) cards[0]!.damage.textContent = clockText(run.ticks);
   }
   /** After a fight, places of phones that never came back are free again. */
   function tidyUp(): void {
@@ -366,14 +402,16 @@ export function startScreen(): void {
     const at = tickAt(time);
     const upright = innerHeight > innerWidth;
     view.floor = !thumbsBox.hidden && upright ? thumbsBox.clientHeight : 0;
-    view.room = !thumbsBox.hidden && !upright ? 1.3 : 1;
+    view.room = s.run ? 1.35 : !thumbsBox.hidden && !upright ? 1.3 : 1;
     view.draw({ from: sim.at(sim.tick - 1) ?? s, to: s, part: Math.min(1, Math.max(0, at - Math.floor(at))), ms: Math.min(100, elapsed), boxes });
     for (const e of s.events) {
       if (heard.has(e.id)) continue;
       heard.add(e.id);
       hear(e);
     }
+    keepTime(s);
     showFight(s);
+    showClock(s);
     tellPhones(s);
     const stats = $('#net-stats');
     if (!stats.hidden) stats.textContent = [`tick ${s.tick}`, `${sim.replayed} ticks replayed in total`, simulatedLag ? `+${simulatedLag} ms pretend lag` : '', screenDelay() ? `${screenDelay()} ms screen delay` : '', lastPress].filter(Boolean).join('\n');

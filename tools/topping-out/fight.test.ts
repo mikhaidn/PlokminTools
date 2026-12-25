@@ -44,6 +44,48 @@ class Ring {
   }
 }
 
+describe('a direction and a hit at once', () => {
+  const swing = (...steps: [Pad, number][]) => steps.reduce((r, [p, ticks]) => r.hold(p, ticks), new Ring()).me.move;
+  it('is a heavy hit, whichever comes first', () => {
+    expect(swing([pad(1, 0, 'hit'), 2])).toBe('heavySide');
+    expect(swing([pad(1), 3], [pad(1, 0, 'hit'), 2])).toBe('heavySide');
+    expect(swing([pad(0, 0, 'hit'), 2], [pad(1, 0, 'hit'), 3])).toBe('heavySide');
+    expect(swing([pad(0, 1, 'hit'), 2])).toBe('heavyUp');
+    expect(swing([pad(0, -1, 'hit'), 2])).toBe('heavyDown');
+  });
+  it('is a lighter one when the stick was there already, or only leans', () => {
+    expect(swing([pad(0, 1), 12], [pad(0, 1, 'hit'), 2])).toBe('up');
+    expect(swing([pad(0.5), 12], [pad(0.5, 0, 'hit'), 2])).toBe('side');
+    expect(swing([pad(1), 10], [pad(1, 0, 'hit'), 2])).toBe('dashing');
+  });
+  it('is a lighter one when the button itself was swiped', () => {
+    const r = new Ring().step({ k: 'pad', player: 0, hand: 1, pad: { ...REST, cx: 1, b: bit('hit') } }).step().step();
+    expect(r.me.move).toBe('side');
+  });
+  it('winds up for as long as Hit is held', () => {
+    const r = new Ring().hold(pad(1, 0, 'hit'), 40);
+    expect(r.me).toMatchObject({ move: 'heavySide', t: MOVES.heavySide.windUp! - 1, charge: 31 });
+    expect(r.hold(REST, 3).me.t).toBeGreaterThan(MOVES.heavySide.windUp!);
+  });
+});
+
+describe('the winch and the edge', () => {
+  const half = FLOORS[SLAB]!.half;
+  const fly = (x: number, y: number, p = pad(0, 1)) => {
+    const r = new Ring().put(1, { x: 0 }).put(0, { x, y, floor: null, act: 'air', jumps: 0 }).hold({ ...p, b: bit('special') }, 2).hold(p);
+    for (let i = 0; i < 60 && r.me.act !== 'hang' && r.me.act !== 'helpless'; i++) r.step();
+    return r.me.act;
+  };
+  it('takes hold of it from nearby, even aimed past it', () => {
+    expect(fly(half + 28, -10)).toBe('hang');
+    expect(fly(-half - 20, -34)).toBe('hang');
+  });
+  it('does not from far away, or with down held', () => {
+    expect(fly(half + 75, -10)).toBe('helpless');
+    expect(fly(half + 28, 10, pad(0.5, -0.3))).not.toBe('hang');
+  });
+});
+
 describe('getting around', () => {
   it('dashes on a flick, runs on, and stops by itself', () => {
     const r = new Ring().hold(pad(1), 5);
@@ -104,13 +146,38 @@ describe('getting around', () => {
 
   it('halves a landing with shield just before the ground', () => {
     const landing = (clean: boolean) => {
-      const r = new Ring().put(1, { x: 60 }).hold(pad(0, 0, 'jump'), 2).hold(REST, 8).hold(pad(0, 1, 'hit'), 2).hold(REST);
+      const r = new Ring().put(1, { x: 60 }).hold(pad(0, 0, 'jump'), 2).hold(REST, 14).hold(pad(0, 1, 'hit'), 2).hold(REST);
       r.until((q) => q.me.y < 6 && q.me.vy < 0);
       if (clean) r.hold(pad(0, 0, 'shield')).hold(REST);
       return r.until((q) => q.me.act === 'land').me.wait;
     };
     expect(landing(false)).toBe(MOVES.airUp.lag);
     expect(landing(true)).toBe(MOVES.airUp.lag! / 2);
+  });
+
+  const landing = (r: Ring) => r.until((q) => q.me.floor !== null).me;
+  it('lands without lag once a rivet is out, and keeps firing if it is not', () => {
+    const shoot = (wait: number) => landing(new Ring().put(0, { x: -60 }).hold(pad(0, 0, 'jump'), 2).hold(REST, wait).tap('special'));
+    expect(shoot(5)).toMatchObject({ act: 'land', wait: 3 });
+    expect(shoot(26)).toMatchObject({ act: 'move', move: 'rivet' });
+  });
+
+  it('lands without lag before a swing gets going, and at its very end', () => {
+    const swing = (t: number) => landing(new Ring().put(0, { x: -60, y: 1, vy: -1, floor: null, act: 'move', move: 'airForward', t })).wait;
+    expect([swing(1), swing(8), swing(26)]).toEqual([3, MOVES.airForward.lag, 3]);
+  });
+
+  it('can still grab out of the crouch before a jump', () => {
+    expect(new Ring().hold(pad(0, 0, 'jump'), 2).hold(pad(0, 0, 'jump', 'grab'), 2).me).toMatchObject({ act: 'move', move: 'grab', floor: SLAB });
+  });
+
+  it('slides straight out of a drawn circle, either way', () => {
+    for (const side of [1, -1] as const) {
+      const r = new Ring().put(0, { x: 0 }).put(1, { x: 60 }).step({ k: 'pad', player: 0, hand: 2, pad: { ...REST, cx: side, b: bit('slide') } });
+      r.hold(REST, 30);
+      expect(r.me.x * side).toBeGreaterThan(15);
+      expect(r.me.floor).toBe(SLAB);
+    }
   });
 
   it('rides the beam as it slides', () => {

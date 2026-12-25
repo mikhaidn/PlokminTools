@@ -1,9 +1,10 @@
-/** The phone: a stick and five buttons, and how you're doing. */
+/** The phone: a thumb that moves, four buttons to swipe, and how you're doing. */
 import { ClockSync } from '../../src/motion/clock.ts';
 import { rumble } from '../../src/motion/gamepad.ts';
 import { startPlayer } from '../../src/motion/player.ts';
 import { $ } from '../../src/shared/dom.ts';
 import { padOfGamepad, SHAKES } from './devices.ts';
+import { HANDS, STICK, type Hand } from './gestures.ts';
 import { REST, samePad, STOCKS, type Pad } from './rules.ts';
 import { buzz } from './sound.ts';
 import { mountThumbs } from './thumbs.ts';
@@ -17,13 +18,14 @@ export function startPad(secret: string): void {
   const page = $('#player');
   let clock = new ClockSync();
   let seq = 0;
-  let pad: Pad = REST;
+  /** What each hand says. A gamepad only has the first. */
+  const pads: Pad[] = HANDS.map(() => REST);
   let pings = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** The number of the gamepad that was used last, and how it was held. */
   let gamepad: { index: number; pad: Pad } | null = null;
-  const tell = (msg: Exclude<FromPhone, { k: 'pad' }> | (Pad & { k: 'pad'; seq: number; at: number | null })) => player.tell(msg);
-  const say = (next: Pad, at: number | null) => tell({ k: 'pad', seq: seq++, at, ...next });
+  const tell = (msg: Exclude<FromPhone, { k: 'pad' }> | (Pad & { k: 'pad'; seq: number; at: number | null; hand: Hand })) => player.tell(msg);
+  const say = (hand: Hand, at: number | null) => tell({ k: 'pad', seq: seq++, at, hand, ...pads[hand]! });
 
   function ping(): void {
     clearTimeout(timer);
@@ -37,8 +39,10 @@ export function startPad(secret: string): void {
     $('#pad-title').textContent = v.title;
     $('#pad-detail').textContent = v.detail;
     $('#pad-start').hidden = v.playing || v.player === null;
-    $('#pad-reset').hidden = !v.playing || !v.practice;
-    $('#pad-damage').textContent = v.playing ? `${v.damage}%` : '';
+    $('#pad-targets').hidden = v.playing || v.player !== 0;
+    $('#pad-reset').hidden = !v.playing || !v.practice || v.player !== 0;
+    $('#pad-reset').textContent = v.damage === null ? 'Start over' : 'Reset Sandbag';
+    $('#pad-damage').textContent = v.playing && v.damage !== null ? `${v.damage}%` : '';
     $('#pad-stocks').replaceChildren(...(v.playing && !v.practice ? Array.from({ length: STOCKS }, (_, i) => Object.assign(document.createElement('i'), { className: i < v.stocks ? 'is-left' : '' })) : []));
   }
 
@@ -58,13 +62,14 @@ export function startPad(secret: string): void {
       const before = gamepad?.index === m.raw.index ? gamepad.pad : REST;
       if (samePad(next, before)) return true;
       gamepad = { index: m.raw.index, pad: next };
-      pad = next;
-      say(next, there(m.t));
+      pads[STICK] = next;
+      say(STICK, there(m.t));
       return true;
     },
     commands: [
       { id: 'start', title: 'Start', run: () => void tell({ k: 'start' }) },
-      { id: 'reset', title: 'Put the Sandbag back in the middle', run: () => void tell({ k: 'reset' }) },
+      { id: 'targets', title: 'Target test', run: () => void tell({ k: 'targets' }) },
+      { id: 'reset', title: 'Put the Sandbag back, or start target test over', run: () => void tell({ k: 'reset' }) },
     ],
     linked: (seat) => {
       page.toggleAttribute('data-taps', false);
@@ -73,7 +78,7 @@ export function startPad(secret: string): void {
       clock = new ClockSync();
       pings = 0;
       ping();
-      say(pad, null);
+      for (const hand of HANDS) say(hand, null);
     },
     message: (data) => {
       const msg = readToPhone(data);
@@ -87,9 +92,9 @@ export function startPad(secret: string): void {
     },
   });
 
-  mountThumbs($('#pad-thumbs'), (next, at) => {
-    pad = next;
-    say(next, there(at));
+  mountThumbs($('#pad-thumbs'), (hand, next, at) => {
+    pads[hand] = next;
+    say(hand, there(at));
   });
   $('#pad-taps').addEventListener('pointerdown', (e) => {
     const at = there(e.timeStamp);
