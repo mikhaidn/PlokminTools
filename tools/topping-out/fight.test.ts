@@ -72,17 +72,19 @@ describe('a direction and a hit at once', () => {
 describe('the winch and the edge', () => {
   const half = FLOORS[SLAB]!.half;
   const fly = (x: number, y: number, p = pad(0, 1)) => {
-    const r = new Ring().put(1, { x: 0 }).put(0, { x, y, floor: null, act: 'air', jumps: 0 }).hold({ ...p, b: bit('special') }, 2).hold(p);
+    const r = new Ring().put(1, { x: 0 }).put(0, { x, y, floor: null, act: 'air', jumps: 0 }).hold(pad(0, 1, 'special'), 2).hold(p);
     for (let i = 0; i < 60 && r.me.act !== 'hang' && r.me.act !== 'helpless'; i++) r.step();
     return r.me.act;
   };
-  it('takes hold of it from nearby, even aimed past it', () => {
-    expect(fly(half + 28, -10)).toBe('hang');
-    expect(fly(-half - 20, -34)).toBe('hang');
+  it('takes hold of it from as far away as it flies, wherever it is aimed', () => {
+    for (const side of [1, -1])
+      for (const aim of [pad(0, 1), pad(1, 0.3), pad(-1, 0.3)])
+        for (const [x, y] of [[half + 55, 6], [half + 30, -45], [half + 6, -55], [half - 30, -40]] as const) expect(fly(side * x, y, aim), `${side * x} ${y} ${aim.x}`).toBe('hang');
   });
-  it('does not from far away, or with down held', () => {
-    expect(fly(half + 75, -10)).toBe('helpless');
-    expect(fly(half + 28, 10, pad(0.5, -0.3))).not.toBe('hang');
+  it('does not from further away, from above the slab, or with down held', () => {
+    expect(fly(half + 100, 0, pad(1, 0.3))).not.toBe('hang');
+    expect(fly(half - 10, 12)).not.toBe('hang');
+    expect(fly(half + 28, 0, pad(0.4, -0.9))).not.toBe('hang');
   });
 });
 

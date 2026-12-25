@@ -553,12 +553,14 @@ export class SiteView {
     const { ctx, c } = this;
     const hand = j.arms[0][1];
     const long = 30 * clamp((WINCH.until + 4 - s.t) / 14);
-    const tip: P = [hand[0] + s.aim.x * long, hand[1] + s.aim.y * long];
+    // With hold of the edge, it is as long as it takes.
+    const tip: P = s.hook ? [s.hook * FLOORS[SLAB]!.half, -3] : [hand[0] + s.aim.x * long, hand[1] + s.aim.y * long];
+    const way = Math.atan2(tip[1] - hand[1], tip[0] - hand[0]);
     this.limb([hand, tip], 0.6, c.ink);
     ctx.strokeStyle = c.warn;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(...tip, 1.5, Math.atan2(s.aim.y, s.aim.x) - 0.6, Math.atan2(s.aim.y, s.aim.x) + 3.4);
+    ctx.arc(...tip, 1.5, way - 0.6, way + 3.4);
     ctx.stroke();
   }
 

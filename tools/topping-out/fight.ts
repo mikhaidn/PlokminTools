@@ -137,6 +137,8 @@ export const BODY: Record<Kind, { low: number; top: number; r: number }> = { rig
 const ROOM = 7;
 const CROUCHED = 8;
 const TALL = 16;
+/** This far above the slab, past its side, the winch still goes for the edge. */
+const CHEST = 8;
 /** Feet to edge while hanging. */
 export const HANG = { x: 3.2, y: 14.5 };
 const NEVER = 999;
@@ -717,8 +719,9 @@ function reelIn(f: Fighter, foe: Fighter, say: Say): boolean {
   const [dx, dy] = [side * (half + HANG.x) - f.x, -HANG.y - f.y];
   const far = Math.hypot(dx, dy);
   if (!f.hook) {
-    const below = f.y < 0 && (Math.abs(f.x) > half || f.y < -DEPTH);
-    if (!below || far > WINCH.snap || f.cool || f.pad.y < -0.6 || foe.act === 'hang') return false;
+    // Past the side, or under the slab. Over it, the winch is for going up.
+    const off = Math.abs(f.x) > half ? f.y < CHEST : f.y < -DEPTH;
+    if (!off || far > WINCH.snap || f.cool || f.pad.y < -0.6 || foe.act === 'hang') return false;
     f.hook = side;
     f.face = -side as 1 | -1;
   }
@@ -730,7 +733,9 @@ function reelIn(f: Fighter, foe: Fighter, say: Say): boolean {
     catchEdge(f, side, say);
     return true;
   }
-  f.aim = { x: dx / far, y: dy / far };
+  // From under the slab, out from under it first.
+  const under = f.x * side < half + 2 && f.y + TALL < -DEPTH + 1;
+  f.aim = under ? { x: side, y: 0 } : { x: dx / far, y: dy / far };
   f.vx = f.aim.x * WINCH.reel;
   f.vy = f.aim.y * WINCH.reel;
   f.t = Math.min(f.t, WINCH.until - 2); // for as long as it takes
