@@ -12,6 +12,7 @@ import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { HOLES } from './course.ts';
 import { AIM_FULL, finished, holeNumber, holeOf, initialGame, LENGTHS, loudest, mayPutt, MODES, MOST_PUTTS, MS_PER_TICK, overPar, PLAYERS, stepGame, totalOf, type Config, type GameEvent, type GameState, type Input } from './game.ts';
+import { Follower } from './follow.ts';
 import { METER_MS, putterPad } from './gamepad.ts';
 import { gridFor } from './layout.ts';
 import { TUNE } from './music.ts';
@@ -31,8 +32,6 @@ const HELD_MS = 250;
 const FULL_BACK = 1;
 /** How long a practice swing shows how far it would have rolled. */
 const PRACTICE_MS = 3000;
-/** A live club follows its phone this closely. */
-const GLIDE_MS = 22;
 /** One press of an arrow. */
 const AIM_STEP = Math.PI / 180 / AIM_FULL;
 
@@ -104,14 +103,15 @@ export function startScreen(): void {
 
   /** Where each player's next putt is aimed, and what their putter is doing. */
   const looks = Array.from({ length: MOST_SEATS }, (): Hold => ({ aim: 0, back: 0, pull: false, club: null, practice: null }));
+  const followers = looks.map(() => new Follower());
   function calm(who: number): void {
     const { club } = looks[who]!;
-    looks[who] = { aim: 0, back: 0, pull: false, club: club && { ...club, ready: false }, practice: null };
+    looks[who] = { aim: 0, back: 0, pull: false, club: club && { ...club, locked: false }, practice: null };
   }
   /** What the words about somebody's putter depend on. */
   function handOf(who: number): Hand {
     const { club, practice } = looks[who]!;
-    return { ready: club?.ready ?? false, practice: practice && performance.now() < practice.until ? practice.power : null };
+    return { locked: club?.locked ?? false, practice: practice && performance.now() < practice.until ? practice.power : null };
   }
   let meter: { who: number; at: number } | null = null;
   const meterPower = (time: number) => (1 - Math.cos(((time - meter!.at) / METER_MS) * 2 * Math.PI)) / 2;
@@ -174,9 +174,8 @@ export function startScreen(): void {
     game: (seat, data) => {
       const club = readClub(data);
       const who = playerOf(seat);
-      if (!club || who === null) return;
-      // Seen on the way to a putt, somebody practising has made up their mind.
-      Object.assign(looks[who]!, { aim: club.aim, club, back: 0, pull: false }, club.ready ? { practice: null } : {});
+      if (!club || who === null || !followers[who]!.hear(club)) return;
+      Object.assign(looks[who]!, { aim: club.aim / AIM_FULL, club, back: 0, pull: false }, club.locked ? { practice: null } : {});
     },
     press: (button) => void palette.exec(button),
     move: (seat, source, msg) => {
@@ -185,6 +184,7 @@ export function startScreen(): void {
       const { name, seq, at, aim, power } = msg;
       // Only the windmill asks for good timing, and somebody waiting for it goes by the picture.
       if (name === 'putt') putt(who, source, seq, at - screenDelay(), power, aim);
+      else if (name === 'swing') putt(who, source, seq, at - screenDelay(), power, (aim * Math.PI) / AIM_FULL);
       else if (name === 'turn') move(source, seq, at, { k: 'turn', who, way: aim });
       else if (name === 'practice' && mayPutt(sim.state, who)) looks[who]!.practice = { power, until: performance.now() + PRACTICE_MS };
     },
@@ -473,12 +473,12 @@ export function startScreen(): void {
     for (const seat of phones.taken) if (playerOf(seat) === e.who) phones.send(seat, { t: 'cue', kind: cue });
   }
 
-  /** Every live club as it is drawn: a phone's readings come unevenly. */
+  /** Every live club as it is drawn. */
   const swings: { swing: number; across: number }[] = [];
   function lookOf(who: number, time: number): Look {
     const { aim, back, pull, club } = looks[who]!;
     if (meter?.who === who) return { aim, swing: -FULL_BACK * meterPower(time), across: 0, ready: true, live: false, power: meterPower(time) };
-    if (club) return { aim, ...swings[who]!, ready: club.ready, live: true, power: handOf(who).practice };
+    if (club) return { aim, ...swings[who]!, ready: club.locked, live: true, power: handOf(who).practice };
     const anyone = pulling() || keyboardPlayer() === who || phones.taken.some((seat) => playerOf(seat) === who);
     return { aim: anyone ? aim : null, swing: -FULL_BACK * back, across: 0, ready: true, live: false, power: pull ? back : null };
   }
@@ -497,11 +497,9 @@ export function startScreen(): void {
 
     const s = sim.state;
     if (meter && !mayPutt(s, meter.who)) meter = null;
-    looks.forEach(({ club }, who) => {
-      const to = { swing: (club?.along ?? 0) * (Math.PI / 2), across: (club?.across ?? 0) * (Math.PI / 2) };
-      const was = swings[who] ?? to;
-      const t = 1 - Math.exp(-elapsed / GLIDE_MS);
-      swings[who] = { swing: was.swing + (to.swing - was.swing) * t, across: was.across + (to.across - was.across) * t };
+    followers.forEach((follower, who) => {
+      const { along, across } = follower.draw(time, elapsed);
+      swings[who] = { swing: along, across };
     });
     view?.draw({ state: s, part: Math.min(1, Math.max(0, tickAt(time) - s.tick)), looks: s.golfers.map((_, who) => lookOf(who, time)), ms: Math.min(100, elapsed) });
     for (const e of s.events) {

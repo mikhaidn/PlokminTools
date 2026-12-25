@@ -2,18 +2,19 @@
 import { startPhone } from '../../src/motion/phone.ts';
 import type { Quat } from '../../src/motion/quat.ts';
 import type { SwipePoint } from '../../src/motion/swing.ts';
-import { isTap } from '../../src/motion/touch.ts';
 import { $ } from '../../src/shared/dom.ts';
 import { putterPad } from './gamepad.ts';
 import { fitPutter, hangs, pullFrom, Putter, STANDARD_PUTTER, type PutterFeel } from './putter.ts';
 import { feel } from './sound.ts';
 import { learned, puttOutcome } from './text.ts';
 
-const FOLLOW_THROUGH_MS = 900;
 /** The club on the screen follows the phone this often. */
 const CLUB_MS = 15;
 /** Fingers that hold the phone reach around onto this much of the glass, as a share of its width. */
 const EDGE = 0.08;
+/** A tap is shorter than this, and moves less than so many pixels. What holds on longer is a hand. */
+const TAP_MS = 500;
+const TAP_PX = 24;
 
 export function startGolfer(secret: string): void {
   document.title = 'Putter · Mini Golf';
@@ -24,28 +25,25 @@ export function startGolfer(secret: string): void {
   let sent = 0;
   let held: Quat | null = null;
 
-  function act(name: 'turn' | 'practice' | 'putt', t: number, aim = 0, power = 0): void {
+  function act(name: 'turn' | 'practice' | 'putt' | 'swing', t: number, aim = 0, power = 0): void {
     const at = phone.toScreenTime(t);
     if (at !== null && phone.playing) phone.send({ t: 'act', seq: sent++, at, name, power, aim, curve: 0 });
   }
   let shownAt = 0;
-  function showClub(at = performance.now()): void {
+  function showClub(at: number): void {
     if (at - shownAt < CLUB_MS) return;
+    const seen = phone.toScreenTime(at);
+    if (seen === null) return;
     shownAt = at;
-    phone.send({ t: 'game', data: putter.club }, 'fast');
+    phone.send({ t: 'game', data: { ...putter.club, at: seen } }, 'fast');
   }
   /** Pulled back on the glass, 0 to 1. */
   const showPull = (aim: number, back: number) => phone.send({ t: 'aim', x: aim, y: -back }, 'fast');
-  let settling: ReturnType<typeof setTimeout> | undefined;
-  /** With a thumb down, the rest of the hand may touch the buttons. */
-  function holding(on: boolean): void {
-    clearTimeout(settling);
-    if (on) root.classList.add('is-held');
-    else settling = setTimeout(() => root.classList.remove('is-held'), FOLLOW_THROUGH_MS);
-  }
-  function putt(t: number, power: number, aim: number): void {
+  /** While the next swing counts, a tap anywhere lets go of the line, and a hand can't press a button. */
+  const showLock = () => root.classList.toggle('is-held', putter.locked);
+  function putt(name: 'putt' | 'swing', t: number, power: number, aim: number): void {
     feel('putt');
-    act('putt', t, aim, power);
+    act(name, t, aim, power);
     turn = null;
   }
 
@@ -86,12 +84,14 @@ export function startGolfer(secret: string): void {
       if (next === turn) return;
       turn = next;
       putter.turn(turn !== null);
+      showLock();
       if (turn) feel('turn');
     },
     touchToo: true,
     centre: () => {
       if (held && hangs(held)) {
-        putter.centre(held);
+        putter.centre();
+        showLock();
         return true;
       }
       putter.forget();
@@ -100,18 +100,13 @@ export function startGolfer(secret: string): void {
     motion: (s) => {
       held = s.q;
       if (!phone.playing) return;
-      const e = putter.feed(s);
-      if (e?.k === 'turn') {
-        // The view and the line change together.
-        shownAt = 0;
-        act('turn', e.t, e.way);
-        feel('tap');
-      }
-      showClub();
-      if (e?.k === 'ready') feel('ready');
-      if (e?.k !== 'swing' || !turn) return;
-      if (e.real) putt(e.t, e.power, e.aim);
-      else act('practice', e.t, e.aim, e.power);
+      const swing = putter.feed(s);
+      showClub(s.t);
+      showLock();
+      if (!swing || !turn) return;
+      // It can point anywhere around, and a message holds from -1 to 1.
+      if (swing.real) putt('swing', swing.t, swing.power, swing.aim / Math.PI);
+      else act('practice', swing.t, 0, swing.power);
     },
     swipe: (stroke, pad, done) => {
       if (root.dataset.input === 'motion') return thumb(stroke, pad, done);
@@ -120,29 +115,20 @@ export function startGolfer(secret: string): void {
       const { t } = stroke.at(-1)!;
       if (!done) return showPull(pull?.aim ?? 0, pull?.power ?? 0);
       showPull(0, 0);
-      if (pull) putt(t, pull.power, pull.aim);
+      if (pull) putt('putt', t, pull.power, pull.aim);
     },
   });
 
-  /** Where each finger that is down now landed. */
-  const down = new Set<SwipePoint>();
-  /** A thumb held on the glass makes the next swing count. A tap centres. */
+  /** A tap locks the line, and another lets go of it. Fingers that only hold the phone do nothing. */
   function thumb(stroke: readonly SwipePoint[], pad: DOMRect, done: boolean): void {
-    const first = stroke[0]!;
-    if (!done && !down.has(first)) {
-      const x = (first.x - pad.left) / pad.width;
-      if (stroke.length > 1 || !turn || x < EDGE || x > 1 - EDGE) return;
-      down.add(first);
-      if (down.size === 1) putter.press(first.t);
-      return holding(true);
-    }
-    if (!done || !down.delete(first) || down.size) return;
-    if (isTap(stroke) && !putter.ready && held && hangs(held)) {
-      putter.centre(held);
-      feel('tap');
-    }
-    putter.lift();
-    holding(false);
+    const [a, b] = [stroke[0]!, stroke.at(-1)!];
+    const x = (a.x - pad.left) / pad.width;
+    // One that the system took away ends as a single point.
+    if (!done || !turn || stroke.length < 2 || x < EDGE || x > 1 - EDGE) return;
+    if (b.t - a.t > TAP_MS || Math.hypot(b.x - a.x, b.y - a.y) > TAP_PX) return;
+    if (!putter.toggle(a.t)) return feel('no');
+    showLock();
+    feel(putter.locked ? 'lock' : 'unlock');
   }
   // Fingers resting on the glass are a long press, which some phones answer with a menu.
   $('#pad').addEventListener('contextmenu', (e) => e.preventDefault());

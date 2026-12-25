@@ -196,7 +196,7 @@ test('a gamepad paired with a phone: putting, and starting a fight', async ({ pa
   await expect(golfer.locator('.phone-pad')).toContainText('Hold A: swing back');
   await press(golfer, 'start');
   await page.bringToFront();
-  await expect(page.locator('#hint-1')).toContainText('To putt, hold your thumb', { timeout: 10_000 });
+  await expect(page.locator('#hint-1')).toContainText('Tap the phone to lock the line', { timeout: 10_000 });
   await golfer.bringToFront();
   await hold(golfer, { keys: ['a'] });
   await golfer.waitForTimeout(600);

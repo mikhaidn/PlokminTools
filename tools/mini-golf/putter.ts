@@ -1,30 +1,33 @@
 /**
  * What a phone does as a putter. The club is there all the time and goes where the phone goes: it
- * hangs over the ball where the phone last hung still, swings with it, and turns with it. The ball
- * is struck where the phone comes back to that place, because that is where the ball is. Without a
- * thumb on the glass that is a practice swing, which goes through the ball.
+ * hangs over the ball where the phone hangs still, and swings and turns with it. The ball is
+ * struck where the phone comes back to that place, because that is where the ball is.
  *
- * The line is never locked: turning around with the phone hanging turns it, up to the strike. So
- * every movement of a hanging phone is taken apart into a turn about "up", which aims, and the
- * rest, which swings. Pure.
+ * Until the line is locked it turns with the phone, and swings are practice: they go through the
+ * ball. Once it is locked the next swing counts, and only sets how hard.
+ *
+ * Every movement of the phone is taken apart into a turn about "up", which aims, and a swing of
+ * the shaft that doesn't roll it. Hands swing a leaning shaft in a leaning plane, so a turn is
+ * only what rolls the shaft: otherwise every swing would seem to turn the line. Pure.
  */
 import type { MotionSample } from '../../src/motion/peak.ts';
-import { axisAngle, headDirection, mul, rotate, turnBetween, type Quat, type V3 } from '../../src/motion/quat.ts';
+import { axisAngle, conj, headDirection, mul, nlerp, rotate, type Quat, type V3 } from '../../src/motion/quat.ts';
 import type { SwipePoint } from '../../src/motion/swing.ts';
 import { alike, middle, type Take } from '../../src/motion/takes.ts';
-import { AIM_FULL, TURN } from './game.ts';
+import { AIM_FULL } from './game.ts';
 
-export type PutterEvent =
-  /** The thumb is down and the club at the ball: the next swing counts. */
-  | { k: 'ready'; t: number }
-  /** Turned so far that the view comes around by one step, left (-1) or right (1). */
-  | { k: 'turn'; t: number; way: number }
-  /** Back and through, for real or for practice. `speed` is the phone's as it came to the ball, in degrees per second. */
-  | { k: 'swing'; t: number; power: number; aim: number; speed: number; real: boolean };
+/** Back and through, for real or for practice. `speed` is the phone's as it came to the ball, in degrees per second, and `aim` in radians. */
+export interface Swing {
+  t: number;
+  power: number;
+  aim: number;
+  speed: number;
+  real: boolean;
+}
 
 /** How one person putts. */
 export interface PutterFeel {
-  /** The speed of a full putt, in degrees per second. Half the speed is half the pace. */
+  /** Somebody's normal putt is NORMAL_POWER of this, in degrees per second. */
   full: number;
 }
 
@@ -32,32 +35,44 @@ export interface PutterFeel {
 export const STANDARD_PUTTER: PutterFeel = { full: 330 };
 /** What somebody's normal putt is worth. On the flat it rolls about four metres, most of a hole. */
 const NORMAL_POWER = 0.45;
+/** Below 1, a swing that is a bit too quick rolls only a bit too far. A ball rolls as far as the square of its speed, and hands aren't that exact. */
+const FORGIVING = 0.75;
 
-/** Hanging still is slower than this, in degrees per second, for this long. */
-const RESTING = 22;
-const REST_MS = 280;
-/** Still for this long somewhere else, and that is where the ball is now. */
-const MOVED_MS = 900;
+/** A phone this close to the ball that moves this slowly takes the ball along, softly: degrees, degrees per second, and ms. */
+const NEAR = 10;
+const SLOW = 18;
+const NEAR_MS = 250;
+/** Further away it has to be still for a while first. */
+const STILL_MS = 500;
+const FAR_MS = 200;
+/** After it was lifted, it is at the ball again once it has hung about still for this long. */
+const LANDED_MS = 150;
+/** With the line locked the ball stays, apart from what a hand sinks while it waits. */
+const SINK = 5;
+const SINK_MS = 1500;
 /** Sines of how far the phone points down: below the first it hangs, above the second it has been lifted away. */
-const LOWERED = -0.7;
-const RAISED = -0.2;
-/** A thumb down for this long means it. Shorter is a tap. */
-const HOLD_MS = 180;
+const HANGING = -0.6;
+const LIFTED = -0.2;
 /** Degrees the phone has to go back for a stroke. Less is a hand that isn't quite steady. */
-const BACK = 7;
+const BACK = 6;
 /** Degrees per second of the gentlest putt. A phone that comes back slower was only a practice swing. */
-const SLOWEST = 24;
-/** From the furthest back to the ball. */
+const SLOWEST = 22;
+/** From the top of the swing to the ball. */
 const FORWARD_MS = 1500;
-/** The strike is as fast as the fastest it went in this long before it. */
-const STRIKE_MS = 60;
-/** An aim this far to the side brings the view around. */
-const AROUND = 0.85;
-const STEP = TURN / AIM_FULL;
-/** Every swing twists the phone a little. Only what goes beyond this many degrees turns the line. */
-const WOBBLE = 5;
+/** The strike is as fast as the phone was on average for this long before it. */
+const STRIKE_MS = 55;
+/** Every swing rolls the phone a little. Only what goes beyond this many degrees turns the line. */
+const WOBBLE = 8;
+/** Radians from the club's swing plane that are across it, and degrees that somebody may push forward before they swing back. */
+const ACROSS = 1;
+const PUSH = 12;
+/** How soon the club's own swing plane follows the one the hand swings in. */
+const PLANE_MS = 150;
 /** Speed is measured across this much time, since a phone reports its attitude unevenly. */
 const SPAN_MS = 45;
+/** The tap that locks the line shakes the phone, so it goes by how things were this long before. */
+const BEFORE_TAP_MS = 60;
+const KEEP_MS = 700;
 
 const deg = 180 / Math.PI;
 const UP: V3 = [0, 0, 1];
@@ -66,219 +81,276 @@ const PLUMB = axisAngle([1, 0, 0], -Math.PI / 2);
 const clamp = (v: number, lo = -1, hi = 1) => Math.min(hi, Math.max(lo, v));
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const angle = (a: V3, b: V3) => Math.acos(clamp(dot(a, b))) * deg;
-/** Where the head has gone from `a` to `b`, leaving out any turning about "up". */
-const tilted = (a: Quat, b: Quat): V3 => rotate(axisAngle(UP, -turnBetween(a, b) / deg), headDirection(b));
+/** Radians, from -π to π. */
+const wrap = (v: number) => Math.atan2(Math.sin(v), Math.cos(v));
 /** Whether the phone hangs down like a putter. */
-export const hangs = (q: Quat): boolean => headDirection(q)[2] < LOWERED;
-/** Which way `to` lies from `from`, as a direction square to it. */
-function away(from: V3, to: V3): V3 {
+export const hangs = (q: Quat): boolean => headDirection(q)[2] < HANGING;
+
+/** Radians to the right that the phone turned about "up" from `a` to `b`, if all else it did was to swing its shaft without rolling it. */
+function turned(a: Quat, b: Quat): number {
+  const [w, x, y, z] = mul(b, conj(a));
+  const h = headDirection(a);
+  const under = w * h[2] + (x * h[1] - y * h[0]);
+  return -2 * Math.atan(dot([x, y, z], h) / (under || 1e-9));
+}
+
+/** Where the shaft has swung from `a` to `b`: how many degrees, and which way in the room (radians clockwise from north), apart from the turn. */
+function swungFrom(a: Quat, b: Quat, turn: number): { off: number; way: number } {
+  const from = headDirection(a);
+  const to = rotate(axisAngle(UP, turn), headDirection(b));
   const along = dot(from, to);
-  const d = to.map((v, i) => v - from[i]! * along) as unknown as V3;
-  const n = Math.hypot(...d) || 1;
-  return [d[0] / n, d[1] / n, d[2] / n];
+  return { off: angle(from, to), way: Math.atan2(to[0] - from[0] * along, to[1] - from[1] * along) };
+}
+
+/** The club as it is held now. */
+export interface Club {
+  /** Radians to the right of straight ahead. */
+  aim: number;
+  /** Radians away from the ball: forward along the line, and to the right of it. */
+  along: number;
+  across: number;
+  /** The line is locked, and the next swing counts. */
+  locked: boolean;
+}
+
+/** From another device, so it is checked. */
+export function readClub(data: unknown): (Club & { at: number }) | null {
+  const { aim, along, across, locked, at } = (data ?? {}) as Partial<Club & { at: number }>;
+  const fine = [aim, along, across].every((v) => typeof v === 'number' && Math.abs(v) <= 3.2) && typeof at === 'number' && at >= 0;
+  return fine && typeof locked === 'boolean' ? { aim: aim!, along: along!, across: across!, locked, at } : null;
 }
 
 interface Sample {
   t: number;
   q: Quat;
-  /** Degrees per second that it swings, without what it turns about "up". */
+  /** Degrees per second that the shaft swings. */
   speed: number;
-}
-
-/** The club as it is held now. All of it from -1 to 1. */
-export interface Club {
-  aim: number;
-  /** Quarter turns away from the ball: forward along the line, and to the right of it. */
-  along: number;
-  across: number;
-  /** The next swing counts. */
-  ready: boolean;
-}
-
-/** From another device, so it is checked. */
-export function readClub(data: unknown): Club | null {
-  const { aim, along, across, ready } = (data ?? {}) as Partial<Club>;
-  const fine = [aim, along, across].every((v) => typeof v === 'number' && Math.abs(v) <= 1);
-  return fine && typeof ready === 'boolean' ? { aim: aim!, along: along!, across: across!, ready } : null;
+  line: number;
 }
 
 export class Putter {
   private samples: Sample[] = [];
-  private quietSince: number | null = null;
-  /** The line, turned along with the phone. */
-  private line = 0;
-  /** How the phone hangs when it aims straight ahead. Null until it has hung still. */
-  private square: Quat | null = null;
-  /** Steps the view has come around in this turn. */
-  private steps = 0;
-  /** Which way is ahead in the room, for a phone hanging square: radians from where its north is. Learned from the swings, because a phone's north drifts. */
-  private lean = 0;
-  /** How the phone rested, which is where the ball is, and whether that still holds. */
+  /** How the phone hangs at the ball. */
   private rest: Quat = PLUMB;
+  /** The ball's place is known. Not after the phone has been lifted. */
   private settled = false;
-  /** The way and how far it has gone back from there, and its aim when it left. */
-  private back: { way: V3; far: number; t: number; aim: number } | null = null;
+  private stillFor = 0;
+  /** How far the phone has turned in all when it hangs like that, and when it aimed straight ahead. */
+  private restTurn = 0;
+  private squareTurn: number | null = null;
+  /** The way forward in the room, from there. Some stand with their side to the screen, and some face it and swing across, so it is learned from the hand. */
+  private plane = 0;
+  /** It lies at the ball, so whatever comes next is the way back. */
+  private atBall = false;
+  private planeAtBall = 0;
+  private line = 0;
+  /** The line as it was when this swing began. */
+  private began: number | null = null;
+  private now = { along: 0, across: 0 };
+  /** What locking the line moved the club by, which fades away instead of showing as a jump. */
+  private slip = { along: 0, across: 0, t: 0 };
+  /** The furthest back since the last time at the ball, in degrees, and when it left there. */
+  private top = { along: 0, t: 0 };
   /** There is a ball to putt. */
   private up = false;
-  /** Since when a thumb has been on the glass, and since when that makes a swing count. */
-  private pressed: number | null = null;
-  private armed: number | null = null;
+  private lockedAt: number | null = null;
   private readonly feel: PutterFeel;
 
   constructor(feel: PutterFeel = STANDARD_PUTTER) {
     this.feel = feel;
   }
 
-  /** A turn begins, or ends. The view is behind the ball again, and a thumb that was already down doesn't count. */
+  /** A turn begins, or ends. */
   turn(up: boolean): void {
     this.up = up;
-    this.pressed = this.armed = null;
-    if (!up) return;
-    this.back = null;
-    this.come(-this.steps);
+    this.lockedAt = null;
     // Somebody else is holding it now, or stands elsewhere.
-    if (Math.abs(this.line) > 1) this.unsquare();
+    if (up && Math.abs(this.line) > 1) this.unsquare();
   }
 
-  /** A thumb goes down on the glass, or comes off it. */
-  press(t: number): void {
-    this.pressed = t;
-  }
-  lift(): void {
-    this.pressed = this.armed = null;
-  }
-  get ready(): boolean {
-    return this.armed !== null;
+  get locked(): boolean {
+    return this.lockedAt !== null;
   }
 
-  /** It knows where the ball is. */
+  /** The ball's place is known. */
   get rested(): boolean {
     return this.settled;
   }
 
+  /** A tap that began at `t`. Locks the line and puts the ball where the club hangs, or lets go of the line again. False when it can do neither. */
+  toggle(t: number): boolean {
+    if (this.locked) {
+      this.lockedAt = null;
+      return true;
+    }
+    const now = this.samples.at(-1);
+    const then = this.samples.findLast((s) => s.t <= t - BEFORE_TAP_MS) ?? now;
+    if (!this.up || !now || !then || !hangs(now.q)) return false;
+    const was = this.now;
+    // The club may be on its way somewhere. Then the ball stays where it is.
+    if (now.speed < 60 && then.speed < 60) this.moveBall(then.q);
+    this.settled = true;
+    if (this.squareTurn === null) this.squareUp();
+    else this.line = then.line;
+    this.began = null;
+    this.lockedAt = now.t;
+    this.top = { along: 0, t: now.t };
+    this.look(now.q);
+    this.slipFrom(was);
+    return true;
+  }
+
   /** From here, a hanging phone aims straight ahead. */
-  centre(q: Quat): void {
-    if (this.back) return;
-    this.square = q;
-    this.line = this.steps = 0;
+  centre(): void {
+    this.lockedAt = null;
+    this.squareUp();
   }
 
   /** The phone's north has changed, so nothing known about the way it hangs is true any more. */
   forget(): void {
     this.samples = [];
-    this.quietSince = this.back = null;
+    this.lockedAt = this.began = null;
     this.settled = false;
-    this.lean = 0;
     this.rest = PLUMB;
+    this.now = { along: 0, across: 0 };
     this.unsquare();
   }
 
   private unsquare(): void {
-    this.square = null;
-    this.line = this.steps = 0;
+    this.squareTurn = null;
+    this.line = 0;
   }
 
-  /** The view comes around by so many steps, and the line stays where it is. */
-  private come(steps: number): void {
-    if (this.square) this.square = mul(axisAngle(UP, -steps * TURN), this.square);
-    this.line -= steps * STEP;
-    this.steps += steps;
+  private squareUp(): void {
+    const { q } = this.samples.at(-1) ?? { q: this.rest };
+    const turn = turned(this.rest, q);
+    // Until a swing says otherwise, somebody new swings towards the screen.
+    if (this.squareTurn === null) this.plane = -turn;
+    this.squareTurn = this.restTurn + turn;
+    this.line = 0;
+    this.began = null;
   }
 
-  /** Which way the line goes in the room, in radians. */
-  private get ahead(): number {
-    return this.line * AIM_FULL + this.steps * TURN + this.lean;
+  private moveBall(to: Quat): void {
+    const by = turned(this.rest, to);
+    this.rest = to;
+    this.restTurn += by;
+    this.plane += by;
+  }
+
+  /** Where the club is, seen from the ball. Returns how far the phone has turned since it hung there. */
+  private look(q: Quat): { turn: number; off: number; way: number } {
+    const turn = turned(this.rest, q);
+    const { off, way } = swungFrom(this.rest, q, turn);
+    this.now = { along: off * Math.cos(way - this.plane), across: off * Math.sin(way - this.plane) };
+    return { turn, off, way };
   }
 
   get club(): Club {
-    const q = this.samples.at(-1)?.q ?? PLUMB;
-    const [from, to] = [headDirection(this.rest), tilted(this.rest, q)];
-    const far = angle(from, to) / 90;
-    const [x, y] = away(from, to);
-    const way = Math.atan2(x, y) - this.ahead;
-    return { aim: clamp(this.line), along: clamp(far * Math.cos(way)), across: clamp(far * Math.sin(way)), ready: this.ready };
+    const fade = Math.exp(-((this.samples.at(-1)?.t ?? 0) - this.slip.t) / 110);
+    const half = (v: number) => clamp(v / deg, -Math.PI / 2, Math.PI / 2);
+    return { aim: wrap(this.line), along: half(this.now.along + this.slip.along * fade), across: half(this.now.across + this.slip.across * fade), locked: this.locked };
   }
 
   /** Feed every reading in time order. */
-  feed({ t, q }: MotionSample): PutterEvent | null {
+  feed({ t, q, spin }: MotionSample): Swing | null {
+    const before = this.samples.at(-1);
     const from = this.samples.findLast((p) => p.t <= t - SPAN_MS);
     const over = from ? 1000 / (t - from.t) : 0;
-    const speed = from ? angle(headDirection(from.q), tilted(from.q, q)) * over : Infinity;
-    this.samples.push({ t, q, speed });
-    while (this.samples[0]!.t < t - 2 * SPAN_MS - STRIKE_MS) this.samples.shift();
-    if (!from) return null;
+    const head = headDirection(q);
+    const speed = spin ?? (from ? angle(headDirection(from.q), head) * over : 0);
+    this.samples.push({ t, q, speed, line: this.line });
+    while (this.samples[0]!.t < t - KEEP_MS) this.samples.shift();
+    if (!before || !from) return null;
+    const dt = Math.min(100, t - before.t);
 
-    const height = headDirection(q)[2];
-    if (height > RAISED) {
+    // Lifted to look at it. Coming down again mustn't be a swing.
+    if (head[2] > LIFTED) {
+      if (this.settled) this.plane = this.planeAtBall;
       this.settled = false;
-      this.back = this.armed = null;
+      this.lockedAt = this.began = null;
     }
-    const hanging = height < LOWERED;
-    if (this.square && hanging) this.follow(-turnBetween(this.square, q) / deg / AIM_FULL, Math.abs(turnBetween(from.q, q)) * over);
-    this.quietSince = hanging && speed < RESTING ? (this.quietSince ?? t) : null;
-    const quietFor = this.quietSince === null ? 0 : t - this.quietSince;
-    if (quietFor >= (this.settled ? MOVED_MS : REST_MS)) {
-      this.settled = true;
-      this.rest = q;
-      this.back = null;
+    const hanging = head[2] < HANGING;
+    const { turn, off, way } = this.look(q);
+    if (off > NEAR / 2 && this.settled) this.learnPlane(q, off, way, dt);
+    else if (speed < SLOW) {
+      this.atBall = true;
+      this.planeAtBall = this.plane;
     }
-    if (!this.settled) return null;
-    if (!this.square) this.centre(q);
+    if (hanging && !this.locked) this.follow(this.restTurn + turn, off, Math.abs(turned(from.q, q)) * deg * over, dt);
+    if (hanging) this.settle(q, off, speed, dt);
+    else this.stillFor = 0;
+    return this.settled ? this.strike(t) : null;
+  }
 
-    if (this.up && this.armed === null && this.pressed !== null && t - this.pressed >= HOLD_MS) {
-      this.armed = t;
-      return { k: 'ready', t };
-    }
-    if (this.up && hanging && !this.back && Math.abs(this.line) > AROUND) {
-      const way = Math.sign(this.line);
-      this.come(way);
-      return { k: 'turn', t, way };
-    }
-    return this.swing(t, q, speed, quietFor);
+  /** Turns the club's swing into the plane that the hand swings in. */
+  private learnPlane(q: Quat, off: number, way: number, dt: number): void {
+    // A plane has no front and back, so it turns whichever way is less.
+    const error = Math.atan(Math.tan(way - this.plane));
+    const across = Math.abs(error) > ACROSS;
+    if (this.atBall && (across || (Math.cos(way - this.plane) > 0 && off > PUSH))) {
+      // Straight across says nothing about where the front is, but swings begin by going back. Only a little push goes forward first.
+      const was = this.now;
+      this.plane = way + Math.PI;
+      this.look(q);
+      this.slipFrom(was);
+      this.top = { along: 0, t: 0 };
+    } else this.plane += error * (1 - Math.exp(-dt / PLANE_MS)) * Math.min(1, off / 15);
+    if (off > PUSH || across) this.atBall = false;
+  }
+
+  private slipFrom(was: { along: number; across: number }): void {
+    this.slip = { along: was.along - this.now.along, across: was.across - this.now.across, t: this.samples.at(-1)!.t };
   }
 
   /** Turns the line along with the phone. */
-  private follow(raw: number, turning: number): void {
-    const { back } = this;
-    if (back) {
-      const off = raw - back.aim;
-      raw = back.aim + Math.sign(off) * Math.max(0, Math.abs(off) - WOBBLE / deg / AIM_FULL);
+  private follow(turn: number, off: number, turning: number, dt: number): void {
+    if (this.squareTurn === null) return;
+    if (off < NEAR / 2) this.began = null;
+    else this.began ??= this.samples[0]!.line;
+    let to = wrap(turn - this.squareTurn);
+    if (this.began !== null) {
+      const by = wrap(to - this.began);
+      to = this.began + Math.sign(by) * Math.max(0, Math.abs(by) - WOBBLE / deg);
     }
-    this.line += (raw - this.line) * clamp(turning / 90, 0.12, 1);
+    // Steady hands get a steady line, and quick ones a quick one.
+    const soon = 90 - 70 * clamp(turning / 60, 0);
+    this.line = wrap(this.line + wrap(to - this.line) * (1 - Math.exp(-dt / soon)));
   }
 
-  /** Degrees behind the ball, along the way it went back. */
-  private behind(head: V3): number {
-    return Math.asin(clamp(dot(head, this.back!.way))) * deg;
+  /** The ball goes along with a phone that hangs still, and never in one jump. */
+  private settle(q: Quat, off: number, speed: number, dt: number): void {
+    this.stillFor = speed < SLOW ? this.stillFor + dt : speed > SLOW * 1.7 ? 0 : this.stillFor;
+    const slow = speed < SLOW;
+    let within = Infinity;
+    if (this.locked) {
+      if (slow && off < SINK) within = SINK_MS;
+    } else if (!this.settled) {
+      if (this.stillFor > LANDED_MS) within = LANDED_MS;
+    } else if (slow && off < NEAR) within = NEAR_MS;
+    else if (this.stillFor > STILL_MS) within = FAR_MS;
+    if (within === Infinity) return;
+    this.moveBall(nlerp(this.rest, q, 1 - Math.exp(-dt / within)));
+    if (this.settled || off > SINK) return;
+    this.settled = true;
+    this.top = { along: 0, t: 0 };
+    if (this.squareTurn === null) this.squareUp();
   }
 
-  private swing(t: number, q: Quat, speed: number, quietFor: number): PutterEvent | null {
-    const rest = headDirection(this.rest);
-    const head = tilted(this.rest, q);
-    const off = angle(rest, head);
-    if (!this.back) {
-      if (off < BACK) {
-        // A hand settles a little while it waits.
-        if (quietFor > REST_MS) this.rest = q;
-        return null;
-      }
-      this.back = { way: away(rest, head), far: off, t, aim: this.line };
-    }
-    const { back } = this;
-    if (this.behind(head) >= back.far) Object.assign(back, { way: away(rest, head), far: off, t });
-    if (t - back.t <= FORWARD_MS && this.behind(head) > 0) return null;
-    this.back = null;
-    if (t - back.t > FORWARD_MS) return null;
-    // Coming back from the front is only the end of a swing, or a little push before one.
-    const way = Math.atan2(-back.way[0], -back.way[1]) - this.ahead;
-    if (Math.cos(way) < -0.6) return null;
-    const strike = Math.max(speed, ...this.samples.filter((s) => s.t >= t - STRIKE_MS).map((s) => s.speed));
+  private strike(t: number): Swing | null {
+    const { along } = this.now;
+    if (along < this.top.along + 2) this.top = { along: Math.min(along, this.top.along), t };
+    if (along < 0) return null;
+    const { top } = this;
+    this.top = { along: 0, t };
+    if (top.along > -BACK || t - top.t > FORWARD_MS) return null;
+    const last = this.samples.filter((s) => s.t > t - STRIKE_MS).map((s) => s.speed);
+    const strike = last.reduce((a, b) => a + b, 0) / last.length;
     if (strike < SLOWEST) return null;
-    this.lean += Math.atan2(Math.sin(way), Math.cos(way)) * 0.3;
-    // It has to have been meant before it came forward, or a hand that grips tighter would putt.
-    const real = this.up && this.armed !== null && this.armed <= back.t;
+    const real = this.up && this.lockedAt !== null;
     if (real) this.turn(false);
-    return { k: 'swing', t, power: clamp(strike / this.feel.full, 0.03), aim: clamp(this.line), speed: strike, real };
+    const normal = this.feel.full * NORMAL_POWER;
+    return { t, power: clamp(NORMAL_POWER * (strike / normal) ** FORGIVING, 0.03), aim: this.line, speed: strike, real };
   }
 }
 
@@ -289,7 +361,7 @@ export function fitPutter(takes: readonly Take[]): { good: number; feel: PutterF
     let rested = false;
     for (const s of take) {
       const e = putter.feed(s);
-      if (e?.k === 'swing') return e.speed;
+      if (e) return e.speed;
       rested ||= putter.rested;
     }
     return rested ? 'unfinished' : 'restless';

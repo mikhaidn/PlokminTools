@@ -78,12 +78,12 @@ export const introFor = (s: GameState): { title: string; detail: string } => {
   return { title: hole.name, detail: `Hole ${holeNumber(s) + 1}, par ${hole.par}. ${hole.about}` };
 };
 
-/** What somebody does with a phone at the ball: whether the next swing counts, and how hard the last practice swing was, for a while. */
+/** What somebody does with a phone at the ball: whether the line is locked and the next swing counts, and how hard the last practice swing was, for a while. */
 export interface Hand {
-  ready: boolean;
+  locked: boolean;
   practice: number | null;
 }
-const EMPTY: Hand = { ready: false, practice: null };
+const EMPTY: Hand = { locked: false, practice: null };
 const rolls = (power: number) => `about ${reachOf(power).toFixed(1)} m on the flat`;
 
 /** One line under a ball that is waiting: what to do, for whoever putts it. */
@@ -94,9 +94,9 @@ export function hintFor(s: GameState, who: number, by: 'phone' | 'pad' | 'touch'
   if (by === 'pad') return `${name}Stick to aim, LB RB turn, hold A and let go to putt`;
   if (by === 'touch') return `${name}Pull back anywhere and let go`;
   if (by === 'keys') return name + (meter ? 'Space to putt' : '← → aim, Q E turn, Space to swing');
-  if (hand.ready) return `${name}This one counts. Swing back and through`;
-  if (hand.practice !== null) return `${name}That was practice, ${rolls(hand.practice)}`;
-  return `${name}Practise freely. To putt, hold your thumb on the phone`;
+  if (hand.locked) return `${name}Line locked. Swing back and through`;
+  if (hand.practice !== null) return `${name}That was practice, ${rolls(hand.practice)}. Tap the phone to lock the line`;
+  return `${name}Turn to aim, swing to practise. Tap the phone to lock the line`;
 }
 
 export interface Panel {
@@ -145,9 +145,9 @@ export function phoneStatus(s: GameState, seat: number, who: number | null, hand
   }
   const g = s.golfers[who]!;
   if (g.phase === 'ready') {
-    if (hand.ready) return { playing, title: 'Swing', detail: 'This one counts. Lift your thumb to practise again.' };
-    if (hand.practice !== null) return { playing, title: 'Practice', detail: `That rolls ${rolls(hand.practice)}. To putt, hold your thumb here.` };
-    return { playing, title: s.config.mode === 'turns' && s.config.players > 1 ? `${seatName(who)}, putt ${g.putts + 1}` : `Putt ${g.putts + 1}`, detail: 'Turn to aim, and swing to practise. To putt, hold your thumb here.' };
+    if (hand.locked) return { playing, title: 'Swing', detail: 'The line is locked, and this one counts. Tap to unlock it.' };
+    if (hand.practice !== null) return { playing, title: 'Practice', detail: `That rolls ${rolls(hand.practice)}. To putt, tap here to lock the line.` };
+    return { playing, title: s.config.mode === 'turns' && s.config.players > 1 ? `${seatName(who)}, putt ${g.putts + 1}` : `Putt ${g.putts + 1}`, detail: 'Turn to aim, and swing to practise. To putt, tap here to lock the line.' };
   }
   if (g.phase === 'rolling') return { playing, title: 'Rolling', detail: '' };
   const call = callFor(s, who)!;

@@ -37,23 +37,19 @@ async function pickUpPutter(page: Page, context: BrowserContext, player: number)
   await turn(phone, 10, 10, 80);
   return phone;
 }
-/** A thumb on the glass, or off it. */
-async function thumb(phone: Page, down: boolean): Promise<void> {
-  await phone.mouse.move(195, 480);
-  await (down ? phone.mouse.down() : phone.mouse.up());
-}
+/** Locks the line, or lets go of it. */
+const tap = (phone: Page) => phone.mouse.click(195, 480);
 const swing = async (phone: Page, back = 25, right = 0) => {
   await turn(phone, -85, -85 - back, 400, [right, right]);
   await turn(phone, -85 - back, -65, 350, [right, right]);
 };
-/** Lets it hang, holds the thumb down, and swings back and through. */
+/** Lets it hang, locks the line, and swings back and through. */
 async function putt(phone: Page, back = 25): Promise<void> {
   await turn(phone, -85, -85, 500);
-  await thumb(phone, true);
+  await tap(phone);
   await turn(phone, -85, -85, 400);
   await expect(phone.locator('#phone-title')).toHaveText('Swing');
   await swing(phone, back);
-  await thumb(phone, false);
 }
 const putts = (page: Page, player: number) => page.locator('#board tr').nth(player - 1).locator('.putts');
 
@@ -73,9 +69,8 @@ test('two phones take turns, and only the one that is up can putt', async ({ pag
   // Player 2 can swing as much as they like.
   await turn(two, 10, -85, 400);
   await turn(two, -85, -85, 500);
-  await thumb(two, true);
+  await tap(two);
   await swing(two);
-  await thumb(two, false);
   await putt(one);
   await expect(putts(page, 1)).toHaveText('1');
   await expect(putts(page, 2)).toHaveText('0');
@@ -84,7 +79,7 @@ test('two phones take turns, and only the one that is up can putt', async ({ pag
   await expect(putts(page, 2)).toHaveText('1');
 });
 
-test('the club follows the phone, swings are practice until a thumb is down, and turning aims', async ({ page, context }) => {
+test('the club follows the phone, swings are practice until a tap locks the line, and turning aims', async ({ page, context }) => {
   test.setTimeout(60_000);
   await context.grantPermissions(['accelerometer', 'gyroscope']);
   await page.goto(PAGE);
@@ -98,26 +93,24 @@ test('the club follows the phone, swings are practice until a thumb is down, and
   await swing(phone, 25, 25);
   await expect(page.locator('#hint-1')).toContainText('practice, about');
   await expect(phone.locator('#phone-title')).toHaveText('Practice');
-  await turn(phone, -65, -85, 300, [25, 25]);
-  // A tap centres, and doesn't make the next swing count.
-  await phone.mouse.click(195, 480);
-  await swing(phone, 25, 25);
   await expect(putts(page, 1)).toHaveText('0');
 
   await turn(phone, -65, -85, 300, [25, 25]);
-  await turn(phone, -85, -85, 500, [25, 45]);
-  await thumb(phone, true);
-  await turn(phone, -85, -85, 400, [45, 45]);
+  await turn(phone, -85, -85, 700, [25, 45]);
+  await tap(phone);
+  // Locked, it no longer turns.
+  await turn(phone, -85, -85, 400, [45, 60]);
   await expect(phone.locator('#phone-title')).toHaveText('Swing');
-  // Changed their mind.
-  await turn(phone, -85, -110, 400, [45, 45]);
-  await thumb(phone, false);
-  await turn(phone, -110, -65, 350, [45, 45]);
+  await expect(page.locator('#hint-1')).toContainText('Line locked');
+  // Changed their mind at the top.
+  await turn(phone, -85, -110, 400, [60, 60]);
+  await tap(phone);
+  await turn(phone, -110, -65, 350, [60, 60]);
   await expect(putts(page, 1)).toHaveText('0');
   // All the way round to the side, and the view comes along.
-  await turn(phone, -65, -85, 800, [45, 110]);
-  await turn(phone, -85, -85, 500, [110, 110]);
-  await thumb(phone, true);
+  await turn(phone, -65, -85, 800, [60, 110]);
+  await turn(phone, -85, -85, 900, [110, 110]);
+  await tap(phone);
   await turn(phone, -85, -85, 400, [110, 110]);
   await swing(phone, 25, 110);
   await expect(putts(page, 1)).toHaveText('1');
