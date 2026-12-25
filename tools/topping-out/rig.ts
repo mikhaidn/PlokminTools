@@ -1,6 +1,6 @@
 /** How a rigger holds themselves: a pose for everything in the fight, worked out from the state alone. Units, from the feet, facing right. */
 import type { Act, Fighter } from './fight.ts';
-import { THROWS, WINCH, type MoveName } from './moves.ts';
+import { PUMMEL, THROWS, WINCH, type MoveName } from './moves.ts';
 import { clamp, mix } from './rules.ts';
 
 export interface Pose {
@@ -117,7 +117,11 @@ export function poseOf(f: Fighter, time: number): Pose {
     down: () => ({ ...STAND, hx: 0, hy: 6.4, lean: 0, ax: 3, ay: 12.6, bx: -3, by: 9, fx: 1.4, gx: -1.6, tool: 110, spin: -90, lift: -5.4 }),
     getUp: () => ({ ...STAND, ...blend({ ...STAND, ...DUCK }, STAND, smooth(t / f.wait)), spin: Math.abs(f.vx) > 0.4 ? 360 * smooth(t / 20) * Math.sign(f.vx * f.face) : -90 * (1 - smooth(t / 12)), lift: Math.abs(f.vx) > 0.4 ? -2.4 * (1 - smooth(t / 24)) : -5.4 * (1 - smooth(t / 12)) }),
     held: () => ({ ...AIR, lean: -16, nod: -10, ax: 3.6, ay: 9 + Math.sin(time / 2), bx: 3, by: 8, fx: 1.4 + Math.sin(time / 3), fy: 0.6, gx: -1.6, gy: 0.4 }),
-    holding: () => ({ ...STAND, lean: 16, ax: 6.4, ay: 9, bx: 6.4, by: 10.4, fx: 4, gx: -3.4, tool: 210 }),
+    holding: () => {
+      // A knee, while pulling them in.
+      const k = f.charge ? Math.sin(clamp(f.charge / PUMMEL.ticks) * Math.PI) : 0;
+      return { ...STAND, lean: 16 - 22 * k, hx: STAND.hx + 1.6 * k, ax: 6.4, ay: 9, bx: 6.4, by: 10.4, fx: 4 + 1.6 * k, fy: 5.4 * k, gx: -3.4, tool: 210 };
+    },
     hang: () => ({ ...STAND, hx: -1.2, hy: 5.2, lean: 6, nod: -14, ax: 3.4, ay: 14.4, bx: 2.4, by: 14.4, fx: -0.6, fy: -1.6, gx: -2.4, gy: -1.2, tool: 160 }),
     climb: () => blend({ ...STAND, hx: -1.2, hy: 5.2, lean: 6, ax: 3.4, ay: 14.4, bx: 2.4, by: 14.4, fx: -0.6, fy: -1.6, gx: -2.4, gy: -1.2 }, { ...STAND, ...DUCK }, smooth(t / 18)),
     out: () => AIR,

@@ -25,14 +25,18 @@ interface Point {
 export const FEEL = {
   /** From standing still to flat out. Everything in between is a walk. */
   reach: 58,
-  /** An upward swipe this long is a whole jump. A shorter one is a hop. */
-  long: 46,
+  /** The same up and down. Further, because a thumb wanders that way while it goes left and right. */
+  tall: 96,
+  /** An upward swipe is a jump from here. */
+  hop: 22,
+  /** This long, it is a whole jump. A shorter one is a hop. */
+  long: 54,
   /** On a button, this far is a swipe. */
   swipe: 15,
 };
 /** Slower than this is steering, in pixels a millisecond. */
 const FLICK = { speed: 0.65, far: 11, over: 60 };
-const LEAP_UP = { speed: 0.25, far: 13, over: 160 };
+const LEAP_UP = { speed: 0.35, over: 160 };
 /** Having turned this much over the last few pixels it is a circle in the making, unless it goes on up. */
 const BENDS = { turn: 0.4, over: 14, until: 40 };
 /** A swipe is over once it hasn't got any further for this long. */
@@ -104,8 +108,8 @@ export class MoveThumb {
 
     const m = this.middle;
     m.x = clamp(m.x, x - FEEL.reach, x + FEEL.reach);
-    m.y = clamp(m.y, y - FEEL.reach, this.spent ? Infinity : y + FEEL.reach);
-    const high = (m.y - y) / FEEL.reach;
+    m.y = clamp(m.y, y - FEEL.tall, this.spent ? Infinity : y + FEEL.tall);
+    const high = (m.y - y) / FEEL.tall;
     if (high < 0.3) this.spent = false;
     this.tell(STICK, { ...REST, x: fine((x - m.x) / FEEL.reach), y: this.spent ? 0 : fine(high) }, t);
   }
@@ -171,7 +175,7 @@ export class MoveThumb {
     const rise = low.y - y;
     if (t < this.rounded + AFTER_CIRCLE) return;
     if (!over && rise < BENDS.until && this.bending()) return;
-    if (rise < LEAP_UP.far || rise < Math.abs(x - low.x) * 0.7 || (over ? rise / (this.points.at(-1)!.t - low.t) : this.speed(t).y) < LEAP_UP.speed) return;
+    if (rise < FEEL.hop || rise < Math.abs(x - low.x) || (over ? rise / (this.points.at(-1)!.t - low.t) : this.speed(t).y) < LEAP_UP.speed) return;
     if (this.due !== null) {
       this.tell(LEAP, REST, low.t); // still holding the last one
       this.due = null;
@@ -241,8 +245,10 @@ export class MoveThumb {
 
 /** Held still for this long, it is a plain press. */
 const PLAIN_MS = 110;
+/** Heavy is a grab when it is only tapped, so it gets longer to be a tap. */
+const GRAB_MS = 170;
 
-/** The right thumb: four big buttons, each of which can be tapped, held, or swiped. */
+/** The right thumb: four big buttons, each of which can be tapped, held, or swiped. Heavy, tapped, is a grab. */
 export class PressThumb {
   private readonly tell: Tell;
   private readonly fingers = new Map<number, { button: Button; from: Point; said: boolean; aim: { x: number; y: number } }>();
@@ -279,7 +285,7 @@ export class PressThumb {
 
   wait(t: number): void {
     for (const f of this.fingers.values()) {
-      if (f.said || t - f.from.t < PLAIN_MS) continue;
+      if (f.said || t - f.from.t < (f.button === 'heavy' ? GRAB_MS : PLAIN_MS)) continue;
       f.said = true;
       this.say(f.from.t);
     }
@@ -290,6 +296,7 @@ export class PressThumb {
     if (!f) return;
     if (!f.said) {
       f.said = true;
+      if (f.button === 'heavy') f.button = 'grab';
       this.say(f.from.t);
     }
     this.fingers.delete(id);
