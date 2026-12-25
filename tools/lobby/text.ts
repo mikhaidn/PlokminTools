@@ -1,4 +1,5 @@
 /** What the big screen and the phones say. Pure. */
+import type { Progress } from '../../src/motion/link.ts';
 import { gameBy, settingsFor, type Game, type Option } from './games.ts';
 import { ahead, leading, names, nextUp, person, present, running, votes, type Room } from './room.ts';
 
@@ -135,4 +136,11 @@ export function phoneScreen(r: Room, me: number): PhoneScreen {
 
   if (seated) return { view: 'game', title: game.name, detail: '', start: r.phase === 'ready' && host && r.ready.includes(me) ? { text: 'Start now', enabled: true } : null, ...goodBye };
   return { view: 'wait', title: next.includes(me) ? 'You’re up next' : next.length ? 'You’re in line' : 'You’re in the next one', detail: `${names(r, r.seats)} ${r.seats.length > 1 ? 'are' : 'is'} playing ${game.name}.`, start: null, ...goodBye };
+}
+
+/** On a phone that has been trying to reach the big screen for a while. */
+export function troubleText(why: Progress): { title: string; detail: string } {
+  if (why === 'offline') return { title: 'This phone seems offline', detail: 'It can’t reach the service that finds the big screen. Check its internet, and turn off any VPN. It keeps trying by itself.' };
+  if (why === 'silent') return { title: 'No answer from the big screen', detail: 'Is the lobby still open there? If it was opened again it has a new code, so scan that one or type its letters.' };
+  return { title: 'The big screen can’t connect to this phone', detail: 'It did answer, so the code is right. Some networks keep devices apart: turn this phone’s Wi-Fi off, or on if it was off. It keeps trying by itself.' };
 }

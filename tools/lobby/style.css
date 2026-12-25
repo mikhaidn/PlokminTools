@@ -499,6 +499,7 @@ body.hand {
   overflow: hidden auto;
 }
 .me[data-view='join'] [data-for='join'],
+.me[data-view='wait'] [data-for='wait'],
 .me[data-view='room'] [data-for='room'],
 .me[data-view='people'] [data-for='people'],
 .me[data-view='menu'] [data-for='menu'],
@@ -552,11 +553,11 @@ body.hand {
   text-transform: uppercase;
 }
 /* These lie over the game, which goes on underneath. */
-.me :is([data-for='people'], [data-for='menu']) {
+.me :is([data-for='wait'], [data-for='people'], [data-for='menu']) {
   z-index: 1;
   max-width: none;
   padding-inline: max(18px, 50% - 242px);
-  background: var(--me);
+  background: var(--me, var(--lb-ground));
 }
 .me [data-for='menu'] > * {
   flex: none;
@@ -615,7 +616,7 @@ body.hand {
 .pair-of-buttons.is-one {
   grid-template-columns: 1fr;
 }
-[data-for='out'] .big-button {
+:is([data-for='wait'], [data-for='out']) .big-button {
   margin-top: auto;
 }
 .who {

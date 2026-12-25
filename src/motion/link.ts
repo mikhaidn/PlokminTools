@@ -21,6 +21,9 @@ export interface LinkHandlers {
   close(link: Link): void;
 }
 
+/** How far a phone has got. `silent`: no answer from the screen. `blocked`: it answered, but the direct connection doesn't come about. */
+export type Progress = 'offline' | 'silent' | 'blocked';
+
 /** One offer or answer carries every address, so pairing takes a single exchange. */
 async function gathered(pc: RTCPeerConnection): Promise<string> {
   if (pc.iceGatheringState !== 'complete') {
@@ -112,9 +115,16 @@ export async function host(secret: string, on: LinkHandlers & { brokers(joined: 
   return room;
 }
 
-/** Phone side: keeps offering until the screen answers, and starts over if the link drops. Call what it returns to leave for good. */
-export async function join(secret: string, on: LinkHandlers): Promise<() => void> {
+/**
+ * Phone side: keeps offering until the screen answers, and starts over if the link drops. Call what it returns to leave for good.
+ * `progress` hears why there is no link yet, each time that is known better.
+ */
+export async function join(secret: string, on: LinkHandlers & { progress?(why: Progress): void }): Promise<() => void> {
   let left = false;
+  let online = false;
+  /** Whether the screen answered the latest offer it had time to answer. */
+  let answers = false;
+  const report = () => left || on.progress?.(answers ? 'blocked' : online ? 'silent' : 'offline');
   let attempt: { id: string; pc: RTCPeerConnection; sdp: string | null; born: number; answered: boolean; open: boolean } | null = null;
 
   const begin = async () => {
@@ -124,12 +134,15 @@ export async function join(secret: string, on: LinkHandlers): Promise<() => void
     wire(pc, {
       open: (link) => {
         mine.open = true;
+        answers = false;
         on.open(link);
       },
       message: on.message,
       close: (link) => {
         if (attempt === mine) attempt = null;
-        if (mine.open) on.close(link);
+        if (!mine.open) return;
+        on.close(link);
+        report();
       },
     });
     await pc.setLocalDescription(await pc.createOffer());
@@ -138,11 +151,19 @@ export async function join(secret: string, on: LinkHandlers): Promise<() => void
   };
 
   const room = await openRoom(secret, {
-    brokers: () => void tick(),
+    brokers: (joined) => {
+      online = joined > 0;
+      report();
+      void tick();
+    },
     message: async (msg) => {
       const a = attempt;
       if (msg.t !== 'answer' || !a || a.id !== msg.id || a.answered) return;
       a.answered = true;
+      // Connecting gets its full time, however long the answer took.
+      a.born = performance.now();
+      answers = true;
+      report();
       await a.pc.setRemoteDescription({ type: 'answer', sdp: msg.sdp }).catch(() => (a.answered = false));
     },
   });
@@ -150,6 +171,10 @@ export async function join(secret: string, on: LinkHandlers): Promise<() => void
   const tick = async () => {
     if (left) return;
     if (attempt && !attempt.open && performance.now() - attempt.born > OFFER_LIFE_MS) {
+      if (answers !== attempt.answered) {
+        answers = attempt.answered;
+        report();
+      }
       attempt.pc.close();
       attempt = null;
     }

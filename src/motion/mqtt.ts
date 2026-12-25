@@ -84,8 +84,17 @@ const CONNACK = 2;
 const PUBLISH = 3;
 const SUBACK = 9;
 
+/** A broker that hasn't let us in by now is tried again. */
+const JOIN_MS = 8000;
+/** Every ping is answered, so this much quiet means the connection has died without saying so. */
+const QUIET_MS = (KEEP_ALIVE_S / 2) * 1000 * 2 + 5000;
+/** After the device wakes up there is no time to wait that long. */
+const WAKE_MS = 3000;
+
 export interface BrokerTopic {
   publish(payload: Uint8Array): void;
+  /** The device has woken up, or is online again: finds out now whether the connection survived, and skips any pause before the next try. */
+  wake(): void;
   close(): void;
 }
 
@@ -93,53 +102,79 @@ export interface BrokerTopic {
 export function joinTopic(url: string, topic: string, on: { message(payload: Uint8Array): void; status(joined: boolean): void }): BrokerTopic {
   let socket: WebSocket | null = null;
   let joined = false;
-  let closed = false;
   let attempts = 0;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let ping: ReturnType<typeof setInterval> | undefined;
+  /** Runs out unless something arrives. */
+  let patience: ReturnType<typeof setTimeout> | undefined;
 
   const setJoined = (value: boolean) => {
     if (joined === value) return;
     joined = value;
     on.status(value);
   };
+  const expectNews = (within: number) => {
+    clearTimeout(patience);
+    patience = setTimeout(lost, within);
+  };
 
-  const connect = () => {
+  /** Lets go of the socket at once: closing a dead one properly can take a browser minutes. */
+  function drop(): void {
+    clearInterval(ping);
+    clearTimeout(patience);
+    clearTimeout(retry);
+    const old = socket;
+    socket = null;
+    if (old) {
+      old.onopen = old.onmessage = old.onclose = null;
+      old.close();
+    }
+    setJoined(false);
+  }
+  function lost(): void {
+    drop();
+    retry = setTimeout(connect, Math.min(30_000, 1000 * 2 ** attempts++));
+  }
+
+  function connect(): void {
     const ws = new WebSocket(url, 'mqtt');
     socket = ws;
     ws.binaryType = 'arraybuffer';
     const reader = new PacketReader();
+    expectNews(JOIN_MS);
     ws.onopen = () => ws.send(connectPacket(`plokmin-${crypto.randomUUID().slice(0, 13)}`));
     ws.onmessage = (e) => {
+      if (joined) expectNews(QUIET_MS);
       for (const p of reader.push(new Uint8Array(e.data as ArrayBuffer))) {
         if (p.type === CONNACK) {
-          if (p.body[1] === 0) ws.send(subscribePacket(topic));
-          else ws.close();
+          if (p.body[1] !== 0) return lost();
+          ws.send(subscribePacket(topic));
         } else if (p.type === SUBACK) {
           attempts = 0;
+          expectNews(QUIET_MS);
+          ping = setInterval(() => ws.send(pingPacket()), (KEEP_ALIVE_S / 2) * 1000);
           setJoined(true);
         } else if (p.type === PUBLISH) on.message(publishPayload(p));
       }
     };
-    ws.onclose = () => {
-      clearInterval(ping);
-      setJoined(false);
-      if (!closed) retry = setTimeout(connect, Math.min(30_000, 1000 * 2 ** attempts++));
-    };
-    clearInterval(ping);
-    ping = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send(pingPacket()), (KEEP_ALIVE_S / 2) * 1000);
-  };
+    ws.onclose = lost;
+  }
   connect();
 
   return {
     publish: (payload) => {
       if (joined) socket?.send(publishPacket(topic, payload));
     },
-    close: () => {
-      closed = true;
-      clearTimeout(retry);
-      clearInterval(ping);
-      socket?.close();
+    wake: () => {
+      if (joined) {
+        socket?.send(pingPacket());
+        expectNews(WAKE_MS);
+      } else if (!socket) {
+        clearTimeout(retry);
+        attempts = 0;
+        connect();
+      }
     },
+    close: drop,
   };
 }

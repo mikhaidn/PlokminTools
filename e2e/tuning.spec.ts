@@ -117,7 +117,7 @@ test('what is tuned in the lobby holds on the game’s own page', async ({ page,
   await phone.getByLabel('Letters on the big screen').fill((await page.locator('#code').innerText()).replace(/\s/g, ''));
   await phone.getByLabel('Your name').fill('Ana');
   await phone.getByRole('button', { name: 'Join' }).click();
-  await phone.getByRole('button', { name: 'Tennis' }).click();
+  await phone.getByRole('button', { name: 'Tennis 2 at a time' }).click();
   await phone.getByRole('button', { name: 'Start Tennis' }).click();
   const hand = phone.frameLocator('#frame iframe');
   await hand.locator('#phone-pickup').click();

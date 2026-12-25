@@ -42,4 +42,6 @@ A motion game can tell a phone more than words and cues: `Phones.tell(seat, data
 
 **In the lobby.** The [lobby](../../tools/lobby/) shows a game's own page in a frame, on the big screen and on each phone, and `Phones`, `startPhone` and `startPlayer` find it there by themselves. They take their connections from it instead of pairing, and set `<html data-lobby>`, which hides the setup panel and everything else the lobby does. [How to add a game](../../tools/lobby/README.md#add-a-game).
 
-**Limits.** There is no TURN relay: a phone on mobile data and a screen on a strict network may not connect. The same Wi-Fi is the intended setup. Motion sensors need HTTPS, so a phone can't use a plain `npm run dev` address on your network.
+**When it doesn't connect.** A broker that hangs or goes quiet is dropped and tried again, at once when the device wakes up. `join` keeps trying and tells `progress` why there is no link yet: `offline` (no broker), `silent` (no answer, so probably an old code) or `blocked` (the screen answered, but the direct connection fails).
+
+**Limits.** There is no TURN relay: a phone on mobile data and a screen on a strict network may not connect. Sharing a Wi-Fi usually works best, but not always: browsers hide a device's local address behind an mDNS name, and where the other device or the router doesn't pass those on, mobile data can work when the Wi-Fi doesn't. Motion sensors need HTTPS, so a phone can't use a plain `npm run dev` address on your network.
