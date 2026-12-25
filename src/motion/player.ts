@@ -162,8 +162,7 @@ export function startPlayer(game: PlayerGame): Player {
   if (lobby) {
     document.addEventListener('pointerup', unlockSound); // there was no tap on Join to do it
     enter({ secret: game.secret, ...lobby.me });
-  }
-  else if (mine?.secret === game.secret) enter(mine);
+  } else if (mine?.secret === game.secret) enter(mine);
   else {
     nameBox.value = last?.name ?? '';
     back.hidden = !old;

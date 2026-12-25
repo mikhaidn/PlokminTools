@@ -80,6 +80,14 @@ export const tools: Tool[] = [
     tags: ['practice', 'challenges', 'code', 'concurrency', 'distributed', 'learn', 'offline'],
     status: 'beta',
   },
+  {
+    slug: 'holdem',
+    name: 'Texas Hold’em',
+    description: 'Play-chip poker for up to eight. The table is on the big screen, and your cards are on your own phone.',
+    icon: '♠️',
+    tags: ['poker', 'cards', 'game', 'phone', 'multiplayer', 'party'],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 

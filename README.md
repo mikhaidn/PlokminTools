@@ -1,6 +1,6 @@
 # Plokmin Tools
 
-Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine, Kendo, Bowling and the Game Lobby are the ones that talk to another device: your phone, directly. On one phone alone, swipe to play them.)
+Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine, Kendo, Bowling, Texas Hold’em and the Game Lobby are the ones that talk to another device: your phone, directly. On one phone alone, swipe to play the first three.)
 
 **Live:** https://mikhaidn.github.io/PlokminTools/
 
@@ -11,6 +11,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | [Return Machine](tools/return-machine/) | Return serves, or rally against a wall with a friend, with your phones as the rackets. Scan a code to pair; swings travel over WebRTC and land at the right moment thanks to rollback. |
 | [Kendo](tools/kendo/) | A sword duel for two on one screen, both moving at once, with your phones as the swords. Alone, spar with a practice opponent or time your reactions in Quick cuts. |
 | [Bowling](tools/bowling/) | Ten-pin bowling for up to eight phones at once on a lane each, or taking turns on one. Swing your phone underarm and the ball leaves by itself. |
+| [Texas Hold’em](tools/holdem/) | No-limit poker with play chips for up to eight. The table is on the big screen, and each player's cards are on their own phone. |
 | [Dojo](tools/dojo/) | Sixteen coding challenges in four levels: one thing at a time, things overlap, things fail, things die. Your code runs in a sealed box with its own clock and database. When an order of events breaks it, you see that order step by step. |
 
 ## Command palette
@@ -25,6 +26,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | Return Machine | `start`, `stop`, `game <return\|wall>`, `players <1\|2>`, `swing [flat\|topspin\|backspin\|left\|right]`, `level`, `spin`, `place`, `hand`, `screen-lag <ms\|auto>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
 | Kendo | `start`, `stop`, `mode <versus\|practice\|slice>`, `level`, `cut <down\|left\|right>`, `guard <head\|left\|right\|none>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
 | Bowling | `start`, `stop`, `mode <together\|turns>`, `players <1-8>`, `frames <3\|5\|10>`, `aim <left\|right\|-100 to 100>`, `step <left\|right> [lane]`, `hook <left\|right\|none>`, `bowl [power]`, `lag <ms>`, `stats`, `mute`, `copy-link` |
+| Texas Hold’em | `start`, `stop`, `deal`, `skip`, `pause`, `remove <name>`, `stack <500\|1000\|2000>`, `rise <0\|10\|5>`, `mute`, `copy-link` |
 | Dojo | `run`, `hint`, `next`, `levels`, `challenge <name>`, `line <n>`, `copy`, `start-over`, `bring-back` |
 
 Tools register theirs with `installPalette([...])`. See `src/shared/commands.ts`.
@@ -58,7 +60,7 @@ That copies `scripts/template/` to `tools/color-picker/` and registers it in `sr
 
 ## Add a motion game
 
-`src/motion/` has everything a phone-as-controller game needs and knows nothing about any particular one: pairing, a shared clock, swing detection and rollback, plus the phone's page (`phone.ts`) and the screen's side of it (`phones.ts`). [Return Machine](tools/return-machine/), [Kendo](tools/kendo/) and [Bowling](tools/bowling/) are the examples; [their notes](src/motion/README.md) explain how it fits together. To put a game in the lobby as well, see [Add a game](tools/lobby/README.md#add-a-game).
+`src/motion/` has everything a phone-as-controller game needs and knows nothing about any particular one: pairing, a shared clock, swing detection and rollback, plus the phone's page (`phone.ts`) and the screen's side of it (`phones.ts`). [Return Machine](tools/return-machine/), [Kendo](tools/kendo/) and [Bowling](tools/bowling/) are the examples, and [Texas Hold’em](tools/holdem/) is the one for games without motion. [The notes](src/motion/README.md) explain how it fits together. To put a game in the lobby as well, see [Add a game](tools/lobby/README.md#add-a-game). For card games, `src/parlor/` has [The Parlor's cards and felt](src/parlor/README.md).
 
 ## Add a Dojo challenge
 
