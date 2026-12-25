@@ -154,7 +154,7 @@ body.hand {
   border: solid var(--lb-ink);
   border-width: 0 calc(7 * var(--u)) calc(7 * var(--u)) 0;
   border-bottom-right-radius: calc(24 * var(--u));
-  white-space: nowrap;
+  text-wrap: balance;
 }
 .world-tag strong {
   font-family: var(--lb-loud);
@@ -163,10 +163,8 @@ body.hand {
   line-height: 1.15;
 }
 .world-tag span {
-  overflow: hidden;
   font-size: calc(24 * var(--u));
-  line-height: 1.3;
-  text-overflow: ellipsis;
+  line-height: 1.2;
 }
 .is-ahead .world-tag {
   color: var(--lb-ink);

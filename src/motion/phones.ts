@@ -73,6 +73,7 @@ export class Phones {
     const { ids, names } = keep ? readSeats(sessionStorage.getItem(seatsKey)) : { ids: [], names: [] };
     this.seats = new Seats(on.seats, on.keepSeats, ids);
     this.names = names;
+    names.forEach((name, seat) => setName(seat, name));
     this.remember = () => {
       if (keep) sessionStorage.setItem(seatsKey, JSON.stringify({ ids: this.seats.ids, names: this.names }));
     };
