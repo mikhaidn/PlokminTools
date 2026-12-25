@@ -31,28 +31,25 @@ export const FEEL = {
   hop: 22,
   /** This long, it is a whole jump. A shorter one is a hop. */
   long: 54,
+  /** Diagonally down, this far is a slide. */
+  slide: 22,
   /** On a button, this far is a swipe. */
   swipe: 15,
 };
 /** Slower than this is steering, in pixels a millisecond. */
 const FLICK = { speed: 0.65, far: 11, over: 60 };
 const LEAP_UP = { speed: 0.35, over: 160 };
-/** Having turned this much over the last few pixels it is a circle in the making, unless it goes on up. */
-const BENDS = { turn: 0.4, over: 14, until: 40 };
 /** A swipe is over once it hasn't got any further for this long. */
 const STILL = 50;
 /** A jump let go before the feet leave the ground is a hop: 4 ticks. */
 const HOP_MS = 34;
 const JUMP_MS = 105;
-/** Nearly the whole way round, in one go, and small. */
-const CIRCLE = { turn: Math.PI * 1.65, over: 520, step: 4, least: 12, most: 90, sharp: 2 };
-/** A thumb often goes on a little after its circle is done. */
-const AFTER_CIRCLE = 150;
-/** The most that a circle is dated back. */
-const CIRCLE_BACK = 130;
+/** Diagonally down, in degrees below sideways: flatter is a dash, steeper is ducking or falling faster. */
+const SLOPE = { flat: 31, steep: 70, speed: 0.5, over: 140 };
+/** Whoever has just gone one way and back is dancing. Their thumb wanders up and down too, so for a while a swipe has to be clearer. */
+const DANCE = { back: 12, over: 300, longer: 1.7, flat: 42 };
 const SLIDE_MS = 50;
 
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const fine = (v: number) => {
   const k = clamp(Math.round(v * 20) / 20, -1, 1);
   return Math.abs(k) < 0.1 ? 0 : k;
@@ -60,7 +57,7 @@ const fine = (v: number) => {
 
 /**
  * The left thumb is all movement: how far it is from where it landed is how fast you walk, a flick
- * is a dash, a swipe up is a jump, and a small circle is a slide out of a jump.
+ * is a dash, a swipe up is a jump, and a swipe diagonally down is a slide along the ground, at that angle.
  */
 export class MoveThumb {
   private readonly tell: Tell;
@@ -72,11 +69,10 @@ export class MoveThumb {
   private leap: { from: number; top: number; last: number; pressed: number } | null = null;
   /** Things to let go of later. */
   private due: number | null = null;
-  private turns: { by: number; far: number; from: Point }[] = [];
-  private corner: Point | null = null;
-  private heading: number | null = null;
-  /** When the last circle was done. */
-  private rounded = -Infinity;
+  /** Which way this swipe has already slid. One swipe is one slide. */
+  private slid: 1 | -1 | 0 = 0;
+  /** Which way it goes sideways, how far it has got, and since when it has been coming back from there. */
+  private swing = { way: 0, x: 0, turned: -Infinity };
 
   constructor(tell: Tell) {
     this.tell = tell;
@@ -95,15 +91,17 @@ export class MoveThumb {
     this.points = [{ x, y, t }];
     this.middle = { x, y };
     this.spent = false;
-    this.straighten();
+    this.slid = 0;
+    this.swing = { way: 0, x, turned: -Infinity };
   }
 
   move(x: number, y: number, t: number): void {
     if (!this.middle) return;
     this.wait(t);
-    this.points = [...this.points.filter((p) => t - p.t <= CIRCLE.over), { x, y, t }];
-    this.circle({ x, y, t });
+    this.points = [...this.points.filter((p) => t - p.t <= LEAP_UP.over), { x, y, t }];
+    this.sway(x, t);
     this.up(x, y, t);
+    this.slope(x, y, t);
     this.flick(x, y, t);
 
     const m = this.middle;
@@ -136,6 +134,7 @@ export class MoveThumb {
   private stopped(): void {
     const { x, y, t } = this.points.at(-1)!;
     if (!this.leap && this.points.length > 1) this.up(x, y, t, true);
+    this.slid = 0;
   }
 
   /** Lets go of everything, the jump too. */
@@ -163,7 +162,7 @@ export class MoveThumb {
     this.middle!.x = x - Math.sign(dx) * FEEL.reach;
   }
 
-  /** `over`: the thumb has stopped, so whatever it was, it wasn't going to be a circle. */
+  /** `over`: the thumb has stopped, so the speed that counts is that of the whole swipe. */
   private up(x: number, y: number, t: number, over = false): void {
     if (this.leap) {
       if (y < this.leap.top) Object.assign(this.leap, { top: y, last: t });
@@ -173,9 +172,7 @@ export class MoveThumb {
     // From the lowest it has been just now.
     const low = this.points.filter((p) => t - p.t <= LEAP_UP.over).reduce((a, b) => (b.y >= a.y ? b : a));
     const rise = low.y - y;
-    if (t < this.rounded + AFTER_CIRCLE) return;
-    if (!over && rise < BENDS.until && this.bending()) return;
-    if (rise < FEEL.hop || rise < Math.abs(x - low.x) || (over ? rise / (this.points.at(-1)!.t - low.t) : this.speed(t).y) < LEAP_UP.speed) return;
+    if (rise < FEEL.hop * (this.dancing(t) ? DANCE.longer : 1) || rise < Math.abs(x - low.x) || (over ? rise / (this.points.at(-1)!.t - low.t) : this.speed(t).y) < LEAP_UP.speed) return;
     if (this.due !== null) {
       this.tell(LEAP, REST, low.t); // still holding the last one
       this.due = null;
@@ -195,51 +192,43 @@ export class MoveThumb {
     else this.tell(LEAP, REST, from - top >= FEEL.long ? t : pressed + HOP_MS);
   }
 
-  private bending(): boolean {
-    let [turn, far] = [0, 0];
-    for (const step of this.turns.toReversed()) {
-      if (far >= BENDS.over) break;
-      turn += step.by;
-      far += step.far;
+  private sway(x: number, t: number): void {
+    const s = this.swing;
+    if (!s.way) s.way = Math.abs(x - s.x) > DANCE.back ? Math.sign(x - s.x) : 0;
+    if (!s.way) return;
+    if ((x - s.x) * s.way > 0) s.x = x;
+    else if ((s.x - x) * s.way > DANCE.back) this.swing = { way: -s.way, x, turned: t };
+  }
+
+  private dancing(t: number): boolean {
+    return t - this.swing.turned < DANCE.over;
+  }
+
+  /** Diagonally down, in one go. */
+  private slope(x: number, y: number, t: number): void {
+    const last = this.points.at(-2);
+    if (!last) return;
+    if (this.slid) {
+      // Until it turns back.
+      if ((x - last.x) * this.slid < -1 || y < last.y - 1) this.slid = 0;
+      return;
     }
-    return Math.abs(turn) > BENDS.turn;
-  }
-
-  private straighten(): void {
-    this.turns = [];
-    this.corner = this.points.at(-1) ?? null;
-    this.heading = null;
-  }
-
-  private circle(p: Point): void {
-    const from = this.corner;
-    const far = from ? Math.hypot(p.x - from.x, p.y - from.y) : 0;
-    if (!from || far < CIRCLE.step) return;
-    const heading = Math.atan2(p.y - from.y, p.x - from.x);
-    const by = this.heading === null ? 0 : wrap(heading - this.heading);
-    this.corner = p;
-    this.heading = heading;
-    // Going straight back is a dash the other way, and no part of a circle.
-    if (Math.abs(by) > CIRCLE.sharp) this.turns = [];
-    else this.turns.push({ by, far, from });
-    this.turns = this.turns.filter((turn) => p.t - turn.from.t <= CIRCLE.over);
-    const all = this.turns.reduce((sum, turn) => sum + turn.by, 0);
-    if (Math.abs(all) < CIRCLE.turn) return;
-    const start = this.turns[0]!.from.t;
-    const part = this.turns.map((turn) => turn.from);
-    const size = (values: number[]) => Math.max(...values) - Math.min(...values);
-    const [wide, high] = [size(part.map((q) => q.x)), size(part.map((q) => q.y))];
-    if (Math.min(wide, high) < CIRCLE.least || Math.max(wide, high) > CIRCLE.most || Math.min(wide, high) < Math.max(wide, high) * 0.4) return;
-
-    // Clockwise rolls to the right, as a wheel does.
-    const at = Math.max(start, p.t - CIRCLE_BACK);
+    const side = x < last.x ? -1 : 1;
+    let from = this.points.at(-1)!;
+    for (const p of this.points.toReversed()) {
+      if (t - p.t > SLOPE.over || (from.x - p.x) * side < -0.7 || from.y - p.y < -0.7) break;
+      from = p;
+    }
+    const [dx, dy] = [(x - from.x) * side, y - from.y];
+    const far = Math.hypot(dx, dy);
+    const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+    const { x: vx, y: vy } = this.speed(t);
+    const dancing = this.dancing(t);
+    if (far < FEEL.slide * (dancing ? DANCE.longer : 1) || angle < (dancing ? DANCE.flat : SLOPE.flat) || angle > SLOPE.steep || Math.hypot(vx, vy) < SLOPE.speed) return;
+    this.slid = side;
     this.leap = null;
-    this.rounded = p.t;
-    this.tell(LEAP, { ...REST, cx: Math.sign(all), b: bit('slide') }, at);
-    this.due = p.t + SLIDE_MS;
-    this.points = [p];
-    this.middle = { x: p.x, y: p.y };
-    this.straighten();
+    this.tell(LEAP, { ...REST, cx: (side * dx) / far, cy: -dy / far, b: bit('slide') }, from.t);
+    this.due = t + SLIDE_MS;
   }
 }
 

@@ -35,7 +35,7 @@ A gamepad can be paired with the big screen's device or with a phone. In the [lo
 ### For people who have done this before
 
 - Tap jump for a hop, hold it for a jump. Down while falling falls faster. Down on a plank drops through it.
-- An air dodge into the ground slides. Straight out of a jump, sideways is enough. On a phone, draw a small circle: clockwise goes right.
+- An air dodge into the ground slides. Straight out of a jump, sideways is enough. On a phone, swipe diagonally down: the flatter, the further it goes. In the air, the left thumb only steers and fast falls.
 - A rivet that is out before you land costs no landing time. Nor does a move in the air that has not begun to hit, or is almost over.
 - The crouch before a jump can become a grab, the winch or an upwards heavy hit.
 - Shield up to 8 ticks before landing halves the landing of a move. A white flash says it worked.

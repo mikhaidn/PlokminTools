@@ -18,11 +18,6 @@ function draw(points: readonly (readonly [number, number])[], lift = true): Move
   return thumb;
 }
 const line = (dx: number, dy: number, frames: number) => Array.from({ length: frames + 1 }, (_, i) => [100 + (dx * i) / frames, 400 + (dy * i) / frames] as const);
-const circle = (r: number, frames: number, way: 1 | -1, begin = 0, rounds = 1.1) =>
-  Array.from({ length: frames + 1 }, (_, i) => {
-    const a = begin + (way * i * 2 * Math.PI * rounds) / frames;
-    return [100 + r * Math.cos(a), 400 + r * Math.sin(a)] as const;
-  });
 const leaps = () => said.filter((s) => s.hand === LEAP && s.pad.b);
 const sticks = () => said.filter((s) => s.hand === STICK).map((s) => s.pad.x);
 /** How long the jump button was held, in ticks. */
@@ -75,17 +70,27 @@ describe('the thumb that moves', () => {
     expect(leaps()).toHaveLength(2);
   });
 
-  it('slides the way a small circle rolls, wherever it starts', () => {
-    for (const way of [1, -1] as const)
-      for (const frames of [14, 24])
-        for (const begin of [0, 1, 2, 3]) {
-          said = [];
-          draw(circle(17, frames, way, (begin * Math.PI) / 2));
-          expect(leaps().map((s) => [s.pad.b, s.pad.cx]), `${way} ${frames} ${begin}`).toEqual([[bit('slide'), way]]);
-        }
+  it('slides once at the angle of a swipe diagonally down', () => {
+    for (const side of [1, -1])
+      for (const degrees of [33, 45, 63]) {
+        said = [];
+        const a = (degrees * Math.PI) / 180;
+        draw(line(side * 60 * Math.cos(a), 60 * Math.sin(a), 6));
+        expect(leaps(), `${degrees}`).toHaveLength(1);
+        expect(leaps()[0]!.pad.b).toBe(bit('slide'));
+        expect(leaps()[0]!.pad.cx).toBeCloseTo(side * Math.cos(a));
+        expect(leaps()[0]!.pad.cy).toBeCloseTo(-Math.sin(a));
+      }
   });
 
-  it('takes no circle from dancing left and right', () => {
+  it('takes a flat swipe for a dash, a steep one for down, and a slow one for steering', () => {
+    draw(line(50, 14, 4));
+    draw(line(8, 60, 5));
+    draw(line(50, 50, 40));
+    expect(leaps()).toEqual([]);
+  });
+
+  it('neither jumps nor slides from dancing left and right', () => {
     const dance = Array.from({ length: 40 }, (_, i) => [100 + 26 * Math.sin(i * 0.9), 400 + 3 * Math.cos(i * 0.9)] as const);
     draw(dance);
     expect(leaps()).toEqual([]);
