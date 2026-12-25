@@ -1,6 +1,9 @@
 /** Synthesised sounds, so there is nothing to download. Each game mixes its own from these. */
 let ctx: AudioContext | null = null;
 let muted = false;
+/** From 0 to 1. */
+let loudness = 1;
+let out: GainNode | null = null;
 
 /** Browsers only allow sound after a tap or key press, so call this from one. */
 export function unlockSound(): void {
@@ -13,6 +16,25 @@ export function toggleMute(): boolean {
   return muted;
 }
 
+/** Whether the browser lets this page make sound yet. */
+export const soundAllowed = (): boolean => ctx?.state === 'running';
+
+/** How loud everything is, 0 to 1. Whatever sounds now changes too, and choosing another loudness ends a mute. */
+export function setLoudness(to: number): void {
+  if (to !== loudness) muted = false;
+  loudness = to;
+  if (out) out.gain.value = to;
+}
+
+/** Everything goes through here. */
+function speaker(): GainNode {
+  if (!out) {
+    out = new GainNode(ctx!, { gain: loudness });
+    out.connect(ctx!.destination);
+  }
+  return out;
+}
+
 /** Unlocked and not muted. */
 const audible = () => !muted && ctx?.state === 'running';
 
@@ -23,7 +45,7 @@ export function tone(from: number, to: number, seconds: number, volume: number, 
   const t = ctx!.currentTime;
   osc.frequency.exponentialRampToValueAtTime(to, t + seconds);
   gain.gain.exponentialRampToValueAtTime(0.001, t + seconds);
-  osc.connect(gain).connect(ctx!.destination);
+  osc.connect(gain).connect(speaker());
   osc.start();
   osc.stop(t + seconds);
 }
@@ -35,7 +57,7 @@ export function noise(frequency: number, seconds: number, volume: number): void 
   for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 3;
   const source = new AudioBufferSourceNode(ctx!, { buffer });
   const filter = new BiquadFilterNode(ctx!, { type: 'bandpass', frequency, Q: 0.8 });
-  source.connect(filter).connect(new GainNode(ctx!, { gain: volume })).connect(ctx!.destination);
+  source.connect(filter).connect(new GainNode(ctx!, { gain: volume })).connect(speaker());
   source.start();
 }
 
@@ -52,7 +74,7 @@ export function rumble(frequency: number, seconds: number, volume: number, beats
   }
   const source = new AudioBufferSourceNode(ctx!, { buffer });
   const filter = new BiquadFilterNode(ctx!, { type: 'lowpass', frequency, Q: 0.7 });
-  source.connect(filter).connect(new GainNode(ctx!, { gain: volume })).connect(ctx!.destination);
+  source.connect(filter).connect(new GainNode(ctx!, { gain: volume })).connect(speaker());
   source.start();
 }
 
@@ -72,7 +94,7 @@ export function rolling(): (frequency: number, volume: number) => void {
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
       const source = new AudioBufferSourceNode(ctx!, { buffer, loop: true });
       voice = { filter: new BiquadFilterNode(ctx!, { type: 'lowpass', frequency, Q: 0.7 }), gain: new GainNode(ctx!, { gain: 0 }) };
-      source.connect(voice.filter).connect(voice.gain).connect(ctx!.destination);
+      source.connect(voice.filter).connect(voice.gain).connect(speaker());
       source.start();
     }
     voice.filter.frequency.setTargetAtTime(frequency, ctx!.currentTime, 0.04);

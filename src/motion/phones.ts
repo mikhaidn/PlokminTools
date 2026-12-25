@@ -12,6 +12,7 @@ import type { Quat, V3 } from './quat.ts';
 import { drawQr } from './qr.ts';
 import { isSecret, newSecret } from './room.ts';
 import { Seats, type Seat } from './seats.ts';
+import { setLoudness, unlockSound } from './synth.ts';
 import { h } from '../shared/dom.ts';
 
 type Move = Extract<ToScreen, { t: 'swing' | 'act' }>;
@@ -99,6 +100,8 @@ export interface PhonesOptions {
   play?(players: number, options: GameOptions): void;
   /** The host has opened the menu in the lobby, or closed it. Buttons and moves stop coming by themselves, and a frame loop can look at `paused`; this is for games with a clock of their own. */
   pause?(on: boolean): void;
+  /** How loud the host of the lobby wants it, 0 to 1. Only for a game with sounds that aren't from synth.ts, which does this by itself. */
+  loudness?(to: number): void;
   /** The host picked one of the game's own `actions` (tools/lobby/games.ts) from the menu, which has closed. */
   action?(id: string): void;
 }
@@ -173,6 +176,12 @@ export class Phones {
       this.lobby.host(handlers);
       if (on.play) this.lobby.onPlay(on.play);
       if (on.action) this.lobby.onAction(on.action);
+      this.lobby.onLoudness((loudness) => {
+        setLoudness(loudness);
+        // Whoever tapped or pressed a key on the lobby's page allowed it for this one too.
+        unlockSound();
+        on.loudness?.(loudness);
+      });
       this.lobby.onPause((held) => {
         this.held = held;
         on.pause?.(held);

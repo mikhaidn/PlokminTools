@@ -31,7 +31,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | --- | --- |
 | Everywhere | `home`, `design`, `theme <light\|dark\|auto>`, `<tool-slug>` to open a tool |
 | PDF Viewer | `open`, `set-col <1-15\|auto\|stacked>`, `page-cols <1-15>`, `pop [range]`, `popout`, `close`, `close-all`, `zoom <in\|out\|fit\|150%>`, `goto <page>`, `select <range\|all\|none>`, `doc <name>` |
-| Game Lobby | `pick <game>`, `vote <on\|off>`, `start`, `back`, `host <name>`, `remove <name>`, `copy-link` |
+| Game Lobby | `pick <game>`, `vote <on\|off>`, `start`, `back`, `host <name>`, `remove <name>`, `option sound <off\|quiet\|medium\|loud>`, `copy-link` |
 | Return Machine | `start`, `stop`, `game <return\|wall\|practice>`, `players <1\|2>`, `swing [flat\|topspin\|backspin\|left\|right]`, `level`, `spin`, `place`, `hand`, `check-delay`, `screen-delay <ms>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
 | Kendo | `start`, `stop`, `mode <versus\|practice\|slice>`, `level`, `cut <down\|left\|right>`, `guard <head\|left\|right\|none>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
 | Bowling | `start`, `stop`, `mode <together\|turns>`, `players <1-8>`, `frames <3\|5\|10>`, `aim <left\|right\|-100 to 100>`, `step <left\|right> [lane]`, `hook <left\|right\|none>`, `bowl [power]`, `lag <ms>`, `stats`, `mute`, `copy-link` |

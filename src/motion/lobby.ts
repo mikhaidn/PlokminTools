@@ -26,6 +26,8 @@ export interface LobbyScreen {
   /** Something only this game has, which the host picked from the menu. */
   onAction(act: (id: string) => void): void;
   finished(winners: readonly Seat[]): void;
+  /** How loud the host wants the big screen, 0 to 1: now, and whenever that changes. */
+  onLoudness(set: (loudness: number) => void): void;
   /** Gamepads at the big screen. None while the lobby itself is listening to them. */
   pads: PadSource;
   /** What their buttons do in this game. */

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { gameBy, POSTERS } from './games.ts';
+import { ANY_GAME, gameBy, POSTERS } from './games.ts';
 import { keyTexts, padMenu, stepIn } from './pads.ts';
 import { readRoom } from './protocol.ts';
 import * as R from './room.ts';
@@ -15,14 +15,15 @@ it('a phone hears who has a gamepad', () => {
 
 it('the host goes through the games and their settings, and round again at the ends', () => {
   const menu = padMenu(R.pick(pads, 'bowling'), 0);
-  expect(menu.rows.map((r) => [r.name, r.value])).toEqual([['Play', 'Bowling'], ['Frames', '3']]);
+  expect(menu.rows.map((r) => [r.name, r.value])).toEqual([['Play', 'Bowling'], ['Frames', '3'], ['TV sound', 'Loud']]);
   expect(stepIn(menu, 0, 'left').say).toEqual({ r: 'choose', game: 'kendo' });
   expect(padMenu(R.pick(pads, 'return-machine'), 0).rows[0]!.turn(-1)).toEqual({ r: 'choose', game: POSTERS.at(-1)!.slug });
   expect(stepIn(menu, 0, 'down')).toEqual({ at: 1, say: null });
-  expect(stepIn(menu, 1, 'down').at).toBe(1);
+  expect(stepIn(menu, 2, 'down').at).toBe(2);
+  expect(stepIn(menu, 2, 'left').say).toEqual({ r: 'option', game: ANY_GAME, id: 'sound', value: 'medium' });
   expect(stepIn(menu, 1, 'right').say).toEqual({ r: 'option', game: 'bowling', id: 'frames', value: '5' });
   // The mark was on a row that this game doesn't have.
-  expect(stepIn(menu, 5, 'up').at).toBe(0);
+  expect(stepIn(menu, 5, 'up').at).toBe(1);
   expect(keyTexts(menu.keys)).toEqual(['A: Start', 'Y: Hold a vote']);
   expect(padMenu(pads, 1)).toEqual({ rows: [], keys: [] });
 });

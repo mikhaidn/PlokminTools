@@ -21,6 +21,8 @@ export function startScreen(): void {
   let solved = false;
   let started = false;
   const held = new Map<number, string[]>();
+  /** What the lobby's host wants. By itself, The Parlor's own settings count. */
+  let loudness: number | null = null;
   /** Up while nobody has joined, and whenever somebody asks for the code. */
   let inviting = !inLobby;
 
@@ -49,6 +51,10 @@ export function startScreen(): void {
       changed(ask.game);
     },
     brokers: (joined) => ($('#phone-state').title = `Pairing services reachable: ${joined}`),
+    loudness: (to) => {
+      loudness = to;
+      table?.loudness?.(to);
+    },
     play: () => {
       started = true;
       draw();
@@ -92,6 +98,7 @@ export function startScreen(): void {
       start: saved(),
       ready: (t) => {
         table = t;
+        if (loudness !== null) t.loudness?.(loudness);
         $('#wait').hidden = true;
         changed(t.now());
       },

@@ -153,8 +153,15 @@ export const POSTERS: readonly Poster[] = GAMES.flatMap((game, i): Poster[] => {
 export const posterBy = (slug: string): Poster | undefined => POSTERS.find((p) => p.slug === slug || p.games.some((g) => g.slug === slug));
 export const posterSlug = (slug: string): string => posterBy(slug)?.slug ?? slug;
 
-/** An option of a game, or which game of a poster. */
+/** What goes for every game is kept under this, where a game's own options are under its slug. */
+export const ANY_GAME = 'any-game';
+export const SOUND: Option = { id: 'sound', name: 'TV sound', values: [{ value: 'off', name: 'Off' }, { value: 'quiet', name: 'Quiet' }, { value: 'medium', name: 'Medium' }, { value: 'loud', name: 'Loud' }], usual: 'loud' };
+/** Ears hear steps like these as even. */
+export const LOUDNESS: Readonly<Record<string, number>> = { off: 0, quiet: 0.2, medium: 0.5, loud: 1 };
+
+/** An option of a game, or which game of a poster, or one that goes for every game. */
 export function optionOf(slug: string, id: string): Option | undefined {
+  if (slug === ANY_GAME) return id === SOUND.id ? SOUND : undefined;
   const which = POSTERS.find((p) => p.slug === slug)?.which;
   return which?.id === id ? which : GAMES.find((g) => g.slug === slug)?.options.find((o) => o.id === id);
 }

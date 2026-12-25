@@ -13,6 +13,8 @@ export interface Table {
   /** Shows a game from another screen. False if the rules don't allow it. */
   follow(game: Game): boolean;
   point(holds: Hold[]): void;
+  /** How loud its sounds are here, 0 to 1, whatever the player's own settings say. An installed Parlor may be too old to have it. */
+  loudness?(to: number): void;
 }
 
 export interface Around {

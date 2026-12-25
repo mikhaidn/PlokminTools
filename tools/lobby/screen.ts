@@ -5,17 +5,18 @@ import { host, type Link, type LinkHandlers } from '../../src/motion/link.ts';
 import type { GameOptions, LobbyScreen } from '../../src/motion/lobby.ts';
 import { drawQr } from '../../src/motion/qr.ts';
 import { isSecret, newSecret } from '../../src/motion/room.ts';
-import { $, h } from '../../src/shared/dom.ts';
+import { setLoudness, soundAllowed, tone, unlockSound } from '../../src/motion/synth.ts';
+import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { COLOURS, inkOn } from './colours.ts';
 import { CROWN, drawFigure, drawHeads } from './figure.ts';
 import { openGame } from './frame.ts';
-import { gameBy, GAMES, optionOf, posterBy, POSTERS, settingsFor } from './games.ts';
+import { ANY_GAME, gameBy, GAMES, LOUDNESS, optionOf, posterBy, POSTERS, settingsFor } from './games.ts';
 import { arrange } from './layout.ts';
 import { keyTexts, padMenu, stepIn, type PadMenu } from './pads.ts';
 import { readRoom, readToLobby, type FromLobby, type ToLobby } from './protocol.ts';
 import * as R from './room.ts';
-import { cardFor, floorText, menuFor, optionsNow, pictureOf, shortOf, waitingText, winsText, worldText } from './text.ts';
+import { cardFor, floorText, menuFor, optionsNow, pictureOf, shortOf, soundNow, waitingText, winsText, worldText } from './text.ts';
 
 /** What can be picked: a poster, or one of several games on it. */
 const CHOICES = POSTERS.flatMap((p) => (p.which ? [p, ...p.games] : [p]));
@@ -36,6 +37,9 @@ const GONE_MS = 120_000;
 const OWNER_GONE_MS = 30 * 60_000;
 /** What a game's buttons do is said for this long once it has started. */
 const HELP_MS = 9000;
+/** A page that has only just got its sound needs a moment. */
+const DING_MS = 80;
+const NOTE_MS = 6000;
 /** Buttons that were still being hammered when a game ended don't start the next one. */
 const CALM_MS = 1500;
 
@@ -83,6 +87,7 @@ export function startLobby(): () => boolean {
     send(link, msg);
     setTimeout(() => link.close(), PARTING_MS);
   }
+  const loudness = () => LOUDNESS[soundNow(room).value]!;
   const placeOf = (link: Link) => [...links].find(([, l]) => l === link)?.[0] ?? null;
 
   const keep = () => sessionStorage.setItem(KEY, JSON.stringify({ secret, code, ids: [...ids], room } satisfies Saved));
@@ -96,6 +101,7 @@ export function startLobby(): () => boolean {
     keep();
     for (const [me, link] of links) send(link, { r: 'room', me, room });
     game?.pause(room.paused);
+    game?.setLoudness(loudness());
     for (const n of room.seats) game?.seat(n);
     draw();
   }
@@ -164,6 +170,7 @@ export function startLobby(): () => boolean {
     meet(n: number): void;
     play(players: number, options: GameOptions): void;
     pause(on: boolean): void;
+    setLoudness(to: number): void;
     act(id: string): void;
     readonly loaded: boolean;
     close(): void;
@@ -192,6 +199,7 @@ export function startLobby(): () => boolean {
     let hold: ((on: boolean) => void) | null = null;
     let held = false;
     let act: ((id: string) => void) | null = null;
+    let loud: ((to: number) => void) | null = null;
     let over = false;
     // One per person for the whole game, so the game sees the same phone again after a dropout.
     const lines = new Map<number, Link>();
@@ -227,6 +235,10 @@ export function startLobby(): () => boolean {
       },
       onAction(run) {
         act = run;
+      },
+      onLoudness(set) {
+        loud = set;
+        set(loudness());
       },
       onPause(pause) {
         hold = pause;
@@ -270,6 +282,7 @@ export function startLobby(): () => boolean {
         const now = on && room.phase === 'play';
         if (now !== held) hold?.((held = now));
       },
+      setLoudness: (to) => loud?.(to),
       act: (id) => act?.(id),
       get loaded() {
         return on !== null && start !== null;
@@ -346,6 +359,17 @@ export function startLobby(): () => boolean {
     if (!option) throw new Error(`${posterBy(slug)?.name ?? slug} has no option called ${id}`);
     if (!option.values.some((v) => v.value === value)) throw new Error(`Choose ${option.values.map((v) => v.value).join(', ')}`);
     set(R.setOption(room, slug, id, value));
+    if (slug === ANY_GAME) ding();
+  }
+
+  /** So that the host hears how loud that is, also while the game is held. */
+  function ding(): void {
+    setLoudness(loudness());
+    unlockSound();
+    setTimeout(() => {
+      if (soundAllowed()) tone(660, 640, 0.35, 0.3, 'triangle');
+      else if (loudness()) toast('Click here or press a key once, so that this screen may make sound', NOTE_MS);
+    }, DING_MS);
   }
 
   function goBack(): void {
@@ -601,9 +625,8 @@ export function startLobby(): () => boolean {
       { id: 'start-over', title: 'Start the game over', enabled: () => R.running(room), run: startOver },
       { id: 'do', title: 'Do something only this game has', args: '<action>', enabled: () => room.phase === 'play' && !!gameBy(room.pick).actions, run: (a) => doAction(a.trim()) },
       { id: 'option', title: 'Change a setting of the game', args: '<option> <value>', run: (a) => {
-        const now = optionsNow(room);
+        const now = [...(optionsNow(room) ?? []), soundNow(room)];
         const [id = '', value = ''] = a.trim().toLowerCase().split(/\s+/);
-        if (!now?.length) throw new Error('There is nothing to choose here');
         const found = now.find(({ option }) => option.id === id);
         if (!found) throw new Error(`Choose one of: ${now.map(({ option }) => `${option.id} <${option.values.map((v) => v.value).join(' | ')}>`).join(', ')}`);
         setOption(found.of, id, value);
