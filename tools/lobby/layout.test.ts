@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { arrange, type Box } from './layout.ts';
+import { arrange, beside, type Box } from './layout.ts';
 import * as R from './room.ts';
 
 const games = (count: number) => Array.from({ length: count }, (_, i) => ({ slug: String.fromCharCode(97 + i) }));
@@ -42,4 +42,14 @@ it('stands everybody on the floor, apart and on the screen, and knows who they a
   expect(folk.get(3)!.at).toBe('d');
   expect(folk.get(4)!.at).toBeNull();
   expect(arrange({ ...full, pick: 'b' }, games(9)).folk.get(4)!.at).toBe('b');
+});
+
+it('every side of a poster leads to the one that hangs there', () => {
+  // abc / def / ghij
+  const ten = games(10).map((g) => g.slug);
+  const go = (slug: string) => (['up', 'down', 'left', 'right'] as const).map((way) => beside(ten, slug, way)).join('');
+  expect(go('e')).toBe('bhdf');
+  expect(go('f')).toBe('cjeg');
+  expect(go('j')).toBe('fjia');
+  expect(go('a')).toBe('adjb');
 });

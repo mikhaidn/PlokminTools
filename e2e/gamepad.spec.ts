@@ -57,11 +57,13 @@ test('two gamepads run the lobby without a phone: join, choose, fight, pause, an
   await press(page, 'right', 1);
   const front = page.locator('.world.is-ahead');
   await expect(front).toContainText('Tennis');
-  // The posters hang in a grid, and every side leads to the one there.
-  for (const [way, name] of [['down', 'Mini Golf'], ['right', 'Shuriken'], ['up', 'Kendo'], ['left', 'Tennis']] as const) {
-    await press(page, way);
-    await expect(front).toContainText(name);
-  }
+  // The posters hang in a grid. Down goes to another row, and up comes back.
+  const height = (name: string) => page.locator('.world', { hasText: name }).evaluate((el) => Number(el.style.getPropertyValue('--y')));
+  await press(page, 'down');
+  await expect(front).not.toContainText('Tennis');
+  expect(await front.evaluate((el) => Number(el.style.getPropertyValue('--y')))).toBeGreaterThan(await height('Tennis'));
+  await press(page, 'up');
+  await expect(front).toContainText('Tennis');
   await expect(marked(page)).toHaveCount(0);
   await press(page, 'x');
   await press(page, 'right');
