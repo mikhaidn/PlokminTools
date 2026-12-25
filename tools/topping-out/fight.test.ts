@@ -188,6 +188,28 @@ describe('getting around', () => {
     }
   });
 
+
+  const thumb = (r: Ring, x: number, y: number) => r.step({ k: 'pad', player: 0, hand: 2, pad: { ...REST, cx: 0.7, cy: -0.7, b: bit('slide') } }, { k: 'pad', player: 0, pad: pad(x, y) });
+  it('stays where a slide ended while the thumb does, and goes on when it moves', () => {
+    const r = thumb(new Ring().put(0, { x: -40 }).put(1, { x: 60 }), 1, -0.4).hold(pad(1, -0.4), 50);
+    const { x } = r.me;
+    r.hold(pad(1, -0.4), 30);
+    expect(r.me).toMatchObject({ act: 'stand', x });
+    r.hold(pad(-1), 5);
+    expect(r.me).toMatchObject({ act: 'dash', face: -1 });
+  });
+
+  it('the same swipe in the air only steers, also just before landing', () => {
+    for (const y of [40, 5]) {
+      const r = new Ring().put(1, { x: 60 }).put(0, { x: -20, y, vy: -1, floor: null, act: 'air' });
+      thumb(r, 0.8, -0.4);
+      const acts = new Set<string>();
+      for (let i = 0; i < 60; i++) acts.add(r.step().me.act);
+      expect(acts).not.toContain('airDodge');
+      expect(r.me.x).toBeGreaterThan(-20);
+    }
+  });
+
   it('rides the beam as it slides', () => {
     const r = new Ring().put(0, { x: 0, y: 53, floor: null, act: 'air' }).step().step();
     r.until((q) => q.me.floor === 3).hold(REST, 120);

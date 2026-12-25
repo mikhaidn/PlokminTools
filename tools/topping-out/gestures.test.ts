@@ -80,7 +80,6 @@ describe('the thumb that moves', () => {
         expect(leaps()[0]!.pad.b).toBe(bit('slide'));
         expect(leaps()[0]!.pad.cx).toBeCloseTo(side * Math.cos(a));
         expect(leaps()[0]!.pad.cy).toBeCloseTo(-Math.sin(a));
-        expect(sticks().at(-1)).toBe(0);
       }
   });
 

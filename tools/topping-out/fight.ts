@@ -59,6 +59,8 @@ export interface Fighter {
   /** Everything their controller says, and the parts it says it in. */
   pad: Pad;
   hands: readonly [Pad, Pad, Pad];
+  /** Has slid, and the thumb is still where that swipe ended. It means nothing until it goes somewhere else. */
+  slid: boolean;
   /** Where the second stick was when a button last went down: which way that press was meant. */
   swipe: { x: number; y: number };
   /** Ticks since each button went down, in the order of BUTTONS. */
@@ -146,7 +148,7 @@ const NEVER = 999;
 const spawn = (player: Player, kind: Kind): Fighter => ({
   kind, act: kind === 'nobody' ? 'out' : 'stand', t: 0, wait: 0, move: null, x: player ? 24 : -24, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, face: player ? -1 : 1, floor: SLAB,
   jumps: 1, damage: 0, stocks: STOCKS, shield: SHIELD, freeze: 0, launch: null, safe: 0, cool: 0, fast: false, stalled: false, struck: 0, charge: 0,
-  aim: { x: 0, y: 1 }, hook: 0, pad: REST, hands: [REST, REST, REST], swipe: { x: 0, y: 0 }, since: BUTTONS.map(() => NEVER), flickX: NEVER, flickY: NEVER, flickC: NEVER, combo: { hits: 0, damage: 0 },
+  aim: { x: 0, y: 1 }, hook: 0, pad: REST, hands: [REST, REST, REST], slid: false, swipe: { x: 0, y: 0 }, since: BUTTONS.map(() => NEVER), flickX: NEVER, flickY: NEVER, flickC: NEVER, combo: { hits: 0, damage: 0 },
 });
 
 export const initialFight = (): Fight => ({
@@ -252,6 +254,8 @@ export function stepFight(prev: Fight, inputs: readonly Input[]): Fight {
       f.flickX = Math.abs(f.pad.x) < 0.35 ? 0 : Math.min(NEVER, f.flickX + 1);
       f.flickY = Math.abs(f.pad.y) < 0.35 ? 0 : Math.min(NEVER, f.flickY + 1);
       f.flickC = Math.max(Math.abs(f.pad.cx), Math.abs(f.pad.cy)) < 0.35 ? 0 : Math.min(NEVER, f.flickC + 1);
+      if (f.floor === null) f.since[BUTTONS.indexOf('slide')] = NEVER;
+      if (Math.max(Math.abs(f.pad.x), Math.abs(f.pad.y)) < 0.35 || f.pad.x * f.aim.x < 0) f.slid = false;
       if (f.freeze > 0) {
         if (--f.freeze > 0) continue;
         if (f.launch) fly(f);
@@ -322,7 +326,10 @@ function think(f: Fighter, me: Player, foe: Fighter, s: Fight, say: Say): void {
       if (take(f, 'slide')) Object.assign(f, { wait: 1, aim: { ...f.swipe } });
       if (f.t < SQUAT) return;
       f.floor = null;
-      if (f.wait) return skim(f, f.aim);
+      if (f.wait) {
+        f.slid = true;
+        return skim(f, f.aim);
+      }
       f.vy = holds(f, 'jump') ? JUMP : HOP;
       f.vx = clamp(f.vx * 0.75 + x * 0.7, -1.75, 1.75);
       go(f, 'air');
@@ -497,7 +504,7 @@ function dodgeTo(f: Fighter, x: number, y: number): void {
 
 function onFeet(f: Fighter, say: Say): void {
   if (f.kind === 'sandbag') return;
-  const { x, y } = f.pad;
+  const { x, y } = f.slid ? REST : f.pad;
   const way = meant(f);
   const turn = () => way === 'back' && (f.face = -f.face as 1 | -1);
 
@@ -583,7 +590,6 @@ function inAir(f: Fighter, say: Say): void {
   if (f.kind === 'sandbag') return;
   const { x, y, cx, cy } = f.pad;
   const way = meant(f);
-  if (take(f, 'slide')) return skim(f, f.swipe);
   if (take(f, 'special')) {
     if (way === 'back') f.face = -f.face as 1 | -1;
     if (way === 'down' && !f.stalled) {

@@ -57,7 +57,7 @@ const fine = (v: number) => {
 
 /**
  * The left thumb is all movement: how far it is from where it landed is how fast you walk, a flick
- * is a dash, a swipe up is a jump, and a swipe diagonally down is a slide out of a jump, at that angle.
+ * is a dash, a swipe up is a jump, and a swipe diagonally down is a slide along the ground, at that angle.
  */
 export class MoveThumb {
   private readonly tell: Tell;
@@ -102,9 +102,7 @@ export class MoveThumb {
     this.sway(x, t);
     this.up(x, y, t);
     this.slope(x, y, t);
-    // The rest of the swipe is no steering. What comes after the slide is up to where the thumb goes next.
-    if (this.slid) this.middle = { x, y };
-    else this.flick(x, y, t);
+    this.flick(x, y, t);
 
     const m = this.middle;
     m.x = clamp(m.x, x - FEEL.reach, x + FEEL.reach);

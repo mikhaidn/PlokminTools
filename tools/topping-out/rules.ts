@@ -8,7 +8,7 @@ export type Player = 0 | 1;
 export type Kind = 'rigger' | 'sandbag' | 'nobody';
 export const other = (p: Player): Player => (p === 0 ? 1 : 0);
 
-/** `slide` is a jump straight into an air dodge along the ground, `cx` and `cy` say which way. Only a thumb swiping diagonally down has it. */
+/** `slide` is a jump straight into an air dodge along the ground, and nothing in the air, `cx` and `cy` say which way. Only a thumb swiping diagonally down has it. */
 export const BUTTONS = ['hit', 'special', 'heavy', 'jump', 'shield', 'grab', 'slide'] as const;
 export type Button = (typeof BUTTONS)[number];
 export const bit = (b: Button): number => 1 << BUTTONS.indexOf(b);
