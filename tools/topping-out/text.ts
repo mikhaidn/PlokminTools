@@ -53,10 +53,10 @@ export function panelFor(s: Fight, players: number, names: Names, best: number |
 }
 
 /** What a phone shows. `player` is null while it has no place in the fight. */
-export function viewFor(s: Fight, player: Player | null, players: number, names: Names): PhoneView {
+export function viewFor(s: Fight, player: Player | null, players: number, names: Names, stage: string): PhoneView {
   const playing = s.phase !== 'idle';
   const f = player === null ? undefined : s.fighters[player];
-  const base = { k: 'view' as const, player, playing, practice: s.practice, damage: s.run ? null : Math.round(f?.damage ?? 0), stocks: Math.max(0, f?.stocks ?? 0) };
+  const base = { k: 'view' as const, player, playing, practice: s.practice, damage: s.run ? null : Math.round(f?.damage ?? 0), stocks: Math.max(0, f?.stocks ?? 0), stage };
   if (player === null) return { ...base, title: 'Watching', detail: 'Eight are playing already' };
   if (playing && !f) return { ...base, title: 'Watching', detail: 'You’re in the next one' };
   if (playing && s.run) return { ...base, title: s.phase === 'over' ? clockText(s.run.ticks) : player ? 'Watching' : `${howMany(s.run)} left`, detail: s.phase === 'over' ? 'All of them!' : '' };

@@ -42,6 +42,35 @@
   --stencil: 'Saira Stencil One', var(--font-sans);
 }
 
+/* The other stages are at another hour, or under other lights. Read once, by view.ts, and for the small pictures. */
+[data-stage='span'] {
+  --to-sky: #6a5a9e;
+  --to-haze: #ffc48c;
+  --to-sun: #fff1c4;
+  --to-far: #dba08f;
+  --to-mid: #b0737c;
+  --to-near: #74506c;
+  --to-glass: #ffe0a0;
+  --to-concrete: #e0a05a;
+  --to-concrete-low: #a8683a;
+  --to-steel: #41506e;
+  --to-steel-low: #2d3850;
+}
+[data-stage='lifts'] {
+  --to-sky: #1d2a54;
+  --to-haze: #6b83b8;
+  --to-sun: #f4f1dc;
+  --to-far: #566c9f;
+  --to-mid: #3b4d80;
+  --to-near: #28365f;
+  --to-glass: #ffd886;
+  --to-concrete: #c9cfdc;
+  --to-concrete-low: #868da3;
+  --to-steel: #3f6f78;
+  --to-steel-low: #284b54;
+  --to-rope: #93a1c2;
+}
+
 /* ---------- During a fight ---------- */
 .stage .call {
   background: none;
@@ -180,10 +209,10 @@
   border-left: 6px solid var(--player-1);
   border-radius: var(--radius-sm);
 }
-.who:has(:nth-child(3)) {
+.who:has(> :nth-child(3)) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.who:has(:nth-child(3)) li > .muted {
+.who:has(> :nth-child(3)) li > .muted {
   display: none;
 }
 .who strong {
@@ -214,6 +243,56 @@
 }
 :is(.card, .who li)[data-player='8'] {
   border-color: var(--player-8);
+}
+.stages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.stages legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.stages label {
+  font-size: var(--text-sm);
+  text-align: center;
+  cursor: pointer;
+}
+.stages input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.stage-view {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 192 / 108;
+  margin-bottom: 2px;
+  overflow: hidden;
+  font-family: var(--stencil);
+  font-size: 2rem;
+  color: var(--to-hat);
+  background: linear-gradient(var(--to-sky), var(--to-haze));
+  border-radius: var(--radius-sm);
+}
+.stage-view[data-stage='any'] {
+  background: var(--to-ink);
+}
+.stage-view svg {
+  width: 100%;
+}
+.stages :checked + .stage-view {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.stages :focus-visible + .stage-view {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
 }
 .controls {
   width: 100%;
@@ -542,7 +621,7 @@
   font-size: var(--text-lg);
 }
 /* The lobby starts the fights. */
-html[data-lobby] :is(#pad-start, #pad-targets) {
+html[data-lobby] :is(#pad-start, #pad-targets, #pad-stage) {
   display: none;
 }
 .pad-words {

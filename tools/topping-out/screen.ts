@@ -18,13 +18,16 @@ import { TUNE } from './music.ts';
 import { buzz, play } from './sound.ts';
 import { callFor, deviceName, nameOf, panelFor, viewFor, type Names } from './text.ts';
 import { clockText, howMany } from './targets.ts';
+import { choiceName, CHOICES, isChoice, mountStages, nextChoice, stageFor, type Choice } from './stages.ts';
 import { mountThumbs } from './thumbs.ts';
+import type { StageId } from './site.ts';
 import { SiteView } from './view.ts';
 import { readFromPhone, type ToPhone } from './wire.ts';
 
 /** Half a second of history: a press can be this late and still count from when it was made. */
 const WINDOW = 30;
 const BEST = 'plokmin:topping-out:targets';
+const STAGE = 'plokmin:topping-out:stage';
 /** After a pause longer than this the fight goes on where it was instead of catching up. */
 const MAX_CATCH_UP = 20;
 /** A keyboard nobody has touched for this long has been left, so a phone can have its place. */
@@ -95,13 +98,23 @@ export function startScreen(): void {
     showPlayers();
   }
 
-  function begin(kinds: readonly Kind[]): void {
+  const stored = localStorage.getItem(STAGE);
+  let choice: Choice = isChoice(stored) ? stored : 'slab';
+  function choose(c: Choice): void {
+    choice = c;
+    localStorage.setItem(STAGE, c);
+    showChoice(c);
+    if (c !== 'any') now({ k: 'stage', stage: c });
+  }
+  const showChoice = mountStages($('#stages'), choose);
+
+  function begin(kinds: readonly Kind[], stage: StageId): void {
     if (phones.inLobby) players.bySeat();
     if (!players.count) players.join(handheld ? 'touch' : 'keys');
-    now({ k: 'start', kinds });
+    now({ k: 'start', kinds, stage });
     showPlayers();
   }
-  const start = (count = players.count) => begin(count > 1 ? Array.from({ length: Math.min(count, MOST) }, (): Kind => 'rigger') : ['rigger', 'sandbag']);
+  const start = (count = players.count, on = choice) => begin(count > 1 ? Array.from({ length: Math.min(count, MOST) }, (): Kind => 'rigger') : ['rigger', 'sandbag'], stageFor(on));
 
   // ---------- Target test ----------
 
@@ -143,12 +156,13 @@ export function startScreen(): void {
       if (msg?.k === 'ping') tell(seat, { k: 'pong', at: msg.at, now: performance.now() });
       else if (msg?.k === 'pad') hold(`phone-${seat}`, msg.pad, Math.min(performance.now(), msg.at ?? Infinity), msg.hand);
       else if (msg?.k === 'tap') hearTap?.(seat, msg.at);
+      else if (msg?.k === 'stage') idle() && players.of(`phone-${seat}`) === 0 && choose(nextChoice(choice));
       else if ((msg?.k === 'start' || msg?.k === 'reset' || msg?.k === 'targets') && players.of(`phone-${seat}`) !== null) void palette.exec(msg.k);
     },
     pad: riggerPad,
     ownPads: true,
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
-    play: (count) => start(count),
+    play: (count, { stage }) => start(count, isChoice(stage) ? stage : 'slab'),
     action: (id) => id === 'delay' && void palette.exec('check-delay'),
   });
   const delay = delayCheck({
@@ -165,7 +179,7 @@ export function startScreen(): void {
   const sent = new Map<Seat, string>();
   function tellPhones(s: Fight): void {
     for (const seat of phones.taken) {
-      const msg = viewFor(s, players.of(`phone-${seat}`), players.count, names());
+      const msg = viewFor(s, players.of(`phone-${seat}`), players.count, names(), choiceName(choice));
       const key = JSON.stringify(msg);
       if (sent.get(seat) === key) continue;
       sent.set(seat, key);
@@ -184,7 +198,13 @@ export function startScreen(): void {
       { id: 'stop', title: 'Stop playing', enabled: () => !idle(), run: () => void now({ k: 'stop' }) },
       { id: 'targets', title: 'Target test: break them all against the clock', enabled: idle, run: () => {
         unlockSound();
-        begin(['rigger', 'nobody']);
+        begin(['rigger', 'nobody'], 'slab');
+      } },
+      { id: 'stage', title: 'Choose the stage', args: `<${CHOICES.join(' | ')}>`, enabled: idle, run: (a) => {
+        const c = a.trim().toLowerCase();
+        if (!isChoice(c)) throw new Error(`Choose one of ${CHOICES.join(', ')}`);
+        choose(c);
+        return `Stage: ${choiceName(c)}`;
       } },
       { id: 'reset', title: 'Put the Sandbag back, or start target test over', enabled: () => !idle() && sim.state.practice, run: () => void now({ k: 'reset' }) },
       { id: 'leave', title: 'Take a player out', args: '<1 to 8>', enabled: idle, run: (a) => {
@@ -446,6 +466,7 @@ export function startScreen(): void {
     if (!stats.hidden) stats.textContent = [`tick ${s.tick}`, `${sim.replayed} ticks replayed in total`, simulatedLag ? `+${simulatedLag} ms pretend lag` : '', screenDelay() ? `${screenDelay()} ms screen delay` : '', lastPress].filter(Boolean).join('\n');
   }
 
+  choose(choice);
   showPlayers();
   requestAnimationFrame(frame);
 }

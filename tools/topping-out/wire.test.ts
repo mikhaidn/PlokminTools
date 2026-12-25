@@ -19,7 +19,7 @@ describe('messages from another device', () => {
   });
 
   it('what a phone is shown survives the trip', () => {
-    const view = viewFor(initialFight(), 0, 2, ['Ana', 'Ben']);
+    const view = viewFor(initialFight(), 0, 2, ['Ana', 'Ben'], 'Lifts');
     expect(view.detail).toBe('Against Ben');
     expect(readToPhone(JSON.parse(JSON.stringify(view)))).toEqual(view);
     expect(readToPhone({ ...view, player: 7 })).toMatchObject({ player: 7 });
@@ -35,8 +35,8 @@ describe('words', () => {
     expect(callFor({ ...fight, phase: 'over', winner: null }, ['Ana', 'Ben'])?.title).toBe('Both out!');
     const five = stepFight(initialFight(), [{ k: 'start', kinds: Array.from({ length: 5 }, () => 'rigger' as const) }]);
     expect(callFor(five, ['Ana'])?.detail).toBe('Five of you. The last one standing wins');
-    expect(viewFor({ ...five, phase: 'play', fighters: five.fighters.map((f, p) => ({ ...f, stocks: p < 2 ? 0 : 3 })) }, 1, 5, [])).toMatchObject({ title: 'Out!', detail: '3 still on the slab' });
-    expect(viewFor(five, 5, 6, [])).toMatchObject({ title: 'Watching', detail: 'You’re in the next one' });
+    expect(viewFor({ ...five, phase: 'play', fighters: five.fighters.map((f, p) => ({ ...f, stocks: p < 2 ? 0 : 3 })) }, 1, 5, [], 'Slab')).toMatchObject({ title: 'Out!', detail: '3 still on the slab' });
+    expect(viewFor(five, 5, 6, [], 'Slab')).toMatchObject({ title: 'Watching', detail: 'You’re in the next one' });
     expect(panelFor({ ...fight, practice: true, winner: null }, 0, [null, null], null, true)).toMatchObject({ title: 'Play right here' });
     expect(panelFor({ ...fight, phase: 'idle', winner: 0 }, 2, ['Ana', 'Ben'])).toMatchObject({ title: 'Ana won', start: 'Rematch' });
   });
