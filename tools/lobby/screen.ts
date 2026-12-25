@@ -3,6 +3,7 @@ import { answerCode, isCode, newCode } from '../../src/motion/code.ts';
 import { helpLine, isPadId, ownPads, padId, Steps, watchPads, type PadGame, type PadMoment } from '../../src/motion/gamepad.ts';
 import { host, type Link, type LinkHandlers } from '../../src/motion/link.ts';
 import type { GameOptions, LobbyScreen } from '../../src/motion/lobby.ts';
+import { music, setMusic } from '../../src/motion/music.ts';
 import { drawQr } from '../../src/motion/qr.ts';
 import { isSecret, newSecret } from '../../src/motion/room.ts';
 import { setLoudness, soundAllowed, tone, unlockSound } from '../../src/motion/synth.ts';
@@ -13,6 +14,7 @@ import { CROWN, drawFigure, drawHeads } from './figure.ts';
 import { openGame } from './frame.ts';
 import { ANY_GAME, gameBy, GAMES, LOUDNESS, optionOf, posterBy, POSTERS, settingsFor, SOUND } from './games.ts';
 import { arrange } from './layout.ts';
+import { TUNE } from './music.ts';
 import { keyTexts, padMenu, stepIn, type PadMenu } from './pads.ts';
 import { readRoom, readToLobby, type FromLobby, type ToLobby } from './protocol.ts';
 import * as R from './room.ts';
@@ -89,6 +91,7 @@ export function startLobby(): () => boolean {
   }
   const loudness = () => LOUDNESS[soundNow(room).value]!;
   const withMusic = () => musicNow(room).value === 'on';
+  const tune = music(TUNE);
   const placeOf = (link: Link) => [...links].find(([, l]) => l === link)?.[0] ?? null;
 
   const keep = () => sessionStorage.setItem(KEY, JSON.stringify({ secret, code, ids: [...ids], room } satisfies Saved));
@@ -527,7 +530,17 @@ export function startLobby(): () => boolean {
     );
   }
 
+  /** Music once somebody is here, softer while phones are being picked up. Then the game has its own. */
+  function playMusic(): void {
+    // Also when it was a click on a game's page that allowed it.
+    if (navigator.userActivation?.hasBeenActive) unlockSound();
+    setLoudness(loudness());
+    setMusic(withMusic());
+    tune(!room.people.length || room.phase === 'play' ? 'off' : room.phase === 'ready' ? 'held' : 'on');
+  }
+
   function draw(): void {
+    playMusic();
     const lobby = $('#lobby');
     const choosing = room.phase === 'choose';
     lobby.hidden = !choosing;
@@ -652,7 +665,14 @@ export function startLobby(): () => boolean {
 
   // Browsers keep a page silent until somebody has touched it, and here everybody is holding a phone instead.
   $('#sound').hidden = navigator.userActivation?.hasBeenActive ?? true;
-  document.addEventListener('pointerup', () => ($('#sound').hidden = true), { once: true });
+  for (const event of ['pointerup', 'keydown'])
+    document.addEventListener(event, () => {
+      // Not every key counts: Escape doesn't.
+      if (event === 'keydown' && navigator.userActivation?.hasBeenActive === false) return;
+      $('#sound').hidden = true;
+      unlockSound();
+      playMusic();
+    });
 
   const stayAwake = () => void navigator.wakeLock?.request('screen').catch(() => undefined);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && stayAwake());

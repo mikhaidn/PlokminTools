@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test';
-import { heardBy, listen, tunesIn } from './ears.ts';
+import { heardBy, levelOf, listen, tunesIn } from './ears.ts';
 import { expect, test } from './fixtures.ts';
 
 // As in kendo.spec.ts: no internet, phones pair over a BroadcastChannel and then real WebRTC.
@@ -264,8 +264,12 @@ test('the host sets how loud the big screen is, in the lobby and in every game',
   await ana.getByRole('button', { name: 'See the 2 people in the room' }).click();
   await expect(sound('Loud')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Shift');
+  // Now the lobby's own music plays, and is the first thing heard.
+  await expect.poll(() => tunesIn(page)).toBe(1);
+  await expect.poll(() => levelOf(page)).toBeGreaterThan(0.002);
+  expect((await heardBy(page)).count).toBe(1);
   await sound('Quiet').click();
-  await expect.poll(() => heardBy(page)).toEqual({ loudness: expect.closeTo(0.2), count: 1 });
+  await expect.poll(() => heardBy(page)).toEqual({ loudness: expect.closeTo(0.2), count: 2 });
   await ben.getByRole('button', { name: 'See the 2 people in the room' }).click();
   await expect(ben.getByRole('heading', { name: 'In the room' })).toBeVisible();
   await expect(ben.getByRole('group', { name: 'TV sound' })).toBeHidden();
@@ -291,6 +295,7 @@ test('the host sets how loud the big screen is, in the lobby and in every game',
   // Music plays while the game is on, unless the host would rather not.
   const music = (to: string) => ana.getByRole('group', { name: 'Music' }).filter({ visible: true }).getByRole('button', { name: to });
   await expect.poll(() => tunesIn(game(page))).toBe(1);
+  expect(await tunesIn(page)).toBe(0);
   await music('Off').click();
   await expect.poll(() => tunesIn(game(page))).toBe(0);
   await music('On').click();
@@ -298,6 +303,9 @@ test('the host sets how loud the big screen is, in the lobby and in every game',
   await ana.getByRole('button', { name: 'Pick another game' }).click();
   await ana.getByRole('button', { name: 'See the 2 people in the room' }).click();
   await expect(sound('Medium')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => tunesIn(page)).toBe(1);
+  await music('Off').click();
+  await expect.poll(() => tunesIn(page)).toBe(0);
 });
 
 test('every game takes every setting the lobby offers', async ({ page, context }) => {
