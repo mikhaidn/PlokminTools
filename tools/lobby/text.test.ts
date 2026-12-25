@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import * as R from './room.ts';
 import { ANY_GAME, gameBy, optionOf, posterBy } from './games.ts';
-import { cardFor, floorText, menuFor, optionsNow, phoneScreen, pictureOf, shortOf, soundNow, troubleText, waitingText, worldText } from './text.ts';
+import { cardFor, floorText, menuFor, musicNow, optionsNow, phoneScreen, pictureOf, shortOf, soundNow, troubleText, waitingText, worldText } from './text.ts';
 
 const three = ['Ana', 'Ben', 'Cleo'].reduce((r, name, n) => R.enter(r, n, name), R.emptyRoom('kendo'));
 
@@ -106,6 +106,8 @@ it('keeps how loud it is through every game', () => {
   expect(optionsNow(r)!.map((o) => o.option.id)).not.toContain('sound');
   expect(soundNow(three).value).toBe('loud');
   expect(soundNow(R.setOption(three, ANY_GAME, 'sound', 'nonsense')).value).toBe('loud');
+  expect(musicNow(three).value).toBe('on');
+  expect(musicNow(R.setOption(r, ANY_GAME, 'music', 'off')).value).toBe('off');
   expect(optionOf(ANY_GAME, 'frames')).toBeUndefined();
 });
 

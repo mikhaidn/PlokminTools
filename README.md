@@ -32,19 +32,19 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | --- | --- |
 | Everywhere | `home`, `design`, `theme <light\|dark\|auto>`, `<tool-slug>` to open a tool |
 | PDF Viewer | `open`, `set-col <1-15\|auto\|stacked>`, `page-cols <1-15>`, `pop [range]`, `popout`, `close`, `close-all`, `zoom <in\|out\|fit\|150%>`, `goto <page>`, `select <range\|all\|none>`, `doc <name>` |
-| Game Lobby | `pick <game>`, `vote <on\|off>`, `start`, `back`, `host <name>`, `remove <name>`, `option sound <off\|quiet\|medium\|loud>`, `copy-link` |
-| Return Machine | `start`, `stop`, `game <return\|wall\|practice>`, `players <1\|2>`, `swing [flat\|topspin\|backspin\|left\|right]`, `level`, `spin`, `place`, `hand`, `check-delay`, `screen-delay <ms>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
-| Kendo | `start`, `stop`, `mode <versus\|practice\|slice>`, `level`, `cut <down\|left\|right>`, `guard <head\|left\|right\|none>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
-| Bowling | `start`, `stop`, `mode <together\|turns>`, `players <1-8>`, `frames <3\|5\|10>`, `aim <left\|right\|-100 to 100>`, `step <left\|right> [lane]`, `hook <left\|right\|none>`, `bowl [power]`, `lag <ms>`, `stats`, `mute`, `copy-link` |
-| Mini Golf | `start`, `stop`, `mode <turns\|together>`, `players <1-8>`, `holes <3\|6\|9>`, `hole <1-9>`, `aim <left\|right\|-100 to 100>`, `turn <left\|right> [player]`, `putt [power]`, `skip`, `check-delay`, `screen-delay <ms>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
-| Shuriken | `start`, `stop`, `seconds <30\|60\|90>`, `aim <left\|right\|up\|down\|x y>`, `throw [x y]`, `lag <ms>`, `stats`, `mute`, `copy-link` |
-| Fishing | `start`, `stop`, `minutes <1\|2\|3>`, `aim <left\|right\|-100 to 100>`, `cast [power]`, `reel [turns]`, `lag <ms>`, `stats`, `mute`, `copy-link` |
-| Texas Hold’em | `start`, `stop`, `deal`, `skip`, `pause`, `remove <name>`, `stack <500\|1000\|2000>`, `rise <0\|10\|5>`, `mute`, `copy-link` |
-| FreeCell together | `invite`, `copy-link` |
-| Jigsaw | `start`, `tidy`, `pieces <24\|48\|96>`, `picture <any\|harbour\|reef\|balloons>`, `guide <on\|off>`, `invite`, `zoom`, `mute`, `copy-link`. On a phone: `zoom`, `lid` |
-| Crossed Lines | `start`, `stop`, `next`, `hurry`, `way <each\|around>`, `first-words <write\|deal>`, `pace <quick\|normal\|slow\|off>`, `people <2-8>`, `mute`, `copy-link`. On a player’s page: `send`, `change`, `undo`, `clear`, `ink <colour>`, `pen <thin\|medium\|thick>`, `idea`, `stamp <ha\|love\|what>` |
-| Topping Out | `start`, `stop`, `reset`, `leave <1\|2>`, `check-delay`, `screen-delay <ms>`, `boxes`, `lag <ms>`, `stats`, `mute`, `copy-link` |
-| Exit, Pursued | `start`, `stop`, `length <3\|5\|7>`, `level <calm\|keen\|fierce>`, `leave <1\|2>`, `check-delay`, `screen-delay <ms>`, `lag <ms>`, `stats`, `mute`, `copy-link` |
+| Game Lobby | `pick <game>`, `vote <on\|off>`, `start`, `back`, `host <name>`, `remove <name>`, `option sound <off\|quiet\|medium\|loud>`, `option music <on\|off>`, `copy-link` |
+| Return Machine | `start`, `stop`, `game <return\|wall\|practice>`, `players <1\|2>`, `swing [flat\|topspin\|backspin\|left\|right]`, `level`, `spin`, `place`, `hand`, `check-delay`, `screen-delay <ms>`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
+| Kendo | `start`, `stop`, `mode <versus\|practice\|slice>`, `level`, `cut <down\|left\|right>`, `guard <head\|left\|right\|none>`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
+| Bowling | `start`, `stop`, `mode <together\|turns>`, `players <1-8>`, `frames <3\|5\|10>`, `aim <left\|right\|-100 to 100>`, `step <left\|right> [lane]`, `hook <left\|right\|none>`, `bowl [power]`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
+| Mini Golf | `start`, `stop`, `mode <turns\|together>`, `players <1-8>`, `holes <3\|6\|9>`, `hole <1-9>`, `aim <left\|right\|-100 to 100>`, `turn <left\|right> [player]`, `putt [power]`, `skip`, `check-delay`, `screen-delay <ms>`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
+| Shuriken | `start`, `stop`, `seconds <30\|60\|90>`, `aim <left\|right\|up\|down\|x y>`, `throw [x y]`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
+| Fishing | `start`, `stop`, `minutes <1\|2\|3>`, `aim <left\|right\|-100 to 100>`, `cast [power]`, `reel [turns]`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
+| Texas Hold’em | `start`, `stop`, `deal`, `skip`, `pause`, `remove <name>`, `stack <500\|1000\|2000>`, `rise <0\|10\|5>`, `mute`, `music`, `copy-link` |
+| FreeCell together | `invite`, `music`, `copy-link` |
+| Jigsaw | `start`, `tidy`, `pieces <24\|48\|96>`, `picture <any\|harbour\|reef\|balloons>`, `guide <on\|off>`, `invite`, `zoom`, `mute`, `music`, `copy-link`. On a phone: `zoom`, `lid` |
+| Crossed Lines | `start`, `stop`, `next`, `hurry`, `way <each\|around>`, `first-words <write\|deal>`, `pace <quick\|normal\|slow\|off>`, `people <2-8>`, `mute`, `music`, `copy-link`. On a player’s page: `send`, `change`, `undo`, `clear`, `ink <colour>`, `pen <thin\|medium\|thick>`, `idea`, `stamp <ha\|love\|what>` |
+| Topping Out | `start`, `stop`, `reset`, `leave <1\|2>`, `check-delay`, `screen-delay <ms>`, `boxes`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
+| Exit, Pursued | `start`, `stop`, `length <3\|5\|7>`, `level <calm\|keen\|fierce>`, `leave <1\|2>`, `check-delay`, `screen-delay <ms>`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
 | Dojo | `run`, `hint`, `next`, `levels`, `challenge <name>`, `line <n>`, `copy`, `start-over`, `bring-back` |
 
 Tools register theirs with `installPalette([...])`. See `src/shared/commands.ts`.

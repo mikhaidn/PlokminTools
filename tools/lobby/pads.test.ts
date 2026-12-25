@@ -28,13 +28,14 @@ it('the host goes to the poster on that side, whichever games there are', () => 
 
 it('the settings of a game open by themselves, and go round at the ends', () => {
   const menu = padMenu(R.pick(pads, 'bowling'), 0, true);
-  expect(menu.rows.map((r) => [r.name, r.value])).toEqual([['Frames', '3'], ['TV sound', 'Loud']]);
+  expect(menu.rows.map((r) => [r.name, r.value])).toEqual([['Frames', '3'], ['TV sound', 'Loud'], ['Music', 'On']]);
   expect(stepIn(menu, 0, 'down')).toEqual({ at: 1, say: null });
-  expect(stepIn(menu, 1, 'down').at).toBe(1);
+  expect(stepIn(menu, 2, 'down').at).toBe(2);
+  expect(stepIn(menu, 2, 'right').say).toEqual({ r: 'option', game: ANY_GAME, id: 'music', value: 'off' });
   expect(stepIn(menu, 1, 'left').say).toEqual({ r: 'option', game: ANY_GAME, id: 'sound', value: 'medium' });
   expect(stepIn(menu, 0, 'right').say).toEqual({ r: 'option', game: 'bowling', id: 'frames', value: '5' });
   // The mark was on a row that this game doesn't have.
-  expect(stepIn(menu, 5, 'up').at).toBe(0);
+  expect(stepIn(menu, 5, 'up').at).toBe(1);
   expect(keyTexts(menu)).toEqual(['A: Start', 'B: Done']);
 });
 

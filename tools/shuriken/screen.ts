@@ -1,6 +1,7 @@
 /** The big screen: runs the simulation, draws it, and listens to phones, fingers and keys. */
 import { screenDelay } from '../../src/motion/delay.ts';
 import { delayCheck } from '../../src/motion/delay-check.ts';
+import { musicCommand } from '../../src/motion/music.ts';
 import { playerName } from '../../src/motion/names.ts';
 import { Phones } from '../../src/motion/phones.ts';
 import type { CueKind } from '../../src/motion/protocol.ts';
@@ -13,6 +14,7 @@ import { installPalette } from '../../src/shared/palette.ts';
 import { shapeFor } from './field.ts';
 import { bonus, fieldOf, finished, initialGame, inRush, leaders, LENGTHS, MS_PER_TICK, playing, seatsIn, stepGame, type GameEvent, type GameState, type Input } from './game.ts';
 import { starPad } from './gamepad.ts';
+import { TUNE } from './music.ts';
 import { feel, play } from './sound.ts';
 import { callFor, clockText, configFrom, newBest, panelFor, phoneStatus, readSettings } from './text.ts';
 import { YardView, type Mark } from './view.ts';
@@ -100,6 +102,7 @@ export function startScreen(): void {
   const phones = new Phones({
     storageKey: 'plokmin:shuriken:room',
     hash: 'star',
+    music: TUNE,
     seats: MOST_SEATS,
     qr: $<HTMLCanvasElement>('#qr'),
     pad: starPad,
@@ -180,6 +183,7 @@ export function startScreen(): void {
       } },
       { id: 'stats', title: 'Show or hide network and rollback numbers', run: () => void ($('#net-stats').hidden = !$('#net-stats').hidden) },
       { id: 'mute', title: 'Sound on or off', run: () => (toggleMute() ? 'Sound off' : 'Sound on') },
+      musicCommand,
       { id: 'copy-link', title: 'Copy the link that turns a phone into a star', run: async () => {
         await navigator.clipboard.writeText(phones.url);
         return 'Link copied. Open it on your phone.';

@@ -1,4 +1,5 @@
 /** The big screen: runs the lake, draws it, and listens to phones, fingers and keys. */
+import { musicCommand } from '../../src/motion/music.ts';
 import { Phones } from '../../src/motion/phones.ts';
 import type { CueKind } from '../../src/motion/protocol.ts';
 import { headDirection, type V3 } from '../../src/motion/quat.ts';
@@ -11,6 +12,7 @@ import { installPalette } from '../../src/shared/palette.ts';
 import { kilos } from './fish.ts';
 import { METER_MS, rodPad } from './gamepad.ts';
 import { finished, initialLake, LENGTHS, MS_PER_TICK, ranking, stepLake, totalOf, type GameEvent, type Input, type LakeState } from './lake.ts';
+import { TUNE } from './music.ts';
 import { makeReel } from './reel.ts';
 import { aimFromSwipe, aimOf, castFromSwipe, leanFrom, type Lean } from './rod.ts';
 import { feel, play } from './sound.ts';
@@ -114,6 +116,7 @@ export function startScreen(): void {
   const phones = new Phones({
     storageKey: 'plokmin:fishing:room',
     hash: 'rod',
+    music: TUNE,
     seats: MOST_SEATS,
     qr: $<HTMLCanvasElement>('#qr'),
     pad: rodPad,
@@ -223,6 +226,7 @@ export function startScreen(): void {
       } },
       { id: 'stats', title: 'Show or hide network and rollback numbers', run: () => void ($('#net-stats').hidden = !$('#net-stats').hidden) },
       { id: 'mute', title: 'Sound on or off', run: () => (toggleMute() ? 'Sound off' : 'Sound on') },
+      musicCommand,
       { id: 'copy-link', title: 'Copy the link that turns a phone into a rod', run: async () => {
         await navigator.clipboard.writeText(phones.url);
         return 'Link copied. Open it on your phone.';

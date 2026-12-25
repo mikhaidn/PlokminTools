@@ -1,4 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test';
+import { heardBy, listen, tunesIn } from './ears.ts';
 import { expect, test } from './fixtures.ts';
 
 // As in kendo.spec.ts: no internet, phones pair over a BroadcastChannel and then real WebRTC.
@@ -251,26 +252,6 @@ test('the host runs a game from their phone: settings, pause, start over', async
   await expect(game(page).locator('#sheet-2 td')).toHaveCount(4, { timeout: 15_000 });
 });
 
-/** Keeps what a page plays through, so a test can see how loud that is and how often something sounded. */
-const listen = (context: BrowserContext) =>
-  context.addInitScript(() => {
-    const connect = AudioNode.prototype.connect as (this: AudioNode, to: AudioNode) => AudioNode;
-    AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode) {
-      const heard = ((window as unknown as { heard?: Heard }).heard ??= { out: null, count: 0 });
-      if (to instanceof AudioDestinationNode) heard.out = this as GainNode;
-      else if (to === heard.out) heard.count++;
-      return connect.call(this, to);
-    } as typeof AudioNode.prototype.connect;
-  });
-interface Heard {
-  out: GainNode | null;
-  count: number;
-}
-const heardBy = (screen: ReturnType<typeof game> | Page) => screen.locator('body').evaluate(() => {
-  const heard = (window as unknown as { heard?: Heard }).heard;
-  return { loudness: heard?.out?.gain.value ?? null, count: heard?.count ?? 0 };
-});
-
 test('the host sets how loud the big screen is, in the lobby and in every game', async ({ page, context }) => {
   test.setTimeout(40_000);
   await listen(context);
@@ -306,6 +287,14 @@ test('the host sets how loud the big screen is, in the lobby and in every game',
   await expect.poll(async () => (await heardBy(game(page))).loudness).toBe(0);
   await sound('Medium').click();
   await expect.poll(async () => (await heardBy(game(page))).loudness).toBeCloseTo(0.5);
+
+  // Music plays while the game is on, unless the host would rather not.
+  const music = (to: string) => ana.getByRole('group', { name: 'Music' }).filter({ visible: true }).getByRole('button', { name: to });
+  await expect.poll(() => tunesIn(game(page))).toBe(1);
+  await music('Off').click();
+  await expect.poll(() => tunesIn(game(page))).toBe(0);
+  await music('On').click();
+  await expect.poll(() => tunesIn(game(page))).toBe(1);
   await ana.getByRole('button', { name: 'Pick another game' }).click();
   await ana.getByRole('button', { name: 'See the 2 people in the room' }).click();
   await expect(sound('Medium')).toHaveAttribute('aria-pressed', 'true');

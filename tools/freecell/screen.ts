@@ -1,8 +1,11 @@
 /** The big screen: The Parlor's table, and what everybody's phone does to it. */
+import { musicCommand } from '../../src/motion/music.ts';
 import { playerName } from '../../src/motion/names.ts';
 import { Phones } from '../../src/motion/phones.ts';
+import { unlockSound } from '../../src/motion/synth.ts';
 import { $ } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
+import { TUNE } from './music.ts';
 import { openParlor, type Table } from './parlor.ts';
 import { readAsk, sameGame, type Game, type Hold, type News } from './sync.ts';
 
@@ -29,6 +32,7 @@ export function startScreen(): void {
   const phones = new Phones({
     storageKey: 'plokmin:freecell:room',
     hash: 'cards',
+    music: TUNE,
     seats: SEATS,
     qr: $<HTMLCanvasElement>('#qr'),
     joined: (seat) => {
@@ -114,6 +118,7 @@ export function startScreen(): void {
   );
 
   installPalette([
+    musicCommand,
     { id: 'invite', title: 'Show or hide the code to join', enabled: () => !inLobby, run: () => {
       inviting = !inviting;
       draw();
@@ -131,7 +136,11 @@ export function startScreen(): void {
     $('#panel').hidden = !inviting;
     $('#invite').textContent = inviting ? 'Hide the code' : 'Add a phone';
     // Everybody at the table wins together.
-    phones.report(started && !solved, solved ? phones.taken : []);
+    phones.report((started || (!inLobby && game !== null)) && !solved, solved ? phones.taken : []);
   }
+  for (const event of ['pointerdown', 'keydown']) document.addEventListener(event, () => {
+    unlockSound();
+    draw();
+  }, { once: true });
   draw();
 }
