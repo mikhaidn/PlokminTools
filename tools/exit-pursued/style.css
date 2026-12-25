@@ -1,0 +1,547 @@
+@font-face {
+  font-family: 'Ultra';
+  src: url('./font/ultra.woff2') format('woff2');
+  font-display: swap;
+}
+
+/* The theatre keeps its own light in both themes; everything around it uses the tokens. */
+.stage,
+.pad-page {
+  --ep-ink: #1f1530;
+  --ep-paper: #fff8e6;
+  --ep-velvet: #8f1c3a;
+  --ep-brass: #e8b84a;
+  --ep-house: #2a1a33;
+  --playbill: 'Ultra', Georgia, serif;
+}
+
+/* ---------- How the tug of war is going ---------- */
+.track {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  font-size: clamp(0.8125rem, 1.5vw, 1.5rem);
+  color: var(--ep-paper);
+}
+.track[hidden] {
+  display: none;
+}
+.stage .track {
+  position: absolute;
+  top: max(var(--space-3), env(safe-area-inset-top));
+  left: 50%;
+  padding: 0.4em 0.5em;
+  background: var(--ep-ink);
+  border-radius: 99px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.sets {
+  display: flex;
+  gap: 0.35em;
+}
+.set {
+  width: 1.5em;
+  height: 1.05em;
+  background: rgb(255 248 230 / 0.22);
+  border-radius: 0.2em;
+}
+.set.is-on {
+  background: var(--ep-paper);
+}
+.track[data-lead='1'] .set.is-on {
+  background: var(--player-1);
+}
+.track[data-lead='2'] .set.is-on {
+  background: var(--player-2);
+}
+/* An arrow with a name in it, filled in for whoever may run. */
+.exit {
+  --mine: var(--player-1);
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 0.45em;
+  max-width: 9.5em;
+  padding: 0.1em 0.65em;
+  color: var(--mine);
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.exit[data-player='2'] {
+  --mine: var(--player-2);
+  flex-direction: row;
+}
+.exit b {
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+.exit i {
+  flex: none;
+  width: 0.62em;
+  height: 0.8em;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.exit[data-player='2'] i {
+  scale: -1 1;
+}
+.exit.is-open {
+  color: var(--ep-ink);
+  background: var(--mine);
+}
+.exit.is-open i {
+  animation: this-way 0.6s ease-in-out infinite alternate;
+}
+@keyframes this-way {
+  to {
+    translate: 0.25em 0;
+  }
+}
+.exit[data-player='2'].is-open i {
+  animation-name: that-way;
+}
+@keyframes that-way {
+  to {
+    translate: -0.25em 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .exit.is-open i {
+    animation: none;
+  }
+}
+
+/* ---------- During a play ---------- */
+.stage {
+  background: var(--ep-ink);
+}
+.stage .call {
+  top: 24%;
+  background: none;
+  color: var(--ep-paper);
+  text-shadow: 0 0.06em 0 var(--ep-ink), 0 0 0.5em rgb(31 21 48 / 0.7);
+}
+.stage .call strong {
+  font-family: var(--playbill);
+  font-size: clamp(1.75rem, 5.4vw, 5rem);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: 0;
+}
+.stage .call span {
+  font-size: clamp(1rem, 1.9vw, 1.75rem);
+  font-weight: 600;
+}
+.net-stats {
+  top: var(--space-3);
+  bottom: auto;
+}
+
+/* ---------- Between plays ---------- */
+.pair .tips {
+  margin-top: var(--space-3);
+  text-align: left;
+}
+.stage .panel {
+  grid-template-columns: auto minmax(0, 480px);
+}
+.who {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.who li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  background: var(--surface-2);
+  border-left: 6px solid var(--player-1);
+  border-radius: var(--radius-sm);
+}
+.who li[data-player='2'] {
+  border-color: var(--player-2);
+}
+.who .btn {
+  margin-left: auto;
+}
+.controls {
+  width: 100%;
+  border-collapse: collapse;
+}
+.controls :is(th, td) {
+  padding: 4px var(--space-2) 4px 0;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.controls thead th {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+#level-field[hidden] {
+  display: none;
+}
+@media (pointer: coarse) {
+  .stage .controls {
+    display: none;
+  }
+}
+/* A phone on its side: the button has to fit without scrolling. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .stage .panel {
+    padding: var(--space-3) var(--space-4);
+  }
+  .setup.stack {
+    gap: var(--space-2);
+  }
+  #panel-text {
+    display: none;
+  }
+  .who li {
+    min-height: 34px;
+  }
+  .stage .call {
+    top: 13%;
+  }
+}
+@media (max-width: 480px) {
+  .app:has(.stage:not([data-phase='idle'])) #phone-state {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .stage .panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .controls :is(td, th):nth-child(3) {
+    display: none;
+  }
+}
+
+/* ---------- Thumbs: under the play, or on the phone's page ---------- */
+.thumbs {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: min(44%, 340px);
+  color: var(--ep-paper);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.thumbs[hidden] {
+  display: none;
+}
+.feet,
+.blade {
+  position: relative;
+  touch-action: none;
+}
+.thumbs p {
+  position: absolute;
+  right: var(--space-3);
+  bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  left: var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+  text-align: center;
+  opacity: 0.8;
+  pointer-events: none;
+}
+.cross {
+  --size: 118px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2);
+  background: rgb(255 248 230 / 0.1);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.feet:not(.is-held) .cross {
+  top: 44%;
+  left: 50%;
+}
+.arrow {
+  position: absolute;
+  inset: 0;
+  width: 26px;
+  height: 18px;
+  margin: auto;
+  background: var(--ep-paper);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  opacity: 0.55;
+}
+.arrow[data-way='up'] {
+  translate: 0 -38px;
+}
+.arrow[data-way='down'] {
+  rotate: 180deg;
+  translate: 0 38px;
+}
+.arrow[data-way='left'] {
+  rotate: -90deg;
+  translate: -38px 0;
+}
+.arrow[data-way='right'] {
+  rotate: 90deg;
+  translate: 38px 0;
+}
+.cross[data-going~='left'] [data-way='left'],
+.cross[data-going~='right'] [data-way='right'],
+.cross[data-going~='down'] [data-way='down'] {
+  opacity: 1;
+  scale: 1.45;
+}
+.blade {
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px max(6px, env(safe-area-inset-right)) calc(max(var(--space-3), env(safe-area-inset-bottom)) + 2.6em) 0;
+}
+.height {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-4);
+  background: rgb(255 248 230 / 0.1);
+  border-radius: 14px;
+  pointer-events: none;
+}
+.height b {
+  flex: none;
+  min-width: 4.4em;
+  font-family: var(--playbill);
+  font-size: 1.0625rem;
+  font-weight: 400;
+}
+/* A rapier: grip, guard, blade, and a cork. */
+.foil {
+  position: relative;
+  flex: 1;
+  height: 5px;
+  background: linear-gradient(90deg, currentColor 16%, transparent 16% 18%, currentColor 18%);
+  border-radius: 3px;
+  opacity: 0.4;
+}
+.foil::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 18%;
+  width: 6px;
+  height: 21px;
+  background: currentColor;
+  border-radius: 3px;
+}
+.foil::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  width: 11px;
+  height: 11px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.height.is-held {
+  color: var(--ep-ink);
+  background: var(--mine, var(--player-1));
+}
+.height.is-held .foil {
+  opacity: 1;
+}
+.blade.is-bare .foil {
+  visibility: hidden;
+}
+.blade.is-bare p {
+  color: var(--ep-brass);
+  opacity: 1;
+}
+/* Upright, the thumbs get a floor of their own under the picture. */
+@media (orientation: portrait) {
+  .stage .thumbs {
+    background: var(--ep-ink);
+  }
+}
+/* On its side, the picture shows through. */
+@media (orientation: landscape) {
+  .stage .thumbs {
+    height: 62%;
+    grid-template-columns: 34% 34%;
+    justify-content: space-between;
+  }
+  .stage .thumbs :is(.height, .cross) {
+    background: rgb(31 21 48 / 0.34);
+  }
+  .stage .thumbs .height.is-held {
+    background: color-mix(in srgb, var(--player-1) 55%, transparent);
+  }
+  .stage .thumbs p {
+    display: none;
+  }
+}
+
+/* ---------- The phone ---------- */
+.pad-page {
+  --player-1: #ff6a2b;
+  --player-2: #2fc4e0;
+  position: fixed;
+  inset: 0;
+  color: var(--ep-paper);
+  background: var(--ep-house);
+  border-top: 10px solid var(--mine, #6a5a78);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.pad-page[data-side='1'] {
+  --mine: var(--player-1);
+}
+.pad-page[data-side='2'] {
+  --mine: var(--player-2);
+}
+.pad-link {
+  margin: 0;
+  padding: var(--space-2) max(var(--space-4), env(safe-area-inset-left));
+  font-size: var(--text-sm);
+  opacity: 0.75;
+}
+.pad-step,
+.pad-taps {
+  display: none;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 420px;
+  margin: 6vh auto 0;
+  padding: 0 var(--space-5);
+}
+.pad-page[data-step='join'] [data-for='join'],
+.pad-page[data-step='full'] [data-for='full'],
+.pad-page[data-step='moved'] [data-for='moved'],
+.pad-page[data-step='play'] [data-for='play'] {
+  display: flex;
+}
+.pad-page h1 {
+  margin: 0;
+  font-family: var(--playbill);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1.15;
+}
+.pad-page form {
+  display: grid;
+  gap: var(--space-3);
+}
+.pad-page .input {
+  height: 52px;
+  font-size: 1.125rem;
+}
+.pad-page .btn {
+  height: 44px;
+}
+.pad-page .pad-main {
+  height: 56px;
+  font-size: var(--text-lg);
+}
+.pad-page .btn-primary {
+  color: var(--ep-ink);
+  background: var(--ep-brass);
+  border-color: transparent;
+}
+.pad-page .pad-play {
+  position: absolute;
+  inset: 0;
+  gap: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.pad-top {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: 44px var(--space-4) var(--space-4);
+  text-align: center;
+}
+.pad-top .btn-primary {
+  min-width: 160px;
+  height: 52px;
+  font-size: var(--text-lg);
+}
+/* The lobby starts the plays. */
+html[data-lobby] #pad-start {
+  display: none;
+}
+.pad-words {
+  display: grid;
+  gap: var(--space-1);
+}
+.pad-words strong {
+  font-family: var(--playbill);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1.15;
+}
+.pad-page[data-lead] .pad-words strong {
+  color: var(--mine);
+}
+.pad-page .thumbs {
+  position: relative;
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+@media (orientation: landscape) {
+  .pad-page .thumbs {
+    position: absolute;
+    inset: 0;
+    grid-template-columns: 1fr minmax(0, 38%);
+  }
+  .pad-top {
+    position: absolute;
+    z-index: 2;
+    left: 24%;
+    width: 38%;
+    padding: 34px 0 0;
+    pointer-events: none;
+  }
+  .pad-top .btn {
+    pointer-events: auto;
+  }
+  .pad-page .feet:not(.is-held) .cross {
+    top: auto;
+    bottom: 0;
+    left: 110px;
+    margin-bottom: 44px;
+  }
+  .pad-page .feet p {
+    right: 0;
+    left: 200px;
+  }
+}
+.pad-page[data-taps] .pad-taps {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  max-width: none;
+  margin: 0;
+  text-align: center;
+  background: var(--ep-house);
+}

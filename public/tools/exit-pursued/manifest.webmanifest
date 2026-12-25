@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Plokmin Exit, Pursued",
+  "short_name": "Exit, Pursued",
+  "description": "A fencing tug-of-war for two across a paper theatre. Your phones are the swords.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e0e11",
+  "theme_color": "#1f1530",
+  "icons": [
+    { "src": "../../icons/exit-pursued.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "../../icons/exit-pursued-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../../icons/exit-pursued-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
