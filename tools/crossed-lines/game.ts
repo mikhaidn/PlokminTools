@@ -10,7 +10,7 @@ import { change, isBlank, type Ink, type InkChange } from './ink.ts';
 
 /** A phone each, or one device that goes around. */
 export const WAYS = ['each', 'around'] as const;
-/** Whether players write the first words or are dealt them. */
+/** Whether players choose the first words, their own or the box's, or are simply dealt them. */
 export const STARTS = ['write', 'deal'] as const;
 export const PACES = ['quick', 'normal', 'slow', 'off'] as const;
 export const STAMPS = ['ha', 'love', 'what'] as const;
@@ -73,6 +73,10 @@ export interface State {
   /** Who is in this game. Line n starts with player n. */
   players: readonly Player[];
   lines: readonly (readonly Page[])[];
+  /** The words from the box each line could start with, while its first player chooses. */
+  offers: readonly string[];
+  /** Whoever chose the words also draws them, because there are too few people to hand them on first. */
+  own: boolean;
   step: number;
   steps: number;
   /** Goes up with every step and never repeats, so a late message can't land in the wrong turn. */
@@ -109,7 +113,7 @@ export type Event =
 const blank: Draft = { words: '', ink: [], done: false };
 
 export function initial(config: Config, now: number): State {
-  return { config, phase: 'idle', people: Array.from({ length: MOST_SEATS }, () => null), players: [], lines: [], step: 0, steps: 0, turn: 0, ends: null, drafts: [], showing: { line: 0, page: 0 }, dealt: [], seed: 0, now };
+  return { config, phase: 'idle', people: Array.from({ length: MOST_SEATS }, () => null), players: [], lines: [], offers: [], own: false, step: 0, steps: 0, turn: 0, ends: null, drafts: [], showing: { line: 0, page: 0 }, dealt: [], seed: 0, now };
 }
 
 // ---------- Who does what ----------
@@ -119,7 +123,10 @@ export const hop = (step: number) => (step % 2 ? (step + 1) / 2 : -step / 2);
 const wrap = (n: number, size: number) => ((n % size) + size) % size;
 
 /** Which player has this line at this step. */
-export const holder = (s: State, line: number, step = s.step) => (s.config.way === 'around' ? step : wrap(line + hop(step), s.players.length));
+export function holder(s: State, line: number, step = s.step): number {
+  const moves = s.own ? Math.max(0, step - 1) : step;
+  return s.config.way === 'around' ? moves : wrap(line + hop(moves), s.players.length);
+}
 /** Which line this player has now, or null. */
 export function lineOf(s: State, player: number): number | null {
   if (s.phase !== 'play') return null;
@@ -138,14 +145,14 @@ const isHere = (s: State, player: number) => s.config.way === 'around' || s.peop
 export const howMany = (s: State) => (s.config.way === 'around' ? s.config.people : here(s).length);
 export const canStart = (s: State) => (s.phase === 'idle' || s.phase === 'end') && howMany(s) >= FEWEST;
 
-/** Two can't start with their own words: the line would be over before anyone guessed. */
-export function startFor({ way, start }: Config, players: number): Start {
-  if (way === 'around') return players % 2 ? 'write' : 'deal';
-  return players < 3 ? 'deal' : start;
-}
-/** As many turns as there are players, less one if that would end on a drawing. */
-export function stepsFor(start: Start, players: number): number {
-  return (start === 'write') === (players % 2 === 1) ? players : players - 1;
+/** On one device it costs nothing to offer the choice: the box is a tap away. */
+export const startFor = ({ way, start }: Config): Start => (way === 'around' ? 'write' : start);
+/** Two would otherwise guess at their own words, and an even number around one device would leave somebody out. */
+export const drawsOwn = (config: Config, players: number) => startFor(config) === 'write' && players % 2 === 0 && (config.way === 'around' || players === 2);
+/** As many turns as there are players, less one if that would end on a drawing. Drawing your own words is a turn more. */
+export function stepsFor(config: Config, players: number): number {
+  if (drawsOwn(config, players)) return players + 1;
+  return (startFor(config) === 'write') === (players % 2 === 1) ? players : players - 1;
 }
 
 /** Players whose page this step is still waiting for. */
@@ -213,6 +220,8 @@ function draw(s: State): { idea: number; state: State } {
   return { idea, state: { ...s, seed: next, dealt: [...dealt, idea] } };
 }
 
+const fromBox = (words: string): Page => ({ words, by: null, stamps: {} });
+
 function start(s: State, seed: number): State {
   if (!canStart(s)) return s;
   const { way, people } = s.config;
@@ -229,32 +238,28 @@ function start(s: State, seed: number): State {
       [players[i], players[j]] = [players[j]!, players[i]!];
     }
   }
-  const first = startFor(s.config, players.length);
-  const lines = Array.from({ length: way === 'around' ? 1 : players.length }, (): Page[] => {
-    if (first === 'write') return [];
+  const offers = Array.from({ length: way === 'around' ? 1 : players.length }, () => {
     const card = draw(state);
     state = card.state;
-    return [{ words: IDEAS[card.idea]!, by: null, stamps: {} }];
+    return IDEAS[card.idea]!;
   });
-  return begin({ ...state, phase: 'play', players, lines, step: 0, steps: stepsFor(first, players.length), showing: { line: 0, page: 0 } });
+  const lines = offers.map((words) => (startFor(s.config) === 'write' ? [] : [fromBox(words)]));
+  return begin({ ...state, phase: 'play', players, lines, offers, own: drawsOwn(s.config, players.length), step: 0, steps: stepsFor(s.config, players.length), showing: { line: 0, page: 0 } });
 }
 
 /** Puts everyone's page on their line and hands the lines on. */
 function turnOver(s: State): State {
-  let state = s;
   const lines = s.lines.map((line, n): readonly Page[] => {
     const by = holder(s, n);
-    const { words, ink } = s.drafts[by]!;
+    const { ink } = s.drafts[by]!;
+    const words = s.drafts[by]!.words.trim();
     if (kindOf(line) === 'draw') return isBlank(ink) ? line : [...line, { ink, by, stamps: {} }];
-    if (words.trim()) return [...line, { words: words.trim(), by, stamps: {} }];
-    if (line.length) return line;
-    // A line has to start somewhere.
-    const card = draw(state);
-    state = card.state;
-    return [{ words: IDEAS[card.idea]!, by: null, stamps: {} }];
+    // A line has to start somewhere, so whoever chose nothing gets the box's words too.
+    if (!line.length && (!words || words === s.offers[n])) return [fromBox(s.offers[n]!)];
+    return words ? [...line, { words, by, stamps: {} }] : line;
   });
-  if (s.step + 1 < s.steps) return begin({ ...state, lines, step: s.step + 1 });
-  return { ...state, lines, phase: 'reveal', turn: s.turn + 1, ends: null, drafts: [], showing: { line: 0, page: 0 } };
+  if (s.step + 1 < s.steps) return begin({ ...s, lines, step: s.step + 1 });
+  return { ...s, lines, phase: 'reveal', turn: s.turn + 1, ends: null, drafts: [], showing: { line: 0, page: 0 } };
 }
 
 function settle(s: State): State {

@@ -18,9 +18,10 @@ describe('words', () => {
   it('describes the game that is about to start', () => {
     expect(plan(table(0)).title).toBe('Everyone needs a phone');
     expect(plan(table(1)).text).toContain('P0 is in');
-    expect(plan(table(2)).text).toContain('dealt some words. The next player draws it, the next says what they see, and so on: 1 drawing on each line');
-    expect(plan(table(6)).text).toContain('Everyone writes something.');
-    expect(plan(table(4, 'around')).text).toContain('come from the box');
+    expect(plan(table(2)).text).toContain('Everyone writes something or takes words from the box, then draws it. The next player says what they see, and so on: 1 drawing on each line');
+    expect(plan(table(6)).text).toContain('takes words from the box. The next player draws it');
+    expect(plan(reduce(table(6), { k: 'config', change: { start: 'deal' } }, 0)).text).toContain('dealt some words. The next player draws it');
+    expect(plan(table(4, 'around')).text).toContain('The first player writes something');
     expect(stepTitle(reduce(table(3), { k: 'start', seed: 1 }, 0))).toBe('Write something to draw');
   });
 
@@ -43,6 +44,15 @@ describe('what a phone hears', () => {
     expect(viewFor(s, 5)).toEqual({ k: 'late' });
     const task = taskFor(s, 0)!;
     expect(readFromScreen(JSON.parse(JSON.stringify(task)))).toEqual(task);
+  });
+
+  it('is offered the box’s words only while choosing, and knows its own words when it draws them', () => {
+    let s = reduce(table(2), { k: 'start', seed: 1 }, 0);
+    expect(s.players.map((_, p) => taskFor(s, p)!.offer)).toEqual(s.offers);
+    s = reduce(s, { k: 'words', player: 0, turn: 1, text: 'mine' }, 0);
+    for (const player of [0, 1]) s = reduce(s, { k: 'done', player, turn: 1, done: true }, 0);
+    expect(taskFor(s, 0)).toMatchObject({ kind: 'draw', words: 'mine', from: 'you', offer: '' });
+    expect(taskFor(s, 1)).toMatchObject({ kind: 'draw', words: s.offers[1], from: '', offer: '' });
   });
 
   it('and what it says is checked', () => {

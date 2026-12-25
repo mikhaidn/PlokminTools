@@ -1,11 +1,11 @@
 /** Every word the screen and the phones say, apart from the fixed ones in index.html. Pure. */
-import { FEWEST, here, howMany, kindOf, startFor, stepsFor, type Config, type Kind, type Page, type Pace, type Stamp, type Start, type State, type Way, PACES, STARTS, WAYS } from './game.ts';
+import { FEWEST, drawsOwn, here, howMany, kindOf, startFor, stepsFor, type Config, type Kind, type Page, type Pace, type Stamp, type Start, type State, type Way, PACES, STARTS, WAYS } from './game.ts';
 
 export const STAMP_TEXT: Record<Stamp, string> = { ha: 'Ha!', love: 'Love it', what: 'What?' };
 
 /** What a player has to do, on their own phone. */
 export const TASKS: Record<Kind, { title: string; send: string; hint: string }> = {
-  write: { title: 'Write something to draw', send: 'Pass it on', hint: 'A cat late for work' },
+  write: { title: 'Write something to draw', send: 'Pass it on', hint: 'Your own words' },
   draw: { title: 'Draw this', send: 'Pass it on', hint: '' },
   guess: { title: 'What is this?', send: 'Pass it on', hint: 'It looks like…' },
 };
@@ -37,13 +37,13 @@ export function caption(page: Page, at: number, names: readonly string[]): strin
 export function plan(s: State): { title: string; text: string } {
   const n = howMany(s);
   if (s.config.way === 'each' && n < FEWEST) return { title: n ? 'One more to go' : 'Everyone needs a phone', text: n ? `${s.people[here(s)[0]!]!.name} is in. Two can play, and it gets better with more, up to 8.` : 'Scan the code with each phone. Two can play, and it gets better with more, up to 8.' };
-  const start = startFor(s.config, n);
-  const turns = stepsFor(start, n);
-  const drawings = Math.floor(turns / 2);
-  const first = start === 'write' ? (s.config.way === 'around' ? 'The first player writes something.' : 'Everyone writes something.') : s.config.way === 'around' ? 'The first words come from the box.' : 'Everyone is dealt some words.';
+  const drawings = Math.floor(stepsFor(s.config, n) / 2);
+  const own = drawsOwn(s.config, n);
+  const who = s.config.way === 'around' ? 'The first player' : 'Everyone';
+  const first = startFor(s.config) === 'deal' ? 'Everyone is dealt some words.' : `${who} writes something or takes words from the box${own ? ', then draws it' : ''}.`;
   return {
     title: s.config.way === 'around' ? 'Pass it around' : `${n} are in`,
-    text: `${first} The next player draws it, the next says what they see, and so on: ${drawings} ${drawings === 1 ? 'drawing' : 'drawings'} on ${s.config.way === 'around' ? 'the line' : 'each line'}. Then you see where it went wrong.`,
+    text: `${first} The next player ${own ? 'says' : 'draws it, the next says'} what they see, and so on: ${drawings} ${drawings === 1 ? 'drawing' : 'drawings'} on ${s.config.way === 'around' ? 'the line' : 'each line'}. Then you see where it went wrong.`,
   };
 }
 
