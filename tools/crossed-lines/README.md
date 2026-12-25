@@ -36,6 +36,8 @@ Pairing, seats and names come from [src/motion](../../src/motion/README.md).
 
 **Secrets.** The screen has every page but shows none until the reveal, and each phone is sent only the page it has to answer.
 
+**In the [Game Lobby](../lobby/README.md)** the host starts each game and there is no setup, so it uses the first words and the clock last chosen on this screen. Nobody wins. It counts as over once the last page has been turned.
+
 ## Limits
 
 - Reloading the shared screen ends the game. Phones stay paired.

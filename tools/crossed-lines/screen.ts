@@ -1,4 +1,5 @@
 /** The big screen: keeps the game, shows how far everyone is, and turns the pages of the reveal. */
+import { playerName } from '../../src/motion/names.ts';
 import { Phones } from '../../src/motion/phones.ts';
 import { MOST_SEATS } from '../../src/motion/seats.ts';
 import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
@@ -69,7 +70,7 @@ export function startScreen(): void {
     joined: (seat) => {
       // Somebody scanned the code, so they aren't passing one phone around after all.
       if (around() && state.phase === 'idle') act({ k: 'config', change: { way: 'each' } });
-      act({ k: 'join', seat, name: phones.nameOf(seat) ?? `Player ${seat + 1}` });
+      act({ k: 'join', seat, name: playerName(seat) });
       tellPhone(seat, true);
     },
     left: (seat) => {
@@ -83,12 +84,16 @@ export function startScreen(): void {
       if (msg) heard(seat, msg);
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
+    play: () => {
+      act({ k: 'config', change: { way: 'each' } });
+      begin();
+    },
   });
 
   // After a reload the seats are still taken, so expect their phones back, and free the seats of those that don't come.
   for (let seat = 0; seat < MOST_SEATS; seat++) {
     if (!phones.isKept(seat)) continue;
-    state = reduce(state, { k: 'join', seat, name: phones.nameOf(seat) ?? `Player ${seat + 1}` }, Date.now());
+    state = reduce(state, { k: 'join', seat, name: playerName(seat) }, Date.now());
     state = reduce(state, { k: 'leave', seat }, Date.now());
   }
 
@@ -296,11 +301,15 @@ export function startScreen(): void {
     showReveal();
     showEnd();
     for (const seat of phones.taken) tellPhone(seat);
+    // Nobody wins. The game is over once the last page has been turned.
+    phones.report(phase === 'play' || phase === 'reveal', []);
   }
 
   // ---------- Commands ----------
 
   let stopAsked = 0;
+  /** There the host starts the games. */
+  const inLobby = () => document.documentElement.dataset.lobby !== undefined;
   /** On a button, Enter and Space press that button. */
   const onButton = () => !!document.activeElement?.closest('button, a');
   const resting = () => state.phase === 'idle' || state.phase === 'end';
@@ -325,7 +334,7 @@ export function startScreen(): void {
 
   installPalette(
     [
-      { id: 'start', title: 'Start the game', enabled: resting, run: () => {
+      { id: 'start', title: 'Start the game', enabled: () => resting() && !inLobby(), run: () => {
         unlockSound();
         if (!canStart(state)) throw new Error('Two players at least');
         begin();

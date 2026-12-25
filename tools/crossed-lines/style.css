@@ -236,7 +236,7 @@
 .strip::before,
 .strip::after {
   content: '';
-  flex: 0 0 max(var(--space-5), 50cqw - var(--size) / 2);
+  flex: 0 0 max(var(--space-5), 50cqw - var(--size) * 0.4);
 }
 .strip .cord {
   flex: 0 0 clamp(44px, 7cqw, 110px);
@@ -609,6 +609,15 @@
 .phone .stamp[aria-pressed='true'] {
   color: var(--page);
   background: var(--stamp);
+}
+
+/* The lobby's code is in that corner. */
+html[data-lobby] .reveal footer {
+  padding-right: 240px;
+}
+/* The lobby starts the next game. */
+html[data-lobby] :is(.phone, .end) :is([data-cmd='start'], [data-cmd='stop']) {
+  display: none;
 }
 
 @media (max-width: 720px) {
