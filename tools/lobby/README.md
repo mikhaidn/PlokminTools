@@ -4,6 +4,8 @@ One room for every phone game. Open it on a TV or a computer. Everybody joins on
 
 **The host.** Whoever joins first. Their phone picks the game and starts it, or lets everyone vote: people stand at the game they want, and the host's own vote settles a tie. The host can hand over to somebody else, or take someone out. If they leave, whoever has been there longest takes over. If their phone is only quiet for eight seconds, that person stands in, and the role goes back as soon as the phone does. The big screen can do all of it too, with a click or from the command palette.
 
+**Posters.** Every game has a poster, except that all card games share one. People vote for a poster. Which game on it is played is up to the host, on their phone, also while the vote is open. Until they say, it is the first one that enough people are here for.
+
 **The menu.** The host's phone has the same one in every game, so the big screen never needs a mouse. Opening it holds the game still for everybody. It has the game's settings, whatever only this game can do, starting over, picking another game, and the people.
 
 **The line.** When more people are here than a game has room for, whoever has waited longest plays next. Winning against somebody counts as a win, whichever game it was.
@@ -32,6 +34,6 @@ phone.ts      the phone, served at /join
 4. Hide what the lobby does, such as "Play again", with `html[data-lobby]`. `.app-header`, `.panel`, `.pair` and the phone's Start button are hidden already.
 5. Never show a setup, a QR code or a start button of the game's own there. List what the host can choose under `options` in `games.ts`, and take it as the second argument of `play`: `{ frames: '5' }`. Something the host can do in the middle of the game, such as skipping somebody, goes under `actions` and arrives in the `action` option of `Phones`.
 6. Stand still while `phones.paused`. In a frame loop that is one line after the time has been read: `if (phones.paused) return void requestAnimationFrame(frame);`. `Phones` passes no swings or buttons on meanwhile, and the lobby covers the other phones. A game with a clock of its own uses the `pause` option too. Starting over loads the page again, so there is nothing to reset.
-7. Add an entry to `games.ts`, with an upright picture of the game (720 × 900) in `art/`. `fewest` is how many people it needs: the lobby doesn't start it with less. If everybody wins or nobody does, say what they did in `together`: `'solved it'`.
+7. Add an entry to `games.ts`, with an upright picture of the game (720 × 900) in `art/`. `fewest` is how many people it needs: the lobby doesn't start it with less. If everybody wins or nobody does, say what they did in `together`: `'solved it'`. A card game gets `kind: 'cards'` and goes on the Cards poster by itself. Another kind of game that should share a poster needs a line in `KINDS` first.
 
 A game that isn't about motion uses `startPlayer` on the phone. In the lobby it skips the name and is ready at once.

@@ -1,9 +1,8 @@
 import { expect, it } from 'vitest';
-import type { Game } from './games.ts';
 import { arrange } from './layout.ts';
 import * as R from './room.ts';
 
-const games = ['a', 'b', 'c', 'd', 'e'].map((slug) => ({ slug }) as Game);
+const games = ['a', 'b', 'c', 'd', 'e'].map((slug) => ({ slug }));
 const full = Array.from({ length: 8 }).reduce<R.Room>((r, _, n) => R.enter(r, n, `P${n}`), R.emptyRoom('a'));
 
 it('keeps everybody on the screen, and apart, wherever they stand', () => {

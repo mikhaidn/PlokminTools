@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import * as R from './room.ts';
-import { gameBy } from './games.ts';
-import { cardFor, floorText, menuFor, optionsNow, phoneScreen, shortOf, troubleText, waitingText } from './text.ts';
+import { gameBy, posterBy } from './games.ts';
+import { cardFor, floorText, menuFor, optionsNow, phoneScreen, shortOf, troubleText, waitingText, worldText } from './text.ts';
 
 const three = ['Ana', 'Ben', 'Cleo'].reduce((r, name, n) => R.enter(r, n, name), R.emptyRoom('kendo'));
 
@@ -69,13 +69,40 @@ it('gives the host the same menu in every game, and nobody else', () => {
 });
 
 it('offers the options that matter for this many players', () => {
-  const ids = (r: R.Room) => optionsNow(r)?.options.map(({ option, value }) => [option.id, value]);
+  const ids = (r: R.Room) => optionsNow(r)?.map(({ option, value }) => [option.id, value]);
   const alone = R.enter(R.emptyRoom('kendo'), 0, 'Ana');
   expect(ids(alone)).toEqual([['mode', 'practice'], ['level', 'calm']]);
   expect(ids(R.setOption(alone, 'kendo', 'level', 'fierce'))).toEqual([['mode', 'practice'], ['level', 'fierce']]);
   expect(ids(three)).toEqual([]);
   expect(ids(R.setOption({ ...three, pick: 'bowling' }, 'bowling', 'frames', '99'))).toEqual([['frames', '3']]);
   expect(optionsNow(R.setVoting(three, true))).toBeNull();
+});
+
+it('has one poster for the card games, and the host says which', () => {
+  const which = (r: R.Room) => optionsNow(r)?.map(({ of, option, value }) => [of, option.id, value]);
+  const cards = posterBy('cards')!;
+  expect(worldText(three, cards)).toBe('Hold’em, FreeCell');
+  let r = R.choose(three, 0, 'cards');
+  expect(worldText(r, cards)).toBe('Hold’em. Ana can press Start');
+  expect(phoneScreen(r, 0).start?.text).toBe('Start Hold’em');
+  expect(which(r)).toEqual([['cards', 'game', 'holdem'], ['holdem', 'stack', '500']]);
+  r = R.setOption(r, 'cards', 'game', 'freecell');
+  expect(phoneScreen(r, 0).start?.text).toBe('Start FreeCell');
+  expect(phoneScreen(r, 1).detail).toBe('Up now: FreeCell. Watch the big screen.');
+  expect(which(r)).toEqual([['cards', 'game', 'freecell']]);
+  // Once it has started, the menu is about that game only.
+  expect(which(R.start(r, 8))).toEqual([]);
+});
+
+it('counts votes for Cards together, and lets the host say which before it starts', () => {
+  let r = R.setVoting(three, true);
+  r = R.choose(R.choose(R.choose(r, 0, 'cards'), 1, 'cards'), 2, 'kendo');
+  expect(phoneScreen(r, 1).title).toBe('You’re for Cards');
+  expect(phoneScreen(r, 0).start?.text).toBe('Start Hold’em');
+  expect(optionsNow(r)?.map(({ option }) => option.id)).toEqual(['game']);
+  r = R.setOption(r, 'cards', 'game', 'freecell');
+  expect(floorText(r)).toBe('FreeCell it is. Ana can press Start.');
+  expect(R.start(r, 8)).toMatchObject({ pick: 'freecell', seats: [0, 1, 2] });
 });
 
 it('gives different advice for a wrong code and for networks that keep devices apart', () => {

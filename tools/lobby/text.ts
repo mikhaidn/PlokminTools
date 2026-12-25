@@ -1,6 +1,6 @@
 /** What the big screen and the phones say. Pure. */
 import type { Progress } from '../../src/motion/link.ts';
-import { gameBy, settingsFor, type Game, type Option } from './games.ts';
+import { gameBy, posterBy, posterSlug, settingsFor, type Game, type Option, type Poster } from './games.ts';
 import { ahead, leading, names, nextUp, person, present, running, votes, type Room } from './room.ts';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -16,11 +16,13 @@ export function shortOf(r: Room, game: Game, people = present(r).length): string
 
 // ---------- The big screen ----------
 
-/** The line under a game's name. */
-export function worldText(r: Room, game: Game): string {
-  if (!present(r).length) return game.about;
-  if (r.voting) return plural(votes(r).get(game.slug) ?? 0, 'vote');
-  return r.pick === game.slug ? shortOf(r, game) || `${hostName(r)} can press Start` : game.about;
+/** The line under a poster's name. */
+export function worldText(r: Room, poster: Poster): string {
+  if (!present(r).length) return poster.about;
+  if (r.voting) return plural(votes(r).get(poster.slug) ?? 0, 'vote');
+  if (posterSlug(r.pick) !== poster.slug) return poster.about;
+  const game = gameBy(r.pick);
+  return `${poster.which ? `${game.name}. ` : ''}${shortOf(r, game) || `${hostName(r)} can press Start`}`;
 }
 
 export function floorText(r: Room): string {
@@ -98,13 +100,17 @@ export function menuFor(r: Room, me: number): Menu | null {
   return { title: 'Paused', close: 'Carry on', start: '', again: { text: short || 'Start over', enabled: !short }, actions: game.actions ?? [], note: game.options.length ? 'Start over to play with a new setting.' : '' };
 }
 
-/** What the host can choose now, for the game that is on or the one that would start. */
-export function optionsNow(r: Room): { game: Game; options: { option: Option; value: string }[] } | null {
+/** What the host can choose now, for the game that is on or the one that would start. `of` is the game, or the poster that has several. */
+export function optionsNow(r: Room): { of: string; option: Option; value: string }[] | null {
   const slug = r.phase === 'choose' ? ahead(r) : r.pick;
   if (!slug) return null;
+  const poster = r.phase === 'choose' ? posterBy(slug) : undefined;
+  const which = poster?.which ? [{ of: poster.slug, option: poster.which, value: slug }] : [];
+  // During a vote the rest can wait: people are still changing their minds.
+  if (r.phase === 'choose' && r.voting) return which;
   const game = gameBy(slug);
   const players = running(r) ? r.seats.length : Math.min(game.seats, present(r).length);
-  return { game, options: settingsFor(game, players, r.options[slug]) };
+  return [...which, ...settingsFor(game, players, r.options[slug]).map((o) => ({ of: slug, ...o }))];
 }
 
 export function phoneScreen(r: Room, me: number): PhoneScreen {
@@ -121,7 +127,7 @@ export function phoneScreen(r: Room, me: number): PhoneScreen {
     const short = slug ? shortOf(r, gameBy(slug)) : leading(r).length ? 'It’s a tie, so your vote decides' : 'Waiting for votes';
     const start = host ? { text: short || `Start ${gameBy(slug!).name}`, enabled: !short } : null;
     if (host || r.voting) {
-      const title = r.voting ? (mine ? `You’re for ${gameBy(mine).name}` : 'What should we play?') : 'Pick a game';
+      const title = r.voting ? (mine ? `You’re for ${posterBy(mine)?.name ?? 'something else'}` : 'What should we play?') : 'Pick a game';
       return { view: 'choose', title, detail: '', start, back: false, vote: host ? (r.voting ? 'close' : 'open') : null, menu: false, held: '' };
     }
     return { view: 'wait', title: `${hostName(r)} picks the game`, detail: `Up now: ${game.name}. Watch the big screen.`, start, ...goodBye };
