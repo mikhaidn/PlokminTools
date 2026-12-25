@@ -125,6 +125,23 @@ test('a third one waits for the next fight, and then it is everybody for themsel
   await expect(page.locator('#call-title')).toHaveText('Ana wins', { timeout: 40_000 });
 });
 
+test('player 1 chooses the stage, on the page or on the phone, and it is remembered', async ({ page, context }) => {
+  await page.goto(PAGE);
+  await expect(page.getByRole('radio', { name: 'Slab' })).toBeChecked();
+  await page.locator('#stages label', { hasText: 'Span' }).click();
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'Span' })).toBeChecked();
+  await expect(page.locator('#site')).toHaveAttribute('data-stage', 'span');
+  const ana = await join(page, context, 'Ana');
+  await ana.getByRole('button', { name: 'Stage: Span' }).click();
+  await expect(ana.getByRole('button', { name: 'Stage: Lifts' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Lifts' })).toBeChecked();
+  await ana.getByRole('button', { name: 'Start' }).click();
+  await expect(stage(page)).toHaveAttribute('data-phase', 'play');
+  await expect(ana.getByRole('button', { name: /^Stage/ })).toBeHidden();
+  await expect(page.locator('#site')).toHaveAttribute('data-stage', 'lifts');
+});
+
 test('two people share a keyboard', async ({ page }) => {
   await page.goto(PAGE);
   await page.keyboard.press('w');
@@ -194,11 +211,13 @@ test('the lobby puts two on the slab, and hears who won', async ({ page, context
   const ben = await enter('Ben');
   await ana.getByRole('button', { name: 'Topping Out Up to 8 people' }).click();
   await expect(page.locator('.world.is-ahead')).toContainText('Topping Out');
+  await ana.getByRole('button', { name: 'Lifts' }).click();
   await ana.getByRole('button', { name: 'Start Topping Out' }).click();
 
   const fight = page.frameLocator('#frame iframe');
   await expect(fight.locator('.stage')).toHaveAttribute('data-phase', 'play', { timeout: 20_000 });
   await expect(fight.locator('.card').nth(0)).toContainText('Ana');
+  await expect(fight.locator('#site')).toHaveAttribute('data-stage', 'lifts');
   const pad = ben.frameLocator('#frame iframe');
   await expect(pad.locator('#pad-start')).toBeHidden();
 

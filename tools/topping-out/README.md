@@ -8,11 +8,20 @@ It is in the [Game Lobby](../lobby/README.md) too, with room for everybody in th
 
 1. Open the page on a laptop or TV and press <kbd>Enter</kbd>. Alone, you get a **Sandbag** that does nothing back.
 2. As soon as somebody else joins, the two of you fight. Join by scanning the code, or by pressing a button on a gamepad or a key on the other half of the keyboard.
-3. Up to eight can join. Whoever comes in during a fight is in the next one. The slab is wider for three or more, and wider again for five or more, with more planks above it.
+3. Up to eight can join. Whoever comes in during a fight is in the next one. Every stage is wider for three or more, and wider again for five or more.
 
 **Only one phone?** Open the page on it and press **Practise** or **Target test**. The buttons are on the fight itself, and nothing else is needed. Once it has loaded, it works offline too.
 
-**Target test** (<kbd>T</kbd>) is for one: ten targets around the slab, always in the same places, against the clock. A fall costs only the time it takes. <kbd>R</kbd> starts over, and the best time stays on the device.
+**Stages.** Choose one under **Start**, or on the phone of player 1. In the lobby, the host chooses.
+
+| | |
+| --- | --- |
+| **Slab** | Planks to jump to, and a beam that slides from side to side |
+| **Span** | Wide, flat and bare |
+| **Lifts** | Narrower, with platforms that go up and down |
+| **Random** | Another one every time |
+
+**Target test** (<kbd>T</kbd>) is always on the Slab. It is for one: ten targets around the slab, always in the same places, against the clock. A fall costs only the time it takes. <kbd>R</kbd> starts over, and the best time stays on the device.
 
 | | Phone | Keyboard | Second player | Gamepad |
 | --- | --- | --- | --- | --- |
@@ -56,7 +65,8 @@ A gamepad can be paired with the big screen's device or with a phone. In the [lo
 ## How it fits together
 
 ```
-rules.ts, site.ts    what everything agrees on; the slab and its planks, in three sizes
+rules.ts, site.ts    what everything agrees on; the stages, in three sizes each
+stages.ts            the pictures to choose one from
 moves.ts             every hit as data: when, where, how hard
 fight.ts             pure rules: (state, inputs) -> state at 60 Hz
 devices.ts           keys and gamepads as a pad; which device is which player
@@ -81,7 +91,7 @@ Pairing, seats and rollback come from [src/motion](../../src/motion/README.md), 
 ## Limits
 
 - The numbers in `moves.ts` and at the top of `fight.ts` were set by calculation and scripted fights. They need people.
-- One screen for everybody. There is one fighter, in eight colours, and one place to fight, in three sizes. No teams.
+- One screen for everybody. There is one fighter, in eight colours, and three places to fight, in three sizes each. No teams.
 - With more than two it has only been played by scripts, not by people.
 - Some keyboards miss keys when many are down at once, which two people sharing one will notice.
 - There is no computer opponent.

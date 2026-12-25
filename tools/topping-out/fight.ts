@@ -4,7 +4,7 @@
  */
 import { GRAB, JAB_AGAIN, MOVES, PUMMEL, SHOT, THROWS, TOGETHER, WELD_JUMP, WINCH, WIND_UP, type Hit, type MoveName } from './moves.ts';
 import { ALL_BUTTONS, bit, BUTTONS, clamp, ease, REST, STOCKS, type Button, type EventKind, type FightEvent, type Input, type Kind, type Pad, type Player } from './rules.ts';
-import { centreOf, DEPTH, dropOf, over, placeOf, siteFor, SLAB, type Site } from './site.ts';
+import { centreOf, DEPTH, dropOf, heightOf, over, placeOf, siteFor, SLAB, type Site, type StageId } from './site.ts';
 import { ALL_TARGETS, isUp, spotOf, TARGET_SIZE, TARGETS, type Run } from './targets.ts';
 
 export type Act =
@@ -156,7 +156,7 @@ const spawn = (x: number, kind: Kind): Fighter => ({
 });
 
 export const initialFight = (): Fight => ({
-  tick: 0, phase: 'idle', clock: 0, practice: true, run: null, site: siteFor(2), fighters: [spawn(placeOf(0, 2), 'rigger'), spawn(placeOf(1, 2), 'sandbag')], shots: [], winner: null, events: [], said: {},
+  tick: 0, phase: 'idle', clock: 0, practice: true, run: null, site: siteFor(2), fighters: [spawn(-24, 'rigger'), spawn(24, 'sandbag')], shots: [], winner: null, events: [], said: {},
 });
 
 // ---------- Small questions ----------
@@ -216,18 +216,23 @@ export function stepFight(prev: Fight, inputs: readonly Input[]): Fight {
   const fighters = prev.fighters.map((f) => ({ ...f, since: f.since.map((n) => (f.freeze ? n : Math.min(NEVER, n + 1))) }));
   let shots = prev.shots.map((shot) => ({ ...shot }));
 
-  const start = (kinds: readonly Kind[]) => {
-    const targets = kinds.includes('nobody');
-    const atOnce = kinds.includes('sandbag');
+  const place = (kinds: readonly Kind[], stage?: StageId) => {
+    s.site = siteFor(kinds.length, stage);
     // Whoever was in the last one may be holding something already.
     const hands = kinds.map((_, p) => ({ pad: fighters[p]?.pad ?? REST, hands: fighters[p]?.hands ?? ([REST, REST, REST] as const) }));
-    fighters.splice(0, fighters.length, ...kinds.map((kind, p) => ({ ...spawn(placeOf(p, kinds.length), kind), ...hands[p] })));
+    fighters.splice(0, fighters.length, ...kinds.map((kind, p) => ({ ...spawn(placeOf(p, kinds.length, s.site), kind), ...hands[p] })));
     shots = [];
-    Object.assign(s, { site: siteFor(kinds.length), practice: targets || atOnce, run: targets ? { left: ALL_TARGETS, ticks: 0 } : null, winner: null, phase: atOnce ? 'play' : 'ready', clock: atOnce ? 0 : targets ? READY_ALONE : READY });
+  };
+  const start = (kinds: readonly Kind[], stage?: StageId) => {
+    place(kinds, stage);
+    const targets = kinds.includes('nobody');
+    const atOnce = kinds.includes('sandbag');
+    Object.assign(s, { practice: targets || atOnce, run: targets ? { left: ALL_TARGETS, ticks: 0 } : null, winner: null, phase: atOnce ? 'play' : 'ready', clock: atOnce ? 0 : targets ? READY_ALONE : READY });
     say(atOnce ? 'go' : 'ready', 0, 0, 0);
   };
   for (const input of inputs) {
-    if (input.k === 'start') start(input.kinds);
+    if (input.k === 'start') start(input.kinds, input.stage);
+    else if (input.k === 'stage') s.phase === 'idle' && place(s.fighters.map((f) => f.kind), input.stage);
     else if (input.k === 'stop') s.phase = 'idle';
     else if (input.k === 'reset' && s.run) start(['rigger', 'nobody']);
     else if (input.k === 'reset') {
@@ -264,6 +269,7 @@ export function stepFight(prev: Fight, inputs: readonly Input[]): Fight {
       if (f.floor === null) f.since[BUTTONS.indexOf('slide')] = NEVER;
       if (Math.max(Math.abs(f.pad.x), Math.abs(f.pad.y)) < 0.35 || f.pad.x * f.aim.x < 0) f.slid = false;
       if (f.freeze > 0) {
+        if (f.floor !== null) f.y = heightOf(s.site, f.floor, s.tick);
         if (--f.freeze > 0) continue;
         if (f.launch) fly(f);
       }
@@ -474,7 +480,7 @@ function think(f: Fighter, me: Player, scene: Scene, say: Say): void {
     }
     case 'out':
       if (f.kind === 'nobody' || f.t < 55 || (!scene.practice && f.stocks <= 0)) return;
-      Object.assign(f, { ...spawn(placeOf(me, scene.fighters.length), f.kind), stocks: f.stocks, pad: f.pad, hands: f.hands, since: f.since });
+      Object.assign(f, { ...spawn(placeOf(me, scene.fighters.length, site), f.kind), stocks: f.stocks, pad: f.pad, hands: f.hands, since: f.since });
       f.floor = null;
       f.y = dropOf(site) + 76;
       return void go(f, 'ride');
@@ -815,7 +821,7 @@ function travel(f: Fighter, scene: Scene, say: Say): void {
     const pushing = f.act === 'dash' || f.act === 'run' || f.act === 'walk' || f.act === 'roll' || (f.act === 'move' && MOVES[f.move!].push && f.t <= MOVES[f.move!].push![1]);
     if (!pushing) f.vx = ease(f.vx, 0, f.act === 'crouch' ? GRIP * 0.7 : GRIP);
     f.x += f.vx + f.kx + centreOf(site, f.floor, tick) - centreOf(site, f.floor, tick - 1);
-    f.y = floors[f.floor]!.y;
+    f.y = heightOf(site, f.floor, tick);
     if (over(site, f.floor, f.x, tick)) return;
     if (CAREFUL.has(f.act)) {
       f.x = centreOf(site, f.floor, tick) + Math.sign(f.x - centreOf(site, f.floor, tick)) * floors[f.floor]!.half;
@@ -835,16 +841,15 @@ function travel(f: Fighter, scene: Scene, say: Say): void {
   f.y += f.vy + f.ky;
   const falling = f.y < from.y;
 
-  if (falling) {
-    // Holding down goes past the planks, but not while flying out of control.
-    const through = f.pad.y < -0.55 && !cannotAct(f) && f.act !== 'airDodge';
-    for (let i = floors.length - 1; i >= 0; i--) {
-      const floor = floors[i]!;
-      if (from.y < floor.y - 0.001 || f.y > floor.y || !over(site, i, f.x, tick) || (floor.thin && through)) continue;
-      f.floor = i;
-      f.y = floor.y;
-      return touchDown(f, say);
-    }
+  // Holding down goes past the planks, but not while flying out of control.
+  const through = f.pad.y < -0.55 && !cannotAct(f) && f.act !== 'airDodge';
+  for (let i = floors.length - 1; i >= 0; i--) {
+    const [before, now] = [heightOf(site, i, tick - 1), heightOf(site, i, tick)];
+    // A lift can come up under somebody who is hardly falling yet.
+    if (f.y - from.y >= now - before || from.y < before - 0.001 || f.y > now || !over(site, i, f.x, tick) || (floors[i]!.thin && through)) continue;
+    f.floor = i;
+    f.y = now;
+    return touchDown(f, say);
   }
   bump(f, from, floors[SLAB]!.half);
   const flight = CATCHES.has(f.act) || (f.act === 'move' && f.move === 'winch' && f.t > WINCH.at + 2);
