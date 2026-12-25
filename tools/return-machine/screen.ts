@@ -4,7 +4,7 @@ import { installPalette } from '../../src/shared/palette.ts';
 import { MOST_DELAY, screenDelay } from '../../src/motion/delay.ts';
 import { delayCheck } from '../../src/motion/delay-check.ts';
 import { Phones } from '../../src/motion/phones.ts';
-import { nlerp, type Quat } from '../../src/motion/quat.ts';
+import { nlerp, type Quat, type V3 } from '../../src/motion/quat.ts';
 import { Rollback } from '../../src/motion/rollback.ts';
 import type { Seat } from '../../src/motion/seats.ts';
 import { Stance } from '../../src/motion/stance.ts';
@@ -17,7 +17,7 @@ import type { Vec } from './tennis/physics.ts';
 import { initialGame, stepGame, type GameState } from './tennis/game.ts';
 import { Linger } from './tennis/linger.ts';
 import { LEVELS, MS_PER_TICK, SWING_LEAD, type Config, type Input, type Player, type Swing } from './tennis/sim.ts';
-import { alone, matchOver } from './tennis/wall.ts';
+import { alone, isReal, matchOver } from './tennis/wall.ts';
 import { CourtView } from './tennis/view.ts';
 
 const SETTINGS_KEY = 'plokmin:return-machine';
@@ -30,6 +30,8 @@ const MAX_CATCH_UP = 30;
 const SLIP_MS = 70;
 const STRINGS_MS = 18;
 const TRAIL = 14;
+/** Clocks that disagree by more ticks than this are being matched, or the game stands still. */
+const TOO_SOON = 20;
 const NO_SLIP: Vec = { x: 0, y: 0, z: 0 };
 
 export function startScreen(): void {
@@ -56,6 +58,21 @@ export function startScreen(): void {
       void sim.state; // replay now, so the count is this swing's
       const late = Math.round(performance.now() - time);
       lastSwing = added === 'ok' ? `swing arrived ${late} ms after its peak, replayed ${sim.replayed - before} ticks` : `swing arrived ${late} ms after its peak: ${added}`;
+    };
+    if (simulatedLag) setTimeout(arrive, simulatedLag);
+    else arrive();
+  }
+
+  /** The tick up to which each player's real racket is known. */
+  const known: [number, number] = [-Infinity, -Infinity];
+  /** A real racket is there all the time, so its every pose is an input, filed at the moment it was seen to answer. */
+  function pose(player: Player, q: Quat, time: number, push: V3): void {
+    const { game, racket } = settings.config;
+    if (game !== 'practice' || racket !== 'real' || phones.paused || delay.checking) return;
+    const arrive = () => {
+      const t = tickAt(time - screenDelay());
+      if (t > sim.tick + TOO_SOON) return;
+      if (sim.add({ tick: Math.floor(t), source: 'racket', seq: inputs++, data: { k: 'pose', player, pose: { t, q, push } } }) === 'ok') known[player] = t;
     };
     if (simulatedLag) setTimeout(arrive, simulatedLag);
     else arrive();
@@ -110,14 +127,16 @@ export function startScreen(): void {
       if (phones.taken.length === 2 && game === 'wall' && players === 1 && sim.state.phase === 'idle') void palette.exec('players 2');
     },
     left: (seat) => {
+      if (playerAt(seat) === 0 || !phones.taken.length) now({ k: 'pose', player: 0, pose: null });
       poses[seat] = null;
       stances[seat] = new Stance();
       syncStances();
       showPhones();
       if (sim.state.phase !== 'idle') toast('A phone dropped out. It will reconnect by itself.');
     },
-    pose: (seat, q) => {
+    pose: (seat, q, at, push) => {
       poses[seat] = q;
+      if (playerAt(seat) === 0) pose(0, q, at ?? performance.now(), push ?? [0, 0, 0]);
       if (stances[seat]!.update(q, performance.now())) syncStances();
     },
     press: (button) => void palette.exec(button),
@@ -183,6 +202,7 @@ export function startScreen(): void {
       } },
       { ...choice('game', 'Choose the game', ['return', 'wall', 'practice']), enabled: () => sim.state.phase === 'idle' },
       { ...choice('players', 'Players in the wall game', [1, 2]), enabled: () => sim.state.phase === 'idle' },
+      { ...choice('racket', 'Racket in wall practice', ['real', 'swung']), enabled: () => sim.state.phase === 'idle' },
       choice('level', 'Serve speed', ['rally', 'club', 'tour']),
       choice('spin', 'Serve spin', ['mix', 'flat', 'kick', 'slice']),
       choice('place', 'Serve placement', ['mix', 'wide', 'body', 't']),
@@ -227,10 +247,11 @@ export function startScreen(): void {
   // ---------- Words and numbers ----------
 
   function showSettings(): void {
-    const { level, spin, place, hand, players, game } = settings.config;
+    const { level, spin, place, hand, players, game, racket } = settings.config;
     $('.stage').dataset.game = game;
+    $('.stage').dataset.racket = racket;
     for (const b of document.querySelectorAll<HTMLElement>('[data-game-choice]')) b.ariaPressed = String(b.dataset.gameChoice === game);
-    for (const [id, value] of Object.entries({ level, spin, place, hand, players: String(players) })) $<HTMLSelectElement>(`#${id}`).value = value;
+    for (const [id, value] of Object.entries({ level, spin, place, hand, racket, players: String(players) })) $<HTMLSelectElement>(`#${id}`).value = value;
     // Share of the strip that counts as a hit; the strip spans 200 ms either way.
     $('#timing-window').style.width = `${(LEVELS[level].window * MS_PER_TICK) / 2}%`;
   }
@@ -256,7 +277,7 @@ export function startScreen(): void {
     $('#panel').hidden = !idle;
     $('#stop').hidden = idle;
     $('#score').hidden = idle;
-    $('#timing').hidden = idle;
+    $('#timing').hidden = idle || (s.game === 'practice' && isReal(s));
     $('#score').replaceChildren(...hud.chips.map(([label, value]) => h('div', {}, h('dt', {}, label), h('dd', {}, value))));
 
     const call = $('#call');
@@ -307,6 +328,8 @@ export function startScreen(): void {
   function hear(s: GameState): void {
     for (const e of s.events) {
       if (heard.has(e.id)) continue;
+      // A real racket is ahead of its phone by a guess, and what is heard can't be taken back.
+      if (e.kind === 'hit' && s.game === 'practice' && isReal(s) && known[0] < (s.lastHit?.tick ?? 0)) continue;
       heard.add(e.id);
       const player = s.game !== 'return' ? (e.kind === 'result' ? s.end?.player : s.lastHit?.player) ?? 0 : 0;
       if (e.kind === 'result') {
@@ -344,7 +367,7 @@ export function startScreen(): void {
     // The rules are at the present. What is drawn and heard waits by the racket for word of a swing.
     const present = sim.state;
     const inPlay = present.ball !== null && present.phase !== 'idle';
-    const { tick, fresh } = inPlay ? linger.at({ now: tickAt(time), ...awaited(present), delay: screenDelay() / MS_PER_TICK }) : { tick: linger.reset(tickAt(time)), fresh: false };
+    const { tick, fresh } = inPlay ? linger.at({ now: tickAt(time), ...awaited(present), delay: screenDelay() / MS_PER_TICK, known: present.game === 'practice' && isReal(present) ? known[0] : undefined }) : { tick: linger.reset(tickAt(time)), fresh: false };
     const whole = Math.min(sim.tick, Math.floor(tick));
     const s = sim.at(whole) ?? present;
 

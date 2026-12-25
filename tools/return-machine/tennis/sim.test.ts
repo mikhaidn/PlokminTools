@@ -3,7 +3,7 @@ import { Rollback } from '../../../src/motion/rollback.ts';
 import { aim, COURT, landing } from './physics.ts';
 import { initialState, LEVELS, MS_PER_TICK, planServe, SET_SIZE, step, summarise, SWING_LEAD, type Config, type Input, type Level, type Result, type Side, type SimState } from './sim.ts';
 
-const base: Config = { level: 'rally', spin: 'flat', place: 'wide', hand: 'right', game: 'return', players: 1 };
+const base: Config = { level: 'rally', spin: 'flat', place: 'wide', hand: 'right', game: 'return', players: 1, racket: 'swung' };
 type SwingInput = Extract<Input, { k: 'swing' }>;
 
 /** Plays the first ball of a set, with an optional swing `ms` from the ideal moment. */

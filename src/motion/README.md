@@ -6,6 +6,7 @@ What a game needs to use phones as controllers for one big screen. Nothing here 
 rollback.ts        snapshots, late inputs, replay
 clock.ts           the phone stamps moves on the screen's clock
 quat.ts, peak.ts   attitude maths; bursts of rotation and when each was fastest
+push.ts            how fast the phone is being pushed, felt over a fifth of a second
 swing.ts           a burst or a swipe -> { when, power, lift, curve }
 takes.ts, feel.ts  separate movements out of a stream; what is remembered about how somebody moves
 tune.ts, record.ts a few normal swings to learn from; the last few as text to paste into a chat
@@ -29,6 +30,8 @@ A game brings its rules as a pure `(state, inputs) -> state`, something that tur
 **Two hands.** With `touchToo`, fingers on the phone reach the game while it is being moved, so one hand can point and the other swipe. A game with a mark on the screen works out where the phone points on the phone itself, and sends it as an `aim` message on the fast channel: then the throw and the mark can't disagree.
 
 A motion game can tell a phone more than words and cues: `Phones.tell(seat, data)` arrives in the optional `message` of `startPhone`. Fishing sends how tight the line is.
+
+**Every attitude, in time.** `pose` messages also carry `at`, the screen's clock when the phone was held that way, and `push`, its speed in m/s to the east, north and up. Both are optional. A game that simulates what is held, rather than reading swings, files each one as an input at that time: wall practice in Return Machine does. They come over the lossy channel, so some are missing or out of order.
 
 **Games without motion** use `player.ts` on the phone instead of `phone.ts`, and say what they like in `game` messages: `Phones.tell(seat, data)` to one phone, `Player.tell(data)` to the screen, at most 16,000 characters each. The receiving side checks them. With `keepSeats`, a seat stays with its phone until the game releases it, even if the screen reloads, so a newcomer never sees what was meant for somebody whose phone went to sleep.
 
