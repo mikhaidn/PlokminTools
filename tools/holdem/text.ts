@@ -1,6 +1,6 @@
 /** Everything the screen and the phones say, worked out from the table. */
 import { best } from './cards.ts';
-import { blindsAt, canDeal, isLive, liveSeats, optionsFor, playerAt, readySeats, RISES, type Player, type Table } from './table.ts';
+import { blindsAt, canDeal, decided, isLive, leaders, liveSeats, optionsFor, playerAt, readySeats, RISES, type Player, type Table } from './table.ts';
 
 export const chips = (n: number) => n.toLocaleString('en-US');
 const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
@@ -50,6 +50,16 @@ export function resultText(t: Table, me?: number): { title: string; detail: stri
 /** "a pair of kings", but "two pair", "four sevens" and "ace high". */
 const article = (hand: string) => (/^(pair|straight|flush|full|royal)/.test(hand) ? `a ${hand}` : hand);
 
+/** What the big screen adds under a result when no hand comes after it, or not yet. */
+export function afterText(t: Table): string {
+  if (canDeal(t)) return '';
+  if (!t.config.knockout) return 'Waiting for another player with chips.';
+  if (!decided(t)) return 'Waiting for someone to come back.';
+  const first = leaders(t);
+  const names = `${list(first.map((s) => t.players[s]!.name))} ${first.length > 1 ? 'have' : 'has'}`;
+  return t.last ? `Time’s up, and ${names} the most chips.` : `${names} all the chips.`;
+}
+
 export interface SeatText {
   title: string;
   detail: string;
@@ -63,6 +73,7 @@ export function seatText(t: Table, seat: number): SeatText {
   const say = (title: string, detail = '', more: Partial<SeatText> = {}): SeatText => ({ title, detail, tone: '', ...more, buttons: { rebuy: '', show: '', deal: '', ...more.buttons } });
   const rebuy = `Take another ${chips(t.config.stack)}`;
   if (t.phase === 'lobby') {
+    if (t.config.knockout) return say('You’re in', 'Your cards are coming.');
     const others = readySeats(t).length - 1;
     return others > 0
       ? say('You’re in', `${others === 1 ? 'One other player is' : `${others} other players are`} here. Start when everyone has joined.`, { buttons: { deal: 'Start the game', rebuy: '', show: '' } })
@@ -72,12 +83,13 @@ export function seatText(t: Table, seat: number): SeatText {
     const { title, detail } = resultText(t, seat);
     const broke = p.stack === 0;
     const unseen = p.cards.length > 0 && !p.shows && !(isLive(p) && liveSeats(t).length > 1);
-    return say(title, broke ? `${detail}. You’re out of chips.` : detail, {
+    return say(title, broke ? `${detail}. ${t.config.knockout ? 'You’re out.' : 'You’re out of chips.'}` : detail, {
       tone: winnersOf(t).includes(seat) ? 'won' : '',
-      buttons: { rebuy: broke ? rebuy : '', show: unseen ? 'Show my cards' : '', deal: 'Next hand' },
+      buttons: { rebuy: broke && !t.config.knockout ? rebuy : '', show: unseen ? 'Show my cards' : '', deal: 'Next hand' },
     });
   }
   if (!p.cards.length) {
+    if (p.stack === 0 && t.config.knockout) return say('You’re out', 'The big screen shows who wins.');
     if (p.stack === 0) return say('Out of chips', 'Take more to play the next hand.', { buttons: { rebuy, show: '', deal: '' } });
     return say('You’re in the next hand', 'This one had already been dealt.');
   }
@@ -91,7 +103,7 @@ export function seatText(t: Table, seat: number): SeatText {
 /** Along the edge of the table. */
 export function handText(t: Table): string {
   const { small, big } = blindsAt(t.config, t.hand);
-  return `Hand ${t.hand} · Blinds ${chips(small)} and ${chips(big)}`;
+  return `${t.last ? 'Last hand' : `Hand ${t.hand}`} · Blinds ${chips(small)} and ${chips(big)}`;
 }
 
 export const riseText = (rise: (typeof RISES)[number]) => (rise ? `Go up every ${rise} hands` : 'Stay the same');

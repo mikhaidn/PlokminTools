@@ -13,7 +13,9 @@ const LEVELS = [1, 2, 3, 5, 8, 10, 15, 20, 30, 50];
 
 export interface Config {
   stack: (typeof STACKS)[number];
-  rise: (typeof RISES)[number];
+  rise: (typeof RISES)[number] | 2;
+  /** No more chips once yours are gone, and the game ends when one player has them all. */
+  knockout: boolean;
 }
 
 export type Move = 'fold' | 'check' | 'call' | 'raise';
@@ -74,6 +76,10 @@ export interface Table {
   /** Nobody can bet any more, so the hands left are face up while the rest of the board is dealt. */
   open: boolean;
   wins: Win[];
+  /** In a knockout: time is up, so nothing is dealt after this hand. */
+  last: boolean;
+  /** In a knockout: it's over, and everyone has had time to see the last hand. */
+  done: boolean;
 }
 
 export type TableEvent =
@@ -91,12 +97,17 @@ export type TableEvent =
   | { k: 'skip' }
   | { k: 'next' }
   | { k: 'rebuy'; seat: number }
+  /** For a knockout: time is up, and then the end of it. */
+  | { k: 'last' }
+  | { k: 'finish' }
   | { k: 'show'; seat: number };
 
-export const DEFAULTS: Config = { stack: 1000, rise: 0 };
+export const DEFAULTS: Config = { stack: 1000, rise: 0, knockout: false };
+/** A game short enough for the lobby. */
+export const TOURNAMENT: Config = { stack: 500, rise: 2, knockout: true };
 
 export function newTable(config: Config = DEFAULTS): Table {
-  return { config, players: Array.from({ length: MOST_PLAYERS }, () => null), phase: 'lobby', hand: 0, button: -1, board: [], deck: [], turn: null, turnNo: 0, toMatch: 0, minRaise: 0, open: false, wins: [] };
+  return { config, players: Array.from({ length: MOST_PLAYERS }, () => null), phase: 'lobby', hand: 0, button: -1, board: [], deck: [], turn: null, turnNo: 0, toMatch: 0, minRaise: 0, open: false, wins: [], last: false, done: false };
 }
 
 const NOT_IN_HAND = { cards: [], folded: false, bet: 0, put: 0, actedAt: null, deed: null, shows: false } satisfies Partial<Player>;
@@ -110,7 +121,15 @@ export const isLive = (p: Player) => p.cards.length > 0 && !p.folded;
 export const liveSeats = (t: Table) => seats(t, isLive);
 /** Would be dealt into the next hand. */
 export const readySeats = (t: Table) => seats(t, (p) => p.stack > 0 && !p.away && !p.left);
-export const canDeal = (t: Table) => t.phase !== 'betting' && t.phase !== 'moving' && readySeats(t).length > 1;
+export const canDeal = (t: Table) => t.phase !== 'betting' && t.phase !== 'moving' && !decided(t) && readySeats(t).length > 1;
+/** Whether a knockout has had its last hand. */
+export const decided = (t: Table) => t.done || (t.config.knockout && t.phase === 'over' && (t.last || seats(t, (p) => p.stack > 0 && !p.left).length < 2));
+/** Who has the most chips. Those who went away without coming back don't count while anyone is here. */
+export function leaders(t: Table): number[] {
+  const among = readySeats(t).length ? readySeats(t) : seats(t, () => true);
+  const most = Math.max(...among.map((s) => t.players[s]!.stack));
+  return among.filter((s) => t.players[s]!.stack === most);
+}
 
 /** The blinds for a hand, counting from 1. */
 export function blindsAt({ rise }: Config, hand: number): { small: number; big: number } {
@@ -309,9 +328,13 @@ export function step(t: Table, e: TableEvent): Table {
       return t.phase === 'moving' ? next(t) : t;
     case 'rebuy': {
       const p = playerAt(t, e.seat);
-      const broke = p && p.stack === 0 && (t.phase === 'over' || !isLive(p));
+      const broke = p && !t.config.knockout && p.stack === 0 && (t.phase === 'over' || !isLive(p));
       return broke ? edit(t, e.seat, { stack: t.config.stack, buyIns: p.buyIns + 1 }) : t;
     }
+    case 'last':
+      return t.config.knockout ? { ...t, last: true } : t;
+    case 'finish':
+      return t.config.knockout && t.phase === 'over' && !canDeal(t) ? { ...t, done: true } : t;
     case 'show':
       return t.phase === 'over' && playerAt(t, e.seat)?.cards.length ? edit(t, e.seat, { shows: true }) : t;
   }
