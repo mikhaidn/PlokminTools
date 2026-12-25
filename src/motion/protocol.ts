@@ -11,12 +11,12 @@ export type ToScreen =
   /** Phone attitude, turned so that north is towards the screen. Unreliable and frequent. */
   | { t: 'pose'; q: Quat }
   | { t: 'swing'; seq: number; at: number; power: number; lift: number; curve: number }
-  /** Anything else a game understands, stamped like a swing. What the names mean is the game's business. */
-  | { t: 'act'; seq: number; at: number; name: string; power: number }
+  /** Anything else a game understands, stamped like a swing. What the names mean is the game's business, and which of the numbers it uses: aim and curve are -1 (left) to 1. */
+  | { t: 'act'; seq: number; at: number; name: string; power: number; aim: number; curve: number }
   /** A button on the phone. */
   | { t: 'press'; button: 'start' | 'stop' };
 
-const CUES = ['hit', 'net', 'miss', 'block', 'clash', 'struck'] as const;
+const CUES = ['hit', 'net', 'miss', 'block', 'clash', 'struck', 'strike'] as const;
 export type CueKind = (typeof CUES)[number];
 
 export type ToPhone =
@@ -57,8 +57,9 @@ export function readToScreen(data: unknown): ToScreen | null {
       return time(seq) && time(at) && num(power, 0, 1) && num(lift, -1, 1) && num(curve, -1, 1) ? { t: 'swing', seq, at, power, lift, curve } : null;
     }
     case 'act': {
-      const { seq, at, name, power } = m;
-      return time(seq) && time(at) && typeof name === 'string' && /^[a-z-]{1,24}$/.test(name) && num(power, 0, 1) ? { t: 'act', seq, at, name, power } : null;
+      const { seq, at, name, power, aim = 0, curve = 0 } = m;
+      if (!time(seq) || !time(at) || typeof name !== 'string' || !/^[a-z-]{1,24}$/.test(name)) return null;
+      return num(power, 0, 1) && num(aim, -1, 1) && num(curve, -1, 1) ? { t: 'act', seq, at, name, power, aim, curve } : null;
     }
     case 'press':
       return m.button === 'start' || m.button === 'stop' ? { t: 'press', button: m.button } : null;

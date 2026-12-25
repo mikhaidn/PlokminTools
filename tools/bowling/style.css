@@ -1,0 +1,239 @@
+/* The alley keeps its own light in both themes; everything around it uses the tokens. */
+.stage {
+  --player-3: #b7e04a;
+  --player-4: #f06ab8;
+  --bw-wall: #10143a;
+  --bw-wall-low: #232a66;
+  --bw-mask: #1d2350;
+  --bw-band-1: #ff6a2b;
+  --bw-band-2: #ffc247;
+  --bw-band-3: #2fc4e0;
+  --bw-letters: #fff3d6;
+  --bw-wood: #e9b877;
+  --bw-wood-far: #f3d09a;
+  --bw-seam: #a8703a;
+  --bw-approach: #c98f55;
+  --bw-approach-seam: #8d5a2e;
+  --bw-mark: #7a4a22;
+  --bw-gutter: #2a2d49;
+  --bw-gutter-edge: #1b1d33;
+  --bw-cap: #33386b;
+  --bw-glow: #7f86e8;
+  --bw-pit: #0b0d1f;
+  --bw-curtain: #14173a;
+  --bw-pin: #fffdf6;
+  --bw-pin-shade: #cfcadb;
+  --bw-pin-line: #4a4468;
+  --bw-pin-far: #8886b4;
+  --bw-stripe: #e5283c;
+  --bw-holes: #1a1430;
+  --bw-bar: #3c4283;
+  --bw-meter: #ffc247;
+  background: var(--bw-wall);
+}
+.stage:not([data-mode='turns']) .for-turns {
+  display: none;
+}
+
+/* ---------- Over each lane ---------- */
+.lanes {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+}
+.lane {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-3);
+}
+.lane[hidden] {
+  display: none;
+}
+.sheet {
+  border-spacing: 0;
+  color: var(--stage-on-glass);
+  background: var(--stage-glass);
+  border-radius: var(--radius-md);
+  font-variant-numeric: tabular-nums;
+}
+/* Two lanes: the sheet spans its own. One lane: it keeps to the corner, clear of the pins. */
+.stage[data-mode='together'] .sheet {
+  margin: 0 auto;
+}
+.sheet th,
+.sheet td {
+  padding: 0;
+  text-align: center;
+  border-left: 1px solid rgb(255 255 255 / 0.14);
+}
+.sheet tr + tr > * {
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+}
+.sheet th {
+  padding: 0 var(--space-3) 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  border-left: 5px solid var(--who);
+}
+.sheet tr:first-child th {
+  border-top-left-radius: var(--radius-md);
+}
+.sheet tr:last-child th {
+  border-bottom-left-radius: var(--radius-md);
+}
+.sheet [data-player='1'] {
+  --who: var(--player-1);
+}
+.sheet [data-player='2'] {
+  --who: var(--player-2);
+}
+.sheet [data-player='3'] {
+  --who: var(--player-3);
+}
+.sheet [data-player='4'] {
+  --who: var(--player-4);
+}
+.sheet .is-now {
+  background: color-mix(in srgb, var(--who) 34%, transparent);
+}
+.sheet tr:not(.is-up) th {
+  font-weight: 450;
+}
+.marks {
+  display: flex;
+  justify-content: flex-end;
+}
+.marks i {
+  width: 26px;
+  height: 24px;
+  font-size: var(--text-md);
+  font-style: normal;
+  line-height: 24px;
+}
+.marks i + i {
+  background: rgb(255 255 255 / 0.1);
+  border-left: 1px solid rgb(255 255 255 / 0.14);
+}
+.sheet b {
+  display: block;
+  height: 28px;
+  font-size: var(--text-lg);
+  line-height: 26px;
+}
+.sheet .total {
+  min-width: 48px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-xl);
+  font-weight: 650;
+}
+.lane-call {
+  position: absolute;
+  top: 21%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-3));
+  padding: var(--space-2) var(--space-5);
+  color: var(--stage-on-glass);
+  text-align: center;
+  background: var(--stage-glass);
+  border-radius: var(--radius-md);
+  transform: translateX(-50%);
+}
+/* One lane: beside the sheet, which can be four players tall. */
+.stage:not([data-mode='together']) .lane-call {
+  top: 12%;
+  left: 74%;
+}
+.lane-call[hidden] {
+  display: none;
+}
+.lane-call strong {
+  font-size: clamp(1.5rem, 4vw, 3rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.lane-call[data-tone='great'] strong {
+  color: #ffd34d;
+}
+.lane-hint {
+  position: absolute;
+  bottom: var(--space-3);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-3));
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-md);
+  color: var(--stage-on-glass);
+  text-align: center;
+  background: var(--stage-glass);
+  border-radius: var(--radius-sm);
+  transform: translateX(-50%);
+}
+/* Ten frames on half a laptop screen. */
+.stage[data-frames='10'] .marks i {
+  width: clamp(12px, 1.5vw, 26px);
+  font-size: clamp(0.7rem, 1.1vw, 0.9375rem);
+}
+@media (max-width: 1100px) {
+  .marks i {
+    width: 16px;
+    font-size: var(--text-xs);
+  }
+  .sheet .total {
+    min-width: 36px;
+    font-size: var(--text-lg);
+  }
+}
+
+/* ---------- The phone: a ball to hold ---------- */
+.phone-buttons {
+  margin-top: var(--space-4);
+}
+.phone-ball {
+  position: relative;
+  flex: none;
+  align-self: center;
+  width: min(78vw, 46vh);
+  aspect-ratio: 1;
+  margin-bottom: var(--space-4);
+  background: radial-gradient(circle at 34% 28%, #5b62a8, #2a2f66 46%, #151838);
+  border-radius: 50%;
+  transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+.phone-ball i {
+  position: absolute;
+  top: 24%;
+  left: 36%;
+  width: 11%;
+  aspect-ratio: 1;
+  background: #0a0c20;
+  border-radius: 50%;
+}
+.phone-ball i:nth-child(2) {
+  left: 53%;
+}
+/* The thumb hole, where the thumb goes. */
+.phone-ball i:nth-child(3) {
+  top: 48%;
+  left: 40.5%;
+  width: 19%;
+}
+.phone.is-held .phone-ball {
+  box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
+  transform: scale(0.95);
+}
+.phone[data-input='swipe'] .phone-call {
+  border: 0;
+}
+@media (max-height: 520px) {
+  .phone-ball {
+    display: none;
+  }
+}

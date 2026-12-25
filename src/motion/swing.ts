@@ -3,7 +3,7 @@
  * when a player feels they hit the ball, not the moment we became sure it was a swing.
  */
 import { PeakFinder, type MotionSample } from './peak.ts';
-import { conj, headDirection, mul, type Quat } from './quat.ts';
+import { headDirection, rollBetween, type Quat } from './quat.ts';
 
 export interface Swing {
   /** Time of peak speed, on the clock of the samples (ms). */
@@ -50,12 +50,6 @@ export class SwingDetector {
       curve: Math.sign(roll) * clamp((Math.abs(roll) - ROLL_FREE) / (ROLL_FULL - ROLL_FREE), 0, 1),
     };
   }
-}
-
-/** Degrees the phone turned about its own long axis; positive is clockwise seen from the bottom edge. */
-function rollBetween(a: Quat, b: Quat): number {
-  const d = mul(conj(a), b);
-  return 2 * Math.atan2(Math.sign(d[0] || 1) * d[2], Math.abs(d[0])) * deg;
 }
 
 export interface SwipePoint {

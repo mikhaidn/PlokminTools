@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Plokmin Bowling",
+  "short_name": "Bowling",
+  "description": "Ten-pin bowling for two at once, or up to four taking turns. Your phones are the balls.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e0e11",
+  "theme_color": "#1d2350",
+  "icons": [
+    { "src": "../../icons/bowling.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "../../icons/bowling-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../../icons/bowling-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

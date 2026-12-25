@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1d2350" />
+    <meta name="description" content="Ten-pin bowling for two at once, or up to four taking turns. Your phones are the balls." />
+    <title>Bowling · Plokmin Tools</title>
+    <link rel="icon" href="/icons/bowling.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/bowling-192.png" />
+    <link rel="manifest" href="/tools/bowling/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- The screen: lanes, scores and setup. Shown unless the link carries a ball code. -->
+    <div id="screen" class="app" hidden>
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Bowling</h1>
+        <span class="spacer"></span>
+        <span id="phone-state" class="badge" role="status">No phone yet</span>
+        <button id="stop" class="btn btn-sm" type="button" data-cmd="stop" hidden>Stop <kbd>Esc</kbd></button>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main stage" data-phase="idle">
+        <canvas id="alley" aria-label="Bowling lanes, seen from behind the foul line" role="img"></canvas>
+
+        <div class="lanes">
+          <section id="lane-1" class="lane" aria-label="Lane 1" hidden>
+            <table class="sheet"><tbody id="sheet-1"></tbody></table>
+            <div id="call-1" class="lane-call" role="status" aria-live="polite" hidden></div>
+            <p id="hint-1" class="lane-hint" hidden></p>
+          </section>
+          <section id="lane-2" class="lane" aria-label="Lane 2" hidden>
+            <table class="sheet"><tbody id="sheet-2"></tbody></table>
+            <div id="call-2" class="lane-call" role="status" aria-live="polite" hidden></div>
+            <p id="hint-2" class="lane-hint" hidden></p>
+          </section>
+        </div>
+        <p id="net-stats" class="net-stats" hidden></p>
+
+        <section id="panel" class="panel" aria-labelledby="panel-title">
+          <div class="pair">
+            <canvas id="qr" class="qr" role="img" aria-label="QR code that turns a phone into a bowling ball"></canvas>
+            <p id="pair-text" class="text-sm"></p>
+            <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
+          </div>
+          <div class="setup stack">
+            <div class="row" role="group" aria-label="Game">
+              <button class="btn" type="button" data-cmd="mode together" data-mode-choice="together">Both at once</button>
+              <button class="btn" type="button" data-cmd="mode turns" data-mode-choice="turns">Take turns</button>
+              <button class="btn" type="button" data-cmd="mode solo" data-mode-choice="solo">Alone</button>
+            </div>
+            <h2 id="panel-title"></h2>
+            <p id="panel-text" class="muted"></p>
+            <div class="fields">
+              <label>Frames
+                <select id="frames" class="input" data-cmd="frames">
+                  <option value="3">3, a quick one</option>
+                  <option value="5">5</option>
+                  <option value="10">10, a full game</option>
+                </select>
+              </label>
+              <label class="for-turns">Players
+                <select id="players" class="input" data-cmd="players">
+                  <option>2</option>
+                  <option>3</option>
+                  <option>4</option>
+                </select>
+              </label>
+            </div>
+            <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Start <kbd>↵</kbd></button>
+            <ul class="tips text-sm muted">
+              <li><strong>Aim.</strong> Point the phone at the pins. Holding your thumb down picks up the ball and fixes the line.</li>
+              <li><strong>Bowl.</strong> Swing underarm and lift your thumb as your hand comes forward. Keep hold of the phone.</li>
+              <li><strong>Hook.</strong> Turn your wrist as you let go. The ball bends late, and a bend into the pocket beside the head pin gets the most strikes.</li>
+              <li><strong>No phone?</strong> <kbd>←</kbd> <kbd>→</kbd> aim, <kbd>A</kbd> <kbd>D</kbd> hook, and <kbd>Space</kbd> starts and stops the power meter.</li>
+            </ul>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- The ball: what the phone shows after scanning the code. -->
+    <main id="phone" class="phone" data-step="pickup" hidden>
+      <p id="phone-link" class="phone-link" role="status">Looking for the screen…</p>
+      <section class="phone-step" data-for="pickup">
+        <h1>Your phone is the ball</h1>
+        <p>Never let go of the phone itself. Only your thumb lets go of the ball. Leave room around you to swing.</p>
+        <button id="phone-pickup" class="btn btn-primary phone-main" type="button" data-cmd="pick-up">Pick up the ball</button>
+      </section>
+      <section class="phone-step" data-for="aim">
+        <h1>Point it at the screen</h1>
+        <p>Aim the top edge of the phone at the middle of the screen, then tap.</p>
+        <button class="btn btn-primary phone-main" type="button" data-cmd="centre">It’s pointing at the screen</button>
+      </section>
+      <section class="phone-step phone-play" data-for="play" id="pad">
+        <!-- At the top, away from the palm that holds the phone. -->
+        <div class="phone-buttons">
+          <button id="phone-start" class="btn btn-primary phone-main" type="button" data-cmd="start">Start</button>
+          <button id="phone-centre" class="btn" type="button" data-cmd="centre">Re-centre</button>
+          <button id="phone-mode" class="btn" type="button" data-cmd="input"></button>
+        </div>
+        <div class="phone-call" role="status" aria-live="polite">
+          <strong id="phone-title">Ready</strong>
+          <span id="phone-detail"></span>
+        </div>
+        <div class="phone-ball" aria-hidden="true"><i></i><i></i><i></i></div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

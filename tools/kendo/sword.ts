@@ -16,7 +16,7 @@ export function startSword(secret: string): void {
 
   function act(name: string, t: number, power = 0): void {
     const at = phone.toScreenTime(t);
-    if (at !== null && phone.playing) phone.send({ t: 'act', seq: sent++, at, name, power });
+    if (at !== null && phone.playing) phone.send({ t: 'act', seq: sent++, at, name, power, aim: 0, curve: 0 });
   }
   const made = (c: CutMade | null) => c && act(cutName(c.cut), c.t, c.power);
 

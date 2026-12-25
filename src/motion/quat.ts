@@ -49,3 +49,9 @@ export function nlerp(a: Quat, b: Quat, t: number): Quat {
   const n = Math.hypot(...q) || 1;
   return q.map((v) => v / n) as unknown as Quat;
 }
+
+/** Degrees the phone turned about its own long axis; positive is clockwise seen from the bottom edge. */
+export function rollBetween(a: Quat, b: Quat): number {
+  const d = mul(conj(a), b);
+  return 2 * Math.atan2(Math.sign(d[0] || 1) * d[2], Math.abs(d[0])) * (180 / Math.PI);
+}
