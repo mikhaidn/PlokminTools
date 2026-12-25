@@ -55,6 +55,10 @@ test('somebody alone practises against the wall, and checks the TV from the host
   await pickUp(ana);
   await expect(game(page).locator('.stage')).toHaveAttribute('data-game', 'practice');
   await expect(game(page).locator('.stage')).toHaveAttribute('data-phase', /ready|rally/);
+  // Whoever walks in can still join.
+  await expect(page.locator('#join-qr')).toBeVisible();
+  await expect(page.locator('#join')).toContainText((await page.locator('#code').textContent())!);
+  await expect(page.locator('#join')).toContainText('/PlokminTools/join');
   await ana.getByRole('button', { name: 'Menu', exact: true }).click();
   await ana.getByRole('button', { name: 'Check the TV’s delay' }).click();
   await expect(game(page).getByRole('heading', { name: 'Tap when the ball lands' })).toBeVisible();

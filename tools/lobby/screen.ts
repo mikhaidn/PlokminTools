@@ -24,6 +24,8 @@ const BEAT_MS = 1000;
 const PARTING_MS = 500;
 /** Pairing services are tried for this long before the screen says that phones can't get in. */
 const OFFLINE_MS = 10_000;
+/** With this many playing, a game needs the whole screen. */
+const CROWD = 6;
 /** How long the host's phone may be quiet before somebody stands in as host. */
 const HOST_AWAY_MS = 8000;
 /** Then their figure leaves too. Their place is still theirs if they come back while nobody else has it. */
@@ -341,8 +343,10 @@ export function startLobby(): () => boolean {
 
   // ---------- Drawing ----------
 
-  drawQr($<HTMLCanvasElement>('#qr'), joinUrl);
+  for (const id of ['#qr', '#join-qr']) drawQr($<HTMLCanvasElement>(id), joinUrl);
   $('#address').textContent = address;
+  $('#join-address').append(location.host, h('wbr'), address.slice(location.host.length));
+  $('#join-code').textContent = code;
   $('#code').setAttribute('aria-label', `Room code ${[...code].join(' ')}`);
   $('#code').append(...[...code].map((letter) => h('span', {}, letter)));
 
@@ -434,7 +438,8 @@ export function startLobby(): () => boolean {
     $('#join').hidden = R.placeFor(room) === null;
     const small = room.phase === 'play' && !room.paused;
     $('#join').classList.toggle('is-small', small);
-    $('#join').textContent = small ? code : `Join with ${code}`;
+    // Somebody is playing in that corner then, and hardly anybody is left to come in.
+    $('#join').classList.toggle('is-tiny', small && room.seats.length >= CROWD);
     const waiting = room.phase === 'play' ? waitingText(room) : '';
     $('#next').hidden = !waiting;
     $('#next').textContent = waiting;
