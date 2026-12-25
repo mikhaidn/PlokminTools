@@ -69,6 +69,7 @@ test('tennis learns a normal swing, keeps it, and hands over a recording', async
   await expect(phone.locator('.phone-learned')).toContainText(/Your wrist rolls about \d+° by itself/);
 
   await phone.getByRole('button', { name: 'Copy my last swings' }).click();
+  await expect(phone.locator('.toast')).toContainText('Copied');
   const code = await phone.evaluate(() => navigator.clipboard.readText());
   const { game, feel, moves } = readRecording(code);
   expect(game).toBe('racket');
@@ -128,6 +129,7 @@ test('what is tuned in the lobby holds on the game’s own page', async ({ page,
   for (let n = 0; n < 4; n++) await swing(frame);
   await expect(hand.getByRole('heading', { name: 'Tuned to your swing' })).toBeVisible();
   await hand.getByRole('button', { name: 'Copy my last swings' }).click();
+  await expect(hand.locator('.toast')).toContainText('Copied');
   expect(readRecording(await phone.evaluate(() => navigator.clipboard.readText())).moves.length).toBeGreaterThan(2);
 
   const alone = await context.newPage();
