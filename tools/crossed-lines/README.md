@@ -1,6 +1,6 @@
 # Crossed Lines
 
-Everyone writes something. The next player draws it, the next one says what they see, the next draws that, and so on. Then the shared screen shows how every line went wrong. Two to eight players.
+Everyone writes something, or takes the words the box offers them. The next player draws it, the next one says what they see, the next draws that, and so on. Then the shared screen shows how every line went wrong. Two to eight players.
 
 ## Play
 
@@ -10,7 +10,9 @@ Everyone writes something. The next player draws it, the next one says what they
 
 **Only one phone?** Open the page on it and choose **Pass one around**. There is one line for everybody, and each page stays hidden until the next player has the phone.
 
-- **Always ends on words**, so there is something to compare with the start. With your own first words that takes an odd number of turns; with words dealt from the box, an even one. Two players are always dealt words. One phone going around gives everybody a turn, so there the number of players decides.
+- **Your words or the box's?** Every line starts with a choice: write your own, or tap the card with words from the box. Choose nothing in time and you get the card. **First words: Dealt from the box** skips this, and everyone draws straight away.
+- **Always ends on words**, so there is something to compare with the start. With chosen first words that takes an odd number of turns; with dealt ones, an even number.
+- **Only two?** You draw the words you chose yourself, and the other one guesses. One phone going around an even number of people does the same, so that everybody gets a turn.
 - **Time's up?** Whatever is on the page goes on. If it's empty, the next player gets the page before it and does the job that was left out.
 - **Dropped out?** Your phone gets its seat, your page and your unfinished drawing back. The others wait 15 seconds at most. The clock stops if everyone is gone or the screen was asleep.
 - **Joined late?** You're in the next game.

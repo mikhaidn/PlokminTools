@@ -6,7 +6,6 @@ import type { Command } from '../../src/shared/commands.ts';
 import { handheld } from '../../src/motion/touch.ts';
 import { h, toast } from '../../src/shared/dom.ts';
 import { LONGEST_WORDS } from './game.ts';
-import { IDEAS } from './ideas.ts';
 import { change, changes, COLOURS, encode, hasRoom, isBlank, PAPER, PENS, simplify, type Ink, type Point } from './ink.ts';
 import { fit, paint, paintLine } from './paint.ts';
 import { clock, list, TASKS } from './text.ts';
@@ -37,6 +36,8 @@ export function mountPad(root: HTMLElement, tell: (msg: FromPhone) => boolean): 
   let before: Ink[] = [];
   /** Nothing done here yet, so what the screen kept from before a reload is welcome. */
   let untouched = true;
+  /** The box's words are chosen, not the ones in the text box. */
+  let taken = false;
   let colour = 0;
   let pen = 1;
 
@@ -49,6 +50,8 @@ export function mountPad(root: HTMLElement, tell: (msg: FromPhone) => boolean): 
   const picture = h('canvas', { className: 'paper', role: 'img', ariaLabel: 'The drawing to guess' });
   const box = h('textarea', { className: 'hand slip-box', maxLength: LONGEST_WORDS, rows: 2, ariaLabel: 'Your words', enterKeyHint: 'send', autocomplete: 'off' });
   const sheet = h('canvas', { className: 'paper', role: 'img', ariaLabel: 'Your drawing' });
+  const offer = h('span', { className: 'hand' });
+  const card = h('button', { className: 'offer', type: 'button', dataset: { cmd: 'take' } }, h('span', { className: 'offer-from' }, 'Or take this from the box'), offer);
   const button = (label: string, cmd: string, className = 'btn', text = label) => h('button', { className, type: 'button', ariaLabel: label, dataset: { cmd } }, text);
   const inks = COLOURS.map((c, i) => {
     const b = button(c.name === 'eraser' ? 'Eraser' : `${c.name} pen`, `ink ${c.name}`, `btn pot${i === COLOURS.length - 1 ? ' is-eraser' : ''}`, '');
@@ -65,7 +68,7 @@ export function mountPad(root: HTMLElement, tell: (msg: FromPhone) => boolean): 
   const parts = {
     words,
     picture: h('div', { className: 'paper-room' }, picture),
-    write: h('div', { className: 'write' }, box, button('Give me an idea', 'idea')),
+    write: h('div', { className: 'write' }, box, card),
     sheet: h('div', { className: 'paper-room' }, sheet),
     tools: h('div', { className: 'pots' }, ...inks, button('Undo', 'undo', 'btn', '↶'), button('Clear the page', 'clear', 'btn', '✕')),
     foot: h('div', { className: 'foot' }, h('div', { className: 'nibs' }, ...pens), send),
@@ -80,7 +83,6 @@ export function mountPad(root: HTMLElement, tell: (msg: FromPhone) => boolean): 
   function layout(): void {
     if (!task) return;
     const { kind, done } = task;
-    const idea = parts.write.lastElementChild as HTMLElement;
     slip.dataset.kind = kind;
     parts.words.hidden = done || kind !== 'draw';
     parts.picture.hidden = done || kind !== 'guess';
@@ -91,7 +93,9 @@ export function mountPad(root: HTMLElement, tell: (msg: FromPhone) => boolean): 
     parts.foot.firstElementChild!.toggleAttribute('hidden', kind !== 'draw');
     parts.sent.hidden = !done;
     title.hidden = done;
-    idea.hidden = kind !== 'write';
+    card.hidden = kind !== 'write';
+    card.ariaPressed = String(taken);
+    parts.write.toggleAttribute('data-taken', taken);
     inks.forEach((b, i) => (b.ariaPressed = String(i === colour)));
     pens.forEach((b, i) => (b.ariaPressed = String(i === pen)));
     waiting.textContent = task.waiting.length ? `Waiting for ${list(task.waiting)}` : '';
@@ -161,12 +165,17 @@ export function mountPad(root: HTMLElement, tell: (msg: FromPhone) => boolean): 
   // ---------- Writing ----------
 
   let typing: ReturnType<typeof setTimeout> | undefined;
+  const chosen = () => (task && taken ? task.offer : box.value);
   const say = () => {
     clearTimeout(typing);
-    if (task && task.kind !== 'draw') tell({ k: 'words', turn: task.turn, text: box.value });
+    if (task && task.kind !== 'draw') tell({ k: 'words', turn: task.turn, text: chosen() });
   };
   box.addEventListener('input', () => {
     untouched = false;
+    if (taken) {
+      taken = false;
+      layout();
+    }
     clearTimeout(typing);
     typing = setTimeout(say, TYPING_MS);
   });
@@ -218,8 +227,10 @@ export function mountPad(root: HTMLElement, tell: (msg: FromPhone) => boolean): 
         untouched = true;
         colour = 0;
         pen = 1;
-        box.value = next.mine;
+        taken = next.offer !== '' && next.mine === next.offer;
+        box.value = taken ? '' : next.mine;
         box.placeholder = TASKS[next.kind].hint;
+        offer.textContent = next.offer;
         from.textContent = [next.from ? `From ${next.from}` : next.kind === 'write' ? 'A new line' : 'From the box', `${next.step + 1} of ${next.steps}`].join(' · ');
         time.textContent = '';
         title.textContent = TASKS[next.kind].title;
@@ -228,8 +239,8 @@ export function mountPad(root: HTMLElement, tell: (msg: FromPhone) => boolean): 
         repaint();
       }
       layout();
-      // On a phone the keyboard would cover the drawing before anyone has seen it.
-      if (fresh && !next.done && (next.kind === 'write' || (next.kind === 'guess' && !handheld))) box.focus();
+      // On a phone the keyboard would cover the drawing, or the box's words, before anyone has seen them.
+      if (fresh && !next.done && next.kind !== 'draw' && !handheld) box.focus();
     },
     ink({ turn, which, from, strokes }) {
       if (turn !== task?.turn) return;
@@ -258,7 +269,7 @@ export function mountPad(root: HTMLElement, tell: (msg: FromPhone) => boolean): 
         if (!task) return;
         lift();
         if (task.kind === 'draw' && isBlank(ink)) throw new Error('Draw something first. Anything.');
-        if (task.kind !== 'draw' && !box.value.trim()) throw new Error('Write something first. Anything.');
+        if (task.kind !== 'draw' && !chosen().trim()) throw new Error(task.offer ? 'Write something, or take the words from the box.' : 'Write something first. Anything.');
         say();
         sync();
         if (!tell({ k: 'done', turn: task.turn, done: true })) throw new Error('Not connected right now. Try again in a moment.');
@@ -284,9 +295,11 @@ export function mountPad(root: HTMLElement, tell: (msg: FromPhone) => boolean): 
         pen = option(PENS, a);
         layout();
       } },
-      { id: 'idea', title: 'Fill in an idea', enabled: () => task?.kind === 'write' && !task.done, run: () => {
-        box.value = IDEAS[Math.floor(Math.random() * IDEAS.length)]!;
+      { id: 'take', title: 'Take the words from the box, or go back to your own', enabled: () => task?.kind === 'write' && !task.done, run: () => {
+        taken = !taken;
         untouched = false;
+        box.blur();
+        layout();
         say();
       } },
     ],

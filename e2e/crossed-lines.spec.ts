@@ -117,13 +117,43 @@ test('three phones write, draw and guess, and the screen shows how every line we
   await expect(page.getByRole('heading', { name: 'Write something to draw' })).toBeVisible();
 });
 
-test('two phones are dealt words, and a game waits for nobody who joins late', async ({ page, context }) => {
+test('two phones can choose words from the box or be dealt them, and a game waits for nobody who joins late', async ({ page, context }) => {
   test.setTimeout(90_000);
   await page.goto(PAGE);
   const ana = await join(page, context, 'Ana');
   const bo = await join(page, context, 'Bo');
   await page.bringToFront();
   await page.keyboard.press('Enter');
+
+  // Nothing chosen yet, so there is nothing to pass on.
+  await passOn(ana);
+  await expect(ana.locator('.toast')).toContainText('take the words from the box');
+  const card = ana.getByRole('button', { name: 'Or take this from the box' });
+  const offered = (await card.locator('.hand').textContent())!;
+  await ana.getByLabel('Your words').fill('mine');
+  await card.click();
+  await expect(card).toHaveAttribute('aria-pressed', 'true');
+  // The choice is still there after a reload, and typing takes it back.
+  await ana.reload();
+  await expect(card).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 });
+  await ana.getByLabel('Your words').fill('mine after all');
+  await expect(card).toHaveAttribute('aria-pressed', 'false');
+  await card.click();
+  await passOn(ana);
+  await bo.getByLabel('Your words').fill('a fine hat');
+  await passOn(bo);
+  // Two draw their own.
+  await expect(ana.locator('.slip-from')).toContainText('From the box · 2 of 3');
+  await expect(ana.locator('.slip-words')).toHaveText(offered);
+  await expect(bo.locator('.slip-from')).toContainText('From you · 2 of 3');
+  await expect(bo.locator('.slip-words')).toHaveText('a fine hat');
+
+  // Without the choice, everyone draws straight away.
+  await page.bringToFront();
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await page.locator('#first').selectOption('deal');
+  await page.getByRole('button', { name: 'Start' }).click();
   await expect(ana.locator('.slip-from')).toContainText('From the box · 1 of 2');
   const cy = await join(page, context, 'Cy');
   await expect(cy.getByRole('heading', { name: 'Hold the line' })).toBeVisible();
@@ -172,7 +202,13 @@ test('in the lobby, it starts by itself, uses the lobby’s names, and keeps its
   await ana.getByRole('button', { name: 'Start Crossed Lines' }).click();
 
   const screen = page.frameLocator('#frame iframe');
-  await expect(screen.getByRole('heading', { name: 'Draw what it says' })).toBeVisible({ timeout: 15_000 });
+  await expect(screen.getByRole('heading', { name: 'Write something to draw' })).toBeVisible({ timeout: 15_000 });
+  for (const phone of people) {
+    const mine = phone.frameLocator('#frame iframe');
+    await mine.getByRole('button', { name: 'Or take this from the box' }).click();
+    await mine.getByRole('button', { name: 'Pass it on' }).click();
+  }
+  await expect(screen.getByRole('heading', { name: 'Draw what it says' })).toBeVisible();
   await expect(screen.locator('#crew')).toContainText('Ana');
   for (const phone of people) {
     const mine = phone.frameLocator('#frame iframe');
@@ -205,7 +241,7 @@ test('in the lobby, it starts by itself, uses the lobby’s names, and keeps its
   await expect(page.locator('#card')).toHaveClass(/is-strip/);
   // Another one, without joining again.
   await ana.getByRole('button', { name: 'Play again' }).click();
-  await expect(screen.getByRole('heading', { name: 'Draw what it says' })).toBeVisible({ timeout: 15_000 });
+  await expect(screen.getByRole('heading', { name: 'Write something to draw' })).toBeVisible({ timeout: 15_000 });
 });
 
 test.describe('on one phone', () => {
@@ -213,23 +249,23 @@ test.describe('on one phone', () => {
   test('it goes around, and hides each page until the next player has it', async ({ page }) => {
     await page.goto(PAGE);
     await expect(page.getByRole('heading', { name: 'Pass it around' })).toBeVisible();
-    await page.locator('#people').selectOption('3');
+    await page.locator('#people').selectOption('2');
     await page.getByRole('button', { name: 'Start' }).tap();
 
     await expect(page.getByRole('heading', { name: 'Player 1 starts' })).toBeVisible();
     await page.getByRole('button', { name: 'I’ve got it' }).tap();
-    await page.getByRole('button', { name: 'Give me an idea' }).tap();
-    const idea = await page.getByLabel('Your words').inputValue();
-    expect(idea.length).toBeGreaterThan(5);
+    const card = page.getByRole('button', { name: 'Or take this from the box' });
+    const idea = (await card.locator('.hand').textContent())!;
+    await card.tap();
     await passOn(page);
 
-    await expect(page.getByRole('heading', { name: 'Pass it to Player 2' })).toBeVisible();
-    await expect(page.locator('.slip-words')).toBeHidden();
-    await page.getByRole('button', { name: 'I’ve got it' }).tap();
+    // Player 1 draws it too, so the phone stays where it is.
     await expect(page.locator('.slip-words')).toHaveText(idea);
     await stroke(page, [0.2, 0.2], [0.8, 0.8]);
     await passOn(page);
 
+    await expect(page.getByRole('heading', { name: 'Pass it to Player 2' })).toBeVisible();
+    await expect(page.locator('.pad')).toBeHidden();
     await page.getByRole('button', { name: 'I’ve got it' }).tap();
     expect(await inked(page, 'The drawing to guess')).toBeGreaterThan(100);
     await page.getByLabel('Your words').fill(idea.toUpperCase());
