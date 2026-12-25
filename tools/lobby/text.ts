@@ -1,6 +1,6 @@
 /** What the big screen and the phones say. Pure. */
 import type { Progress } from '../../src/motion/link.ts';
-import { gameBy, posterBy, posterSlug, settingsFor, type Game, type Option, type Poster } from './games.ts';
+import { ANY_GAME, gameBy, LOUDNESS, posterBy, posterSlug, settingsFor, SOUND, type Game, type Option, type Poster } from './games.ts';
 import { able, ahead, leading, names, nextUp, person, present, running, votes, type Room } from './room.ts';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -106,8 +106,21 @@ export function menuFor(r: Room, me: number): Menu | null {
   return { title: 'Paused', close: 'Carry on', start: '', again: { text: short || 'Start over', enabled: !short }, actions: game.actions ?? [], note: game.options.length ? 'Start over to play with a new setting.' : '' };
 }
 
-/** What the host can choose now, for the game that is on or the one that would start. `of` is the game, or the poster that has several. */
-export function optionsNow(r: Room): { of: string; option: Option; value: string }[] | null {
+/** Something the host can choose, and what it is now. `of` is the game, or the poster that has several. */
+export interface Setting {
+  of: string;
+  option: Option;
+  value: string;
+}
+
+/** How loud the big screen is. The host can change it at any time. */
+export function soundNow(r: Room): Setting {
+  const value = r.options[ANY_GAME]?.[SOUND.id] ?? SOUND.usual;
+  return { of: ANY_GAME, option: SOUND, value: value in LOUDNESS ? value : SOUND.usual };
+}
+
+/** What the host can choose now, for the game that is on or the one that would start. */
+export function optionsNow(r: Room): Setting[] | null {
   const slug = r.phase === 'choose' ? ahead(r) : r.pick;
   if (!slug) return null;
   const poster = r.phase === 'choose' ? posterBy(slug) : undefined;

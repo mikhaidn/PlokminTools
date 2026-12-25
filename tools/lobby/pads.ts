@@ -3,7 +3,7 @@ import type { PadKey, Way } from '../../src/motion/gamepad.ts';
 import { gameBy, POSTERS, posterBy, posterSlug } from './games.ts';
 import type { ToLobby } from './protocol.ts';
 import { ahead, person, running, type Room } from './room.ts';
-import { menuFor, optionsNow, shortOf } from './text.ts';
+import { menuFor, optionsNow, shortOf, soundNow } from './text.ts';
 
 /** Something to go through with left and right. */
 export interface Row {
@@ -32,7 +32,7 @@ const next = <T>(list: readonly T[], now: number, by: number): T => list[(now < 
 const both = (does: string, say: ToLobby): Key[] => [{ key: 'a', does, say }, { key: 'start', does, say }];
 
 function options(r: Room): Row[] {
-  return (optionsNow(r) ?? []).map(({ of, option, value }) => {
+  return [...(optionsNow(r) ?? []), soundNow(r)].map(({ of, option, value }) => {
     const at = option.values.findIndex((v) => v.value === value);
     return { name: option.name, value: option.values[at]?.name ?? '', turn: (by) => ({ r: 'option', game: of, id: option.id, value: next(option.values, at, by).value }) };
   });

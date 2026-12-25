@@ -6,7 +6,7 @@ import { expect, test } from './fixtures.ts';
  * site/js/shared.js promises. Whether the real one does is tested there (tests/e2e.py, together).
  */
 const PARLOR = `<!doctype html><title>Stand-in</title>
-<output id="moves"></output><output id="held"></output>
+<output id="moves"></output><output id="held"></output><output id="loudness"></output>
 <button id="move">Move</button><button id="undo">Undo</button><button id="deal">New game</button><button id="pick">Pick up</button><button id="solve">Solve</button>
 <script>
   const around = parent.parlorTable;
@@ -27,6 +27,7 @@ const PARLOR = `<!doctype html><title>Stand-in</title>
     now: () => game,
     follow: (g) => { if (g.moves.includes('cheat')) return false; game = g; draw(); return true; },
     point: (holds) => { $('held').textContent = holds.map((h) => h.name + ' ' + h.colour + ' ' + h.cards).join(); },
+    loudness: (to) => { $('loudness').textContent = to; },
   });
 </script>`;
 
@@ -127,6 +128,14 @@ test('from the lobby, everybody solves it together', async ({ page, context }) =
   await inside(ben).getByRole('button', { name: 'Move' }).click({ timeout: 15_000 });
   await expect(inside(page).locator('#moves')).toHaveText('1: move 1');
   await expect(page.locator('#card')).toBeHidden();
+
+  // Its sounds are The Parlor's, and the host's menu sets those as well.
+  await expect(inside(page).locator('#loudness')).toHaveText('1');
+  await ana.getByRole('button', { name: 'Menu', exact: true }).click();
+  await ana.locator('#menu-sound').getByRole('button', { name: 'Off' }).click();
+  await expect(inside(page).locator('#loudness')).toHaveText('0');
+  await expect(inside(ana).locator('#loudness')).toBeEmpty();
+  await ana.getByRole('button', { name: 'Carry on' }).click();
 
   // Somebody who comes in now moves cards at once.
   const cleo = await enter('Cleo');

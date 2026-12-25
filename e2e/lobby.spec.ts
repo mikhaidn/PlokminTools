@@ -251,6 +251,66 @@ test('the host runs a game from their phone: settings, pause, start over', async
   await expect(game(page).locator('#sheet-2 td')).toHaveCount(4, { timeout: 15_000 });
 });
 
+/** Keeps what a page plays through, so a test can see how loud that is and how often something sounded. */
+const listen = (context: BrowserContext) =>
+  context.addInitScript(() => {
+    const connect = AudioNode.prototype.connect as (this: AudioNode, to: AudioNode) => AudioNode;
+    AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode) {
+      const heard = ((window as unknown as { heard?: Heard }).heard ??= { out: null, count: 0 });
+      if (to instanceof AudioDestinationNode) heard.out = this as GainNode;
+      else if (to === heard.out) heard.count++;
+      return connect.call(this, to);
+    } as typeof AudioNode.prototype.connect;
+  });
+interface Heard {
+  out: GainNode | null;
+  count: number;
+}
+const heardBy = (screen: ReturnType<typeof game> | Page) => screen.locator('body').evaluate(() => {
+  const heard = (window as unknown as { heard?: Heard }).heard;
+  return { loudness: heard?.out?.gain.value ?? null, count: heard?.count ?? 0 };
+});
+
+test('the host sets how loud the big screen is, in the lobby and in every game', async ({ page, context }) => {
+  test.setTimeout(40_000);
+  await listen(context);
+  const code = await openLobby(page);
+  const ana = await joinWith(context, code, 'Ana');
+  const ben = await joinWith(context, code, 'Ben');
+  const sound = (level: string) => ana.getByRole('group', { name: 'TV sound' }).filter({ visible: true }).getByRole('button', { name: level });
+
+  // A browser lets a page make sound once somebody has pressed something on it.
+  await ana.getByRole('button', { name: 'See the 2 people in the room' }).click();
+  await expect(sound('Loud')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Shift');
+  await sound('Quiet').click();
+  await expect.poll(() => heardBy(page)).toEqual({ loudness: expect.closeTo(0.2), count: 1 });
+  await ben.getByRole('button', { name: 'See the 2 people in the room' }).click();
+  await expect(ben.getByRole('heading', { name: 'In the room' })).toBeVisible();
+  await expect(ben.getByRole('group', { name: 'TV sound' })).toBeHidden();
+  await ben.getByRole('button', { name: 'Done' }).click();
+  await ana.getByRole('button', { name: 'Done' }).click();
+
+  // The game starts that loud, without anybody touching the big screen again.
+  await ana.getByRole('button', { name: 'Cards' }).click();
+  await ana.getByRole('button', { name: 'Hold’em', exact: true }).click();
+  await ana.getByRole('button', { name: 'Start Hold’em' }).click();
+  await expect(page.locator('#card')).toBeHidden({ timeout: 15_000 });
+  await expect.poll(async () => (await heardBy(game(page))).count, { timeout: 15_000 }).toBeGreaterThan(0);
+  expect((await heardBy(game(page))).loudness).toBeCloseTo(0.2);
+
+  // And follows the menu during the game, where it is no reason to start over.
+  await ana.getByRole('button', { name: 'Menu', exact: true }).click();
+  await expect(sound('Quiet')).toHaveAttribute('aria-pressed', 'true');
+  await sound('Off').click();
+  await expect.poll(async () => (await heardBy(game(page))).loudness).toBe(0);
+  await sound('Medium').click();
+  await expect.poll(async () => (await heardBy(game(page))).loudness).toBeCloseTo(0.5);
+  await ana.getByRole('button', { name: 'Pick another game' }).click();
+  await ana.getByRole('button', { name: 'See the 2 people in the room' }).click();
+  await expect(sound('Medium')).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('every game takes every setting the lobby offers', async ({ page, context }) => {
   test.setTimeout(120_000);
   const code = await openLobby(page);

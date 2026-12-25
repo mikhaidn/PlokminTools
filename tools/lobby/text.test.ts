@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import * as R from './room.ts';
-import { gameBy, posterBy } from './games.ts';
-import { cardFor, floorText, menuFor, optionsNow, phoneScreen, pictureOf, shortOf, troubleText, waitingText, worldText } from './text.ts';
+import { ANY_GAME, gameBy, optionOf, posterBy } from './games.ts';
+import { cardFor, floorText, menuFor, optionsNow, phoneScreen, pictureOf, shortOf, soundNow, troubleText, waitingText, worldText } from './text.ts';
 
 const three = ['Ana', 'Ben', 'Cleo'].reduce((r, name, n) => R.enter(r, n, name), R.emptyRoom('kendo'));
 
@@ -95,6 +95,18 @@ it('has one poster for the card games, and the host says which', () => {
   expect(pictureOf(r, cards).art).toBe(gameBy('freecell').art);
   // Once it has started, the menu is about that game only.
   expect(which(R.start(r, 8))).toEqual([]);
+});
+
+it('keeps how loud it is through every game', () => {
+  let r = R.start(R.setOption(three, ANY_GAME, 'sound', 'quiet'), 2);
+  expect(soundNow(r).value).toBe('quiet');
+  r = R.back(R.play(R.start(r, 3)));
+  expect(soundNow(R.pick(r, 'kendo')).value).toBe('quiet');
+  // It isn't a setting of the game, so it doesn't wait for a new one.
+  expect(optionsNow(r)!.map((o) => o.option.id)).not.toContain('sound');
+  expect(soundNow(three).value).toBe('loud');
+  expect(soundNow(R.setOption(three, ANY_GAME, 'sound', 'nonsense')).value).toBe('loud');
+  expect(optionOf(ANY_GAME, 'frames')).toBeUndefined();
 });
 
 it('counts votes for Cards together, and lets the host say which before it starts', () => {

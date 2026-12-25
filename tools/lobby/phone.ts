@@ -18,7 +18,7 @@ import { openGame } from './frame.ts';
 import { gameBy, optionOf, posterBy, POSTERS, posterSlug } from './games.ts';
 import { readFromLobby, type ToLobby } from './protocol.ts';
 import { person, running, type Room } from './room.ts';
-import { menuFor, optionsNow, phoneScreen, pictureOf, troubleText, winsText } from './text.ts';
+import { menuFor, optionsNow, phoneScreen, pictureOf, soundNow, troubleText, winsText, type Setting } from './text.ts';
 
 /** Per tab, so two tabs can be two people, and in this browser, for when a new tab wants its old place. */
 const ME_KEY = 'plokmin:lobby:me';
@@ -222,18 +222,19 @@ function draw(): void {
   $('#menu-actions').replaceChildren(...(menu?.actions ?? []).map((a) => h('button', { type: 'button', className: 'line-button', dataset: { cmd: `do ${a.id}` } }, a.name)));
   $('#menu-note').hidden = !menu?.note;
   $('#menu-note').textContent = menu?.note ?? '';
-  drawOptions($('#menu-options'), menu ? now : null);
+  drawOptions($('#menu-sound'), menu && [soundNow(now)]);
+  drawOptions($('#people-sound'), host ? [soundNow(now)] : null);
+  drawOptions($('#menu-options'), menu && optionsNow(now));
   // During a game they are in the menu.
-  drawOptions($('#room-options'), host && !running(now) ? now : null);
+  drawOptions($('#room-options'), host && !running(now) ? optionsNow(now) : null);
   $('#bar-name').textContent = mine?.name ?? me.name;
 
   $('#people').replaceChildren(...peopleRows(now, host));
   $('#menu-people').replaceChildren(...peopleRows({ ...now, people: now.people.filter((p) => p.n !== place) }, host));
 }
 
-/** What the host can choose about the game, with a button for every choice. Only redrawn when it changes, so a button keeps its focus. */
-function drawOptions(into: HTMLElement, now: Room | null): void {
-  const found = now && optionsNow(now);
+/** What the host can choose, with a button for every choice. Only redrawn when it changes, so a button keeps its focus. */
+function drawOptions(into: HTMLElement, found: readonly Setting[] | null): void {
   const key = JSON.stringify(found?.map((o) => [o.of, o.option.id, o.value]) ?? null);
   if (into.dataset.shown === key) return;
   into.dataset.shown = key;
