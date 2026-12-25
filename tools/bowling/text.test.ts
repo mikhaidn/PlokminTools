@@ -17,9 +17,9 @@ describe('settings', () => {
   });
 
   it('keep a best only for a finished game alone', () => {
-    expect(newBest(state({ mode: 'solo' }, [open(5)]), {})).toBe(15);
-    expect(newBest(state({ mode: 'solo' }, [open(5)]), { 3: 20 })).toBeNull();
-    expect(newBest(state({ mode: 'solo' }, [[5, 0]]), {})).toBeNull();
+    expect(newBest(state({ players: 1 }, [open(5)]), {})).toBe(15);
+    expect(newBest(state({ players: 1 }, [open(5)]), { 3: 20 })).toBeNull();
+    expect(newBest(state({ players: 1 }, [[5, 0]]), {})).toBeNull();
     expect(newBest(state({}, [open(5), open(4)]), {})).toBeNull();
   });
 });
@@ -29,7 +29,7 @@ describe('the result', () => {
     expect(panelFor(over(state({}, [open(5), open(7)])), {}).title).toBe('Player 2 wins, 21 to 15');
     expect(panelFor(over(state({}, [open(5), open(5)])), {}).title).toBe('A tie at 15');
     expect(panelFor(over(state({ mode: 'turns', players: 3 }, [open(1), open(3), open(2)])), {})).toEqual({ title: 'Player 2 wins', text: 'Player 2: 9, Player 3: 6, Player 1: 3' });
-    expect(panelFor(over(state({ mode: 'solo' }, [open(5)])), { 3: 40 })).toEqual({ title: 'You scored 15', text: 'Your best over 3 frames is 40.' });
+    expect(panelFor(over(state({ players: 1 }, [open(5)])), { 3: 40 })).toEqual({ title: 'You scored 15', text: 'Your best over 3 frames is 40.' });
   });
 });
 
@@ -47,10 +47,12 @@ describe('calls', () => {
 describe('what to do next', () => {
   it('is on the phone of whoever is up, and tells the other to wait', () => {
     const s = state({ mode: 'turns' }, [[], []]);
-    expect(phoneStatus(s, 0).title).toBe('Player 1’s ball');
-    expect(phoneStatus(s, null).title).toBe('Player 1 is up');
-    expect(phoneStatus(state({}, [[], []], { held: { aim: 0, at: 0 } }), 0).title).toBe('Swing');
-    expect(phoneStatus(state({}, [[], []], { dropped: true }), 0).title).toBe('Not thrown');
+    expect(phoneStatus(s, 0, 0).title).toBe('Player 1’s ball');
+    expect(phoneStatus(s, 1, null).title).toBe('Player 1 is up');
+    expect(phoneStatus(s, 5, null).title).toBe('Watching');
+    expect(phoneStatus(state({}, [[], []], { held: { aim: 0, at: 0 } }), 0, 0).title).toBe('Swing');
+    expect(phoneStatus(state({}, [[], []], { aimed: true }), 0, 0).title).toBe('Swing');
+    expect(phoneStatus(state({}, [[], []], { dropped: true }), 0, 0).title).toBe('Not thrown');
   });
 
   it('is under the lane, by phone or by keys', () => {

@@ -62,7 +62,7 @@ export function startScreen(): void {
   /** Which player a phone's swings belong to. Playing alone, only the first phone counts. */
   function playerAt(seat: Seat): Player | null {
     const { game, players } = settings.config;
-    if (game === 'wall' && players === 2) return seat;
+    if (game === 'wall' && players === 2) return seat as Player; // there are only two
     return seat === (phones.taken[0] ?? 0) ? 0 : null;
   }
   /** The keyboard plays for whoever has no phone, or whoever's turn it is. */

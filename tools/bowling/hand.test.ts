@@ -1,77 +1,108 @@
 import { describe, expect, it } from 'vitest';
 import { axisAngle, mul, type Quat } from '../../src/motion/quat.ts';
-import { aimOf, Hand, throwFromSwipe } from './hand.ts';
+import { aimOf, Hand, throwFromSwipe, type HandEvent } from './hand.ts';
 
 const rad = Math.PI / 180;
 /** A phone pointing `up` degrees above level, `right` of the screen, and turned `roll` clockwise in the hand. */
 const hold = (up: number, right = 0, roll = 0): Quat => mul(mul(axisAngle([0, 0, 1], -right * rad), axisAngle([1, 0, 0], up * rad)), axisAngle([0, 1, 0], roll * rad));
 
 type Pose = [up: number, right?: number, roll?: number];
-/** Moves between poses at 60 Hz, easing in and out; returns the time at the end. */
-function move(hand: Hand, t: number, from: Pose, to: Pose, ms: number): number {
-  for (let i = 0; i <= ms; i += 16) {
-    const x = i / ms;
-    const k = x * x * (3 - 2 * x);
-    const at = (n: number) => (from[n] ?? 0) + ((to[n] ?? 0) - (from[n] ?? 0)) * k;
-    hand.feed({ t: t + i, rate: 0, q: hold(at(0), at(1), at(2)) });
+/** Moves between poses at 60 Hz, easing in and out, and collects what the hand did. */
+class Arm {
+  readonly hand = new Hand();
+  t = 0;
+  events: HandEvent[] = [];
+  private at: Pose = [5];
+  to(pose: Pose, ms: number): this {
+    const from = this.at;
+    for (let i = 16; i <= ms; i += 16) {
+      const x = i / ms;
+      const k = x * x * (3 - 2 * x);
+      const v = (n: number) => (from[n] ?? 0) + ((pose[n] ?? 0) - (from[n] ?? 0)) * k;
+      const e = this.hand.feed({ t: this.t + i, rate: 0, q: hold(v(0), v(1), v(2)) });
+      if (e) this.events.push(e);
+    }
+    this.t += ms;
+    this.at = pose;
+    return this;
   }
-  return t + ms;
+  get did(): string {
+    return this.events.map((e) => e.k).join(' ');
+  }
+  get thrown(): Extract<HandEvent, { k: 'bowl' }> {
+    const e = this.events.at(-1);
+    if (e?.k !== 'bowl') throw new Error(`No throw: ${this.did}`);
+    return e;
+  }
 }
 
-/** Points, grips, drops the arm back and swings it forward. */
-function underarm({ aim = 0, side = 0, roll = 0, ms = 400, thumb = 0 } = {}) {
-  const hand = new Hand();
-  let t = move(hand, 0, [5, aim], [5, aim], 200);
-  hand.grip(t);
-  t = move(hand, t, [5, aim], [-120, side], 700);
-  t = move(hand, t, [-120, side], [15, side, roll], ms);
-  return hand.release(t + thumb);
-}
+/** Points, swings back and swings forward. */
+const underarm = ({ aim = 0, side = 0, roll = 0, ms = 400, back = -125 } = {}) =>
+  new Arm().to([5, aim], 100).to([5, aim], 500).to([back, side], 700).to([20, side, roll], ms).to([20, side, roll], 200);
 
 describe('Hand', () => {
+  it('throws after pointing, swinging back and swinging forward', () => {
+    const arm = underarm();
+    expect(arm.did).toBe('set grip bowl');
+    // It leaves at the fastest moment, half way through the forward swing.
+    expect(arm.thrown.t).toBeGreaterThan(1300 + 150);
+    expect(arm.thrown.t).toBeLessThan(1300 + 300);
+  });
+
   it('reads pace from the arm coming forward', () => {
-    const [slow, middling, fast] = [900, 500, 280].map((ms) => underarm({ ms })!.power);
+    const [slow, middling, fast] = [900, 500, 300].map((ms) => underarm({ ms }).thrown.power);
     expect(slow).toBeGreaterThan(0);
     expect(slow).toBeLessThan(0.35);
     expect(middling).toBeGreaterThan(slow! + 0.15);
     expect(fast).toBeGreaterThan(0.85);
   });
 
-  it('keeps the line chosen before the grip, through a straight swing', () => {
-    expect(underarm()!.aim).toBeCloseTo(0);
-    expect(underarm({ aim: 11 })!.aim).toBeCloseTo(0.5);
-    expect(underarm({ aim: -11 })!.aim).toBeCloseTo(-0.5);
+  it('keeps the line that was pointed at, through a straight swing', () => {
+    expect(underarm().thrown.aim).toBeCloseTo(0);
+    expect(underarm({ aim: 11 }).thrown.aim).toBeCloseTo(0.5, 1);
+    expect(underarm({ aim: -11 }).thrown.aim).toBeCloseTo(-0.5, 1);
   });
 
   it('forgives a slightly crooked swing, and pulls the ball for a wild one', () => {
-    expect(underarm({ side: 9 })!.aim).toBeCloseTo(0);
-    expect(underarm({ side: 35 })!.aim).toBeGreaterThan(0.2);
-    expect(underarm({ side: -35 })!.aim).toBeLessThan(-0.2);
+    expect(Math.abs(underarm({ side: 9 }).thrown.aim)).toBeLessThan(0.03);
+    expect(underarm({ side: 35 }).thrown.aim).toBeGreaterThan(0.2);
+    expect(underarm({ side: -35 }).thrown.aim).toBeLessThan(-0.2);
   });
 
   it('reads hook from the wrist, without bending the line', () => {
-    expect(underarm()!.hook).toBeCloseTo(0);
-    const left = underarm({ roll: -90 })!;
+    expect(underarm().thrown.hook).toBeCloseTo(0);
+    const left = underarm({ roll: -120 }).thrown;
     expect(left.hook).toBeLessThan(-0.4);
     expect(left.aim).toBeCloseTo(0);
-    expect(underarm({ roll: 90 })!.hook).toBeGreaterThan(0.4);
+    expect(underarm({ roll: 120 }).thrown.hook).toBeGreaterThan(0.4);
   });
 
-  it('allows for a late thumb, but not a forgotten one', () => {
-    expect(underarm({ thumb: 200 })).not.toBeNull();
-    expect(underarm({ thumb: 900 })).toBeNull();
+  it('throws again only after pointing again', () => {
+    const arm = underarm();
+    arm.to([-125], 600).to([20], 400);
+    expect(arm.did).toBe('set grip bowl');
+    arm.to([5], 300).to([5], 600).to([-125], 700).to([20], 400).to([20], 200);
+    expect(arm.did).toBe('set grip bowl set grip bowl');
+  });
+});
+
+describe('Hand keeps the ball when', () => {
+  it('a hanging arm comes up to point, however fast', () => {
+    for (const ms of [250, 400, 800]) expect(new Arm().to([-88], 300).to([-88], 1000).to([5], ms).to([5], 200).did).not.toContain('bowl');
   });
 
-  it('keeps the ball when let go standing still or on the way back', () => {
-    const hand = new Hand();
-    let t = move(hand, 0, [5], [5], 300);
-    hand.grip(t);
-    t = move(hand, t, [5], [5], 300);
-    expect(hand.release(t)).toBeNull();
-    hand.grip(t);
-    t = move(hand, t, [5], [-120], 350);
-    expect(hand.release(t)).toBeNull();
-    expect(hand.release(t)).toBeNull(); // not held any more
+  it('the arm is lowered after pointing and raised again', () => {
+    for (const ms of [250, 400, 800]) expect(new Arm().to([5], 600).to([-88], 500).to([-88], 300).to([5], ms).to([5], 600).did).toBe('set grip drop set');
+  });
+
+  it('the arm swings back and only returns to hang', () => {
+    expect(new Arm().to([5], 600).to([-125], 700).to([-88], 400).to([-88], 1500).did).toBe('set grip');
+  });
+
+  it('the phone is waved about in front', () => {
+    const arm = new Arm().to([5], 600);
+    for (let i = 0; i < 6; i++) arm.to([40, 30], 250).to([-20, -30], 250);
+    expect(arm.did).toBe('set');
   });
 });
 

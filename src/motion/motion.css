@@ -3,6 +3,12 @@
 .phone {
   --player-1: #ff6a2b;
   --player-2: #2fc4e0;
+  --player-3: #62cf6a;
+  --player-4: #f06ab8;
+  --player-5: #ffd23f;
+  --player-6: #a78bff;
+  --player-7: #f4f2ff;
+  --player-8: #d81e3f;
 }
 
 /* The screen: a canvas, glass panels over it, and the setup panel with the code. */
@@ -276,10 +282,28 @@
   grid-column: 1 / -1;
 }
 
-/* Two phones, two colours, matching the players on the screen. */
+/* Each phone has its player's colour on the screen. */
 .phone[data-player='1'] {
   border-top: 10px solid var(--player-1);
 }
 .phone[data-player='2'] {
   border-top: 10px solid var(--player-2);
+}
+.phone[data-player='3'] {
+  border-top: 10px solid var(--player-3);
+}
+.phone[data-player='4'] {
+  border-top: 10px solid var(--player-4);
+}
+.phone[data-player='5'] {
+  border-top: 10px solid var(--player-5);
+}
+.phone[data-player='6'] {
+  border-top: 10px solid var(--player-6);
+}
+.phone[data-player='7'] {
+  border-top: 10px solid var(--player-7);
+}
+.phone[data-player='8'] {
+  border-top: 10px solid var(--player-8);
 }

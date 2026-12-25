@@ -62,11 +62,11 @@ export function startScreen(): void {
 
   /** Which player a phone is. Playing alone, only the first phone counts. */
   function playerAt(seat: Seat): Player | null {
-    if (settings.config.mode === 'versus') return seat;
+    if (settings.config.mode === 'versus') return seat as Player; // there are only two
     return seat === (phones.taken[0] ?? 0) ? 0 : null;
   }
   /** The keyboard plays for whoever has no phone. */
-  const keyboardPlayer = (): Player => (settings.config.mode === 'versus' && phones.taken.length === 1 ? other(phones.taken[0]!) : 0);
+  const keyboardPlayer = (): Player => (settings.config.mode === 'versus' && phones.taken.length === 1 ? other(phones.taken[0] as Player) : 0);
 
   const phoneState = $('#phone-state');
   function showPhones(): void {

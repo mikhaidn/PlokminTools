@@ -1,5 +1,5 @@
 /** What the page and the phones say, and the settings it remembers. Pure. */
-import { cardOf, finished, LENGTHS, MODES, playerUp, PLAYERS, type Config, type GameState, type Lane, type LaneNumber } from './game.ts';
+import { cardOf, finished, LENGTHS, MODES, playerUp, PLAYERS, type Config, type GameState, type Lane } from './game.ts';
 
 /** Best score alone, by length of game. */
 export type Best = Partial<Record<Config['frames'], number>>;
@@ -22,16 +22,16 @@ export function readSettings(json: string | null): Settings {
     const score = raw.best?.[n];
     if (typeof score === 'number' && score > 0 && score <= 300) best[n] = score;
   }
-  return { config: { mode: pick(raw.config?.mode, MODES), players: pick(raw.config?.players, PLAYERS), frames: pick(raw.config?.frames, LENGTHS) }, best };
+  return { config: { mode: pick(raw.config?.mode, MODES), players: PLAYERS.find((n) => n === raw.config?.players) ?? 2, frames: pick(raw.config?.frames, LENGTHS) }, best };
 }
 
 export function newBest(s: GameState, best: Best): number | null {
-  if (s.config.mode !== 'solo' || !finished(s)) return null;
+  if (s.config.players > 1 || !finished(s)) return null;
   const { total } = cardOf(s, 0);
   return total > (best[s.config.frames] ?? 0) ? total : null;
 }
 
-export const playerName = (s: GameState, player: number) => (s.config.mode === 'solo' ? 'You' : `Player ${player + 1}`);
+export const playerName = (s: GameState, player: number) => (s.config.players === 1 ? 'You' : `Player ${player + 1}`);
 
 export interface Call {
   title: string;
@@ -47,7 +47,7 @@ export function laneCall(s: GameState, lane: Lane): Call | null {
   if (s.phase !== 'playing') return null;
   if (lane.phase === 'done') {
     const others = s.lanes.some((l) => l.phase !== 'done');
-    return { title: lane.roster.length > 1 ? 'That’s the game' : `${cardOf(s, lane.roster[0]!).total} points`, detail: others ? 'Waiting for the other lane' : '', tone: 'plain' };
+    return { title: lane.roster.length > 1 ? 'That’s the game' : `${cardOf(s, lane.roster[0]!).total} points`, detail: others ? 'Waiting for the others' : '', tone: 'plain' };
   }
   if (lane.phase !== 'clear' || !lane.outcome) return null;
   const { kind, pins: n, streak } = lane.outcome;
@@ -72,12 +72,11 @@ export interface Panel {
 }
 
 export function panelFor(s: GameState, best: Best): Panel {
-  const { mode, frames } = s.config;
+  const { mode, players, frames } = s.config;
   if (finished(s)) return resultPanel(s, best);
-  if (mode === 'together') return { title: 'A lane each', text: `Two phones, two lanes, and nobody waits for a turn. ${frames} frames, highest score wins.` };
-  if (mode === 'turns') return { title: 'One lane, taking turns', text: `Pass one phone around, or use one each. ${frames} frames, highest score wins.` };
-  const record = best[frames];
-  return { title: 'Bowl alone', text: `${frames} frames.${record ? ` Your best is ${record}.` : ''}` };
+  if (players === 1) return { title: 'Just you', text: `${frames} frames.${best[frames] ? ` Your best is ${best[frames]}.` : ''}` };
+  if (mode === 'together') return { title: 'A lane each', text: `${players} players, ${players} lanes, and nobody waits for a turn. ${frames} frames, highest score wins.` };
+  return { title: 'One lane, taking turns', text: `Pass one phone around, or use one each. ${frames} frames, highest score wins.` };
 }
 
 function resultPanel(s: GameState, best: Best): Panel {
@@ -101,22 +100,23 @@ export function laneHint(s: GameState, lane: Lane, by: 'phone' | 'keys' | 'later
   if (s.phase !== 'playing' || lane.phase !== 'ready') return '';
   const who = lane.roster.length > 1 ? `${playerName(s, playerUp(lane))}: ` : '';
   if (by === 'later') return 'Up next';
-  if (by === 'keys') return who + (meter ? 'Space to let go' : `← → aim, A D hook${hook === 'none' ? '' : ` (${hook})`}, Space to bowl`);
-  return who + (lane.held ? 'Swing, and lift your thumb' : 'Point at the pins, then hold the ball with your thumb');
+  if (by === 'keys') return who + (meter ? 'Space to let go' : `← → aim, Q E step, A D hook${hook === 'none' ? '' : ` (${hook})`}, Space to bowl`);
+  return who + (lane.held || lane.aimed ? 'Swing back, then forward' : 'Point at the pins and hold still');
 }
 
-/** What the phone in someone's hand says. `lane` is null when it isn't that phone's turn. */
-export function phoneStatus(s: GameState, n: LaneNumber | null): { playing: boolean; title: string; detail: string } {
+/** What the phone in someone's hand says, by its place and the lane it bowls on now, if any. */
+export function phoneStatus(s: GameState, seat: number, n: number | null): { playing: boolean; title: string; detail: string } {
   const playing = s.phase === 'playing';
   if (!playing) return { playing, title: finished(s) ? resultPanel(s, {}).title : 'Ready', detail: finished(s) ? '' : 'Start here or on the screen' };
+  if (n === null && seat >= s.rolls.length) return { playing, title: 'Watching', detail: 'You’re in from the next game' };
   const lane = s.lanes[n ?? 0]!;
   const shared = lane.roster.length > 1;
-  if (n === null) return { playing, title: `${playerName(s, playerUp(lane))} is up`, detail: 'You’re next' };
+  if (n === null) return { playing, title: `${playerName(s, playerUp(lane))} is up`, detail: `You are player ${seat + 1}` };
   switch (lane.phase) {
     case 'ready':
-      if (lane.held) return { playing, title: 'Swing', detail: 'Lift your thumb as your hand comes forward' };
-      if (lane.dropped) return { playing, title: 'Not thrown', detail: 'Lift your thumb while your hand is swinging forward' };
-      return { playing, title: shared ? `Player ${playerUp(lane) + 1}’s ball` : 'Your ball', detail: 'Point at the pins, then hold your thumb on the ball' };
+      if (lane.held || lane.aimed) return { playing, title: 'Swing', detail: 'Back past your leg, then forward. The ball leaves by itself.' };
+      if (lane.dropped) return { playing, title: 'Not thrown', detail: 'Point at the pins again, then swing back and forward' };
+      return { playing, title: shared ? `Player ${playerUp(lane) + 1}’s ball` : 'Your ball', detail: 'Point at the pins and hold still' };
     case 'rolling':
       return { playing, title: 'Rolling', detail: `${Math.round(lane.speed * 3.6)} km/h` };
     default: {

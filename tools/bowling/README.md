@@ -1,21 +1,23 @@
 # Bowling
 
-Ten-pin bowling with phones as the balls. **Both at once:** two phones, a lane each, and nobody waits. **Take turns:** up to four on one lane, passing a phone around. Or **alone**. Games are 3, 5 or 10 frames, and the last frame always has its extra balls.
+Ten-pin bowling with phones as the balls. **A lane each:** up to eight phones at once, and nobody waits. **One lane:** one to eight players, taking turns with a phone each or passing one around. Games are 3, 5 or 10 frames, and the last frame always has its extra balls.
 
 ## Play
 
-1. Open the page on a laptop or TV. Everyone scans the same code; the first phone is player 1.
+1. Open the page on a laptop or TV. Everyone scans the same code; the first phone is player 1. Lanes are added as phones join.
 2. Tap **Pick up the ball**, allow motion, point the top edge at the screen and tap to centre.
-3. Point at the pins. A dotted line on the lane follows the phone.
-4. Hold your thumb on the ball. That fixes the line.
-5. Swing underarm, and lift your thumb as your hand comes forward. **Keep hold of the phone.**
+3. Wrap your whole hand around the phone. It never has to let go.
+4. To bowl from further left or right, tap **Step left** or **Step right**. The whole line moves with you, and you stay there until you step again.
+5. Point at the pins. A dotted line on the lane follows the phone. Hold still until it beeps.
+6. Swing back past your leg, then forward. The ball leaves by itself where your arm is fastest.
 
-- **Pace** is how fast your arm came forward. A thumb up to 450 ms late still counts.
-- **Hook** is your wrist turning as you let go. The first half of the lane is oiled, so the ball bends late. Slower balls bend more.
+- **Nothing else throws.** Pointing, then behind you, then forward, in that order. Raising the phone to aim or letting your arm hang keeps the ball. After a swing that didn't count, point again.
+- **Pace** is how fast your arm came forward.
+- **Hook** is your wrist turning as your hand comes forward. The first half of the lane is oiled, so the ball bends late. Slower balls bend more.
 - **Swinging across your body** pulls the ball that way. Up to 12 degrees is forgiven.
-- **Lifted your thumb without swinging?** The ball stays in your hand.
-- With two players and two phones on one lane, each phone bowls only its own player's balls. Otherwise any phone bowls for whoever is up.
-- No motion sensors? Flick the ball up the phone's screen: lean the flick to aim, bend it to hook. No phone? <kbd>←</kbd> <kbd>→</kbd> aim, <kbd>A</kbd> <kbd>D</kbd> hook, and <kbd>Space</kbd> starts and stops the power meter. The keyboard bowls for whoever has no phone.
+- Taking turns, if everybody has a phone, each bowls only its own player's balls. Otherwise any phone bowls for whoever is up.
+- No motion sensors? Flick the ball up the phone's screen: lean the flick to aim, bend it to hook. No phone? <kbd>←</kbd> <kbd>→</kbd> aim, <kbd>Q</kbd> <kbd>E</kbd> step aside, <kbd>A</kbd> <kbd>D</kbd> hook, and <kbd>Space</kbd> starts and stops the power meter. The keyboard bowls for whoever has no phone.
+- Joined in the middle of a game? You get a lane when the next one starts.
 
 ## How it fits together
 
@@ -23,7 +25,8 @@ Ten-pin bowling with phones as the balls. **Both at once:** two phones, a lane e
 score.ts               ten-pin scoring for any number of frames
 pins.ts                the ball, the pins and what happens when they meet
 game.ts                pure rules: (state, inputs) -> state at 120 Hz; whose turn, on which lane
-hand.ts                grip, swing and release -> { power, aim, hook }
+hand.ts                point, swing back, swing forward -> { power, aim, hook }
+layout.ts              how many rows and columns of lanes, and which frames fit
 view.ts                canvas drawing, one view per lane
 text.ts                every word on the screen and the phones
 screen.ts, thrower.ts  the two pages; main.ts picks one from the link
@@ -33,9 +36,9 @@ Phones, clock and rollback come from [src/motion](../../src/motion/README.md).
 
 **Pins.** They move on the floor plan and lean. A pin knocked past its tipping point falls, and while it falls it is as long as a real one, so it takes its neighbours with it. There is no chance in it: the same ball always knocks down the same pins, which rollback needs. The pocket, 6 to 10 cm beside the head pin, strikes about half the time or better, more with a hook, and dead centre hardly ever. The tests hold it to that.
 
-**Late balls.** A throw is stamped with the moment the thumb came up and filed under it, so network delay doesn't move it. One too late to rewind to (0.75 s) still rolls, only later.
+**Late balls.** A throw is stamped with the moment the arm was fastest and filed under it, so network delay doesn't move it. One too late to rewind to (0.75 s) still rolls, only later.
 
 ## Limits
 
 - The swing speeds, wrist angles and aiming range at the top of `hand.ts` are estimates, not yet tuned on real phones.
-- One screen for both players, as in the other games.
+- One screen for everyone, as in the other games.

@@ -1,7 +1,10 @@
 /**
- * What a hand does with the ball: hold a thumb down to grip, swing underarm, lift the thumb to
- * let go. Aim comes from where the phone points when gripped, pace from how fast the arm came
- * forward, hook from the wrist turning at the end. Pure.
+ * What a hand does with the ball, read from the phone's movement alone, so the whole hand can stay
+ * wrapped around it. Three things in a row make a throw: point at the pins and hold still, swing
+ * back past the leg, swing forward. The ball leaves by itself where the arm is fastest.
+ *
+ * All three are needed. Lifting a phone that hangs at your side looks just like a slow throw, but
+ * nobody points at the pins and then reaches behind themselves by accident. Pure.
  */
 import type { MotionSample } from '../../src/motion/peak.ts';
 import { headDirection, rollBetween, type Quat, type V3 } from '../../src/motion/quat.ts';
@@ -16,12 +19,34 @@ export interface Throw {
   hook: number;
 }
 
+export type HandEvent =
+  /** Held still on the pins for long enough: ready to swing. */
+  | { k: 'set'; t: number }
+  /** The arm is going down with the ball, on this line. */
+  | { k: 'grip'; t: number; aim: number }
+  /** Back to pointing, or gave up. The ball stays in the hand. */
+  | { k: 'drop'; t: number }
+  | ({ k: 'bowl'; t: number } & Throw);
+
 /** Degrees a second the arm turns as it comes forward. Estimates, until real arms have tried them. */
-const SLOW = 110;
+const SLOW = 130;
 const FULL = 600;
-/** Letting go this long after the fastest moment still counts: thumbs are late. */
-const LATE_MS = 450;
-/** The wrist and the line of the swing are read over this long before letting go. */
+/** Pointing is slower than this, for this long. */
+const STILL = 70;
+const STILL_MS = 350;
+/** Sines of how far the phone points down: above the first it points at something, below the second the arm is on its way. */
+const POINTING = -0.45;
+const LOWERED = -0.7;
+/** How far behind straight down counts as swinging back, and how far in front as coming forward. */
+const BEHIND = -0.2;
+const AHEAD = 0.15;
+/** From the back of the swing to the throw, and from picking up the ball to giving up. */
+const FORWARD_MS = 1200;
+const PATIENCE_MS = 6000;
+/** The peak has passed once the speed is down to this share of it, or this long after. */
+const FALL = 0.8;
+const SETTLE_MS = 90;
+/** The wrist and the line of the swing are read over this long before the ball leaves. */
 const FINISH_MS = 160;
 /** Speed is measured across this much time, since a phone reports its attitude unevenly. */
 const SPAN_MS = 45;
@@ -48,44 +73,75 @@ export function aimOf(q: Quat): number | null {
   return clamp((Math.atan2(x, y) * deg) / AIM_FULL);
 }
 
+interface Sample {
+  t: number;
+  q: Quat;
+  head: V3;
+}
+
 export class Hand {
-  private samples: { t: number; q: Quat; head: V3 }[] = [];
-  /** The line chosen: follows the phone until the ball is gripped. */
-  aim = 0;
-  private since: number | null = null;
+  private samples: Sample[] = [];
+  private aim = 0;
+  /** Holding still on the pins since, if so. */
+  private stillSince: number | null = null;
+  /** `set` once they have pointed; `held` from the arm going down. */
+  private phase: 'loose' | 'set' | 'held' = 'loose';
+  private heldAt = 0;
+  /** The last moment the arm was behind, and the fastest it has come forward since. */
+  private behindAt = -Infinity;
+  private best = { speed: 0, t: 0 };
 
   /** Feed every reading in time order. */
-  feed({ t, q }: MotionSample): void {
-    this.samples.push({ t, q, head: headDirection(q) });
-    while (this.samples[0]!.t < t - LATE_MS - FINISH_MS - SPAN_MS) this.samples.shift();
-    if (this.since === null) this.aim = aimOf(q) ?? this.aim;
+  feed({ t, q }: MotionSample): HandEvent | null {
+    const s: Sample = { t, q, head: headDirection(q) };
+    this.samples.push(s);
+    while (this.samples[0]!.t < t - SETTLE_MS - FINISH_MS - 2 * SPAN_MS) this.samples.shift();
+    const from = this.samples.findLast((p) => p.t <= t - SPAN_MS);
+    if (!from) return null;
+    // The axis of an underarm swing points right as it comes forward, and left as it goes back.
+    const axis = cross(from.head, s.head);
+    const speed = (Math.asin(Math.min(1, Math.hypot(...axis))) * deg * 1000) / (t - from.t);
+
+    const aim = aimOf(q);
+    const still = aim !== null && s.head[2] > POINTING && speed < STILL;
+    this.stillSince = still ? (this.stillSince ?? t) : null;
+    const pointed = this.stillSince !== null && t - this.stillSince >= STILL_MS;
+    if (still && this.phase !== 'held') this.aim = aim;
+
+    if (this.phase === 'loose') {
+      if (!pointed) return null;
+      this.phase = 'set';
+      return { k: 'set', t };
+    }
+    if (this.phase === 'set') {
+      if (s.head[2] > LOWERED) return null;
+      this.phase = 'held';
+      this.heldAt = t;
+      this.behindAt = -Infinity;
+      this.best = { speed: 0, t: 0 };
+      return { k: 'grip', t, aim: this.aim };
+    }
+
+    if (pointed || t - this.heldAt > PATIENCE_MS) {
+      this.phase = 'loose';
+      return { k: 'drop', t };
+    }
+    if (s.head[1] < BEHIND) {
+      this.behindAt = t;
+      if (axis[0] <= 0) this.best = { speed: 0, t: 0 };
+    }
+    if (t - this.behindAt > FORWARD_MS) return null;
+    if (axis[0] > 0 && speed > this.best.speed) this.best = { speed, t };
+    const { best } = this;
+    if (best.speed < SLOW || s.head[1] < AHEAD || (speed > best.speed * FALL && t - best.t < SETTLE_MS)) return null;
+    this.phase = 'loose';
+    this.stillSince = null;
+    return { k: 'bowl', t: best.t, ...this.thrown() };
   }
 
-  grip(t: number): void {
-    this.since = t;
-  }
-
-  /** Lets go at `t`. Null when the arm wasn't coming forward. */
-  release(t: number): Throw | null {
-    const since = this.since;
-    this.since = null;
-    if (since === null) return null;
-    const path = this.samples.filter((s) => s.t >= since && s.t <= t + SPAN_MS);
-    let best = { speed: 0, t: 0 };
-    let j = 0;
-    path.forEach((s, i) => {
-      while (j < i && path[j + 1]!.t <= s.t - SPAN_MS) j++;
-      const from = path[j]!;
-      if (s.t - from.t < SPAN_MS || t - s.t > LATE_MS) return;
-      // The axis of an underarm swing points right as it comes forward, and left as it goes back.
-      const axis = cross(from.head, s.head);
-      const speed = (Math.asin(Math.min(1, Math.hypot(...axis))) * deg * 1000) / (s.t - from.t);
-      if (axis[0] > 0 && speed > best.speed) best = { speed, t: s.t };
-    });
-    if (best.speed < SLOW) return null;
-
-    // From the fastest moment or a little before it, until the thumb came up.
-    const finish = path.filter((s) => s.t >= Math.min(best.t, t) - FINISH_MS);
+  private thrown(): Throw {
+    const { best } = this;
+    const finish = this.samples.filter((s) => s.t >= best.t - FINISH_MS);
     let [ax, ay, roll] = [0, 0, 0];
     for (let i = 1; i < finish.length; i++) {
       const [a, b] = [finish[i - 1]!, finish[i]!];

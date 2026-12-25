@@ -1,24 +1,22 @@
 /**
- * The game: who is up on which lane, the ball rolling, the pins, and the card. Two people bowl at
- * once on a lane each, or up to four take turns on one. Pure: `stepGame` makes a new state and
+ * The game: who is up on which lane, the ball rolling, the pins, and the card. Up to eight
+ * people bowl at once on a lane each, or take turns on one. Pure: `stepGame` makes a new state and
  * never changes the old one, so a ball that arrives late can be put where it belongs.
  */
-import { atRest, isSplit, rack, standing, stepLane, throwBall, type Ball, type Pin } from './pins.ts';
+import { atRest, isSplit, rack, standing, STEP, stepLane, STEPS, throwBall, type Ball, type Pin } from './pins.ts';
 import { PINS, scoreCard, type Card } from './score.ts';
 
 export const TICKS_PER_SECOND = 120;
 export const MS_PER_TICK = 1000 / TICKS_PER_SECOND;
 
-/** A lane each and no waiting; one lane, taking turns; or alone. */
-export const MODES = ['together', 'turns', 'solo'] as const;
+/** A lane each and no waiting, or one lane, taking turns if there are more of you. */
+export const MODES = ['together', 'turns'] as const;
 export type Mode = (typeof MODES)[number];
 export const LENGTHS = [3, 5, 10] as const;
-export const PLAYERS = [2, 3, 4] as const;
-export type LaneNumber = 0 | 1;
+export const PLAYERS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 export interface Config {
   mode: Mode;
-  /** How many take turns; the other modes have their own number. */
   players: (typeof PLAYERS)[number];
   frames: (typeof LENGTHS)[number];
 }
@@ -27,17 +25,21 @@ export type Input =
   | { k: 'start' }
   | { k: 'stop' }
   | { k: 'config'; config: Config }
-  /** Someone has hold of the ball, with their line chosen. */
-  | { k: 'grip'; lane: LaneNumber; aim: number }
-  /** They let go of it without swinging. */
-  | { k: 'drop'; lane: LaneNumber }
-  | { k: 'bowl'; lane: LaneNumber; power: number; aim: number; hook: number };
+  /** Whoever is up moves their feet, one step left (-1) or right (1). */
+  | { k: 'step'; lane: number; way: number }
+  /** Whoever is up is pointing at the pins and may swing. */
+  | { k: 'set'; lane: number }
+  /** The arm is going back with the ball, on this line. */
+  | { k: 'grip'; lane: number; aim: number }
+  /** They didn't throw it after all. */
+  | { k: 'drop'; lane: number }
+  | { k: 'bowl'; lane: number; power: number; aim: number; hook: number };
 
 export interface GameEvent {
   /** The same event keeps its id when history is replayed, so it is heard once. */
   id: string;
   kind: 'roll' | 'pin' | 'gutter' | 'strike' | 'spare' | 'done' | 'end';
-  lane: LaneNumber;
+  lane: number;
 }
 
 /** What the last ball did. */
@@ -54,8 +56,10 @@ export interface Lane {
   up: number;
   phase: 'ready' | 'rolling' | 'clear' | 'done';
   since: number;
+  /** Pointed, and may swing. */
+  aimed: boolean;
   held: { aim: number; at: number } | null;
-  /** The last thing they did was let go without swinging. */
+  /** The last thing they did was give up on a swing. */
   dropped: boolean;
   ball: Ball | null;
   pins: readonly Pin[];
@@ -73,6 +77,8 @@ export interface GameState {
   game: number;
   /** Every ball of every player. */
   rolls: readonly (readonly number[])[];
+  /** Where every player stands: steps to the right of the middle. */
+  steps: readonly number[];
   lanes: readonly Lane[];
   /** When the last lane finished. */
   overAt: number | null;
@@ -85,14 +91,17 @@ const LONGEST = 9 * TICKS_PER_SECOND;
 export const CLEAR = 1.9 * TICKS_PER_SECOND;
 const ENDING = 1.2 * TICKS_PER_SECOND;
 
-const newLane = (roster: readonly number[]): Lane => ({ roster, up: 0, phase: 'ready', since: 0, held: null, dropped: false, ball: null, pins: rack(), faced: PINS, speed: 0, outcome: null });
+const newLane = (roster: readonly number[]): Lane => ({ roster, up: 0, phase: 'ready', since: 0, aimed: false, held: null, dropped: false, ball: null, pins: rack(), faced: PINS, speed: 0, outcome: null });
 
 export function initialGame(config: Config): GameState {
-  const lanes = config.mode === 'together' ? [[0], [1]] : [Array.from({ length: config.mode === 'solo' ? 1 : config.players }, (_, i) => i)];
-  return { tick: 0, config, phase: 'idle', game: 0, rolls: lanes.flat().map(() => []), lanes: lanes.map(newLane), overAt: null, events: [] };
+  const players = Array.from({ length: config.players }, (_, i) => i);
+  const lanes = config.mode === 'together' ? players.map((p) => [p]) : [players];
+  return { tick: 0, config, phase: 'idle', game: 0, rolls: players.map(() => []), steps: players.map(() => 0), lanes: lanes.map(newLane), overAt: null, events: [] };
 }
 
 export const cardOf = (s: GameState, player: number): Card => scoreCard(s.rolls[player]!, s.config.frames);
+/** Metres to the right of the middle that whoever is up on a lane bowls from. */
+export const feetOf = (s: GameState, l: Lane): number => s.steps[playerUp(l)]! * STEP;
 export const playerUp = (l: Lane): number => l.roster[l.up]!;
 export const finished = (s: GameState): boolean => s.rolls.every((_, p) => !cardOf(s, p).next);
 
@@ -101,17 +110,17 @@ export function stepGame(prev: GameState, inputs: readonly Input[]): GameState {
   for (const i of inputs) s = applyInput(s, i);
   s = { ...s, tick: s.tick + 1 };
   if (s.phase !== 'playing') return s;
-  s.lanes.forEach((_, n) => (s = stepOne(s, n as LaneNumber)));
+  s.lanes.forEach((_, n) => (s = stepOne(s, n)));
   if (s.overAt === null && s.lanes.every((l) => l.phase === 'done')) s = emit({ ...s, overAt: s.tick }, 'end', 0);
   if (s.overAt !== null && s.tick - s.overAt > ENDING) return { ...s, phase: 'idle' };
   return s;
 }
 
-const setLane = (s: GameState, n: LaneNumber, change: Partial<Lane>): GameState => ({ ...s, lanes: s.lanes.map((l, i) => (i === n ? { ...l, ...change } : l)) });
+const setLane = (s: GameState, n: number, change: Partial<Lane>): GameState => ({ ...s, lanes: s.lanes.map((l, i) => (i === n ? { ...l, ...change } : l)) });
 
-function emit(s: GameState, kind: GameEvent['kind'], lane: LaneNumber, detail: string | number = ''): GameState {
+function emit(s: GameState, kind: GameEvent['kind'], lane: number, detail: string | number = ''): GameState {
   const balls = s.lanes[lane]!.roster.reduce((sum, p) => sum + s.rolls[p]!.length, 0);
-  return { ...s, events: [...s.events.slice(-29), { id: `${s.game}:${lane}:${balls}:${kind}:${detail}`, kind, lane }] };
+  return { ...s, events: [...s.events.slice(-79), { id: `${s.game}:${lane}:${balls}:${kind}:${detail}`, kind, lane }] };
 }
 
 const clean = (s: GameState, config: Config): GameState => ({ ...initialGame(config), tick: s.tick, game: s.game });
@@ -128,19 +137,26 @@ function applyInput(s: GameState, i: Input): GameState {
   const lane = s.lanes[i.lane];
   if (!lane || s.phase !== 'playing') return s;
   switch (i.k) {
+    case 'step': {
+      // On a shared lane, only once it is clear whose feet these are.
+      if (lane.roster.length > 1 && lane.phase !== 'ready') return s;
+      return { ...s, steps: s.steps.map((n, p) => (p === playerUp(lane) ? Math.min(STEPS, Math.max(-STEPS, n + Math.sign(i.way))) : n)) };
+    }
+    case 'set':
+      return setLane(s, i.lane, { aimed: true, dropped: false });
     case 'grip':
       return lane.phase === 'done' ? s : setLane(s, i.lane, { held: { aim: i.aim, at: s.tick }, dropped: false });
     case 'drop':
-      return setLane(s, i.lane, { held: null, dropped: lane.phase === 'ready' });
+      return setLane(s, i.lane, { aimed: false, held: null, dropped: lane.phase === 'ready' });
     case 'bowl': {
-      if (lane.phase !== 'ready') return setLane(s, i.lane, { held: null });
-      const ball = throwBall(i.power, i.aim, i.hook);
-      return emit(setLane(s, i.lane, { phase: 'rolling', since: s.tick, held: null, dropped: false, ball, faced: lane.pins.length, speed: ball.vz, outcome: null }), 'roll', i.lane);
+      if (lane.phase !== 'ready') return setLane(s, i.lane, { aimed: false, held: null });
+      const ball = throwBall(i.power, i.aim, i.hook, feetOf(s, lane));
+      return emit(setLane(s, i.lane, { phase: 'rolling', since: s.tick, aimed: false, held: null, dropped: false, ball, faced: lane.pins.length, speed: ball.vz, outcome: null }), 'roll', i.lane);
     }
   }
 }
 
-function stepOne(s: GameState, n: LaneNumber): GameState {
+function stepOne(s: GameState, n: number): GameState {
   const lane = s.lanes[n]!;
   if (lane.phase === 'clear') return s.tick - lane.since < CLEAR ? s : nextBall(s, n);
   if (lane.phase !== 'rolling') return s;
@@ -152,7 +168,7 @@ function stepOne(s: GameState, n: LaneNumber): GameState {
 }
 
 /** Everything has come to rest: count, and write it down. */
-function judge(s: GameState, n: LaneNumber): GameState {
+function judge(s: GameState, n: number): GameState {
   const lane = s.lanes[n]!;
   const player = playerUp(lane);
   const left = standing(lane.pins);
@@ -167,7 +183,7 @@ function judge(s: GameState, n: LaneNumber): GameState {
 }
 
 /** Clears up for the next ball: the same player's second, or whoever is next. */
-function nextBall(s: GameState, n: LaneNumber): GameState {
+function nextBall(s: GameState, n: number): GameState {
   const lane = s.lanes[n]!;
   const left = (up: number) => cardOf(s, lane.roster[up]!).next;
   let { up } = lane;

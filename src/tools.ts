@@ -59,7 +59,7 @@ export const tools: Tool[] = [
   {
     slug: 'bowling',
     name: 'Bowling',
-    description: 'Ten-pin bowling for two at once, or up to four taking turns. Swing your phone and lift your thumb to let go.',
+    description: 'Ten-pin bowling for up to eight, all at once or taking turns. Swing your phone and the ball leaves by itself.',
     icon: '🎳',
     tags: ['bowling', 'game', 'phone', 'gyro', 'multiplayer', 'party'],
     status: 'beta',

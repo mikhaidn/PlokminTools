@@ -1,14 +1,20 @@
-/** Who is player 1 and who is player 2. A phone that drops out gets its own place back. */
-export type Seat = 0 | 1;
+/** Which phone is which player, counting from 0. A phone that drops out gets its own place back. */
+export type Seat = number;
+/** As many phones as any game takes. */
+export const MOST_SEATS = 8;
 
 export class Seats<T> {
-  private places: ({ id: string; link: T | null } | null)[] = [null, null];
+  private readonly places: ({ id: string; link: T | null } | null)[];
 
-  /** Seats a phone, and returns the link it replaces, if any. With both places taken, the newcomer is player 2. */
+  constructor(size = 2) {
+    this.places = Array.from({ length: size }, () => null);
+  }
+
+  /** Seats a phone, and returns the link it replaces, if any. With every place taken, the newcomer gets the last one. */
   sit(id: string, link: T): { seat: Seat; replaced: T | null } {
     const own = this.places.findIndex((p) => p?.id === id);
     const free = this.places.findIndex((p) => !p?.link);
-    const seat = (own >= 0 ? own : free >= 0 ? free : 1) as Seat;
+    const seat = own >= 0 ? own : free >= 0 ? free : this.places.length - 1;
     const replaced = this.places[seat]?.link ?? null;
     this.places[seat] = { id, link };
     return { seat, replaced: replaced === link ? null : replaced };
@@ -22,7 +28,7 @@ export class Seats<T> {
 
   seatOf(link: T): Seat | null {
     const i = this.places.findIndex((p) => p?.link === link);
-    return i < 0 ? null : (i as Seat);
+    return i < 0 ? null : i;
   }
 
   at(seat: Seat): T | null {
@@ -30,6 +36,6 @@ export class Seats<T> {
   }
 
   get taken(): Seat[] {
-    return ([0, 1] as const).filter((s) => this.at(s));
+    return this.places.flatMap((p, seat) => (p?.link ? [seat] : []));
   }
 }

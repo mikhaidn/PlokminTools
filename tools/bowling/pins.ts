@@ -80,15 +80,20 @@ export function rack(): Pin[] {
 
 export const SLOWEST = 5.5;
 export const FASTEST = 10.5;
-/** Where a ball aimed all the way across would cross the head pin's row. */
+/** How far across a ball aimed all the way over gets by the head pin's row. */
 export const AIM_REACH = 0.66;
 /** Oil lets the ball slide straight; it bites where the oil runs out. */
 const OIL_END = 9;
 const HOOK = 1.15;
 
-export function throwBall(power: number, aim: number, hook: number): Ball {
+/** How far one step to the side goes, and how far it is to the last one. */
+export const STEP = 0.07;
+export const STEPS = 5;
+
+/** `feet` is where the ball starts, across the lane. The aim is an angle, so stepping aside moves the whole line. */
+export function throwBall(power: number, aim: number, hook: number, feet = 0): Ball {
   const vz = SLOWEST + (FASTEST - SLOWEST) * power;
-  return { x: 0, y: 0, z: 0, vx: (vz * aim * AIM_REACH) / HEAD_PIN, vz, hook, gutter: false, gone: false };
+  return { x: feet, y: 0, z: 0, vx: (vz * aim * AIM_REACH) / HEAD_PIN, vz, hook, gutter: false, gone: false };
 }
 
 function rollBall(b: Ball, dt: number): Ball {

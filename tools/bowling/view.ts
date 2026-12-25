@@ -5,7 +5,8 @@
  * Metres: x right, y up, z down the lane from the foul line.
  */
 import type { V3 } from '../../src/motion/quat.ts';
-import { CLEAR, playerUp, TICKS_PER_SECOND, type GameState, type Lane } from './game.ts';
+import { CLEAR, feetOf, playerUp, TICKS_PER_SECOND, type GameState, type Lane } from './game.ts';
+import { gridFor, zoomFor } from './layout.ts';
 import { AIM_REACH, BALL_R, DECK_END, GUTTER, GUTTER_DEPTH, HEAD_PIN, LANE_HALF, PIN_H, PIN_LOW, PIT_END, rack, type Ball, type Pin } from './pins.ts';
 
 export interface LaneLook {
@@ -65,17 +66,17 @@ export class AlleyView {
   private w = 0;
   private h = 0;
   /** The part of the canvas being drawn on, its zoom, and where the eye is along the lane. */
-  private box = { x: 0, w: 0 };
+  private box = { x: 0, y: 0, w: 0, h: 0 };
   private focal = 1;
   private eye = -BEHIND;
-  private readonly eyes = [-BEHIND, -BEHIND];
+  private readonly eyes: number[] = [];
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d')!;
     const css = getComputedStyle(canvas);
     this.c = Object.fromEntries(COLORS.map((n) => [n, css.getPropertyValue(`--bw-${n}`).trim()])) as Colors;
-    this.players = [1, 2, 3, 4].map((n) => css.getPropertyValue(`--player-${n}`).trim());
+    this.players = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => css.getPropertyValue(`--player-${n}`).trim());
     this.font = css.fontFamily;
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
@@ -94,22 +95,24 @@ export class AlleyView {
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     ctx.lineCap = ctx.lineJoin = 'round';
     const { lanes } = f.state;
+    const { cols, rows } = gridFor(lanes.length, this.w, this.h);
+    ctx.fillStyle = this.c.pit;
+    ctx.fillRect(0, 0, this.w, this.h);
     lanes.forEach((lane, i) => {
-      const w = this.w / lanes.length;
-      this.box = { x: i * w, w };
-      this.focal = Math.min(this.h * 2.05, w * 2.3);
-      this.eye = this.eyes[i] = this.follow(this.eyes[i]!, f.state, lane, f.ms);
+      const [w, h] = [this.w / cols, this.h / rows];
+      this.box = { x: (i % cols) * w, y: Math.floor(i / cols) * h, w, h };
+      this.focal = zoomFor(w, h);
+      this.eye = this.eyes[i] = this.follow(this.eyes[i] ?? -BEHIND, f.state, lane, f.ms);
       ctx.save();
       ctx.beginPath();
-      ctx.rect(this.box.x, 0, w, this.h);
+      ctx.rect(this.box.x, this.box.y, w, h);
       ctx.clip();
       this.scene(f, lane, f.looks[i]!);
       ctx.restore();
     });
-    if (lanes.length > 1) {
-      ctx.fillStyle = this.c.pit;
-      ctx.fillRect(this.w / 2 - 3, 0, 6, this.h);
-    }
+    ctx.fillStyle = this.c.pit;
+    for (let i = 1; i < cols; i++) ctx.fillRect((this.w * i) / cols - 3, 0, 6, this.h);
+    for (let i = 1; i < rows; i++) ctx.fillRect(0, (this.h * i) / rows - 3, this.w, 6);
   }
 
   /** Runs after the ball, watches the pins fall, then comes back for the next one. */
@@ -124,7 +127,7 @@ export class AlleyView {
 
   private at([x, y, z]: P3): { x: number; y: number; scale: number } {
     const scale = this.focal / Math.max(NEAR, z - this.eye);
-    return { x: this.box.x + this.box.w / 2 + x * scale, y: this.h * HORIZON - (y - EYE) * scale, scale };
+    return { x: this.box.x + this.box.w / 2 + x * scale, y: this.box.y + this.box.h * HORIZON - (y - EYE) * scale, scale };
   }
 
   private shape(points: readonly P3[], fill: string | CanvasGradient): void {
@@ -170,8 +173,9 @@ export class AlleyView {
     this.lane(0);
 
     const color = this.players[playerUp(lane)]!;
+    const feet = feetOf(s, lane);
     const since = s.tick + f.part - lane.since;
-    if (lane.phase === 'ready' && look.aim !== null && s.phase === 'playing') this.line(look.aim, color, lane.held !== null || look.meter !== null);
+    if (lane.phase === 'ready' && look.aim !== null && s.phase === 'playing') this.line(feet, look.aim, color, lane.aimed || lane.held !== null || look.meter !== null);
     this.pins(lane, since);
     this.masks();
 
@@ -182,18 +186,18 @@ export class AlleyView {
       if (b.z < HEAD_PIN - 0.3) this.ball([b.x + b.vx * ahead, b.y, b.z + b.vz * ahead], b.z / BALL_R, color);
     } else if (lane.phase === 'ready' && s.phase === 'playing') {
       const a = lane.held ? look.arm : null;
-      this.ball(a ? [a[0] * 0.3, Math.max(0, 0.72 + a[2] * 0.72), -0.35 + a[1] * 0.75] : [0, 0, 0], 0, color);
+      this.ball(a ? [feet + a[0] * 0.3, Math.max(0, 0.72 + a[2] * 0.72), -0.35 + a[1] * 0.75] : [feet, 0, 0], 0, color);
     }
-    if (look.meter !== null) this.meter(look.meter);
+    if (look.meter !== null) this.meter(look.meter, feet);
   }
 
   private room(): void {
     const { ctx, c, box } = this;
-    const g = ctx.createLinearGradient(0, 0, 0, this.h * 0.4);
+    const g = ctx.createLinearGradient(0, box.y, 0, box.y + box.h * 0.4);
     g.addColorStop(0, c.wall);
     g.addColorStop(1, c['wall-low']);
     ctx.fillStyle = g;
-    ctx.fillRect(box.x, 0, box.w, this.h);
+    ctx.fillRect(box.x, box.y, box.w, box.h);
     // Ceiling lights run towards the pins, so moving down the lane shows overhead too.
     for (let z = Math.ceil((this.eye + 1.5) / 3) * 3; z < HEAD_PIN - 2; z += 3)
       for (let n = -3; n <= 3; n++) this.shape([[n * PITCH - 0.45, 2.75, z], [n * PITCH + 0.45, 2.75, z], [n * PITCH + 0.45, 2.75, z + 0.25], [n * PITCH - 0.45, 2.75, z + 0.25]], c.glow);
@@ -213,7 +217,7 @@ export class AlleyView {
       this.strip(x + side * (outer + 0.05), x + side * (outer + 0.075), 0, MASK_Z, c.glow);
     }
     const [near, far] = [this.at([0, 0, Math.max(0, this.eye + NEAR)]).y, this.at([0, 0, DECK_END]).y];
-    const wood = ctx.createLinearGradient(0, Math.min(this.h, near), 0, far);
+    const wood = ctx.createLinearGradient(0, Math.min(this.box.y + this.box.h, near), 0, far);
     wood.addColorStop(0, c.wood);
     wood.addColorStop(1, c['wood-far']);
     this.strip(x - LANE_HALF, x + LANE_HALF, 0, DECK_END, wood);
@@ -369,10 +373,10 @@ export class AlleyView {
   }
 
   /** The line a straight ball would take, as far as the eye can judge it. */
-  private line(aim: number, color: string, sure: boolean): void {
+  private line(feet: number, aim: number, color: string, sure: boolean): void {
     const { ctx } = this;
     const reach = 11;
-    const across = (z: number) => (aim * AIM_REACH * z) / HEAD_PIN;
+    const across = (z: number) => feet + (aim * AIM_REACH * z) / HEAD_PIN;
     for (let z = 0.35; z < reach; z += 0.55) {
       ctx.globalAlpha = (sure ? 0.95 : 0.6) * (1 - z / reach);
       const [w, x0, x1] = [0.02, across(z), across(z + 0.3)];
@@ -381,11 +385,11 @@ export class AlleyView {
     ctx.globalAlpha = 1;
   }
 
-  private meter(power: number): void {
+  private meter(power: number, feet: number): void {
     const { ctx, c } = this;
-    const p = this.at([0, 0, 0]);
-    const [w, h] = [18, Math.min(190, this.h * 0.28)];
-    const x = p.x + BALL_R * p.scale + 40;
+    const p = this.at([feet, 0, 0]);
+    const [w, h] = [18, Math.min(190, this.box.h * 0.28)];
+    const x = p.x + BALL_R * p.scale + 24;
     const y = p.y - h + 16;
     ctx.fillStyle = 'rgb(16 19 28 / 0.78)';
     ctx.beginPath();

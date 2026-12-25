@@ -1,7 +1,5 @@
 /* The alley keeps its own light in both themes; everything around it uses the tokens. */
 .stage {
-  --player-3: #b7e04a;
-  --player-4: #f06ab8;
   --bw-wall: #10143a;
   --bw-wall-low: #232a66;
   --bw-mask: #1d2350;
@@ -31,20 +29,18 @@
   --bw-meter: #ffc247;
   background: var(--bw-wall);
 }
-.stage:not([data-mode='turns']) .for-turns {
-  display: none;
-}
 
 /* ---------- Over each lane ---------- */
 .lanes {
   position: absolute;
   inset: 0;
-  display: flex;
+  display: grid;
+  grid-template-rows: repeat(var(--rows, 1), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
   pointer-events: none;
 }
 .lane {
   position: relative;
-  flex: 1;
   min-width: 0;
   padding: var(--space-3);
 }
@@ -85,17 +81,29 @@
 .sheet tr:last-child th {
   border-bottom-left-radius: var(--radius-md);
 }
-.sheet [data-player='1'] {
+[data-player='1'] {
   --who: var(--player-1);
 }
-.sheet [data-player='2'] {
+[data-player='2'] {
   --who: var(--player-2);
 }
-.sheet [data-player='3'] {
+[data-player='3'] {
   --who: var(--player-3);
 }
-.sheet [data-player='4'] {
+[data-player='4'] {
   --who: var(--player-4);
+}
+[data-player='5'] {
+  --who: var(--player-5);
+}
+[data-player='6'] {
+  --who: var(--player-6);
+}
+[data-player='7'] {
+  --who: var(--player-7);
+}
+[data-player='8'] {
+  --who: var(--player-8);
 }
 .sheet .is-now {
   background: color-mix(in srgb, var(--who) 34%, transparent);
@@ -176,20 +184,63 @@
   border-radius: var(--radius-sm);
   transform: translateX(-50%);
 }
-/* Ten frames on half a laptop screen. */
-.stage[data-frames='10'] .marks i {
-  width: clamp(12px, 1.5vw, 26px);
-  font-size: clamp(0.7rem, 1.1vw, 0.9375rem);
+/* Many lanes, many frames or many players. */
+.is-compact .lane {
+  padding: var(--space-2);
 }
-@media (max-width: 1100px) {
-  .marks i {
-    width: 16px;
-    font-size: var(--text-xs);
-  }
-  .sheet .total {
-    min-width: 36px;
-    font-size: var(--text-lg);
-  }
+.is-compact .sheet th {
+  padding: 0 var(--space-2) 0 var(--space-1);
+  font-size: var(--text-xs);
+}
+.is-compact .marks i {
+  width: 16px;
+  height: 16px;
+  font-size: var(--text-xs);
+  line-height: 16px;
+}
+.is-compact .sheet b {
+  height: 18px;
+  font-size: var(--text-sm);
+  line-height: 17px;
+}
+.is-compact .sheet .total {
+  min-width: 36px;
+  font-size: var(--text-lg);
+}
+.is-compact .lane-hint {
+  bottom: var(--space-2);
+  font-size: var(--text-sm);
+}
+.is-compact .lane-call {
+  padding: var(--space-1) var(--space-4);
+}
+.is-compact .lane-call strong {
+  font-size: clamp(1.25rem, 2.2vw, 2.25rem);
+}
+
+/* ---------- Who has joined ---------- */
+.joined {
+  display: flex;
+  gap: var(--space-1);
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.joined li {
+  width: 24px;
+  height: 24px;
+  font-size: var(--text-sm);
+  font-weight: 650;
+  line-height: 20px;
+  color: var(--text-faint);
+  border: 2px dashed var(--border-strong);
+  border-radius: 50%;
+}
+.joined .is-here {
+  color: #14162a;
+  background: var(--who);
+  border: 2px solid color-mix(in srgb, var(--who) 70%, #14162a);
 }
 
 /* ---------- The phone: a ball to hold ---------- */
@@ -200,7 +251,7 @@
   position: relative;
   flex: none;
   align-self: center;
-  width: min(78vw, 46vh);
+  width: min(74vw, 38vh);
   aspect-ratio: 1;
   margin-bottom: var(--space-4);
   background: radial-gradient(circle at 34% 28%, #5b62a8, #2a2f66 46%, #151838);
@@ -219,18 +270,37 @@
 .phone-ball i:nth-child(2) {
   left: 53%;
 }
-/* The thumb hole, where the thumb goes. */
 .phone-ball i:nth-child(3) {
   top: 48%;
   left: 40.5%;
   width: 19%;
 }
+/* A hand shifting its grip in a swing must not press anything. */
+.phone.is-held button {
+  pointer-events: none;
+}
 .phone.is-held .phone-ball {
   box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
   transform: scale(0.95);
 }
+.phone-feet {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.phone .phone-feet .btn {
+  height: 56px;
+}
 .phone[data-input='swipe'] .phone-call {
   border: 0;
+}
+/* Swiping, the screen's advice about pointing and swinging is no use. */
+.phone-step .phone-swipe-help {
+  text-align: center;
+}
+.phone:not([data-input='swipe']) .phone-swipe-help,
+.phone[data-input='swipe'] #phone-detail {
+  display: none;
 }
 @media (max-height: 520px) {
   .phone-ball {

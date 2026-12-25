@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Plokmin Bowling",
   "short_name": "Bowling",
-  "description": "Ten-pin bowling for two at once, or up to four taking turns. Your phones are the balls.",
+  "description": "Ten-pin bowling for up to eight, all at once or taking turns. Your phones are the balls.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
