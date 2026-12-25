@@ -3,6 +3,7 @@
  * is a controller, whatever it uses for input. Times are ms on the screen's clock.
  */
 import type { Quat } from './quat.ts';
+import { MOST_SEATS } from './seats.ts';
 
 export type ToScreen =
   /** First message: which phone this is, so it gets its old place back after a dropout. */
@@ -20,8 +21,8 @@ const CUES = ['hit', 'net', 'miss', 'block', 'clash', 'struck', 'strike'] as con
 export type CueKind = (typeof CUES)[number];
 
 export type ToPhone =
-  /** Which player this phone is. */
-  | { t: 'seat'; player: 0 | 1 }
+  /** Which player this phone is, counting from 0. */
+  | { t: 'seat'; player: number }
   | { t: 'pong'; at: number; now: number }
   /** Something to feel and hear. */
   | { t: 'cue'; kind: CueKind }
@@ -72,7 +73,7 @@ export function readToPhone(data: unknown): ToPhone | null {
   const m = parse(data);
   switch (m?.t) {
     case 'seat':
-      return m.player === 0 || m.player === 1 ? { t: 'seat', player: m.player } : null;
+      return Number.isInteger(m.player) && num(m.player, 0, MOST_SEATS - 1) ? { t: 'seat', player: m.player } : null;
     case 'pong':
       return time(m.at) && time(m.now) ? { t: 'pong', at: m.at, now: m.now } : null;
     case 'cue': {

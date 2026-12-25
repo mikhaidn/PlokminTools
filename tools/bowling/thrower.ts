@@ -1,8 +1,11 @@
-/** The phone: turns a grip, a swing and a lifted thumb into a ball for the screen. */
+/** The phone: turns a swing (or a flick) into a ball for the screen. */
 import { startPhone } from '../../src/motion/phone.ts';
 import { $ } from '../../src/shared/dom.ts';
 import { Hand, throwFromSwipe, type Throw } from './hand.ts';
 import { feel } from './sound.ts';
+
+const STILL: Throw = { power: 0, aim: 0, hook: 0 };
+const FOLLOW_THROUGH_MS = 700;
 
 export function startThrower(secret: string): void {
   document.title = 'Ball · Bowling';
@@ -10,20 +13,20 @@ export function startThrower(secret: string): void {
   const hand = new Hand();
   let sent = 0;
 
-  function act(name: 'grip' | 'drop' | 'bowl', t: number, { power, aim, hook }: Throw): void {
+  function act(name: 'step' | 'set' | 'grip' | 'drop' | 'bowl', t: number, { power, aim, hook }: Throw = STILL): void {
     const at = phone.toScreenTime(t);
-    if (at !== null) phone.send({ t: 'act', seq: sent++, at, name, power, aim, curve: hook });
+    if (at !== null && phone.playing) phone.send({ t: 'act', seq: sent++, at, name, power, aim, curve: hook });
   }
-  const still = { power: 0, aim: 0, hook: 0 };
-  function grip(t: number, aim: number): void {
-    root.classList.add('is-held');
-    feel('grip');
-    act('grip', t, { ...still, aim });
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  function holding(held: boolean): void {
+    clearTimeout(settling);
+    if (held) root.classList.add('is-held');
+    // The arm is still following through.
+    else settling = setTimeout(() => root.classList.remove('is-held'), FOLLOW_THROUGH_MS);
   }
-  function letGo(t: number, thrown: Throw | null): void {
-    root.classList.remove('is-held');
-    if (thrown) feel('throw');
-    act(thrown ? 'bowl' : 'drop', t, thrown ?? still);
+  function bowl(t: number, thrown: Throw): void {
+    feel('throw');
+    act('bowl', t, thrown);
   }
 
   const phone = startPhone({
@@ -31,22 +34,34 @@ export function startThrower(secret: string): void {
     prop: 'ball',
     swipeHelp: 'flick the ball up the screen. Lean the flick to aim, and bend it to hook.',
     modes: { motion: 'Swing instead', swipe: 'Swipe instead' },
+    commands: [
+      { id: 'step', title: 'Step to the side before bowling', args: '<left | right>', run: (a) => {
+        const way = { left: -1, right: 1 }[a.toLowerCase()];
+        if (!way) throw new Error('Step left or right');
+        feel('tap');
+        act('step', performance.now(), { ...STILL, aim: way });
+      } },
+    ],
     cue: feel,
-    motion: (s) => hand.feed(s),
-    grip: (what, t) => {
-      if (what === 'hold') {
-        hand.grip(t);
-        return grip(t, hand.aim);
-      }
-      const thrown = hand.release(t);
-      letGo(t, what === 'release' ? thrown : null);
+    motion: (s) => {
+      const e = phone.playing ? hand.feed(s) : null;
+      if (!e) return;
+      if (e.k === 'bowl') bowl(e.t, e);
+      else act(e.k, e.t, e.k === 'grip' ? { ...STILL, aim: e.aim } : STILL);
+      if (e.k === 'set') feel('set');
+      else holding(e.k === 'grip');
     },
     swipe: (stroke, pad, done) => {
       const { t } = stroke.at(-1)!;
-      if (done) letGo(t, throwFromSwipe(stroke, Math.min(pad.width, pad.height)));
-      else if (stroke.length === 1) grip(t, 0);
+      if (!done) {
+        if (stroke.length === 1) act('grip', t);
+        return;
+      }
+      const thrown = throwFromSwipe(stroke, Math.min(pad.width, pad.height));
+      if (thrown) bowl(t, thrown);
+      else act('drop', t);
     },
   });
-  // A thumb held on the ball is a long press, which some phones answer with a menu.
+  // Fingers resting on the glass are a long press, which some phones answer with a menu.
   $('#pad').addEventListener('contextmenu', (e) => e.preventDefault());
 }

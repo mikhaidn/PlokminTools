@@ -4,6 +4,7 @@
  * The page supplies the elements (#phone and friends) and the game says what a movement means.
  */
 import { $ } from '../shared/dom.ts';
+import type { Command } from '../shared/commands.ts';
 import { installPalette } from '../shared/palette.ts';
 import { ClockSync } from './clock.ts';
 import { join, type Link } from './link.ts';
@@ -32,13 +33,13 @@ export interface PhoneGame {
   swipeHelp: string;
   /** Turns the label of the mode button into words, by what tapping it switches to. */
   modes: { motion: string; swipe: string };
+  /** Anything else its buttons do. */
+  commands?: Command[];
   cue(kind: CueKind): void;
   /** Every reading, with north turned towards the screen. */
   motion(s: MotionSample): void;
   /** A finger on the pad when swiping: first touch, each move, and lifting off (`done`). */
   swipe(stroke: readonly SwipePoint[], pad: DOMRect, done: boolean): void;
-  /** A thumb on the pad while moving the phone: held down, lifted, or taken away by the system. */
-  grip?(what: 'hold' | 'release' | 'cancel', t: number): void;
 }
 
 export interface Phone {
@@ -168,16 +169,9 @@ export function startPhone(game: PhoneGame): Phone {
     go(motionWorks ? 'aim' : 'play');
   }
 
-  // ---------- Fingers ----------
+  // ---------- Swipes ----------
 
   const pad = $('#pad');
-  /** The finger holding on. A palm that touches as well is ignored. */
-  let thumb: number | null = null;
-  const letGo = (what: 'release' | 'cancel') => (e: PointerEvent) => {
-    if (e.pointerId !== thumb) return;
-    thumb = null;
-    game.grip?.(what, e.timeStamp);
-  };
   let stroke: SwipePoint[] = [];
   const point = (e: PointerEvent): SwipePoint => ({ t: e.timeStamp, x: e.clientX, y: e.clientY });
   const finish = () => {
@@ -185,14 +179,7 @@ export function startPhone(game: PhoneGame): Phone {
     stroke = [];
   };
   pad.addEventListener('pointerdown', (e) => {
-    if ((e.target as Element).closest('button')) return;
-    if (useMotion) {
-      if (!game.grip || thumb !== null) return;
-      thumb = e.pointerId;
-      pad.setPointerCapture(thumb);
-      game.grip('hold', e.timeStamp);
-      return;
-    }
+    if (useMotion || (e.target as Element).closest('button')) return;
     pad.setPointerCapture(e.pointerId);
     stroke = [point(e)];
     game.swipe(stroke, pad.getBoundingClientRect(), false);
@@ -202,8 +189,6 @@ export function startPhone(game: PhoneGame): Phone {
     stroke.push(point(e));
     game.swipe(stroke, pad.getBoundingClientRect(), false);
   });
-  pad.addEventListener('pointerup', letGo('release'));
-  pad.addEventListener('pointercancel', letGo('cancel'));
   pad.addEventListener('pointerup', finish);
   pad.addEventListener('pointercancel', () => {
     // Not a swing, but whatever the finger was holding must be let go.
@@ -229,6 +214,7 @@ export function startPhone(game: PhoneGame): Phone {
       if (!motionWorks) throw new Error('This phone isn’t sharing its motion');
       setMode(!useMotion);
     } },
+    ...(game.commands ?? []),
   ]);
 
   return {

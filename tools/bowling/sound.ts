@@ -25,9 +25,10 @@ export function play(sound: GameEvent['kind']): void {
   }
 }
 
-/** Letting go, and what the ball then did, in the hand that threw it. The big screen makes the noise. */
-export function feel(kind: CueKind | 'grip' | 'throw'): void {
+/** Ready to swing, letting go, and what the ball then did, in the hand that threw it. Not every phone can buzz, so the first two are heard as well. */
+export function feel(kind: CueKind | 'tap' | 'set' | 'throw'): void {
+  if (kind === 'set') tone(988, 980, 0.12, 0.35, 'triangle');
   if (kind === 'throw') noise(300, 0.25, 0.8);
-  const buzz: Partial<Record<typeof kind, number | number[]>> = { grip: 12, throw: 45, hit: [30, 30, 50], miss: 150, strike: [60, 50, 60, 50, 180] };
+  const buzz: Partial<Record<typeof kind, number | number[]>> = { tap: 12, set: 35, throw: 45, hit: [30, 30, 50], miss: 150, strike: [60, 50, 60, 50, 180] };
   if (buzz[kind]) navigator.vibrate?.(buzz[kind]);
 }

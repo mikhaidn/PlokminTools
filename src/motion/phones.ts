@@ -14,6 +14,8 @@ type Move = Extract<ToScreen, { t: 'swing' | 'act' }>;
 export interface PhonesOptions {
   /** Where this tab keeps its code, so a reload keeps the phones paired. */
   storageKey: string;
+  /** How many phones can play. Two unless the game says otherwise. */
+  seats?: number;
   /** What the link calls a phone: "#racket=…". */
   hash: string;
   qr: HTMLCanvasElement;
@@ -28,10 +30,11 @@ export interface PhonesOptions {
 
 export class Phones {
   readonly url: string;
-  private readonly seats = new Seats<Link>();
+  private readonly seats: Seats<Link>;
   private readonly linkNumbers = new Map<Link, number>();
 
   constructor(on: PhonesOptions) {
+    this.seats = new Seats(on.seats);
     const stored = sessionStorage.getItem(on.storageKey);
     const secret = stored && isSecret(stored) ? stored : newSecret();
     sessionStorage.setItem(on.storageKey, secret);

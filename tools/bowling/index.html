@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#1d2350" />
-    <meta name="description" content="Ten-pin bowling for two at once, or up to four taking turns. Your phones are the balls." />
+    <meta name="description" content="Ten-pin bowling for up to eight, all at once or taking turns. Your phones are the balls." />
     <title>Bowling · Plokmin Tools</title>
     <link rel="icon" href="/icons/bowling.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/bowling-192.png" />
@@ -25,31 +25,20 @@
       <main class="app-main stage" data-phase="idle">
         <canvas id="alley" aria-label="Bowling lanes, seen from behind the foul line" role="img"></canvas>
 
-        <div class="lanes">
-          <section id="lane-1" class="lane" aria-label="Lane 1" hidden>
-            <table class="sheet"><tbody id="sheet-1"></tbody></table>
-            <div id="call-1" class="lane-call" role="status" aria-live="polite" hidden></div>
-            <p id="hint-1" class="lane-hint" hidden></p>
-          </section>
-          <section id="lane-2" class="lane" aria-label="Lane 2" hidden>
-            <table class="sheet"><tbody id="sheet-2"></tbody></table>
-            <div id="call-2" class="lane-call" role="status" aria-live="polite" hidden></div>
-            <p id="hint-2" class="lane-hint" hidden></p>
-          </section>
-        </div>
+        <div id="lanes" class="lanes"></div>
         <p id="net-stats" class="net-stats" hidden></p>
 
         <section id="panel" class="panel" aria-labelledby="panel-title">
           <div class="pair">
             <canvas id="qr" class="qr" role="img" aria-label="QR code that turns a phone into a bowling ball"></canvas>
             <p id="pair-text" class="text-sm"></p>
+            <ol id="joined" class="joined" aria-label="Phones that have joined"></ol>
             <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
           </div>
           <div class="setup stack">
             <div class="row" role="group" aria-label="Game">
-              <button class="btn" type="button" data-cmd="mode together" data-mode-choice="together">Both at once</button>
-              <button class="btn" type="button" data-cmd="mode turns" data-mode-choice="turns">Take turns</button>
-              <button class="btn" type="button" data-cmd="mode solo" data-mode-choice="solo">Alone</button>
+              <button class="btn" type="button" data-cmd="mode together" data-mode-choice="together">A lane each</button>
+              <button class="btn" type="button" data-cmd="mode turns" data-mode-choice="turns">One lane</button>
             </div>
             <h2 id="panel-title"></h2>
             <p id="panel-text" class="muted"></p>
@@ -61,20 +50,26 @@
                   <option value="10">10, a full game</option>
                 </select>
               </label>
-              <label class="for-turns">Players
+              <label>Players
                 <select id="players" class="input" data-cmd="players">
+                  <option value="1">1, just you</option>
                   <option>2</option>
                   <option>3</option>
                   <option>4</option>
+                  <option>5</option>
+                  <option>6</option>
+                  <option>7</option>
+                  <option>8</option>
                 </select>
               </label>
             </div>
             <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Start <kbd>↵</kbd></button>
             <ul class="tips text-sm muted">
-              <li><strong>Aim.</strong> Point the phone at the pins. Holding your thumb down picks up the ball and fixes the line.</li>
-              <li><strong>Bowl.</strong> Swing underarm and lift your thumb as your hand comes forward. Keep hold of the phone.</li>
-              <li><strong>Hook.</strong> Turn your wrist as you let go. The ball bends late, and a bend into the pocket beside the head pin gets the most strikes.</li>
-              <li><strong>No phone?</strong> <kbd>←</kbd> <kbd>→</kbd> aim, <kbd>A</kbd> <kbd>D</kbd> hook, and <kbd>Space</kbd> starts and stops the power meter.</li>
+              <li><strong>Aim.</strong> Point the phone at the pins and hold still until it beeps.</li>
+              <li><strong>Step aside.</strong> The buttons over the ball move your feet, and the whole line with them.</li>
+              <li><strong>Bowl.</strong> Swing back past your leg, then forward. The ball leaves by itself, so keep your whole hand around the phone.</li>
+              <li><strong>Hook.</strong> Turn your wrist as your hand comes forward. The ball bends late, and a bend into the pocket beside the head pin gets the most strikes.</li>
+              <li><strong>No phone?</strong> <kbd>←</kbd> <kbd>→</kbd> aim, <kbd>Q</kbd> <kbd>E</kbd> step aside, <kbd>A</kbd> <kbd>D</kbd> hook, and <kbd>Space</kbd> starts and stops the power meter.</li>
             </ul>
           </div>
         </section>
@@ -86,7 +81,7 @@
       <p id="phone-link" class="phone-link" role="status">Looking for the screen…</p>
       <section class="phone-step" data-for="pickup">
         <h1>Your phone is the ball</h1>
-        <p>Never let go of the phone itself. Only your thumb lets go of the ball. Leave room around you to swing.</p>
+        <p>Wrap your whole hand around the bottom half and never let go. The ball leaves by itself when you swing. Leave room around you.</p>
         <button id="phone-pickup" class="btn btn-primary phone-main" type="button" data-cmd="pick-up">Pick up the ball</button>
       </section>
       <section class="phone-step" data-for="aim">
@@ -95,7 +90,7 @@
         <button class="btn btn-primary phone-main" type="button" data-cmd="centre">It’s pointing at the screen</button>
       </section>
       <section class="phone-step phone-play" data-for="play" id="pad">
-        <!-- At the top, away from the palm that holds the phone. -->
+        <!-- Buttons at the top: the hand holds the bottom, where the ball is. -->
         <div class="phone-buttons">
           <button id="phone-start" class="btn btn-primary phone-main" type="button" data-cmd="start">Start</button>
           <button id="phone-centre" class="btn" type="button" data-cmd="centre">Re-centre</button>
@@ -104,6 +99,11 @@
         <div class="phone-call" role="status" aria-live="polite">
           <strong id="phone-title">Ready</strong>
           <span id="phone-detail"></span>
+        </div>
+        <p class="phone-swipe-help">Flick the ball up the screen to bowl. Lean the flick to aim, and bend it to hook.</p>
+        <div class="phone-feet">
+          <button class="btn" type="button" data-cmd="step left">◀ Step left</button>
+          <button class="btn" type="button" data-cmd="step right">Step right ▶</button>
         </div>
         <div class="phone-ball" aria-hidden="true"><i></i><i></i><i></i></div>
       </section>

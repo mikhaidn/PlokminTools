@@ -56,6 +56,8 @@ describe('protocol', () => {
     expect(readToScreen(new ArrayBuffer(2))).toBeNull();
     expect(readToPhone('{"t":"pong","at":1,"now":2}')).toEqual({ t: 'pong', at: 1, now: 2 });
     expect(readToPhone('{"t":"cue","kind":"explode"}')).toBeNull();
+    expect(readToPhone('{"t":"seat","player":7}')).toEqual({ t: 'seat', player: 7 });
+    for (const player of [8, -1, 0.5, '1']) expect(readToPhone(JSON.stringify({ t: 'seat', player }))).toBeNull();
   });
 });
 
