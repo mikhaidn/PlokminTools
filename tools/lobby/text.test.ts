@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import * as R from './room.ts';
 import { gameBy } from './games.ts';
-import { cardFor, floorText, phoneScreen, shortOf, waitingText } from './text.ts';
+import { cardFor, floorText, menuFor, optionsNow, phoneScreen, shortOf, waitingText } from './text.ts';
 
 const three = ['Ana', 'Ben', 'Cleo'].reduce((r, name, n) => R.enter(r, n, name), R.emptyRoom('kendo'));
 
@@ -24,8 +24,8 @@ it('lets everyone choose during a vote', () => {
 it('follows a game from start to finish', () => {
   let r = R.start(three, 2);
   expect(cardFor(r)?.title).toBe('Pick up your swords');
-  expect(phoneScreen(r, 0)).toMatchObject({ view: 'game', start: null, back: true });
-  expect(phoneScreen(R.setReady(r, 0), 0).start?.text).toBe('Start without waiting');
+  expect(phoneScreen(r, 0)).toMatchObject({ view: 'game', start: null, back: false, menu: true });
+  expect(phoneScreen(R.setReady(r, 0), 0).start?.text).toBe('Start now');
   expect(phoneScreen(r, 2)).toMatchObject({ view: 'wait', title: 'You’re up next', detail: 'Ana and Ben are playing Kendo.' });
   expect(waitingText(r)).toBe('Next up: Cleo');
   r = R.finish(R.play(r), [1]);
@@ -40,4 +40,32 @@ it('says how many more people a game needs', () => {
   expect(shortOf(alone, forThree)).toBe('Needs 2 more people');
   expect(shortOf(R.setHere(alone, 1, true), forThree)).toBe('Needs 1 more person');
   expect(shortOf(three, forThree)).toBe('');
+});
+
+it('gives the host the same menu in every game, and nobody else', () => {
+  let r = R.pause(R.start(three, 2), true);
+  expect(menuFor(r, 0)).toMatchObject({ close: 'Done', start: 'Start without waiting', again: null });
+  expect(cardFor(r)?.detail).toBe('Ana has the menu open');
+  r = R.play(r);
+  expect(menuFor(r, 0)).toBeNull();
+  r = R.pause(r, true);
+  expect(menuFor(r, 0)).toMatchObject({ close: 'Carry on', again: { text: 'Start over', enabled: true } });
+  expect(menuFor(r, 1)).toBeNull();
+  expect(phoneScreen(r, 1)).toMatchObject({ menu: false, held: 'Ana has the menu open' });
+  expect(cardFor(r)?.title).toBe('Paused');
+  // Somebody who isn't playing can be the host too.
+  expect(phoneScreen(R.makeHost(r, 2), 2)).toMatchObject({ view: 'wait', menu: true, back: false });
+  // A game for two can't start over with one.
+  const cards = R.pause(R.play(R.start({ ...three, pick: 'holdem' }, 8)), true);
+  expect(menuFor(R.setHere(R.leave(cards, 1), 2, false), 0)?.again).toEqual({ text: 'Needs 1 more person', enabled: false });
+});
+
+it('offers the options that matter for this many players', () => {
+  const ids = (r: R.Room) => optionsNow(r)?.options.map(({ option, value }) => [option.id, value]);
+  const alone = R.enter(R.emptyRoom('kendo'), 0, 'Ana');
+  expect(ids(alone)).toEqual([['mode', 'practice'], ['level', 'calm']]);
+  expect(ids(R.setOption(alone, 'kendo', 'level', 'fierce'))).toEqual([['mode', 'practice'], ['level', 'fierce']]);
+  expect(ids(three)).toEqual([]);
+  expect(ids(R.setOption({ ...three, pick: 'bowling' }, 'bowling', 'frames', '99'))).toEqual([['frames', '3']]);
+  expect(optionsNow(R.setVoting(three, true))).toBeNull();
 });

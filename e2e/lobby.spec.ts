@@ -46,7 +46,7 @@ test('four people join with the code, vote, and play Kendo two at a time', async
   await expect(ben.locator('#start')).toBeHidden();
 
   // The host opens a vote. It is tied until their own vote.
-  await ana.getByRole('button', { name: 'Let everyone vote' }).click();
+  await ana.getByRole('button', { name: 'Hold a vote' }).click();
   await ben.getByRole('button', { name: 'Bowling' }).click();
   await cleo.getByRole('button', { name: 'Kendo' }).click();
   await expect(page.locator('#floor')).toHaveText('Pick a game on your phone. 2 of 4 have voted.');
@@ -75,7 +75,8 @@ test('four people join with the code, vote, and play Kendo two at a time', async
   await expect(game(cleo).locator('#phone-pickup')).toBeVisible();
   await expect(game(dev).locator('#phone-pickup')).toBeVisible();
   await expect(ana.getByRole('heading', { name: 'You’re up next' })).toBeVisible();
-  await ana.getByRole('button', { name: 'Back to the lobby' }).click();
+  await ana.getByRole('button', { name: 'Menu', exact: true }).click();
+  await ana.getByRole('button', { name: 'Pick another game' }).click();
   await expect(page.locator('#lobby')).toBeVisible();
 });
 
@@ -106,7 +107,8 @@ test('a phone that has picked up a racket keeps it from game to game', async ({ 
   await expect(game(page).locator('.score').first()).toBeVisible();
 
   // The next game starts without anybody touching their phone.
-  await ana.getByRole('button', { name: 'Back to the lobby' }).click();
+  await ana.getByRole('button', { name: 'Menu', exact: true }).click();
+  await ana.getByRole('button', { name: 'Pick another game' }).click();
   await ana.getByRole('button', { name: 'Kendo' }).click();
   await ana.getByRole('button', { name: 'Start Kendo' }).click();
   await expect(page.locator('#game')).toBeVisible();
@@ -137,7 +139,7 @@ test('a dropped phone and a reloaded screen both find their way back', async ({ 
   await expect(page.locator('#code')).toHaveAttribute('aria-label', `Room code ${[...code].join(' ')}`);
   await expect(page.locator('.person')).toHaveCount(3);
   await expect(page.locator('.person.is-away')).toHaveCount(0, { timeout: 20_000 });
-  await expect(ana.getByRole('heading', { name: 'You’re the host. Pick a game.' })).toBeVisible();
+  await expect(ana.getByRole('heading', { name: 'Pick a game' })).toBeVisible();
 });
 
 test('the host can hand over, remove someone, and is replaced when they leave', async ({ page, context }) => {
@@ -167,6 +169,94 @@ test('the host can hand over, remove someone, and is replaced when they leave', 
   await ana.close();
   await expect(person(page, 'Cleo')).toHaveClass(/is-host/, { timeout: 25_000 });
   await expect(cleo.getByRole('button', { name: 'Start Tennis' })).toBeVisible();
+
+  // Cleo only stood in: the role is Ana's again when they come back, here with nothing but the name.
+  await joinWith(context, code, 'Ana');
+  await expect(person(page, 'Ana')).toHaveClass(/is-host/, { timeout: 15_000 });
+  await expect(cleo.getByRole('heading', { name: 'Ana picks the game' })).toBeVisible();
+});
+
+test('the host runs a game from their phone: settings, pause, start over', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const code = await openLobby(page);
+  const ana = await joinWith(context, code, 'Ana');
+  const ben = await joinWith(context, code, 'Ben');
+  const menu = ana.getByRole('button', { name: 'Menu', exact: true });
+  await ana.getByRole('button', { name: 'Bowling' }).click();
+  await ana.getByRole('button', { name: '5', exact: true }).click();
+  await ana.getByRole('button', { name: 'Start Bowling' }).click();
+
+  // While the menu is open the game doesn't start.
+  await menu.click();
+  await pickUp(ben);
+  await expect(page.locator('#card-detail')).toHaveText('Ana has the menu open');
+  await ana.getByRole('button', { name: 'Done' }).click();
+  await expect(ben.getByRole('button', { name: 'Menu', exact: true })).toBeHidden();
+  await pickUp(ana);
+  await expect(page.locator('#card')).toBeHidden({ timeout: 10_000 });
+  // Nothing of the game's own setup shows, and the setting has arrived.
+  await expect(game(page).locator('.panel, .app-header').filter({ visible: true })).toHaveCount(0);
+  await expect(game(page).locator('#sheet-1 td')).toHaveCount(6);
+
+  await menu.click();
+  await expect(page.locator('#card-title')).toHaveText('Paused');
+  await expect(ben.locator('#held-text')).toHaveText('Ana has the menu open');
+  const tick = async () => {
+    await page.bringToFront();
+    return game(page).locator('#net-stats').textContent();
+  };
+  await page.evaluate(() => document.querySelector('iframe')!.contentDocument!.querySelector('#net-stats')!.removeAttribute('hidden'));
+  const before = await tick();
+  await page.waitForTimeout(500);
+  expect(await tick()).toBe(before);
+  await ana.getByRole('button', { name: 'Carry on' }).click();
+  await expect(ben.locator('#held')).toBeHidden();
+  await expect.poll(tick).not.toBe(before);
+
+  // The same two again, with a new setting, and nobody picks anything up.
+  await menu.click();
+  await ana.getByRole('button', { name: '3', exact: true }).click();
+  await ana.getByRole('button', { name: 'Start over' }).click();
+  await expect(game(page).locator('#sheet-2 td')).toHaveCount(4, { timeout: 15_000 });
+});
+
+test('every game takes every setting the lobby offers', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const code = await openLobby(page);
+  const ana = await joinWith(context, code, 'Ana');
+  await joinWith(context, code, 'Ben');
+  const chosen: [string, string, string][] = [['Tennis', 'Tour', '#level'], ['Crossed Lines', 'Dealt', '#first'], ['Hold’em', '2,000', '#stack']];
+  const values = ['tour', 'deal', '2000'];
+  for (const [i, [name, value, select]] of chosen.entries()) {
+    await ana.locator('.choice', { hasText: name }).click();
+    await ana.getByRole('button', { name: value, exact: true }).click();
+    await ana.locator('#start').click();
+    await ana.getByRole('button', { name: 'Menu', exact: true }).or(ana.locator('#menu-button')).filter({ visible: true }).click();
+    // The big screen may still be opening the game.
+    await expect(async () => {
+      if (await page.locator('#card-title').innerText() === 'Paused') return;
+      await ana.locator('#menu-start').click({ timeout: 500 });
+      await ana.getByRole('button', { name: 'Menu', exact: true }).filter({ visible: true }).click({ timeout: 500 });
+      await expect(page.locator('#card-title')).toHaveText('Paused', { timeout: 500 });
+    }).toPass({ timeout: 15_000 });
+    if (select === '#stack') await expect(game(page).locator('.seat').first()).toContainText(/2,000|1,9\d0/);
+    else await expect(game(page).locator(select)).toHaveValue(values[i]!);
+    await ana.getByRole('button', { name: 'Pick another game' }).click();
+  }
+});
+
+test('a game’s page from before the lobby is opened again', async ({ page, context }) => {
+  test.setTimeout(45_000);
+  // What a browser's cache did once: the first page that comes is an old one, which knows of no lobby.
+  await context.route(/tools\/bowling\/\?v=[^-]+$/, (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Scan this</h1>' }));
+  const code = await openLobby(page);
+  const ana = await joinWith(context, code, 'Ana');
+  await ana.getByRole('button', { name: 'Bowling' }).click();
+  await ana.getByRole('button', { name: 'Start Bowling' }).click();
+  await expect(game(ana).getByRole('heading', { name: 'Scan this' })).toBeVisible();
+  await pickUp(ana);
+  await expect(page.locator('#card')).toBeHidden({ timeout: 15_000 });
+  await expect(game(page).locator('#lane-1')).toBeVisible();
 });
 
 test('a wrong code says so, and the big screen runs from the command palette', async ({ page, context }) => {
@@ -197,6 +287,7 @@ test('a wrong code says so, and the big screen runs from the command palette', a
   await page.bringToFront();
   await command('start');
   await expect(page.locator('#card-title')).toHaveText('Pick up your bowling ball');
+  await expect(page.locator('.palette')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(page.locator('#lobby')).toBeVisible();
 });

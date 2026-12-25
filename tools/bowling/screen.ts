@@ -154,8 +154,8 @@ export function startScreen(): void {
       else if (msg.name === 'bowl') move(source, seq, at, { k: 'bowl', lane, power, aim, hook: curve });
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
-    play: async (players) => {
-      configure({ mode: 'together', players: PLAYERS.find((n) => n === players) ?? 1 });
+    play: async (players, { frames }) => {
+      configure({ mode: 'together', players: PLAYERS.find((n) => n === players) ?? 1, frames: LENGTHS.find((n) => String(n) === frames) ?? settings.config.frames });
       await palette.exec('start');
     },
   });
@@ -428,6 +428,7 @@ export function startScreen(): void {
     const time = performance.now();
     const elapsed = time - lastFrame;
     lastFrame = time;
+    if (phones.paused) return void requestAnimationFrame(frame);
     const behind = Math.floor(tickAt(time)) - sim.tick;
     if (behind > MAX_CATCH_UP) origin += (behind - 1) * MS_PER_TICK;
     sim.advance(Math.max(0, Math.min(behind, behind > MAX_CATCH_UP ? 1 : behind)));

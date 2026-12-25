@@ -1,7 +1,7 @@
 /** The big screen: keeps everybody's connection, shows the room, and puts the games on. */
 import { answerCode, isCode, newCode } from '../../src/motion/code.ts';
 import { host, type Link, type LinkHandlers } from '../../src/motion/link.ts';
-import type { LobbyScreen } from '../../src/motion/lobby.ts';
+import type { GameOptions, LobbyScreen } from '../../src/motion/lobby.ts';
 import { drawQr } from '../../src/motion/qr.ts';
 import { isSecret, newSecret } from '../../src/motion/room.ts';
 import { $, h } from '../../src/shared/dom.ts';
@@ -9,21 +9,23 @@ import { installPalette } from '../../src/shared/palette.ts';
 import { COLOURS, inkOn } from './colours.ts';
 import { CROWN, drawFigure } from './figure.ts';
 import { openGame } from './frame.ts';
-import { gameBy, GAMES } from './games.ts';
+import { gameBy, GAMES, settingsFor } from './games.ts';
 import { arrange, DOOR } from './layout.ts';
 import { readRoom, readToLobby, type FromLobby, type ToLobby } from './protocol.ts';
 import * as R from './room.ts';
-import { cardFor, floorText, shortOf, waitingText, winsText, worldText } from './text.ts';
+import { cardFor, floorText, optionsNow, shortOf, waitingText, winsText, worldText } from './text.ts';
 
 /** Kept in this tab, so a reload doesn't lose the room. */
 const KEY = 'plokmin:lobby';
 const BEAT_MS = 1000;
 /** Long enough for a last message to get out before the connection closes. */
 const PARTING_MS = 500;
-/** How long the host's phone may be quiet before somebody else becomes host. */
+/** How long the host's phone may be quiet before somebody stands in as host. */
 const HOST_AWAY_MS = 8000;
 /** Then their figure leaves too. Their place is still theirs if they come back while nobody else has it. */
 const GONE_MS = 120_000;
+/** Whoever owns the host's role is given longer, so a phone in a pocket doesn't cost them the role. */
+const OWNER_GONE_MS = 30 * 60_000;
 
 interface Saved {
   secret: string;
@@ -76,13 +78,14 @@ export function startLobby(): void {
     room = next;
     sessionStorage.setItem(KEY, JSON.stringify({ secret, code, ids: [...ids], room } satisfies Saved));
     for (const [me, link] of links) send(link, { r: 'room', me, room });
+    game?.pause(room.paused);
     draw();
   }
 
   // ---------- People ----------
 
   function enter(link: Link, id: string, name: string): void {
-    const known = [...ids].find(([n, x]) => x === id && R.person(room, n))?.[0];
+    const known = [...ids].find(([n, x]) => x === id && R.person(room, n))?.[0] ?? R.comingBack(room, name) ?? undefined;
     const n = known ?? R.placeFor(room);
     if (n === null) return send(link, { r: 'full' });
     const before = links.get(n);
@@ -122,7 +125,7 @@ export function startLobby(): void {
     const now = performance.now();
     for (const [n, since] of quietSince) {
       if (n === room.host && now - since > HOST_AWAY_MS) set(R.passHost(room));
-      if (now - since > GONE_MS && !room.seats.includes(n)) remove(n, false);
+      if (now - since > (n === room.owner ? OWNER_GONE_MS : GONE_MS) && !room.seats.includes(n)) remove(n, false);
     }
   }, BEAT_MS);
 
@@ -131,17 +134,24 @@ export function startLobby(): void {
   interface Running {
     message(n: number, data: unknown): void;
     lost(n: number): void;
-    play(players: number): void;
+    play(players: number, options: GameOptions): void;
+    pause(on: boolean): void;
+    act(id: string): void;
     readonly loaded: boolean;
     close(): void;
   }
   let game: Running | null = null;
+  /** Said on the big screen when a game's page doesn't open. */
+  let trouble = '';
 
   /** Puts a game on. Its page meets the people who are playing as if each of their phones had just connected to it. */
   function run(): Running {
     const seats = room.seats;
     let on: LinkHandlers | null = null;
-    let start: ((players: number) => void) | null = null;
+    let start: ((players: number, options: GameOptions) => void) | null = null;
+    let hold: ((on: boolean) => void) | null = null;
+    let held = false;
+    let act: ((id: string) => void) | null = null;
     let over = false;
     // One per person for the whole game, so the game sees the same phone again after a dropout.
     const lines = new Map<number, Link>(seats.map((n) => [n, { send: (msg, delivery) => links.get(n)?.send(msg, delivery), close: () => undefined }]));
@@ -165,12 +175,25 @@ export function startLobby(): void {
       onPlay(play) {
         start = play;
       },
+      onAction(run) {
+        act = run;
+      },
+      onPause(pause) {
+        hold = pause;
+      },
       finished(winners) {
         if (!over) set(R.finish(room, winners));
       },
     };
     window.plokminLobby = { screen };
-    openGame($('#frame'), gameBy(room.pick));
+    trouble = '';
+    openGame($('#frame'), gameBy(room.pick), {
+      answered: () => on !== null,
+      failed: () => {
+        trouble = `${gameBy(room.pick).name} didn’t open. Pick another game, or try again in a minute.`;
+        draw();
+      },
+    });
     return {
       message: (n, data) => {
         const line = lines.get(n);
@@ -180,7 +203,13 @@ export function startLobby(): void {
         const line = lines.get(n);
         if (line) on?.close(line);
       },
-      play: (players) => start?.(players),
+      play: (players, options) => start?.(players, options),
+      pause: (on) => {
+        // Until it starts there is nothing to hold still, but the start waits.
+        const now = on && room.phase === 'play';
+        if (now !== held) hold?.((held = now));
+      },
+      act: (id) => act?.(id),
       get loaded() {
         return on !== null && start !== null;
       },
@@ -206,9 +235,40 @@ export function startLobby(): void {
   function playNow(): void {
     if (room.phase !== 'ready' || !game?.loaded) return;
     set(R.play(room));
-    game.play(room.seats.length);
+    const settings = settingsFor(gameBy(room.pick), room.seats.length, room.options[room.pick]);
+    game.play(room.seats.length, Object.fromEntries(settings.map(({ option, value }) => [option.id, value])));
   }
   const playIfReady = () => R.allReady(room) && playNow();
+
+  function startOver(): void {
+    const next = R.again(room);
+    if (next === room) throw new Error('Nobody is playing');
+    const short = shortOf(next, gameBy(next.pick), next.seats.length);
+    if (short) throw new Error(`${gameBy(next.pick).name}: ${short.toLowerCase()}`);
+    game?.close();
+    game = null;
+    set(next);
+    game = run();
+  }
+
+  function setPaused(on: boolean): void {
+    set(R.pause(room, on));
+    playIfReady();
+  }
+
+  function doAction(id: string): void {
+    const actions = room.phase === 'play' ? (gameBy(room.pick).actions ?? []) : [];
+    if (!actions.some((a) => a.id === id)) throw new Error(actions.length ? `Choose one of: ${actions.map((a) => a.id).join(', ')}` : 'There is nothing like that to do now');
+    setPaused(false);
+    game?.act(id);
+  }
+
+  function setOption(slug: string, id: string, value: string): void {
+    const option = GAMES.find((g) => g.slug === slug)?.options.find((o) => o.id === id);
+    if (!option) throw new Error(`${gameBy(slug).name} has no option called ${id}`);
+    if (!option.values.some((v) => v.value === value)) throw new Error(`Choose ${option.values.map((v) => v.value).join(', ')}`);
+    set(R.setOption(room, slug, id, value));
+  }
 
   function goBack(): void {
     game?.close();
@@ -217,6 +277,15 @@ export function startLobby(): void {
   }
 
   // ---------- What phones say ----------
+
+  /** A phone only offers what can be done, but by the time it asks, somebody may have left. */
+  function attempt(run: () => void): void {
+    try {
+      run();
+    } catch (e) {
+      console.info(e);
+    }
+  }
 
   function heard(n: number, msg: ToLobby): void {
     if (msg.r === 'choose' && GAMES.some((g) => g.slug === msg.game)) return set(R.choose(room, n, msg.game));
@@ -228,6 +297,10 @@ export function startLobby(): void {
     if (n !== room.host) return;
     if (msg.r === 'voting') set(R.setVoting(room, msg.on));
     else if (msg.r === 'back') goBack();
+    else if (msg.r === 'pause') setPaused(msg.on);
+    else if (msg.r === 'again') attempt(startOver);
+    else if (msg.r === 'act') attempt(() => doAction(msg.id));
+    else if (msg.r === 'option') attempt(() => setOption(msg.game, msg.id, msg.value));
     else if (msg.r === 'host') set(R.makeHost(room, msg.n));
     else if (msg.r === 'remove') remove(msg.n, true);
     else if (msg.r === 'start' && room.phase === 'ready') playNow();
@@ -255,7 +328,6 @@ export function startLobby(): void {
   $('#address').textContent = address;
   $('#code').setAttribute('aria-label', `Room code ${[...code].join(' ')}`);
   $('#code').append(...[...code].map((letter) => h('span', {}, letter)));
-  $('#join').textContent = `Join with ${code}`;
 
   const worlds = new Map(
     GAMES.map((g) => {
@@ -327,8 +399,9 @@ export function startLobby(): void {
     $('#card').hidden = !card;
     // A game without a winner has an ending of its own to look at, so this stays out of its way.
     $('#card').classList.toggle('is-strip', room.phase === 'over' && !room.winners.length);
+    $('#card').classList.toggle('is-paused', room.phase === 'play');
     $('#card-title').textContent = card?.title ?? '';
-    $('#card-detail').textContent = card?.detail ?? '';
+    $('#card-detail').textContent = (room.phase === 'ready' && trouble) || card?.detail || '';
     const shown = room.phase === 'ready' ? room.seats : [];
     $('#card-people').replaceChildren(
       ...shown.flatMap((n) => {
@@ -338,6 +411,9 @@ export function startLobby(): void {
       }),
     );
     $('#join').hidden = R.placeFor(room) === null;
+    const small = room.phase === 'play' && !room.paused;
+    $('#join').classList.toggle('is-small', small);
+    $('#join').textContent = small ? code : `Join with ${code}`;
     const waiting = room.phase === 'play' ? waitingText(room) : '';
     $('#next').hidden = !waiting;
     $('#next').textContent = waiting;
@@ -368,6 +444,16 @@ export function startLobby(): void {
         if (room.phase === 'play') throw new Error('A game is on. Go back to the lobby first.');
         if (room.phase === 'ready') playNow();
         else begin();
+      } },
+      { id: 'pause', title: 'Hold the game still, or let it go on', enabled: () => R.running(room), run: () => setPaused(!room.paused) },
+      { id: 'start-over', title: 'Start the game over', enabled: () => R.running(room), run: startOver },
+      { id: 'do', title: 'Do something only this game has', args: '<action>', enabled: () => room.phase === 'play' && !!gameBy(room.pick).actions, run: (a) => doAction(a.trim()) },
+      { id: 'option', title: 'Change a setting of the game', args: '<option> <value>', run: (a) => {
+        const now = optionsNow(room);
+        const [id = '', value = ''] = a.trim().toLowerCase().split(/\s+/);
+        if (!now?.options.length) throw new Error('There is nothing to choose here');
+        if (!now.options.some(({ option }) => option.id === id)) throw new Error(`Choose one of: ${now.options.map(({ option }) => `${option.id} <${option.values.map((v) => v.value).join(' | ')}>`).join(', ')}`);
+        setOption(now.game.slug, id, value);
       } },
       { id: 'back', title: 'Back to the lobby', enabled: () => room.phase !== 'choose', run: goBack },
       { id: 'host', title: 'Make someone the host', args: '<name>', run: (a) => set(R.makeHost(room, someone(a))) },

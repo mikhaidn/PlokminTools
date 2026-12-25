@@ -3,7 +3,7 @@
  * and passes on what they say. What a swing or a button does is up to the game.
  */
 import { host, type Link, type LinkHandlers } from './link.ts';
-import { lobbyScreen } from './lobby.ts';
+import { lobbyScreen, type GameOptions } from './lobby.ts';
 import { setName } from './names.ts';
 import { readToScreen, type ToPhone, type ToScreen } from './protocol.ts';
 import type { Quat } from './quat.ts';
@@ -52,7 +52,11 @@ export interface PhonesOptions {
   game?(seat: Seat, data: unknown): void;
   brokers(joined: number): void;
   /** Starts a game for this many players at once. The lobby calls it when everybody has sat down. */
-  play?(players: number): void;
+  play?(players: number, options: GameOptions): void;
+  /** The host has opened the menu in the lobby, or closed it. Buttons and moves stop coming by themselves, and a frame loop can look at `paused`; this is for games with a clock of their own. */
+  pause?(on: boolean): void;
+  /** The host picked one of the game's own `actions` (tools/lobby/games.ts) from the menu, which has closed. */
+  action?(id: string): void;
 }
 
 export class Phones {
@@ -62,6 +66,7 @@ export class Phones {
   private readonly linkNumbers = new Map<Link, number>();
   private readonly lobby = lobbyScreen();
   private playing = false;
+  private held = false;
 
   /** Remembers whose seat is whose, where that matters. */
   private readonly remember: () => void;
@@ -106,14 +111,20 @@ export class Phones {
         const seat = this.seats.seatOf(link);
         if (seat === null) return;
         if (msg.t === 'pose') on.pose?.(seat, msg.q);
+        else if (msg.t === 'game') on.game?.(seat, msg.data);
+        else if (this.held) return;
         else if (msg.t === 'press') on.press?.(msg.button);
         else if (msg.t === 'swing' || msg.t === 'act') on.move?.(seat, `phone-${seat}-${this.linkNumber(link)}`, msg);
-        else if (msg.t === 'game') on.game?.(seat, msg.data);
       },
     };
     if (this.lobby) {
       this.lobby.host(handlers);
       if (on.play) this.lobby.onPlay(on.play);
+      if (on.action) this.lobby.onAction(on.action);
+      this.lobby.onPause((held) => {
+        this.held = held;
+        on.pause?.(held);
+      });
     } else void host(secret, { ...handlers, brokers: on.brokers });
   }
 
@@ -121,6 +132,11 @@ export class Phones {
   report(playing: boolean, winners: readonly Seat[]): void {
     if (this.playing && !playing) this.lobby?.finished(winners);
     this.playing = playing;
+  }
+
+  /** The lobby is holding the game still: draw nothing new, and let no time pass. */
+  get paused(): boolean {
+    return this.held;
   }
 
   get taken(): Seat[] {

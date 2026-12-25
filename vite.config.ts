@@ -97,6 +97,8 @@ function bundledText(): Plugin {
 export default defineConfig({
   // GitHub Pages serves project sites from /<repo>/; CI passes BASE_PATH. Local dev uses "/".
   base: process.env.BASE_PATH ?? '/',
+  // Which deploy this is. The lobby asks for a game's page by it, so it never gets an older one from a cache.
+  define: { __BUILD__: JSON.stringify((process.env.GITHUB_SHA ?? 'local').slice(0, 10)) },
   build: {
     target: 'es2022',
     rollupOptions: { input: toolPages() },

@@ -4,8 +4,11 @@ const SHELL = `shell-${VERSION}`;
 const RUNTIME = 'runtime-v1';
 const PRECACHE = __PRECACHE__;
 
+/** Asks the server whether a page has changed. GitHub Pages lets browsers reuse one for ten minutes without asking, which mixes old pages with new ones after a deploy. Files in assets/ get a new name instead. */
+const fresh = (url) => (url.startsWith('./assets/') ? url : new Request(url, { cache: 'no-cache' }));
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL).then((c) => c.addAll(PRECACHE)));
+  event.waitUntil(caches.open(SHELL).then((c) => c.addAll(PRECACHE.map(fresh))));
   self.skipWaiting();
 });
 
@@ -25,7 +28,7 @@ self.addEventListener('fetch', (event) => {
   // Pages: network first so deploys show up immediately; cache when offline.
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           const copy = res.clone();
           caches.open(SHELL).then((c) => c.put(req, copy));

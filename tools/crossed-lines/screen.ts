@@ -26,13 +26,17 @@ export function startScreen(): void {
   $('#screen').hidden = false;
   const stage = $('.stage');
   const settings = readSettings(localStorage.getItem(SETTINGS_KEY), handheld);
-  let state = initial(settings.config, Date.now());
+  /** The time as the game knows it, which stands still while the lobby's host has the menu open. */
+  let lost = 0;
+  let stoppedAt: number | null = null;
+  const time = () => (stoppedAt ?? Date.now()) - lost;
+  let state = initial(settings.config, time());
   const around = () => state.config.way === 'around';
   const names = () => state.players.map((p) => p.name);
 
   function act(event: Event): void {
     const before = state;
-    state = reduce(state, event, Date.now());
+    state = reduce(state, event, time());
     if (event.k !== 'tick' || state.turn !== before.turn) changed(before);
   }
 
@@ -84,17 +88,32 @@ export function startScreen(): void {
       if (msg) heard(seat, msg);
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
-    play: () => {
-      act({ k: 'config', change: { way: 'each' } });
+    play: (_players, options) => {
+      const { config } = state;
+      act({ k: 'config', change: { way: 'each', start: STARTS.find((v) => v === options.first) ?? config.start, pace: PACES.find((v) => v === options.pace) ?? config.pace } });
       begin();
+    },
+    action: (id) => id === 'hurry' && act({ k: 'hurry' }),
+    pause: (on) => {
+      if (on) stoppedAt = Date.now();
+      else if (stoppedAt !== null) {
+        lost += Date.now() - stoppedAt;
+        stoppedAt = null;
+      }
+      act({ k: 'tick' });
+      // Phones count down by themselves, so theirs have to stop too.
+      for (const seat of phones.taken) {
+        const view = viewFor(state, seat);
+        if (view.k === 'task') phones.tell(seat, on ? { ...view, left: null } : view);
+      }
     },
   });
 
   // After a reload the seats are still taken, so expect their phones back, and free the seats of those that don't come.
   for (let seat = 0; seat < MOST_SEATS; seat++) {
     if (!phones.isKept(seat)) continue;
-    state = reduce(state, { k: 'join', seat, name: playerName(seat) }, Date.now());
-    state = reduce(state, { k: 'leave', seat }, Date.now());
+    state = reduce(state, { k: 'join', seat, name: playerName(seat) }, time());
+    state = reduce(state, { k: 'leave', seat }, time());
   }
 
   function heard(seat: number, msg: FromPhone): void {
@@ -146,7 +165,7 @@ export function startScreen(): void {
   let lastSecond = 0;
   function showTime(): void {
     if (state.phase !== 'play' || state.ends === null) return;
-    const left = Math.max(0, state.ends - Date.now());
+    const left = Math.max(0, state.ends - time());
     timeText.textContent = clock(left);
     timeText.classList.toggle('is-short', left < 10_000);
     cordClock.style.setProperty('--left', String(Math.min(1, left / length)));

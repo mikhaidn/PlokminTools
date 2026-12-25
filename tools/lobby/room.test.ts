@@ -19,8 +19,10 @@ describe('the host', () => {
     expect(R.setHere(r, 0, true).host).toBe(0);
     r = R.passHost(r);
     expect(r.host).toBe(1);
-    // Coming back doesn't take it away again.
-    expect(R.setHere(r, 0, true).host).toBe(1);
+    // They have it back as soon as their phone is.
+    expect(R.setHere(r, 0, true)).toMatchObject({ host: 0, owner: 0 });
+    // Unless they gave it away.
+    expect(R.setHere(R.setHere(R.makeHost(r, 2), 0, true), 2, true).host).toBe(2);
   });
 
   it('can be handed to someone who is here', () => {
@@ -100,4 +102,26 @@ it('gives a newcomer a free place first, then that of someone who has gone', () 
   r = R.setHere(r, 3, false);
   expect(R.placeFor(r)).toBe(3);
   expect(R.enter(r, 3, 'I').people.map((p) => p.name)).toEqual(['A', 'B', 'C', 'E', 'F', 'G', 'H', 'I']);
+});
+
+it('waits while the menu is open, and starts over with whoever is still there', () => {
+  let r = ['Ana', 'Ben', 'Cleo'].reduce((room, name, n) => R.enter(room, n, name), R.emptyRoom('kendo'));
+  expect(R.pause(r, true)).toBe(r);
+  r = R.pause(R.setReady(R.setReady(R.start(r, 3), 0), 1), true);
+  r = R.setReady(r, 2);
+  expect(R.allReady(r)).toBe(false);
+  expect(R.allReady(R.pause(r, false))).toBe(true);
+  r = R.again(R.leave(R.pause(R.play(r), true), 1));
+  expect(r).toMatchObject({ phase: 'ready', seats: [0, 2], ready: [], paused: false, round: 2 });
+  expect(R.again(R.back(r))).toEqual(R.back(r));
+  // Handing over closes the menu; vanishing leaves it open for the next host.
+  expect(R.makeHost(R.pause(r, true), 2)).toMatchObject({ host: 2, paused: false });
+  expect(R.leave(R.pause(r, true), 0)).toMatchObject({ host: 2, owner: 2, paused: true });
+});
+
+it('knows somebody by name when their phone doesn’t', () => {
+  const r = R.enter(R.enter(R.emptyRoom('kendo'), 0, 'Ana'), 1, 'Ben');
+  expect(R.comingBack(r, 'Ana')).toBeNull();
+  expect(R.comingBack(R.setHere(r, 0, false), 'ana')).toBe(0);
+  expect(R.comingBack(R.setHere(r, 0, false), 'Cleo')).toBeNull();
 });

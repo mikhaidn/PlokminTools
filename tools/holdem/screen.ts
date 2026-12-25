@@ -53,9 +53,16 @@ export function startScreen(): void {
       void palette.exec(table.phase === 'lobby' ? 'start' : 'deal');
     },
     brokers: (joined) => ($('#phone-state').title = `Pairing services reachable: ${joined}`),
-    play: () => {
+    play: (_players, { stack }) => {
+      dispatch({ k: 'config', config: { ...table.config, stack: STACKS.find((s) => String(s) === stack) ?? table.config.stack } });
       paused = false;
       setTimeout(() => dispatch({ k: 'last' }), TIME_UP_MS);
+      schedule();
+      draw();
+    },
+    action: (id) => id === 'skip' && dispatch({ k: 'skip' }),
+    pause: (on) => {
+      paused = on;
       schedule();
       draw();
     },
