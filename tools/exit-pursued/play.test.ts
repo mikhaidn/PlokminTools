@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Rollback } from '../../src/motion/rollback.ts';
 import { bladeOf, initialPlay, lastSet, NEAR, OVER, present, READY, stepPlay, type Fencer, type Play } from './play.ts';
-import { bit, HIGH, LOW, MID, REST, type Button, type EventKind, type Guard, type Input, type Length, type Pad, type Player } from './rules.ts';
-import { doorOf, WIDE } from './stage.ts';
+import { bit, HIGH, LOW, MID, REST, WALKS, type Button, type EventKind, type Guard, type Input, type Length, type Pad, type Player } from './rules.ts';
+import { doorOf, floorAt, WIDE } from './stage.ts';
 
 const press = (...names: Button[]): Pad => ({ ...REST, b: names.reduce((b, n) => b | bit(n), 0) });
 const pad = (player: Player, change: Partial<Pad>): Input => ({ k: 'pad', player, pad: { ...REST, ...change } });
@@ -84,6 +84,25 @@ describe('getting past', () => {
     const roll = (guard: Guard) => run(scene({}, { guard }), 24, { 0: [{ k: 'pad', player: 0, pad: { ...press('duck'), x: 1 } }], 6: [pad(0, {})] }).s;
     for (const guard of [HIGH, MID] as const) expect(roll(guard).fencers[0].x).toBeGreaterThan(roll(guard).fencers[1].x);
     expect(roll(LOW).fencers[0].act).toBe('touched');
+  });
+
+  it('crawling goes under a middle blade, slowly, and a low one stops it', () => {
+    const down = { k: 'pad', player: 0, pad: press('duck') } as const;
+    const crawl = { k: 'pad', player: 0, pad: { ...press('duck'), x: 1 } } as const;
+    const under = (guard: Guard) => run(scene({}, { guard }), 130, { 0: [down], 10: [crawl] });
+    const { s, heard } = under(MID);
+    expect(heard).not.toContain('roll');
+    expect(heard).not.toContain('touch');
+    expect(s.fencers[0]).toMatchObject({ act: 'duck' });
+    expect(s.fencers[0].x).toBeGreaterThan(s.fencers[1].x);
+    expect(under(LOW).s.touches).toEqual([0, 1]);
+  });
+
+  it('somebody who walks keeps the blade up, and stops at the edge of a gap', () => {
+    const { s } = run(scene({ x: WIDE - 60 }, { x: WIDE + 140 }, { lead: 0, set: 1 }), 120, { 0: [pad(0, { x: WALKS })] });
+    expect(s.fencers[0]).toMatchObject({ act: 'stand', on: true });
+    expect(bladeOf(s.fencers[0])).not.toBeNull();
+    expect(floorAt(s.fencers[0].x + 3)).toBeNull();
   });
 
   it('jumping goes over a low blade', () => {

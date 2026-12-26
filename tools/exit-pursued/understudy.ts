@@ -38,7 +38,7 @@ export function think(me: Fencer, foe: Fencer, s: Play, p: Player): { pad: Pad; 
   const roll = (which: number) => dice(s.tick, which + p * 10);
   if (--mind.look <= 0) {
     mind.look = skill.sees;
-    mind.seen = foe.guard;
+    mind.seen = foe.act === 'duck' ? LOW : foe.guard;
     if (roll(1) < skill.parries) mind.guard = mind.seen;
   }
   mind.left--;
@@ -67,7 +67,8 @@ export function think(me: Fencer, foe: Fencer, s: Play, p: Player): { pad: Pad; 
 
   if (mind.left <= 0) {
     mind.left = Math.round(skill.waits * (0.6 + roll(3) * 0.9));
-    const open = ([LOW, MID, HIGH] as const).filter((g) => g !== mind.seen);
+    // Over somebody on the floor, only a low one isn't too high.
+    const open = foe.act === 'duck' ? [LOW] : ([LOW, MID, HIGH] as const).filter((g) => g !== mind.seen);
     const dare = roll(4);
     if (!me.armed) mind.plan = dare < 0.35 ? 'over' : dare < 0.6 ? 'under' : 'back';
     else if (gap < 64 && dare < skill.dares) {
