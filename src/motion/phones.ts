@@ -2,6 +2,7 @@
  * The screen's half of pairing: shows the code, keeps track of which phone is which player,
  * and passes on what they say. What a swing or a button does is up to the game.
  */
+import { comSkill, isComId, type ComGame, type ComHand } from './com.ts';
 import { helpLine, isPadId, ownPads, padId, padNumber, padOut, rumble, watchPads, type PadGame, type PadHand, type PadMoment, type PadSource } from './gamepad.ts';
 import { host, type Link, type LinkHandlers } from './link.ts';
 import { lobbyScreen, type Aside, type AsideResult, type GameOptions } from './lobby.ts';
@@ -95,6 +96,8 @@ export interface PhonesOptions {
   pad?: PadGame;
   /** This page looks at gamepads by itself, so `pad` is only for the lobby. */
   ownPads?: true;
+  /** How a computer player plays. The lobby has them for the games that can do with more people. */
+  com?: ComGame;
   /** The game's own messages. They come from another device, so check them. */
   game?(seat: Seat, data: unknown): void;
   brokers(joined: number): void;
@@ -120,6 +123,7 @@ export class Phones {
   private held = false;
   private onTap: ((seat: Seat, at: number) => void) | null = null;
   private readonly pads = new Map<Link, PadPlayer>();
+  private readonly coms = new Map<Link, ComHand>();
   private readonly tune: ((mood: Mood) => void) | null;
   private hushed = false;
 
@@ -148,6 +152,7 @@ export class Phones {
       open: () => undefined, // the phone introduces itself next
       close: (link) => {
         this.pads.delete(link);
+        this.coms.delete(link);
         const seat = this.seats.leave(link);
         if (seat !== null) on.left(seat);
       },
@@ -158,6 +163,10 @@ export class Phones {
         if (msg.t === 'hello') {
           const pad = this.lobby && on.pad ? padNumber(msg.id) : null;
           if (pad !== null) this.addPad(on.pad!, this.lobby!.pads, pad, link, handlers);
+          // Somebody real can take over from a computer.
+          this.coms.delete(link);
+          const skill = this.lobby && on.com ? comSkill(msg.id) : null;
+          if (skill) this.coms.set(link, on.com!(padOut((said) => handlers.message(JSON.stringify(said), link), () => performance.now(), () => undefined), () => this.seats.seatOf(link), skill));
           const { seat, replaced } = this.seats.sit(msg.id, link, this.lobby?.seatOf(link));
           if (seat === null) return link.send({ t: 'full' } satisfies ToPhone);
           if (replaced) part(replaced);
@@ -199,10 +208,19 @@ export class Phones {
         this.lobby.padHelp(on.pad.help);
         watchPads(this.lobby.pads, { moment: (index, m) => this.padAt(index)?.moment(m) });
       }
+      if (on.com) this.letComsPlay();
     } else {
       void host(secret, { ...handlers, brokers: on.brokers });
       if (on.pad && !on.ownPads) this.welcomePads(on.pad, handlers);
     }
+  }
+
+  private letComsPlay(): void {
+    const look = (t: number) => {
+      requestAnimationFrame(look);
+      if (this.playing && !this.held) for (const think of [...this.coms.values()]) think(t);
+    };
+    requestAnimationFrame(look);
   }
 
   // ---------- Gamepads at this screen ----------
@@ -263,6 +281,11 @@ export class Phones {
   /** Whether this player holds a gamepad at this screen, rather than a phone. */
   isPad(seat: Seat): boolean {
     return isPadId(this.seats.ids[seat] ?? '');
+  }
+
+  /** Whether the computer plays for this seat. */
+  isCom(seat: Seat): boolean {
+    return isComId(this.seats.ids[seat] ?? '');
   }
 
   /** How many are connected, once not all of them are phones. */

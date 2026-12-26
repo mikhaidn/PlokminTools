@@ -1,6 +1,6 @@
 /** Who is in the room, who decides, and who plays next. Pure: every change returns a new room. */
 import { MOST_SEATS } from '../../src/motion/seats.ts';
-import { gameBy, posterBy, posterSlug, type Game } from './games.ts';
+import { COMPANY, COMS, gameBy, posterBy, posterSlug, type Game } from './games.ts';
 
 export interface Person {
   /** Their place in the room, from 0, which is also their colour. */
@@ -12,6 +12,8 @@ export interface Person {
   vote: string | null;
   /** They have a gamepad at the big screen, and no phone. */
   pad?: true;
+  /** The computer plays for them. They are only here for a game that the host wanted them in. */
+  com?: true;
 }
 
 export type Phase = 'choose' | 'ready' | 'play' | 'over';
@@ -60,12 +62,49 @@ export const person = (r: Room, n: number | null): Person | undefined => r.peopl
 export const present = (r: Room): readonly Person[] => r.people.filter((p) => p.here);
 /** Whoever is here and has what the game needs. */
 export const able = (r: Room, game: Pick<Game, 'phoneOnly'>): readonly Person[] => present(r).filter((p) => !(p.pad && game.phoneOnly));
+/** Whoever is here in person. */
+export const people = (r: Room): readonly Person[] => present(r).filter((p) => !p.com);
+
+/** Names for computer players, by their place. Few people are called these. */
+const COM_NAMES = ['Wick', 'Ember', 'Flint', 'Tallow', 'Cinder', 'Moth', 'Snuff', 'Taper'] as const;
+
+/** How many computer players would join this game if it started now. */
+export function comsFor(r: Room, game: Game): number {
+  const option = game.options.find((o) => o.id === COMS.id);
+  const playing = able(r, game).filter((p) => !p.com).length;
+  if (!option || !playing) return 0;
+  const chosen = r.options[game.slug]?.[COMS.id] ?? option.usual;
+  const wanted = chosen === COMS.usual ? (playing < 2 ? COMPANY : 0) : Number(chosen) || 0;
+  // Somebody who is only away for a moment keeps their place.
+  const free = MOST_SEATS - r.people.filter((p) => !p.com).length;
+  return Math.max(0, Math.min(wanted, free, game.seats - playing));
+}
+
+/** How many would play this game if it started now. */
+export const playersFor = (r: Room, game: Game): number => able(r, game).filter((p) => !p.com).length + comsFor(r, game);
+
+function withoutComs(r: Room): Room {
+  const coms = r.people.flatMap((p) => (p.com ? [p.n] : []));
+  return coms.length ? { ...r, people: r.people.filter((p) => !p.com), line: r.line.filter((n) => !coms.includes(n)) } : r;
+}
+/** The room with new computer players for this game, and where they are. */
+function withComs(r: Room, slug: string): [Room, number[]] {
+  const fresh = withoutComs(r);
+  const taken = (name: string) => fresh.people.some((p) => p.name.toLowerCase() === name.toLowerCase());
+  const places = Array.from({ length: MOST_SEATS }, (_, n) => n).filter((n) => !person(fresh, n)).slice(0, comsFor(fresh, gameBy(slug)));
+  const coms = places.map((n): Person => ({ n, name: taken(COM_NAMES[n]!) ? `${COM_NAMES[n]!} 2` : COM_NAMES[n]!, here: true, wins: 0, vote: null, com: true }));
+  return [places.length ? { ...fresh, people: [...fresh.people, ...coms], line: [...fresh.line, ...places] } : fresh, places];
+}
+
 const change = (r: Room, n: number, to: Partial<Person>): Room => ({ ...r, people: r.people.map((p) => (p.n === n ? { ...p, ...to } : p)) });
 
-/** The place a newcomer would get, or null when the room is full. People who left for a moment keep theirs as long as there is room. */
+/** The place a newcomer would get, or null when the room is full. People who left for a moment keep theirs as long as there is room. In a game with computer players, a newcomer takes over from one, and rather from one with nothing to do at the moment. */
 export function placeFor(r: Room): number | null {
+  const coms = r.people.filter((p) => p.com);
+  const com = coms.find((p) => !r.seats.includes(p.n)) ?? coms[0];
+  if (running(r) && com) return com.n;
   const free = Array.from({ length: MOST_SEATS }, (_, n) => n).find((n) => !person(r, n));
-  return free ?? r.people.find((p) => !p.here && !isPlaying(r, p.n) && p.n !== r.owner)?.n ?? null;
+  return free ?? com?.n ?? r.people.find((p) => !p.here && !isPlaying(r, p.n) && p.n !== r.owner)?.n ?? null;
 }
 
 /** In the game, or in the one it is a part of. */
@@ -76,8 +115,10 @@ export const comingBack = (r: Room, name: string): number | null => r.people.fin
 
 /** Somebody new. */
 export function enter(r: Room, n: number, name: string, pad = false): Room {
+  // They take over from whoever that was, so nobody has said yet that they are ready.
+  const ready = r.ready.filter((x) => x !== n);
   const people = [...r.people.filter((p) => p.n !== n), { n, name, here: true, wins: 0, vote: null, ...(pad && { pad }) }];
-  return passHost({ ...r, people, line: [...r.line.filter((x) => x !== n), n] });
+  return passHost({ ...r, people, ready, line: [...r.line.filter((x) => x !== n), n] });
 }
 
 /** Somebody's phone went quiet, or came back. */
@@ -96,13 +137,13 @@ export function leave(r: Room, n: number): Room {
 /** Gives the room a host if it needs one: whoever has been here longest. `away` also finds a stand-in for one whose phone is quiet. */
 export function passHost(r: Room, away = true): Room {
   const host = person(r, r.host);
-  const next = host && (host.here || !away) ? host.n : (present(r)[0]?.n ?? host?.n ?? null);
+  const next = host && (host.here || !away) ? host.n : (people(r)[0]?.n ?? host?.n ?? null);
   // Only leaving gives the role up for good.
   const owner = person(r, r.owner) ? r.owner : next;
   return next === r.host && owner === r.owner ? r : { ...r, host: next, owner };
 }
 
-export const makeHost = (r: Room, n: number): Room => (person(r, n)?.here ? { ...r, host: n, owner: n, paused: false } : r);
+export const makeHost = (r: Room, n: number): Room => (people(r).some((p) => p.n === n) ? { ...r, host: n, owner: n, paused: false } : r);
 
 // ---------- Choosing a game ----------
 
@@ -111,7 +152,7 @@ function gameOn(r: Room, slug: string): string {
   const poster = posterBy(slug);
   if (!poster?.which) return slug;
   const { games, which } = poster;
-  const chosen = games.find((g) => g.slug === r.options[poster.slug]?.[which.id]) ?? games.find((g) => g.fewest <= able(r, g).length);
+  const chosen = games.find((g) => g.slug === r.options[poster.slug]?.[which.id]) ?? games.find((g) => g.fewest <= playersFor(r, g));
   return (chosen ?? games[0]!).slug;
 }
 
@@ -176,15 +217,17 @@ function sitDown(r: Room, playing: readonly number[]): Room {
   const others = Array.from({ length: MOST_SEATS }, (_, n) => n).filter((n) => !seats.includes(n));
   // A game within a game is nobody's turn.
   const line = r.outer ? r.line : [...r.line.filter((n) => !seats.includes(n)), ...playing];
-  return { ...r, phase: 'ready', seats, chairs: [...seats, ...others], line, ready: [], winners: [], paused: false, round: r.round + 1 };
+  return { ...r, phase: 'ready', seats, chairs: [...seats, ...others], line, ready: seats.filter((n) => person(r, n)?.com), winners: [], paused: false, round: r.round + 1 };
 }
 
 /** Seats whoever has waited longest, and sends them to the back of the line. */
 export function start(r: Room, seats: number): Room {
   const pick = ahead(r);
-  const playing = pick ? waiting(r, pick).slice(0, seats) : [];
-  if (!pick || !playing.length || r.outer || running(r)) return r;
-  return sitDown({ ...setVoting(r, false), pick }, playing);
+  if (!pick || r.outer || running(r)) return r;
+  const playing = waiting(withoutComs(r), pick).slice(0, seats);
+  if (!playing.length) return r;
+  const [full, coms] = withComs({ ...setVoting(r, false), pick }, pick);
+  return sitDown(full, [...playing, ...coms]);
 }
 
 /** Puts another game on in the middle of this one, for whoever of these is here. */
@@ -201,10 +244,13 @@ export const resume = (r: Room): Room => (r.outer ? { ...r, ...r.outer, outer: n
 
 /** The same game from the beginning, for whoever is still in it, and for whoever is waiting if there is room. */
 export function again(r: Room): Room {
-  const still = r.seats.filter((n) => person(r, n)?.here);
-  const others = r.outer ? [] : waiting(r, r.pick).filter((n) => !still.includes(n));
+  if (!running(r)) return r;
+  // The host may have chosen other computer players by now. In a game within a game they are who they are.
+  const [room, coms] = r.outer ? [r, []] : withComs(r, r.pick);
+  const still = r.seats.filter((n) => person(room, n)?.here && !coms.includes(n));
+  const others = r.outer ? [] : waiting(room, r.pick).filter((n) => !still.includes(n) && !coms.includes(n));
   const playing = [...still, ...others].slice(0, Math.max(still.length, gameBy(r.pick).seats));
-  return running(r) && playing.length ? sitDown(r, playing) : r;
+  return playing.length ? sitDown(room, [...playing, ...coms]) : r;
 }
 
 /** Somebody has come in while a game is on. They play at once if it has room for them, and hasn't started yet or takes people in the middle. */
@@ -244,7 +290,7 @@ export function finish(r: Room, winningSeats: readonly number[]): Room {
   return { ...r, phase: 'over', paused: false, winners, people: r.people.map((p) => (winners.includes(p.n) ? { ...p, wins: p.wins + 1 } : p)) };
 }
 
-export const back = (r: Room): Room => ({ ...r, pick: r.outer?.pick ?? r.pick, outer: null, phase: 'choose', paused: false, seats: [], chairs: [], ready: [], winners: [] });
+export const back = (r: Room): Room => ({ ...withoutComs(r), pick: r.outer?.pick ?? r.pick, outer: null, phase: 'choose', paused: false, seats: [], chairs: [], ready: [], winners: [] });
 
 /** "Ana", "Ana and Ben", "Ana, Ben and Cleo". */
 export function names(r: Room, list: readonly number[]): string {

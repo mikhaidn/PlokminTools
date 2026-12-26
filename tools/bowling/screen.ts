@@ -9,6 +9,7 @@ import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
 import { handheld, playOn } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
+import { comBowler } from './com.ts';
 import { cardOf, finished, initialGame, LENGTHS, MODES, MS_PER_TICK, playerUp, PLAYERS, stepGame, type Config, type GameEvent, type GameState, type Input } from './game.ts';
 import { ballPad, METER_MS } from './gamepad.ts';
 import { aimFromSwipe, aimOf, throwFromSwipe } from './hand.ts';
@@ -127,6 +128,7 @@ export function startScreen(): void {
     seats: MOST_SEATS,
     qr: $<HTMLCanvasElement>('#qr'),
     pad: ballPad,
+    com: comBowler(() => ({ state: sim.state, laneAt })),
     joined: () => {
       if (idle() && !finished(sim.state)) makeRoom();
       else latecomers = true;
@@ -372,7 +374,7 @@ export function startScreen(): void {
       const lane = s.lanes[i];
       if (!lane || !playing) return null;
       const seat = phones.taken.find((n) => laneAt(n) === i) ?? phones.taken.find((n) => !together() || n === i);
-      return { call: laneCall(s, lane), hint: laneHint(s, lane, seat !== undefined ? (phones.isPad(seat) ? 'pad' : 'phone') : swiping() ? 'touch' : keys === i ? 'keys' : 'later', hook, meter?.lane === i) };
+      return { call: laneCall(s, lane), hint: seat !== undefined && phones.isCom(seat) ? '' : laneHint(s, lane, seat !== undefined ? (phones.isPad(seat) ? 'pad' : 'phone') : swiping() ? 'touch' : keys === i ? 'keys' : 'later', hook, meter?.lane === i) };
     });
     const place = places(s);
     const key = JSON.stringify([place, s.phase, s.rolls, s.config, lanes, s.lanes.map((l) => [l.phase, l.up, l.aimed, l.held !== null, l.dropped]), phones.taken]);

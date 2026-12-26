@@ -8,6 +8,7 @@ import { toggleMute } from '../../src/motion/synth.ts';
 import { $, h } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { gameBy } from '../lobby/games.ts';
+import { comWalker } from './com.ts';
 import { townPad } from './gamepad.ts';
 import { dieFace, player as colour } from './look.ts';
 import { miniBy, minisFor } from './minis.ts';
@@ -45,6 +46,9 @@ export function startScreen(): void {
   /** Which of the things to pick somebody with a gamepad is at. */
   const marks = new Map<Seat, number>();
 
+  /** Computer players don't play on without anybody. */
+  const attended = () => phones.taken.some((seat) => !phones.isCom(seat));
+
   const phones = new Phones({
     storageKey: 'plokmin:lamplighters:room',
     hash: 'lamp',
@@ -52,9 +56,12 @@ export function startScreen(): void {
     music: TUNE,
     qr: h('canvas'),
     pad: townPad,
+    com: comWalker(() => ({ town, real: (seat) => !phones.isCom(seat) })),
     joined: (seat) => {
       dispatch({ k: 'join', seat });
       tell(seat);
+      // Somebody who took over from a computer player has another name.
+      draw();
     },
     left: (seat) => dispatch({ k: 'away', seat }),
     game: (seat, data) => {
@@ -111,7 +118,7 @@ export function startScreen(): void {
   let due: { key: string; timer: ReturnType<typeof setTimeout> } | null = null;
   /** Sets the clock for whatever happens next by itself. */
   function schedule(): void {
-    const after = phones.paused ? null : dueFor(town);
+    const after = phones.paused || !attended() ? null : dueFor(town);
     const key = after === null ? null : dueKey(town);
     if (due && due.key === key) return;
     clearTimeout(due?.timer);
@@ -224,6 +231,7 @@ export function startScreen(): void {
     if (t.walkers[seat]!.away) return 'Away';
     const pad = phones.isPad(seat);
     if (t.phase === 'plan') {
+      if (choice?.k === 'throw' && phones.isCom(seat)) return 'Thinking';
       if (choice?.k === 'throw') return pad ? 'A: throw' : 'Your throw';
       if (choice?.k === 'take') return pad ? `◂ ${choice.ways[markOf(seat, choice)]!.title} ▸` : 'Picks a way';
       return 'Ready';
@@ -237,12 +245,12 @@ export function startScreen(): void {
     const best = standings(t)[0]!;
     const rows = seatsIn(t).map((seat) => {
       const light = lightOf(t, seat);
-      return { seat, name: name(seat), light, matches: t.walkers[seat]!.matches, first: light > 0 && light === best.light, up: t.walk?.seat === seat, status: statusOf(t, seat, choices.get(seat) ?? null), die: t.phase === 'plan' ? (t.plans[seat]?.die ?? null) : null };
+      return { seat, name: name(seat), light, matches: t.walkers[seat]!.matches, first: light > 0 && light === best.light, up: t.walk?.seat === seat, com: phones.isCom(seat), status: statusOf(t, seat, choices.get(seat) ?? null), die: t.phase === 'plan' ? (t.plans[seat]?.die ?? null) : null };
     });
     fill($('#chips'), rows, () =>
       rows.map((r) =>
         h('li', { className: `chip${r.up ? ' is-up' : ''}${r.first ? ' is-first' : ''}`, style: `--them: ${colour(r.seat)}`, dataset: { player: String(r.seat + 1) } },
-          h('b', {}, r.name),
+          h('b', {}, r.name, ...(r.com ? [h('small', {}, 'COM')] : [])),
           h('span', { className: 'holds' }, picture(LAMP, 'icon lamp-icon'), h('strong', { className: 'light' }, String(r.light)), picture(MATCH, 'icon'), h('span', { className: 'matches' }, String(r.matches))),
           ...(r.status ? [h('span', { className: 'status' }, r.status)] : []),
           ...(r.die ? [picture(dieFace(r.die), 'thrown')] : []),

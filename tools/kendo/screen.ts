@@ -12,6 +12,7 @@ import { handheld, playOn } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { CUTS, GUARDS, readMove, type Cut, type Move } from './blade.ts';
+import { comSword } from './com.ts';
 import { matchOver } from './duel.ts';
 import { FingerSword } from './finger.ts';
 import { initialGame, stepGame, type GameState } from './game.ts';
@@ -96,6 +97,7 @@ export function startScreen(): void {
     music: TUNE,
     qr: $<HTMLCanvasElement>('#qr'),
     pad: swordPad,
+    com: comSword(() => ({ state: sim.state, playerOf: playerAt })),
     joined: () => {
       showPhones();
       sendStatus();

@@ -12,6 +12,7 @@ import { Stance } from '../../src/motion/stance.ts';
 import { swingFromSwipe, tapFrom } from '../../src/motion/swing.ts';
 import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
 import { handheld, playOn } from '../../src/motion/touch.ts';
+import { comRacket } from './com.ts';
 import { racketPad } from './gamepad.ts';
 import { TUNE } from './music.ts';
 import { buzz, play } from './sound.ts';
@@ -124,6 +125,7 @@ export function startScreen(): void {
     music: TUNE,
     qr: $<HTMLCanvasElement>('#qr'),
     pad: racketPad,
+    com: comRacket(() => ({ state: sim.state, tick: tickAt(performance.now() - screenDelay()), playerOf: playerAt })),
     joined: () => {
       syncStances();
       showPhones();

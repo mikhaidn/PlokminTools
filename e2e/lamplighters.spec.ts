@@ -17,6 +17,9 @@ const withLuck = (context: BrowserContext, luck: number) =>
   }, luck / 400);
 const TOPPING_OUT = 23;
 const DUEL = 63;
+/** With one person and three computer players, who have thrown first. */
+const COM_DUEL = 7;
+const COM_SHURIKEN = 1;
 
 async function room(page: Page, context: BrowserContext) {
   await page.goto('./tools/lobby/');
@@ -151,4 +154,52 @@ test('gamepads at the big screen throw, pick, and play what comes between', asyn
   await expect(aside(page).locator('.stage')).toHaveAttribute('data-phase', 'play', { timeout: 45_000 });
   await hold(page, { left: [1, 0] }, 1);
   await expect(board(page).locator('.pays li')).toHaveText([/Pad 1\s*\+10/, /Pad 2\s*\+6/], { timeout: 30_000 });
+});
+
+/** Computer players throw first, so that the same luck brings the same evening. */
+async function afterThem(page: Page, phone: Page, coms: number): Promise<void> {
+  await expect(board(page).locator('.chip', { hasText: 'Ready' })).toHaveCount(coms, { timeout: 20_000 });
+  await takeTurn(phone);
+}
+
+test('somebody alone plays against the computer, on the board and in a duel', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await withLuck(context, COM_DUEL);
+  const enter = await room(page, context);
+  const ana = await enter('Ana');
+  await begin(ana);
+  await expect(board(page).locator('.chip')).toHaveText([/^Ana[^C]/, /^EmberCOM/, /^FlintCOM/, /^TallowCOM/]);
+  await afterThem(page, ana, 3);
+
+  // Ember stops at a duel, and Ana is the only one worth fighting.
+  await expect(page.locator('#card-title')).toHaveText('Pick up your swords', { timeout: 45_000 });
+  await aside(page).locator('.stage').waitFor();
+  await board(ana).locator('#phone-pickup').click();
+  await expect(aside(page).locator('.stage')).toHaveAttribute('data-phase', 'fight', { timeout: 20_000 });
+  // Ana only stands there, which can't go well.
+  await expect(page.locator('#card-title')).toHaveText('Ember wins', { timeout: 45_000 });
+  await expect(board(page).locator('.pays li').first()).toContainText('Ember', { timeout: 15_000 });
+});
+
+test('computer players score in the games in between, and make way for whoever comes in', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await withLuck(context, COM_SHURIKEN);
+  const enter = await room(page, context);
+  const ana = await enter('Ana');
+  await begin(ana);
+  await expect(board(page).locator('.chip small')).toHaveCount(3);
+  await afterThem(page, ana, 3);
+  await expect(page.locator('#card-title')).toHaveText('Pick up your throwing stars', { timeout: 45_000 });
+  await board(ana).locator('#phone-pickup').click();
+  const scores = aside(page).locator('#scores-left');
+  await expect.poll(async () => /[1-9]/.test((await scores.innerText()).replace(/\s+/g, ' ')), { timeout: 30_000 }).toBe(true);
+
+  // Ben has Ember's place in the town, with everything that is Ember's.
+  const ben = await enter('Ben');
+  await expect(ben.locator('#phone')).toContainText('Shuriken');
+  await ana.getByRole('button', { name: 'Menu', exact: true }).click();
+  await ana.getByRole('button', { name: 'Skip Shuriken' }).click();
+  await expect(board(page).locator('.chip')).toHaveText([/^Ana[^C]/, /^Ben[^C]/, /^FlintCOM/, /^TallowCOM/]);
+  await expect(board(page).locator('#round')).toContainText('Round 2', { timeout: 20_000 });
+  await expect(board(ben).getByRole('button', { name: 'Throw' })).toBeVisible();
 });

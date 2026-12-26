@@ -372,7 +372,7 @@ function moveBall(s: WallState): WallState {
   if (n.tick === a.tick) {
     const window = LEVELS[s.config.level].window * reached;
     const { swing } = player;
-    if (swing && Math.abs(swing.peak - a.tick) <= window) return strike(n, swing, a, window);
+    if (swing && window > 0 && Math.abs(swing.peak - a.tick) <= window) return strike(n, swing, a, window);
     return n;
   }
   if (n.tick - a.tick >= MISS_AFTER) {

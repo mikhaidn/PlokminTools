@@ -1,8 +1,14 @@
 # Lamplighters
 
-A board game for two to eight in the [Game Lobby](../lobby/README.md), with the other games as its minigames. The town is on the big screen. Everybody throws a die on their own phone, walks the streets, and lights lamps in their colour. Between turns the lobby puts a short round of another game over the town, and whoever does well there gets matches to light more lamps with. Whoever has the most lamps at dawn wins.
+A board game for one to eight in the [Game Lobby](../lobby/README.md), with the other games as its minigames. The town is on the big screen. Everybody throws a die on their own phone, walks the streets, and lights lamps in their colour. Between turns the lobby puts a short round of another game over the town, and whoever does well there gets matches to light more lamps with. Whoever has the most lamps at dawn wins.
 
 Six rounds take about a quarter of an hour. The host can choose four or eight.
+
+## Computer players
+
+Alone, you play against three of them. The host can choose another number before the start, up to **Fill** for every free place, and whether they play easy, normal or hard. They throw, pick their ways, duel, bet, and play every game in between, in which they aim, miss and take a moment to react like anybody else. **COM** is behind their names.
+
+Whoever comes in during the game takes over from one of them, with the lamps and matches they have. They would rather duel with a person than with each other, and when the last phone goes, they wait for it.
 
 ## The rules
 
@@ -36,11 +42,12 @@ scene.ts       the town as a picture, the same on the screen and on phones
 screen.ts      the big screen: keeps the town, and asks the lobby for the games between turns
 phone-page.ts  the die, the ways, and who to pick
 gamepad.ts     the same with a gamepad at the big screen
+com.ts         the same for a computer player
 ```
 
 **Games between turns.** `phones.aside(…)` asks the lobby for one and answers with who won and what everybody scored. See [A game inside a game](../lobby/README.md#a-game-inside-a-game). Skipping it from the host's menu pays nobody.
 
-**Add one.** It needs to be in the lobby already, to be over in a minute or two, and to give `phones.report` its scores. Add a line to `TOGETHER` or `DUELS` in `minis.ts`, with the options that make it short. A test checks that the lobby knows them.
+**Add one.** It needs to be in the lobby already, to have a `com.ts` for the computer players, to be over in a minute or two, and to give `phones.report` its scores. Add a line to `TOGETHER` or `DUELS` in `minis.ts`, with the options that make it short. A test checks that the lobby knows them.
 
 **Without the lobby** there is nothing to play between turns, so the page alone only shows the town and the way to the lobby.
 

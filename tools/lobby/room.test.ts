@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { gameBy } from './games.ts';
 import * as R from './room.ts';
 
 const roomOf = (...people: string[]) => people.reduce((r, name, n) => R.enter(r, n, name), R.emptyRoom('kendo'));
@@ -219,5 +220,87 @@ describe('a game that is a part of another', () => {
 
   it('ends together with the board', () => {
     expect(R.back(duel)).toMatchObject({ phase: 'choose', pick: 'lamplighters', outer: null, seats: [] });
+  });
+});
+
+describe('computer players', () => {
+  const town = (...people: string[]) => R.pick(roomOf(...people), 'lamplighters');
+  const coms = (r: R.Room) => r.people.filter((p) => p.com).map((p) => p.n);
+  const wanting = (r: R.Room, n: string) => R.setOption(r, 'lamplighters', 'coms', n);
+
+  it('keep somebody company who is alone, unless the host says otherwise', () => {
+    const r = R.start(town('Ana'), 8);
+    expect(r).toMatchObject({ phase: 'ready', seats: [0, 1, 2, 3], ready: [1, 2, 3], host: 0 });
+    expect(coms(r)).toEqual([1, 2, 3]);
+    expect(R.start(town('Ana', 'Ben'), 8).seats).toEqual([0, 1]);
+    expect(R.playersFor(wanting(town('Ana'), '0'), gameBy('lamplighters'))).toBe(1);
+  });
+
+  it('are as many as the host wants, as long as there is room', () => {
+    expect(coms(R.start(wanting(town('Ana', 'Ben'), '2'), 8))).toEqual([2, 3]);
+    const full = R.start(wanting(town('Ana', 'Ben', 'Cleo'), '7'), 8);
+    expect(full.seats).toHaveLength(8);
+    expect(new Set(full.people.map((p) => p.name)).size).toBe(8);
+    // Nobody loses their place to one because their phone is asleep.
+    const away = R.setHere(town('Ana', 'Ben'), 1, false);
+    expect(coms(R.start(wanting(away, '7'), 8))).toEqual([2, 3, 4, 5, 6, 7]);
+  });
+
+  it('are only in games that ask for them, and never play among themselves', () => {
+    expect(R.playersFor(roomOf('Ana'), gameBy('kendo'))).toBe(1);
+    expect(coms(R.start(roomOf('Ana'), 2))).toEqual([]);
+    const nobody = R.setHere(wanting(town('Ana'), '7'), 0, false);
+    expect(R.comsFor(nobody, gameBy('lamplighters'))).toBe(0);
+    expect(R.start(nobody, 8)).toBe(nobody);
+  });
+
+  it('are gone when the host picks another game, and new ones come when it starts again', () => {
+    const r = R.play(R.start(town('Ana'), 8));
+    const over = R.finish(r, [2]);
+    expect(R.names(over, over.winners)).toBe('Flint');
+    expect(R.back(over).people.map((p) => p.name)).toEqual(['Ana']);
+    expect(R.back(over).line).toEqual([0]);
+    expect(R.start(wanting(over, '1'), 8).seats).toEqual([0, 1]);
+    expect(R.again(wanting(r, '2'))).toMatchObject({ phase: 'ready', seats: [0, 1, 2], ready: [1, 2] });
+  });
+
+  it('never host', () => {
+    let r = R.play(R.start(town('Ana'), 8));
+    expect(R.makeHost(r, 1).host).toBe(0);
+    r = R.passHost(R.setHere(r, 0, false));
+    expect(r.host).toBe(0);
+    r = R.leave(r, 0);
+    expect(r.host).toBeNull();
+    // Whoever comes in next has somebody's place, and the menu.
+    const n = R.placeFor(r)!;
+    expect(R.person(r, n)?.com).toBe(true);
+    expect(R.enter(r, n, 'Ben').host).toBe(n);
+  });
+
+  it('make way for whoever comes in, and rather when they have nothing to do', () => {
+    const r = R.play(R.start(town('Ana'), 8));
+    const n = R.placeFor(r)!;
+    expect(n).toBe(1);
+    const taken = R.joinIn(R.enter(r, n, 'Ben'), n);
+    expect(taken).toMatchObject({ seats: [0, 1, 2, 3], chairs: r.chairs });
+    expect(coms(taken)).toEqual([2, 3]);
+    expect(R.person(taken, 1)).toMatchObject({ name: 'Ben' });
+    // Once the game has ended there is nothing to take over, but a room full of computers isn't full.
+    expect(R.placeFor(R.finish(r, [0]))).toBe(4);
+    expect(R.placeFor(R.finish(R.play(R.start(wanting(town('Ana'), '7'), 8)), [0]))).not.toBeNull();
+    // Two of them are in a duel, so it is the third.
+    expect(R.placeFor(R.aside(r, 'kendo', [1, 2]))).toBe(3);
+    // While phones are being picked up, the game waits for theirs.
+    const early = R.enter(R.start(town('Ana'), 8), 1, 'Ben');
+    expect(early.ready).toEqual([2, 3]);
+  });
+
+  it('are in the games in between, and ready for them', () => {
+    const r = R.play(R.start(town('Ana'), 8));
+    expect(R.allReady(R.aside(r, 'kendo', [1, 2]))).toBe(true);
+    const all = R.aside(r, 'bowling', [0, 1, 2, 3]);
+    expect(R.allReady(all)).toBe(false);
+    expect(R.allReady(R.setReady(all, 0))).toBe(true);
+    expect(R.again(R.play(all)).people).toEqual(all.people);
   });
 });

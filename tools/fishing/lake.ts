@@ -157,6 +157,12 @@ export function landing(from: number, { power, aim }: { power: number; aim: numb
   return { x: clamp(from + d * Math.sin(angle), -shore(z), shore(z)), z };
 }
 
+/** How to cast to come down there. */
+export function castTo(from: number, to: { x: number; z: number }): { power: number; aim: number } {
+  const dx = to.x - from;
+  return { power: clamp((Math.hypot(dx, to.z) - NEAREST) / (FURTHEST - NEAREST), 0, 1), aim: clamp(Math.atan2(dx, to.z) / AIM_REACH, -1, 1) };
+}
+
 export function stepLake(prev: LakeState, inputs: readonly Input[]): LakeState {
   const s = new Step(prev);
   for (const i of inputs) s.apply(i);

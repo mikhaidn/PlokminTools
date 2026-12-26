@@ -264,10 +264,10 @@ function peopleRows(now: Room, host: boolean): HTMLElement[] {
         'li',
         { className: p.here ? '' : 'is-away' },
         h('span', { className: 'dot', style: `background: ${COLOURS[p.n]}` }),
-        h('span', { className: 'who-text' }, h('strong', {}, p.name), h('span', {}, [p.n === place ? 'You' : '', p.pad ? 'Gamepad' : '', p.n === now.host ? 'Host' : '', p.here ? '' : 'Away', winsText(p.wins)].filter(Boolean).join(', '))),
+        h('span', { className: 'who-text' }, h('strong', {}, p.name), h('span', {}, [p.n === place ? 'You' : '', p.pad ? 'Gamepad' : '', p.com ? 'Computer' : '', p.n === now.host ? 'Host' : '', p.here ? '' : 'Away', winsText(p.wins)].filter(Boolean).join(', '))),
         ...(host && p.n !== place
           ? [
-              h('button', { type: 'button', className: 'line-button', disabled: !p.here, dataset: { cmd: `host ${p.n + 1}` }, ariaLabel: `Make ${p.name} the host` }, 'Make host'),
+              h('button', { type: 'button', className: 'line-button', disabled: !p.here || !!p.com, dataset: { cmd: `host ${p.n + 1}` }, ariaLabel: `Make ${p.name} the host` }, 'Make host'),
               h('button', { type: 'button', className: 'line-button', dataset: { cmd: `remove ${p.n + 1}` }, ariaLabel: `Remove ${p.name}` }, 'Remove'),
             ]
           : []),

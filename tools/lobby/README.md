@@ -14,6 +14,8 @@ One room for every phone game. Open it on a TV or a computer. Everybody joins on
 
 **Gamepads.** One paired with the big screen's device joins with any button, as Pad 1, Pad 2 and so on, with no phone. Everybody else sees them as one more person, and the first one in is the host like anybody else. What that host can do is in the lower left corner: the stick or the cross goes from poster to poster, <kbd>X</kbd> opens the settings of the game, <kbd>A</kbd> or <kbd>Start</kbd> starts, <kbd>Y</kbd> opens and ends a vote. In a game <kbd>Start</kbd> is the menu. The buttons of each game are on the screen until everybody has pressed <kbd>A</kbd>, and again in the menu. Texas Hold’em, Crossed Lines, Paperweight and FreeCell need a phone, so there whoever has a gamepad at the big screen watches. A gamepad paired with a phone works the lobby's pages there, and is the controller in that person's games. <kbd>Start</kbd> opens the host's menu.
 
+**Computer players.** [Lamplighters](../lamplighters/README.md) has them, for as many as the host wants. They are only in the room while that game is on, and make way for whoever comes in. They never host.
+
 **The line.** When more people are here than a game has room for, whoever has waited longest plays next. Winning against somebody counts as a win, whichever game it was.
 
 ```
@@ -56,5 +58,7 @@ The lobby seats those players, starts the other game with these options, and sho
 9. Add an entry to `games.ts`, with an upright picture of the game (720 × 900) in `art/`. `fewest` is how many people it needs: the lobby doesn't start it with less. If everybody wins or nobody does, say what they did in `together`: `'solved it'`. A card game gets `kind: 'cards'` and goes on the Cards poster by itself, and one about drawing `kind: 'drawing'`. Another kind of game that should share a poster needs a line in `KINDS` first.
 
 Give `Phones` a `pad` as well, or mark the game `phoneOnly` in `games.ts` if it has something to hide or to draw. See Gamepads in [the notes](../../src/motion/README.md).
+
+A game with `COMS` and `SKILL` among its options in `games.ts` gets computer players. In the room each of them is a person with `com`, always there and always ready, whose connection leads nowhere. Every game they can end up in needs a `com` for its `Phones`: see Computer players in the notes.
 
 A game that isn't about motion uses `startPlayer` on the phone. In the lobby it skips the name and is ready at once.

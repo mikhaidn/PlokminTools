@@ -11,6 +11,7 @@ import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
 import { handheld, playOn } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
+import { comThrower } from './com.ts';
 import { shapeFor } from './field.ts';
 import { bonus, fieldOf, finished, initialGame, inRush, leaders, LENGTHS, MS_PER_TICK, playing, seatsIn, stepGame, type GameEvent, type GameState, type Input } from './game.ts';
 import { starPad } from './gamepad.ts';
@@ -106,6 +107,7 @@ export function startScreen(): void {
     seats: MOST_SEATS,
     qr: $<HTMLCanvasElement>('#qr'),
     pad: starPad,
+    com: comThrower(() => sim.state),
     joined: (seat) => {
       delete told[seat];
       if (!idle()) now({ k: 'join', seat });

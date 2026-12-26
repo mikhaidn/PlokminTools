@@ -201,6 +201,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.chip small {
+  margin-left: calc(8 * var(--u));
+  font-size: calc(15 * var(--u));
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  opacity: 0.7;
+}
 .holds {
   display: flex;
   align-items: center;
