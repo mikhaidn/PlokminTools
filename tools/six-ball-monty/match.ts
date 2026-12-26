@@ -9,7 +9,7 @@ export const PACES = ['easy', 'normal', 'quick'] as const;
 export type Pace = (typeof PACES)[number];
 
 /** Rows a second: at the start, and how many more after every minute. */
-const SPEED: Readonly<Record<Pace, readonly [number, number]>> = { easy: [1.1, 0.7], normal: [1.8, 1.3], quick: [3.4, 2.4] };
+const SPEED: Readonly<Record<Pace, readonly [number, number]>> = { easy: [0.8, 0.5], normal: [1.4, 0.9], quick: [2.6, 1.8] };
 /** Nobody can follow anything faster. */
 const FASTEST = 16;
 /** After this long the house wants its tables back: everybody gets eight-balls, and more of them as time goes on. */
