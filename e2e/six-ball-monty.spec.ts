@@ -176,3 +176,25 @@ test('the lobby gives everybody a table, and hears who won', async ({ page, cont
   await ana.getByRole('button', { name: 'Pick another game' }).click();
   await expect(page.locator('.person', { hasText: 'Ana' }).locator('.wins')).toHaveText('1 win');
 });
+
+test('the hall has its colours even when the page starts before its stylesheets, as it can in Safari', async ({ page }) => {
+  // Links that a script adds hold nothing up, so here the modules come first too.
+  await page.route('**/tools/six-ball-monty/', async (route) => {
+    const response = await route.fetch();
+    const html = (await response.text()).replace(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/g, `<script>document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '$1' }))</script>`);
+    await route.fulfill({ response, body: html });
+  });
+  await page.route('**/*.css', async (route) => {
+    await new Promise((done) => setTimeout(done, 600));
+    await route.continue();
+  });
+  await page.goto(PAGE);
+  await page.getByRole('button', { name: 'Play Monty' }).click();
+  await expect(stage(page)).toHaveAttribute('data-phase', 'play', { timeout: 10_000 });
+  // Across the middle there are tables, balls and carpet. Without colours it is all black.
+  const colours = await page.locator('#hall').evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext('2d')!.getImageData(0, canvas.height >> 1, canvas.width, 1);
+    return new Set(Array.from({ length: canvas.width }, (_, x) => data.slice(4 * x, 4 * x + 3).join())).size;
+  });
+  expect(colours).toBeGreaterThan(20);
+});
