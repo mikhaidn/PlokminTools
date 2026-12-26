@@ -47,6 +47,14 @@ describe('a gamepad', () => {
 });
 
 describe('who is who', () => {
+  it('keeps whoever plays on this very screen, who can go on with something else', () => {
+    const players = new Players();
+    players.join('touch');
+    for (let seat = 0; seat < 7; seat++) players.join(`phone-${seat}`);
+    expect(players.join('phone-7')).toBeNull();
+    players.swap('touch', 'keys');
+    expect(players.who[0]).toBe('keys');
+  });
   it('closes the gap when somebody leaves, and gives a phone the place of a key when it is full', () => {
     const players = new Players();
     players.join('keys');

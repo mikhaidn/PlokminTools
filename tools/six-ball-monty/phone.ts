@@ -1,37 +1,32 @@
-/** The phone: your own table, right under your thumb. */
+/** The phone: the whole match, with your own table right under your thumb. */
 import { ClockSync } from '../../src/motion/clock.ts';
 import { rumble } from '../../src/motion/gamepad.ts';
+import { Mirror } from '../../src/motion/mirror.ts';
 import { startPlayer } from '../../src/motion/player.ts';
 import { $ } from '../../src/shared/dom.ts';
 import { PadThumbs } from './devices.ts';
 import { watchFinger } from './gestures.ts';
-import { buzz } from './sound.ts';
-import { act as apply, guess, MS_PER_TICK, type Act, type Table } from './table.ts';
-import { HallView } from './view.ts';
-import { feltBy, readToPhone, type FromPhone, type PhoneView } from './wire.ts';
+import { MOST, speedAt, stepMatch, type Input, type Match, type MatchEvent } from './match.ts';
+import { buzz, play } from './sound.ts';
+import { MS_PER_TICK, type Act } from './table.ts';
+import { callFor, nameOf, phoneCall } from './text.ts';
+import { HallView, type Seen } from './view.ts';
+import { feltBy, readInput, readMatch, readToPhone, type FromPhone, type PhoneView } from './wire.ts';
 
 /** Often at first, to find the screen's clock, and then to keep up with it. */
 const PING_MS = [60, 60, 60, 60, 60, 60, 60, 60, 1000] as const;
-/** Without news for this long, it stops guessing. */
-const LOST_MS = 1500;
 
 export function startPhone(secret: string): void {
   document.title = 'Your table · 6 Ball Monty';
   const page = $('#player');
+  const mirror = new Mirror<Match, Input>(stepMatch, { state: readMatch, input: readInput }, MS_PER_TICK);
   let clock = new ClockSync();
   let pings = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let gamepad: number | null = null;
-
-  // ---------- What the screen said, and what has been done since ----------
-
   let view: PhoneView | null = null;
-  let table: Table | null = null;
-  let heard = 0;
-  let ticks = 0;
+  let seat = 0;
   let seq = 0;
-  /** Not in anything the screen has said yet. They are done here at once, so the piece never waits for the network. */
-  let unseen: { seq: number; act: Act }[] = [];
   const tell = (msg: FromPhone) => player.tell(msg);
 
   function ping(): void {
@@ -40,32 +35,11 @@ export function startPhone(secret: string): void {
     timer = setTimeout(ping, PING_MS[Math.min(pings++, PING_MS.length - 1)]);
   }
 
+  /** Done here at once, so the piece never waits for the network. */
   function say(act: Act, at: number): void {
-    const msg = { k: 'act' as const, seq: seq++, at: clock.ready ? Math.max(0, clock.toRemote(at)) : null, act };
-    if (!tell(msg) || view?.phase !== 'play') return;
-    unseen.push(msg);
-    if (table) table = apply(table, act);
-  }
-
-  function hear(v: PhoneView): void {
-    const force = feltBy(view, v);
-    if (force) {
-      buzz(force);
-      if (gamepad !== null) rumble(player.pads, gamepad, force);
-    }
-    view = v;
-    heard = performance.now();
-    ticks = 0;
-    unseen = unseen.filter((u) => u.seq > v.seen);
-    const nothing = { popped: 0, triangle: 0, line: 0, hexagon: 0, sent: 0, chain: 0 };
-    table = v.table && { ...v.table, lock: 0, resets: 0, tally: nothing };
-    if (table) for (const u of unseen) table = apply(table, u.act);
-    page.dataset.side = v.player === null ? '' : String(v.player + 1);
-    page.toggleAttribute('data-playing', v.phase === 'play' && v.place === null && v.table !== null);
-    page.toggleAttribute('data-table', v.table !== null);
-    $('#pad-title').textContent = v.title;
-    $('#pad-detail').textContent = v.detail;
-    $('#pad-start').hidden = v.phase !== 'idle' || v.player === null;
+    const number = seq++;
+    if (!tell({ k: 'act', seq: number, at: clock.ready ? Math.max(0, clock.toRemote(at)) : null, act })) return;
+    if (clock.ready && view && view.player !== null) mirror.act(number, `phone-${seat}`, { k: 'act', player: view.player, act }, clock.toRemote(at));
   }
 
   const playing = () => page.hasAttribute('data-playing');
@@ -79,26 +53,56 @@ export function startPhone(secret: string): void {
       return true;
     },
     commands: [{ id: 'start', title: 'Start', run: () => void tell({ k: 'start' }) }],
-    linked: (seat) => {
-      if (seat === null) return;
+    linked: (at) => {
+      if (at === null) return;
       // The screen may have been reloaded, and its clock with it.
+      seat = at;
       clock = new ClockSync();
       pings = 0;
-      unseen = [];
+      mirror.forget();
       ping();
     },
     message: (data) => {
+      if (mirror.hear(data, performance.now())) return;
       const msg = readToPhone(data);
       if (msg?.k === 'pong') clock.add(msg.at, msg.now, performance.now());
-      else if (msg?.k === 'view') hear(msg);
+      else if (msg?.k === 'view') view = msg;
     },
   });
 
+  // ---------- What it says ----------
+
+  let shown = '';
+  function show(m: Match, { player, players, names }: PhoneView, lost: boolean): void {
+    const side = player === null ? undefined : m.sides[player];
+    const { title, detail } = lost ? { title: 'Hold on', detail: 'Waiting for the other device' } : m.phase === 'ready' && side ? callFor(m, names)! : phoneCall(m, player, players, names);
+    const key = JSON.stringify([m.phase, player, side?.place, title, detail]);
+    if (key === shown) return;
+    shown = key;
+    page.dataset.side = player === null ? '' : String(player + 1);
+    page.toggleAttribute('data-playing', m.phase === 'play' && side?.place === null);
+    page.toggleAttribute('data-table', m.phase !== 'idle' && m.sides.length > 0);
+    $('#pad-title').textContent = title;
+    $('#pad-detail').textContent = detail;
+    $('#pad-start').hidden = m.phase !== 'idle' || player === null;
+  }
+
+  const heard = new Set<string>();
+  function hear(e: MatchEvent, { player, shared }: PhoneView): void {
+    if (!shared) play(e);
+    const force = e.player === player ? feltBy(e) : 0;
+    if (!force) return;
+    buzz(force);
+    if (gamepad !== null) rumble(pads, gamepad, force);
+  }
+
   // ---------- Drawing it ----------
 
-  const canvas = $<HTMLCanvasElement>('#own');
-  const hall = new HallView(canvas);
-  watchFinger(page, { playing, say, step: () => Math.max(13, hall.ballOn(0) / 2), middle: () => innerWidth / 2 });
+  const { pads } = player;
+  const hall = new HallView($<HTMLCanvasElement>('#own'));
+  const mine = () => view?.player ?? 0;
+  watchFinger(page, { playing, say, step: () => Math.max(13, hall.ballOn(mine()) / 2), middle: () => hall.middleOf(mine()) });
+  const colours = Array.from({ length: MOST }, (_, p) => getComputedStyle(page).getPropertyValue(`--player-${p + 1}`).trim());
 
   let last = performance.now();
   function frame(): void {
@@ -106,13 +110,20 @@ export function startPhone(secret: string): void {
     const now = performance.now();
     const ms = Math.min(100, now - last);
     last = now;
-    if (!view || !table) return;
-    const since = Math.min(LOST_MS, now - heard) / MS_PER_TICK;
-    if (view.phase === 'play' || view.phase === 'over') for (; ticks < Math.floor(since); ticks++) table = guess(table, view.speed);
-    const colour = getComputedStyle(page).getPropertyValue(`--player-${(view.player ?? 0) + 1}`).trim();
+    if (!view || !clock.ready || !mirror.goTo(clock.toRemote(now), now)) return;
+    const { state: m, part } = mirror;
+    show(m, view, mirror.isLost(now));
+    for (const e of m.events) {
+      if (heard.has(e.id)) continue;
+      heard.add(e.id);
+      hear(e, view);
+    }
+    if (m.phase === 'idle' || !m.sides.length) return;
+    const { player, names } = view;
     hall.draw({
-      tables: [{ table, name: view.name, colour, kind: 'person', place: view.place }],
-      seed: view.seed, speed: view.speed, tick: view.tick + ticks, part: since - Math.floor(since), ms, events: [], waiting: view.phase !== 'play', over: view.phase === 'over',
+      tables: m.sides.map((side, p): Seen => ({ table: side.table, name: nameOf(m, p, names), colour: side.kind === 'monty' ? hall.look.brass : colours[p]!, kind: side.kind, place: side.place })),
+      seed: m.seed, speed: speedAt(m.pace, m.clock), tick: m.tick, part, ms, events: m.events, waiting: m.phase !== 'play', over: m.phase === 'over',
+      mine: player !== null && m.sides[player] ? player : null,
     });
   }
   requestAnimationFrame(frame);

@@ -29,10 +29,11 @@ async function press(phone: Page, key: string, ms = 60): Promise<void> {
 
 /** Holds the stick over to the right for good. */
 async function walkOff(phone: Page): Promise<void> {
-  const zone = (await phone.locator('.stick').boundingBox())!;
-  await phone.mouse.move(zone.x + 200, zone.y + 200);
+  const zone = (await phone.locator('.stick:visible').boundingBox())!;
+  const [x, y] = [zone.x + zone.width * 0.4, zone.y + zone.height * 0.7];
+  await phone.mouse.move(x, y);
   await phone.mouse.down();
-  await phone.mouse.move(zone.x + 300, zone.y + 200, { steps: 3 });
+  await phone.mouse.move(x + 100, y, { steps: 3 });
 }
 
 test('alone on the keyboard you get a Sandbag, which can be put back', async ({ page }) => {
@@ -191,6 +192,79 @@ test.describe('on one phone alone', () => {
     await send('touchEnd');
     await expect(page.locator('.key.is-down')).toHaveCount(0);
   });
+});
+
+test.describe('two phones and no big screen', () => {
+  test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+  test('both see the fight on their own, and play in it', async ({ page, context }) => {
+    test.setTimeout(90_000);
+    await page.goto(PAGE);
+    // Everything takes a while to get here, and still counts from when it was done.
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.keyboard.type('lag 120');
+    await page.keyboard.press('Enter');
+    const ana = await join(page, context, 'Ana');
+    await ana.setViewportSize({ width: 390, height: 780 });
+    await expect(page.locator('#who')).toContainText('this screen');
+    await expect(page.locator('#who li')).toHaveCount(2);
+    await ana.getByRole('button', { name: 'Start' }).tap();
+
+    const own = (player: 1 | 2) => ana.locator(`#own-cards .card[data-player="${player}"]`);
+    await expect(ana.locator('#own-call')).toContainText('Player 1 against Ana');
+    await expect(ana.locator('#own-site')).toBeVisible();
+    await expect(ana.getByRole('button', { name: 'Buttons only' })).toBeHidden();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'play', { timeout: 10_000 });
+    await ana.locator('[data-key="special"]').tap();
+    await expect(own(1).locator('.damage')).toHaveText('4%');
+    await expect(damage(page, 1)).toHaveText('4%');
+    await page.locator('[data-key="special"]').tap();
+    await expect(damage(page, 2)).toHaveText('4%');
+    await expect(own(2).locator('.damage')).toHaveText('4%');
+
+    await page.bringToFront();
+    await walkOff(page);
+    await expect(ana.locator('#own-call')).toContainText('Ana wins', { timeout: 40_000 });
+    await expect(page.locator('#call-title')).toHaveText('Ana wins');
+    await expect(ana.getByRole('button', { name: 'Start' })).toBeVisible({ timeout: 10_000 });
+  });
+
+  test('a tablet that is only for watching leaves the fight to the others', async ({ page, context }) => {
+    test.setTimeout(60_000);
+    await page.goto(PAGE);
+    await join(page, context, 'Ana');
+    await join(page, context, 'Ben');
+    await page.getByRole('button', { name: 'Take out Player 1' }).tap();
+    await expect(page.locator('#who li')).toHaveText([/^Ana/, /^Ben/, 'Play on this screen too']);
+    await page.getByRole('button', { name: 'Fight' }).tap();
+    await expect(page.locator('#call-detail')).toHaveText('Ana against Ben');
+    await expect(page.locator('#thumbs')).toBeHidden();
+    await page.getByRole('button', { name: 'Stop' }).tap();
+    await page.getByRole('button', { name: 'Play on this screen too' }).tap();
+    await expect(page.locator('#who li')).toHaveText([/^Ana/, /^Ben/, /^Player 3/]);
+  });
+});
+
+test('with a big screen, a phone shows the fight as well, or only the buttons', async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await page.goto(PAGE);
+  const ana = await join(page, context, 'Ana');
+  await ana.getByRole('button', { name: 'Start' }).click();
+  await expect(ana.locator('#own-site')).toBeVisible();
+  await expect(ana.locator('#own-cards .card').nth(1)).toContainText('Sandbag');
+  await press(ana, 'special');
+  await expect(damage(page, 2)).toHaveText('4%');
+  await expect(ana.locator('#own-cards .damage').nth(1)).toHaveText('4%');
+  await ana.getByRole('button', { name: 'Reset Sandbag' }).click();
+  await expect(ana.locator('#own-cards .damage').nth(1)).toHaveText('0%');
+
+  await ana.getByRole('button', { name: 'Buttons only' }).click();
+  await expect(ana.locator('#own-site')).toBeHidden();
+  await expect(ana.locator('#pad-damage')).toBeVisible();
+  await ana.reload();
+  await expect(ana.locator('#pad-damage')).toBeVisible({ timeout: 15_000 });
+  await expect(ana.locator('#own-site')).toBeHidden();
+  await ana.getByRole('button', { name: 'Show the fight' }).click();
+  await expect(ana.locator('#own-site')).toBeVisible();
 });
 
 /** Opens the lobby, and returns how to come in with a phone. */

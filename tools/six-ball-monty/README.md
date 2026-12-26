@@ -10,7 +10,11 @@ It is in the [Game Lobby](../lobby/README.md) too, with a table for everybody in
 2. As soon as somebody else joins, you play each other. Join by scanning the code, or by pressing a button on a gamepad or a key on the other half of the keyboard.
 3. Everybody gets the same balls in the same order.
 
-**With a phone,** your own table is on it too, so you can look at your thumb or at the big screen. **Only one phone?** Open the page on it and press **Play Monty**. Once it has loaded, it works offline too.
+**With a phone,** all the tables are on it too, yours the largest, so you can look at your thumb or at the big screen.
+
+**Two phones and no TV?** Open the page on one of them and scan its code with the other, or send the link. Everybody plays on their own phone. The first phone has to keep the page open, because it is the one that keeps score.
+
+**Only one phone?** Open the page on it and press **Play Monty**. Once it has loaded, it works offline too.
 
 | | Phone | Keyboard | Second player | Gamepad |
 | --- | --- | --- | --- | --- |
@@ -56,7 +60,7 @@ Pairing, seats and rollback come from [src/motion](../../src/motion/README.md), 
 
 **The grid.** A place is `x` in half balls and a row, and exists where the two add up to an even number. That makes the six neighbours the same everywhere, without special cases for odd rows. A ball stays only where two others or a cushion hold it, so there are never holes in a pile.
 
-**Two copies of a table.** The screen decides. The phone does what its own finger does at once, goes on by itself between messages, and does the moves that the screen has not seen yet again on top of every new one. What depends on anybody else, such as the next piece or eight-balls coming down, it waits for. Moves carry the time they were made at, and the screen replays from there. Run `stats`, then `lag 100`, to see it.
+**The match on every phone.** The screen decides, but each phone runs the whole match too. It does what its own finger does at once, and slots in what the others did when it hears of it. About once a second the screen says how things really were half a second ago, and the phone goes on from there. Moves carry the time they were made at, and the screen replays from there. Run `stats`, then `lag 100`, to see it.
 
 ## Limits
 

@@ -408,6 +408,12 @@ export class HallView {
     return this.places[table]?.u ?? 40;
   }
 
+  /** Where the middle of that table is, across the page. */
+  middleOf(table: number): number {
+    const place = this.places[table];
+    return this.canvas.getBoundingClientRect().left + (place ? place.left + (TABLE_W / 2) * place.u : this.canvas.clientWidth / 2);
+  }
+
   draw(scene: Scene): void {
     const { canvas, g, still } = this;
     const dpr = Math.min(2, devicePixelRatio);

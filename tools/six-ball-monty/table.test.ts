@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FULL, HEAP, HEXAGON, LINE, settled, table, TRIANGLE } from './fixtures.ts';
-import { COLOURS, EIGHT, EMPTY, FIRST_X, groupsOf, HIGH, LAST_X, restAt, rowOf, SPOTS, type Board } from './rack.ts';
-import { act, CHAIN_BONUS, coming, dealtAt, freshTable, guess, heightOf, MOST_AT_ONCE, POWER, stepTable, switched, type Around, type Happening, type Table } from './table.ts';
+import { COLOURS, EIGHT, EMPTY, FIRST_X, groupsOf, HIGH, LAST_X, rowOf, SPOTS, type Board } from './rack.ts';
+import { act, CHAIN_BONUS, coming, dealtAt, freshTable, heightOf, MOST_AT_ONCE, POWER, stepTable, switched, type Around, type Happening, type Table } from './table.ts';
 
 const AROUND: Around = { tick: 1000, seed: 1, speed: 0.03 };
 const step = (t: Table) => stepTable(t, AROUND);
@@ -142,15 +142,4 @@ it('a ball that comes to rest over the line is the end', () => {
   expect(heightOf(fine)).toBe(HIGH);
   expect(step(settled(fine)).table.phase).toBe('falling');
   expect(step(settled(FULL))).toMatchObject({ table: { phase: 'out' }, happened: [{ kind: 'out' }] });
-});
-
-it('a phone guesses the next tick right until something has to be decided', () => {
-  let t = act(freshTable(3), { do: 'shift', by: 4 });
-  let checked = 0;
-  for (; restAt(t.board, t.piece!.x, t.piece!.turn) < t.piece!.y - 0.1; checked++) {
-    const next = step(t).table;
-    expect(guess(t, AROUND.speed)).toEqual(next);
-    t = next;
-  }
-  expect(checked).toBeGreaterThan(100);
 });

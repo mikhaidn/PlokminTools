@@ -107,6 +107,8 @@ export class SiteView {
     this.ratio = Math.min(2, devicePixelRatio || 1);
     this.w = this.canvas.clientWidth;
     this.h = this.canvas.clientHeight;
+    // On a page that isn't shown yet.
+    if (!this.w || !this.h) return;
     this.canvas.width = Math.max(1, Math.round(this.w * this.ratio));
     this.canvas.height = Math.max(1, Math.round(this.h * this.ratio));
     this.layers = this.paintCity();
@@ -162,6 +164,7 @@ export class SiteView {
 
   draw(f: Frame): void {
     const { ctx } = this;
+    if (!this.layers.length) return;
     const time = mix(f.from.tick, f.to.tick, f.part);
     this.edge = f.to.site.edge;
     if (this.stage !== f.to.site.stage) {

@@ -142,6 +142,32 @@ test.describe('on one phone alone', () => {
   });
 });
 
+test.describe('two phones and no big screen', () => {
+  test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+  test('each plays on their own, and sees both tables', async ({ page, context }) => {
+    test.setTimeout(90_000);
+    await page.goto(PAGE);
+    // Everything takes a while to get here, and still counts from when it was done.
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.keyboard.type('lag 120');
+    await page.keyboard.press('Enter');
+    const ana = await join(page, context, 'Ana');
+    await expect(page.locator('#who li')).toHaveText([/^Player 1.*this screen/, /^Ana/]);
+    await ana.getByRole('button', { name: 'Rack ’em' }).tap();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'play', { timeout: 10_000 });
+    await expect(ana.locator('#own')).toBeVisible();
+    await expect(ana.locator('#player')).toHaveAttribute('data-playing', '');
+    await lose(async () => {
+      await drag(ana, 0, 160, 3);
+      await ana.waitForTimeout(250);
+    }, isOver(page));
+    await expect(page.locator('#call-title')).toHaveText('Player 1 wins');
+    await expect(ana.locator('#pad-title')).toHaveText('Player 1 wins');
+    await expect(ana.locator('#pad-detail')).toHaveText('You came 2nd');
+    await expect(ana.getByRole('button', { name: 'Rack ’em' })).toBeVisible({ timeout: 10_000 });
+  });
+});
+
 test('the lobby gives everybody a table, and hears who won', async ({ page, context }) => {
   test.setTimeout(90_000);
   await page.goto('./tools/lobby/');

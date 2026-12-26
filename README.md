@@ -1,6 +1,6 @@
 # Plokmin Tools
 
-Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine, Kendo, Bowling, Mini Golf, Shuriken, Fishing, Texas Hold’em, FreeCell together, Jigsaw, Crossed Lines, Paperweight, Topping Out, Exit, Pursued, 6 Ball Monty, Lamplighters and the Game Lobby are the ones that talk to another device: your phone, directly. On one phone alone, swipe to play the first six, pass Crossed Lines around, drag the pieces in Jigsaw, use the buttons in Topping Out, or both thumbs in Exit, Pursued.)
+Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine, Kendo, Bowling, Mini Golf, Shuriken, Fishing, Texas Hold’em, FreeCell together, Jigsaw, Crossed Lines, Paperweight, Topping Out, Exit, Pursued, 6 Ball Monty, Lamplighters and the Game Lobby are the ones that talk to another device: your phone, directly. On one phone alone, swipe to play the first six, pass Crossed Lines around, drag the pieces in Jigsaw, use the buttons in Topping Out, or both thumbs in Exit, Pursued. Two phones without a big screen are enough for Topping Out and 6 Ball Monty.)
 
 **Live:** https://mikhaidn.github.io/PlokminTools/
 
@@ -19,9 +19,9 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | [Jigsaw](tools/jigsaw/) | One puzzle for up to eight, on the big screen and on every phone at once. Whatever somebody moves is ringed in their colour and carries their name on all of them. |
 | [Crossed Lines](tools/crossed-lines/) | Write it, draw it, guess it, pass it on. Two to eight phones, or one that goes around, and a shared screen that shows how every line went wrong. |
 | [Paperweight](tools/paperweight/) | Draw a fighter who deserves a silly title, and send it into the ring. Whoever didn’t draw either one votes, and every vote is a punch. Three to eight phones. |
-| [Topping Out](tools/topping-out/) | A fast platform fighter for up to eight on a slab hanging from a crane, with phones, a shared keyboard or gamepads. Alone, you get a Sandbag that does nothing back. |
+| [Topping Out](tools/topping-out/) | A fast platform fighter for up to eight on a slab hanging from a crane, with phones, a shared keyboard or gamepads. Alone, you get a Sandbag that does nothing back. Two phones can play without a big screen. |
 | [Exit, Pursued](tools/exit-pursued/) | A fencing tug-of-war for two across a paper theatre: touch the other, then run for your exit. With phones, a shared keyboard or gamepads, or with an understudy alone. |
-| [6 Ball Monty](tools/six-ball-monty/) | A puzzle battle for up to eight in a pool hall. Drop balls three at a time on a hex table: six of a colour are gone, and a triangle, line or hexagon sends eight-balls to somebody else. Alone, you play Monty. |
+| [6 Ball Monty](tools/six-ball-monty/) | A puzzle battle for up to eight in a pool hall. Drop balls three at a time on a hex table: six of a colour are gone, and a triangle, line or hexagon sends eight-balls to somebody else. Alone, you play Monty. Two phones can play without a big screen. |
 | [Lamplighters](tools/lamplighters/) | A board game for one to eight in the Game Lobby, with computer players for the empty places. Throw a die, light the town in your colour, and win the matches for it in short rounds of the other games between turns. |
 | [Dojo](tools/dojo/) | Sixteen coding challenges in four levels: one thing at a time, things overlap, things fail, things die. Your code runs in a sealed box with its own clock and database. When an order of events breaks it, you see that order step by step. |
 
@@ -47,9 +47,9 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | Jigsaw | `start`, `tidy`, `pieces <24\|48\|96>`, `picture <any\|harbour\|reef\|balloons>`, `guide <on\|off>`, `invite`, `zoom`, `mute`, `music`, `copy-link`. On a phone: `zoom`, `lid` |
 | Crossed Lines | `start`, `stop`, `next`, `hurry`, `way <each\|around>`, `first-words <write\|deal>`, `pace <quick\|normal\|slow\|off>`, `people <2-8>`, `mute`, `music`, `copy-link`. On a player’s page: `send`, `change`, `undo`, `clear`, `ink <colour>`, `pen <thin\|medium\|thick>`, `idea`, `stamp <ha\|love\|what>` |
 | Paperweight | `start`, `stop`, `hurry`, `titles <write\|deal>`, `pace <quick\|normal\|slow\|off>`, `mute`, `music`, `copy-link`. On a player’s page: `send`, `change`, `undo`, `clear`, `ink <colour>`, `pen <thin\|medium\|thick>`, `take`, `vote <left\|right>` |
-| Topping Out | `start`, `stop`, `reset`, `leave <1\|2>`, `check-delay`, `screen-delay <ms>`, `boxes`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
+| Topping Out | `start`, `stop`, `reset`, `leave <1\|2>`, `play-here-too`, `check-delay`, `screen-delay <ms>`, `boxes`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
 | Exit, Pursued | `start`, `stop`, `length <3\|5\|7>`, `level <calm\|keen\|fierce>`, `leave <1\|2>`, `check-delay`, `screen-delay <ms>`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
-| 6 Ball Monty | `start`, `stop`, `mode <monty\|practice>`, `level <calm\|keen\|fierce>`, `pace <easy\|normal\|quick>`, `leave <1-8>`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
+| 6 Ball Monty | `start`, `stop`, `mode <monty\|practice>`, `level <calm\|keen\|fierce>`, `pace <easy\|normal\|quick>`, `leave <1-8>`, `play-here-too`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
 | Lamplighters | `throw <player>`, `pick <player> <number>`, `go-on`, `mute`, `music`. On a phone: `throw`, `pick <number>` |
 | Dojo | `run`, `hint`, `next`, `levels`, `challenge <name>`, `line <n>`, `copy`, `start-over`, `bring-back` |
 

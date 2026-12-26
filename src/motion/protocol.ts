@@ -43,8 +43,8 @@ export type ToPhone =
   /** For one phone's eyes: the game's own message, which its phone page checks. */
   | { t: 'game'; data: unknown };
 
-/** The longest message a game may send, in characters. Every browser takes one this size in a single piece. */
-export const MOST_GAME_DATA = 16_000;
+/** The longest message a game may send, in characters. Every browser takes 64 KB in a single piece (RFC 8841, section 6). */
+export const MOST_GAME_DATA = 60_000;
 export const LONGEST_NAME = 12;
 
 /** A name as it is shown: one line, no longer than there is room for. */

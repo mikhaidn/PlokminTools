@@ -7,12 +7,14 @@ import { ALL_BUTTONS, bit, BUTTONS, clamp, ease, REST, STOCKS, type Button, type
 import { centreOf, DEPTH, dropOf, heightOf, over, placeOf, siteFor, SLAB, type Site, type StageId } from './site.ts';
 import { ALL_TARGETS, isUp, spotOf, TARGET_SIZE, TARGETS, type Run } from './targets.ts';
 
-export type Act =
-  | 'stand' | 'walk' | 'dash' | 'run' | 'brake' | 'crouch' | 'squat' | 'land' | 'move'
-  | 'shield' | 'unshield' | 'dodge' | 'roll' | 'dazed'
-  | 'air' | 'airDodge' | 'helpless'
-  | 'hurt' | 'tumble' | 'down' | 'getUp' | 'held' | 'holding'
-  | 'hang' | 'climb' | 'out' | 'ride';
+export const ACTS = [
+  'stand', 'walk', 'dash', 'run', 'brake', 'crouch', 'squat', 'land', 'move',
+  'shield', 'unshield', 'dodge', 'roll', 'dazed',
+  'air', 'airDodge', 'helpless',
+  'hurt', 'tumble', 'down', 'getUp', 'held', 'holding',
+  'hang', 'climb', 'out', 'ride',
+] as const;
+export type Act = (typeof ACTS)[number];
 
 export interface Fighter {
   kind: Kind;
