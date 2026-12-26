@@ -138,3 +138,13 @@ it('says that a game is a part of another, which the host can skip or end', () =
   expect(cardFor(over)).toEqual({ title: 'Cleo wins', detail: 'Back to Lamplighters' });
   expect(phoneScreen(over, 0)).toMatchObject({ view: 'wait', start: null, back: false });
 });
+
+it('says how many computer players come along', () => {
+  const lamps = posterBy('lamplighters')!;
+  const alone = R.pick(R.enter(R.emptyRoom('kendo'), 0, 'Ana'), 'lamplighters');
+  expect(worldText(alone, lamps)).toBe('Ana can press Start. 3 computers will play too');
+  expect(phoneScreen(alone, 0).start).toEqual({ text: 'Start Lamplighters', enabled: true });
+  const without = R.setOption(alone, 'lamplighters', 'coms', '0');
+  expect(phoneScreen(without, 0).start).toEqual({ text: 'Needs 1 more person', enabled: false });
+  expect(worldText(R.pick(three, 'lamplighters'), lamps)).toBe('Ana can press Start');
+});

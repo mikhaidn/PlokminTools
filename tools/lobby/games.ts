@@ -30,6 +30,17 @@ export interface Option {
   alone?: true;
 }
 
+/** For a game that is better with more people: how many the computer plays for, and how well. */
+export const COMS: Option = {
+  id: 'coms', name: 'Computer players',
+  // On its own it is for somebody alone, and otherwise there are none. There are never more than there is room for, so the last one fills every place.
+  values: [{ value: 'auto', name: 'Auto' }, ...[0, 1, 2, 3, 4].map((n) => ({ value: String(n), name: String(n) })), { value: '7', name: 'Fill' }],
+  usual: 'auto',
+};
+/** As many keep somebody company who is alone. */
+export const COMPANY = 3;
+export const SKILL: Option = { id: 'skill', name: 'They play', values: [{ value: 'easy', name: 'Easy' }, { value: 'normal', name: 'Normal' }, { value: 'hard', name: 'Hard' }], usual: 'normal' };
+
 export interface Game {
   /** Its folder under tools/. */
   slug: string;
@@ -167,7 +178,7 @@ export const GAMES: readonly Game[] = [
   },
   {
     slug: 'lamplighters', name: 'Lamplighters', about: 'A board game around the others', fewest: 2, seats: 8, latecomers: true, hash: 'lamp', thing: 'matches', prop: 'lamp', art: lamplighters, focus: '40%',
-    options: [{ id: 'rounds', name: 'Rounds', values: [{ value: '4', name: '4' }, { value: '6', name: '6' }, { value: '8', name: '8' }], usual: '6' }],
+    options: [{ id: 'rounds', name: 'Rounds', values: [{ value: '4', name: '4' }, { value: '6', name: '6' }, { value: '8', name: '8' }], usual: '6' }, COMS, SKILL],
   },
 ];
 

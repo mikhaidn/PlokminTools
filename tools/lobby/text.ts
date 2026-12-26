@@ -1,7 +1,7 @@
 /** What the big screen and the phones say. Pure. */
 import type { Progress } from '../../src/motion/link.ts';
 import { ANY_GAME, gameBy, MUSIC, posterBy, posterSlug, settingsFor, SOUND, type Game, type Option, type Poster } from './games.ts';
-import { able, ahead, leading, names, nextUp, person, present, running, votes, type Room } from './room.ts';
+import { able, ahead, comsFor, leading, names, nextUp, person, playersFor, present, running, votes, type Room } from './room.ts';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const winsText = (n: number) => (n ? plural(n, 'win') : '');
@@ -9,7 +9,7 @@ const hostName = (r: Room) => person(r, r.host)?.name ?? 'The host';
 const wins = (r: Room) => `${names(r, r.winners)} ${!r.winners.length ? '' : (gameBy(r.pick).together ?? (r.winners.length > 1 ? 'tie' : 'wins'))}`.trim();
 
 /** "Needs 2 more people", or nothing when there are enough. */
-export function shortOf(r: Room, game: Game, people = able(r, game).length): string {
+export function shortOf(r: Room, game: Game, people = playersFor(r, game)): string {
   const more = Math.max(0, game.fewest - people);
   if (more && game.phoneOnly && present(r).some((p) => p.pad)) return `Needs ${plural(more, 'more phone')}`;
   return more ? `Needs ${more} more ${more === 1 ? 'person' : 'people'}` : '';
@@ -23,7 +23,8 @@ export function worldText(r: Room, poster: Poster): string {
   if (r.voting) return plural(votes(r).get(poster.slug) ?? 0, 'vote');
   if (posterSlug(r.pick) !== poster.slug) return poster.about;
   const game = gameBy(r.pick);
-  return `${poster.which ? `${game.name}. ` : ''}${shortOf(r, game) || `${hostName(r)} can press Start`}`;
+  const coms = comsFor(r, game);
+  return `${poster.which ? `${game.name}. ` : ''}${shortOf(r, game) || `${hostName(r)} can press Start${coms ? `. ${plural(coms, 'computer')} will play too` : ''}`}`;
 }
 
 /** A poster for several games shows the one that would start. */

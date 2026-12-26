@@ -10,6 +10,7 @@ import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
 import { handheld } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
+import { comRigger } from './com.ts';
 import { deviceOfKey, GAMEPAD_START, KEY_DEVICES, padOfGamepad, padOfKeys, Players, riggerPad, seatOf, SHAKES, type Device } from './devices.ts';
 import { initialFight, OVER, stepFight, type Fight } from './fight.ts';
 import { HANDS, type Hand } from './gestures.ts';
@@ -162,6 +163,7 @@ export function startScreen(): void {
       else if ((msg?.k === 'start' || msg?.k === 'reset' || msg?.k === 'targets') && players.of(`phone-${seat}`) !== null) void palette.exec(msg.k);
     },
     pad: riggerPad,
+    com: comRigger(() => ({ fight: sim.state, playerOf: (seat) => players.of(`phone-${seat}`) })),
     ownPads: true,
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
     play: (count, { stage, mode, stocks }) => (count < 2 && mode === 'targets' ? startTargets() : start(count, isChoice(stage) ? stage : 'slab', stocks === '1' ? 1 : STOCKS)),

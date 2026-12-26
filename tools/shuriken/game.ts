@@ -111,6 +111,7 @@ export const RUSH_SECONDS = 10;
 const RELOAD = secs(0.3);
 /** The slowest and the fastest star, in seconds to the target. */
 const [SLOW, FAST] = [0.42, 0.22];
+export const flightTicks = (power: number): number => secs(SLOW + (FAST - SLOW) * power);
 /** A target has to come up before it can be hit, and goes down again after. */
 export const RISE = secs(0.22);
 export const SINK = secs(0.25);
@@ -185,7 +186,7 @@ function applyInput(s: GameState, i: Input): GameState {
       if (!p || s.phase !== 'playing' || s.tick < p.readyAt) return s;
       const { w, h } = fieldOf(s);
       const id = `${i.seat}.${p.thrown}`;
-      const star: Star = { id, seat: i.seat, x: i.x * w, y: i.y * h, from: s.tick, lands: s.tick + secs(SLOW + (FAST - SLOW) * i.power), landed: null };
+      const star: Star = { id, seat: i.seat, x: i.x * w, y: i.y * h, from: s.tick, lands: s.tick + flightTicks(i.power), landed: null };
       return emit({ ...change(s, i.seat, { thrown: p.thrown + 1, readyAt: s.tick + RELOAD }), stars: [...s.stars, star] }, 'throw', i.seat, id);
     }
   }

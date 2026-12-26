@@ -9,6 +9,7 @@ import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
 import { handheld, playOn } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
+import { comAngler } from './com.ts';
 import { kilos } from './fish.ts';
 import { METER_MS, rodPad } from './gamepad.ts';
 import { finished, initialLake, LENGTHS, MS_PER_TICK, ranking, stepLake, totalOf, type GameEvent, type Input, type LakeState } from './lake.ts';
@@ -120,6 +121,7 @@ export function startScreen(): void {
     seats: MOST_SEATS,
     qr: $<HTMLCanvasElement>('#qr'),
     pad: rodPad,
+    com: comAngler(() => sim.state),
     joined: (seat) => {
       delete told[seat];
       if (!idle() && !sim.state.lines[seat]) now({ k: 'join', seat });

@@ -10,6 +10,7 @@ import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
 import { handheld } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
+import { comFencer } from './com.ts';
 import { deviceOfKey, foilPad, GAMEPAD_START, KEY_DEVICES, padOfGamepad, padOfKeys, Players, SHAKES, type Device } from './devices.ts';
 import { TUNE } from './music.ts';
 import { initialPlay, lastSet, stepPlay, type Play } from './play.ts';
@@ -133,6 +134,7 @@ export function startScreen(): void {
       else if (msg?.k === 'start' && players.of(`phone-${seat}`) !== null) void palette.exec('start');
     },
     pad: foilPad,
+    com: comFencer(() => ({ play: sim.state, playerOf: (seat) => players.of(`phone-${seat}`) })),
     ownPads: true,
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
     play: async (count, { length = String(settings.length), level = settings.level }) => {

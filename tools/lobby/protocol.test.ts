@@ -30,6 +30,12 @@ it('knows which game goes on after this one', () => {
   expect(readFromLobby(wire({ r: 'room', me: 0, room: { ...room, outer: { pick: '../x', seats: [0], chairs: [] } } }))).toMatchObject({ room: { outer: null } });
 });
 
+it('knows who is a computer player', () => {
+  const room = start(enter(emptyRoom('lamplighters'), 0, 'Ana'), 8);
+  expect(room.people.filter((p) => p.com)).toHaveLength(3);
+  expect(readFromLobby(wire({ r: 'room', me: 0, room }))).toEqual({ r: 'room', me: 0, room });
+});
+
 it('takes only what a phone may say', () => {
   expect(readToLobby(wire({ r: 'enter', id: 'abcdefgh', name: '  Ana\n' }))).toEqual({ r: 'enter', id: 'abcdefgh', name: 'Ana' });
   for (const bad of [{ r: 'enter', id: 'abcdefgh', name: ' ' }, { r: 'enter', id: '<b>', name: 'Ana' }, { r: 'choose', game: '../x' }, { r: 'remove', n: 9 }, { r: 'voting' }, { r: 'nope' }, null]) {

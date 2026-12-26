@@ -163,7 +163,7 @@ export const tools: Tool[] = [
   {
     slug: 'lamplighters',
     name: 'Lamplighters',
-    description: 'A board game around the other games, for two to eight in the Game Lobby. Win matches in short rounds and light the most lamps before dawn.',
+    description: 'A board game around the other games, for one to eight in the Game Lobby. Win matches in short rounds and light the most lamps before dawn.',
     icon: '🏮',
     tags: ['board', 'game', 'party', 'phone', 'multiplayer', 'dice', 'minigames', 'lobby'],
     status: 'beta',

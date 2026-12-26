@@ -1,5 +1,6 @@
 /** The big screen: keeps everybody's connection, shows the room, and puts the games on. */
 import { answerCode, isCode, newCode } from '../../src/motion/code.ts';
+import { comId, isComId, SKILLS } from '../../src/motion/com.ts';
 import { helpLine, isPadId, ownPads, padId, Steps, watchPads, type PadGame, type PadMoment } from '../../src/motion/gamepad.ts';
 import { host, type Link, type LinkHandlers } from '../../src/motion/link.ts';
 import type { Aside, AsideResult, GameOptions, LobbyScreen } from '../../src/motion/lobby.ts';
@@ -12,7 +13,7 @@ import { installPalette } from '../../src/shared/palette.ts';
 import { COLOURS, inkOn } from './colours.ts';
 import { CROWN, drawFigure, drawHeads } from './figure.ts';
 import { openGame } from './frame.ts';
-import { ANY_GAME, gameBy, GAMES, LOUDNESS, optionOf, posterBy, POSTERS, settingsFor, SOUND } from './games.ts';
+import { ANY_GAME, gameBy, GAMES, LOUDNESS, optionOf, posterBy, POSTERS, settingsFor, SKILL, SOUND } from './games.ts';
 import { arrange } from './layout.ts';
 import { TUNE } from './music.ts';
 import { keyTexts, padMenu, stepIn, type PadMenu } from './pads.ts';
@@ -106,6 +107,7 @@ export function startLobby(): () => boolean {
   function set(next: R.Room): void {
     if (next === room) return;
     room = next;
+    seatComs();
     keep();
     for (const [me, link] of links) send(link, { r: 'room', me, room });
     game?.pause(room.paused);
@@ -115,6 +117,23 @@ export function startLobby(): () => boolean {
   }
 
   // ---------- People ----------
+
+  /** Computer players have no phone, but to a game they are one more connection. */
+  const SILENT: Link = { send: () => undefined, close: () => undefined };
+  function seatComs(): void {
+    const chosen = room.options[(room.outer ?? room).pick]?.[SKILL.id];
+    const skill = SKILLS.find((s) => s === chosen) ?? 'normal';
+    for (const { n, com } of room.people) {
+      if (!com) continue;
+      ids.set(n, comId(n, skill));
+      links.set(n, SILENT);
+    }
+    for (const [n, id] of ids) {
+      if (!isComId(id) || R.person(room, n)?.com) continue;
+      ids.delete(n);
+      links.delete(n);
+    }
+  }
 
   function enter(link: Link, id: string, name: string): void {
     const pad = isPadId(id);
@@ -474,7 +493,7 @@ export function startLobby(): () => boolean {
     close: quiet,
     message: (data, link) => {
       const msg = readToLobby(data);
-      if (msg?.r === 'enter') return isPadId(msg.id) ? undefined : enter(link, msg.id, msg.name);
+      if (msg?.r === 'enter') return isPadId(msg.id) || isComId(msg.id) ? undefined : enter(link, msg.id, msg.name);
       const n = placeOf(link);
       if (n === null) return;
       if (msg) heard(n, msg);
@@ -500,7 +519,7 @@ export function startLobby(): () => boolean {
 
   /** Nobody asks for its name: there is nothing to type it with. */
   function padIn(index: number): void {
-    const link: Link = { send: () => undefined, close: () => undefined };
+    const link: Link = { ...SILENT };
     padLinks.set(index, link);
     enter(link, padId(index), `Pad ${index + 1}`);
   }
