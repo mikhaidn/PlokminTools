@@ -55,6 +55,17 @@ describe('places', () => {
     expect(p.who).toEqual(['phone-0', 'phone-1', 'phone-2']);
   });
 
+  it('whoever plays on this very screen stays, and can go on with something else', () => {
+    const p = new Players();
+    p.join('touch');
+    for (let i = 0; i < 7; i++) p.join(`phone-${i}`, () => true);
+    expect(p.join('phone-7', () => true)).toBeNull();
+    p.swap('touch', 'phone-3');
+    expect(p.of('touch')).toBe(0);
+    p.swap('touch', 'pad-0');
+    expect(p.who[0]).toBe('pad-0');
+  });
+
   it('run out after eight, and then only a phone gets in, for a keyboard', () => {
     const p = new Players();
     p.join('keys');

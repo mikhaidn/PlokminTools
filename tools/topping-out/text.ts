@@ -39,6 +39,13 @@ export function callFor(s: Fight, names: Names, best: number | null = null): Cal
   return null;
 }
 
+/** On a phone that shows the fight, `view` has a word for whoever isn't in it (any more). */
+export function phoneCall(s: Fight, view: PhoneView): Call | null {
+  const f = view.player === null ? undefined : s.fighters[view.player];
+  const watching = !f || (!s.practice && f.stocks <= 0);
+  return callFor(s, view.names, view.best) ?? (watching && view.title ? { title: view.title, detail: view.detail } : null);
+}
+
 /** For a table afterwards: who lasted longer has the higher score. */
 export const lasted = (f: Pick<Fighter, 'stocks' | 't'>): number => (f.stocks > 0 ? 100_000 : Math.max(1, 99_999 - f.t));
 
@@ -56,10 +63,10 @@ export function panelFor(s: Fight, players: number, names: Names, best: number |
 }
 
 /** What a phone shows. `player` is null while it has no place in the fight. */
-export function viewFor(s: Fight, player: Player | null, players: number, names: Names, stage: string): PhoneView {
+export function viewFor(s: Fight, player: Player | null, players: number, names: Names, stage: string, { best, shared }: Pick<PhoneView, 'best' | 'shared'> = { best: null, shared: true }): PhoneView {
   const playing = s.phase !== 'idle';
   const f = player === null ? undefined : s.fighters[player];
-  const base = { k: 'view' as const, player, playing, practice: s.practice, damage: s.run ? null : Math.round(f?.damage ?? 0), stocks: Math.max(0, f?.stocks ?? 0), most: s.stocks, stage };
+  const base = { k: 'view' as const, player, playing, practice: s.practice, damage: s.run ? null : Math.round(f?.damage ?? 0), stocks: Math.max(0, f?.stocks ?? 0), most: s.stocks, stage, names, best, shared };
   if (player === null) return { ...base, title: 'Watching', detail: 'Eight are playing already' };
   if (playing && !f) return { ...base, title: 'Watching', detail: 'You’re in the next one' };
   if (playing && s.run) return { ...base, title: s.phase === 'over' ? clockText(s.run.ticks) : player ? 'Watching' : `${howMany(s.run)} left`, detail: s.phase === 'over' ? 'All of them!' : '' };

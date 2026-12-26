@@ -3,7 +3,7 @@ import type { PadGame, PadMoment } from '../../src/motion/gamepad.ts';
 import { MOST, type Player } from './match.ts';
 import type { Side } from './rack.ts';
 import type { Act } from './table.ts';
-import { feltBy, readToPhone, type PhoneView } from './wire.ts';
+import { readToPhone } from './wire.ts';
 
 /** `keys` is the left half of a keyboard, `arrows` the right half, `touch` this very screen. A gamepad at the big screen counts as a phone. */
 export type Device = 'keys' | 'arrows' | 'touch' | `phone-${number}`;
@@ -110,16 +110,12 @@ export const rackPad: PadGame = {
   help: [['Stick or cross', 'move'], ['A', 'turn'], ['B', 'turn back'], ['Down', 'hurry'], ['Up or Y', 'drop']],
   hand: (out) => {
     let seq = 0;
-    let before: PhoneView | null = null;
     const thumbs = new PadThumbs((act, at) => out.tell({ k: 'act', seq: seq++, at, act }));
     return {
       moment: (m) => thumbs.moment(m),
       message: (data) => {
         const msg = readToPhone(data);
-        if (msg?.k !== 'view') return;
-        const force = feltBy(before, msg);
-        before = msg;
-        if (force) out.shake(force);
+        if (msg?.k === 'feel') out.shake(msg.force);
       },
     };
   },
@@ -137,15 +133,20 @@ export class Players {
     const i = this.who.indexOf(device);
     return i < 0 ? null : i;
   }
-  /** The place this device has or gets. A phone was paired on purpose, so with every place taken it gets one that a key has. */
+  /** The place this device has or gets. A phone was paired on purpose, so with every place taken it gets one that a key has. Whoever plays on this screen has a phone too. */
   join(device: Device): Player | null {
     const own = this.of(device);
     if (own !== null) return own;
     if (this.who.length < MOST) return this.who.push(device) - 1;
-    const place = isPhone(device) ? this.who.findLastIndex((d) => !isPhone(d)) : -1;
+    const place = isPhone(device) ? this.who.findLastIndex((d) => !isPhone(d) && d !== 'touch') : -1;
     if (place < 0) return null;
     this.who[place] = device;
     return place;
+  }
+  /** Somebody goes on with something else. */
+  swap(from: Device, to: Device): void {
+    const i = this.of(from);
+    if (i !== null && this.of(to) === null) this.who[i] = to;
   }
   leave(device: Device): void {
     const i = this.of(device);

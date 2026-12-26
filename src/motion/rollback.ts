@@ -24,7 +24,7 @@ export class Rollback<S, I> {
   private states: S[];
   private base = 0;
   private present = 0;
-  private inputs = new Map<number, TimedInput<I>[]>();
+  private readonly given = new Map<number, TimedInput<I>[]>();
   private readonly step: (state: S, inputs: readonly I[]) => S;
   /** How many ticks back an input may land. */
   readonly window: number;
@@ -58,15 +58,20 @@ export class Rollback<S, I> {
 
   add(input: TimedInput<I>): AddResult {
     if (input.tick < this.base) return 'too-late';
-    const list = this.inputs.get(input.tick) ?? [];
+    const list = this.given.get(input.tick) ?? [];
     if (list.some((i) => i.source === input.source && i.seq === input.seq)) return 'duplicate';
     list.push(input);
     // Arrival order must not matter, so order by identity instead.
     list.sort((a, b) => (a.source < b.source ? -1 : a.source > b.source ? 1 : a.seq - b.seq));
-    this.inputs.set(input.tick, list);
+    this.given.set(input.tick, list);
     // Everything after this tick is now a wrong guess. Drop it; the next read replays.
     if (input.tick < this.present) this.states.length = Math.min(this.states.length, input.tick - this.base + 1);
     return 'ok';
+  }
+
+  /** Every input since the oldest state, in no order that means anything. */
+  inputs(): TimedInput<I>[] {
+    return [...this.given.values()].flat();
   }
 
   advance(ticks = 1): void {
@@ -78,14 +83,14 @@ export class Rollback<S, I> {
     const drop = this.present - this.window - this.base;
     if (drop > 0) {
       this.states.splice(0, drop);
-      for (let t = this.base; t < this.base + drop; t++) this.inputs.delete(t);
+      for (let t = this.base; t < this.base + drop; t++) this.given.delete(t);
       this.base += drop;
     }
   }
 
   private stepOnce(): void {
     const tick = this.base + this.states.length - 1;
-    const inputs = this.inputs.get(tick)?.map((i) => i.data) ?? [];
+    const inputs = this.given.get(tick)?.map((i) => i.data) ?? [];
     this.states.push(this.step(this.states[this.states.length - 1]!, inputs));
   }
 

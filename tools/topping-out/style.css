@@ -72,18 +72,18 @@
 }
 
 /* ---------- During a fight ---------- */
-.stage .call {
+:is(.stage, .pad-page) .call {
   background: none;
   color: var(--to-hat);
   text-shadow: 0 2px 0 var(--to-ink), 0 0 14px rgb(28 34 48 / 0.55);
 }
-.stage .call strong {
+:is(.stage, .pad-page) .call strong {
   font-family: var(--stencil);
   font-size: clamp(2rem, 6vw, 4.5rem);
   font-weight: 400;
   line-height: 1;
 }
-.stage .call span {
+:is(.stage, .pad-page) .call span {
   font-size: clamp(1rem, 1.6vw, 1.5rem);
   font-weight: 600;
 }
@@ -142,6 +142,7 @@
   gap: var(--space-3);
   font-size: clamp(0.8125rem, 1.1vw, 1.25rem);
   font-weight: 600;
+  white-space: nowrap;
 }
 .damage {
   --hurt: 0;
@@ -314,11 +315,12 @@
     display: none;
   }
 }
-/* On one phone alone there is no TV, and nobody to list. */
-.stage[data-here] :is(#who, .setup .row:has(#delay-text)) {
+/* On one phone alone there is nobody to list, and on any that is played on, no TV. */
+.stage[data-here] #who,
+.stage[data-own] .setup .row:has(#delay-text) {
   display: none;
 }
-.stage[data-here] .pair {
+.stage[data-own] .pair {
   order: 1;
 }
 @media (max-width: 480px) {
@@ -430,67 +432,67 @@
 .key[data-key='shield'] {
   background: var(--player-2);
 }
-.stage .thumbs {
+:is(.stage, .has-fight) .thumbs {
   z-index: 1;
 }
 @media (orientation: landscape) {
-  .stage .thumbs :is(.key, .ring) {
+  :is(.stage, .has-fight) .thumbs :is(.key, .ring) {
     opacity: 0.6;
   }
-  .stage .keys {
+  :is(.stage, .has-fight) .keys {
     grid-template-columns: repeat(2, calc(var(--u) * 2.1));
   }
 }
 /* Upright, the thumbs get a floor of their own under the picture. */
 @media (orientation: portrait) {
-  .stage .thumbs {
+  :is(.stage, .has-fight) .thumbs {
     background: var(--to-ink);
   }
-  .stage:has(.thumbs:not([hidden])) .cards {
+  :is(.has-fight, .stage:has(.thumbs:not([hidden]))) .cards {
     bottom: auto;
     top: var(--space-3);
   }
-  .stage:has(.thumbs:not([hidden])) .call {
+  :is(.has-fight, .stage:has(.thumbs:not([hidden]))) .call {
     top: 100px;
   }
 }
 @media (orientation: landscape) and (max-height: 480px) {
-  .stage .cards {
+  :is(.stage, .has-fight) .cards {
     top: var(--space-2);
     bottom: auto;
   }
-  .stage .card {
+  :is(.stage, .has-fight) .card {
     display: flex;
     align-items: center;
     gap: var(--space-3);
     padding: 0 var(--space-3);
   }
-  .stage .card .damage {
+  :is(.stage, .has-fight) .card .damage {
     font-size: 1.5rem;
   }
-  .stage .call {
+  :is(.stage, .has-fight) .call {
     top: 48px;
   }
 }
 
 /* Eight on a small screen: whose card it is, is up to its colour. */
 @media (max-width: 720px), (max-height: 480px) {
-  .stage .cards[data-crowd] {
+  :is(.stage, .has-fight) .cards[data-crowd] {
     width: calc(100vw - 2 * var(--space-2));
   }
-  .stage .cards[data-crowd] .card {
+  :is(.stage, .has-fight) .cards[data-crowd] .card {
     display: block;
     flex: 1 1 0;
     padding: 4px 5px 0;
   }
-  .stage .cards[data-crowd] .name {
+  :is(.stage, .has-fight) .cards[data-crowd] .name {
     display: none;
   }
-  .stage .cards[data-crowd] .stocks {
+  :is(.stage, .has-fight) .cards[data-crowd] .stocks {
     gap: 3px;
     font-size: 0.5625rem;
   }
-  .stage .cards[data-crowd] .damage {
+  :is(.stage, .has-fight) .cards[data-crowd] .damage {
     font-size: 1.0625rem;
   }
 }
@@ -633,7 +635,7 @@ html[data-lobby] :is(#pad-start, #pad-targets, #pad-stage) {
   font-size: 1.75rem;
   font-weight: 400;
 }
-.pad-page .thumbs {
+.pad-page:not(.has-fight) .thumbs {
   --u: clamp(38px, min(11.6vw, 19vh), 68px);
   top: 0;
   height: auto;
@@ -648,7 +650,7 @@ html[data-lobby] :is(#pad-start, #pad-targets, #pad-stage) {
 .pad-page .pad-top .btn {
   pointer-events: auto;
 }
-.pad-page .stick:not(.is-held) .ring {
+.pad-page:not(.has-fight) .stick:not(.is-held) .ring {
   top: auto;
   bottom: 0;
   translate: calc(var(--u) * 2) calc(var(--u) * -2);
@@ -661,7 +663,7 @@ html[data-lobby] :is(#pad-start, #pad-targets, #pad-stage) {
   }
 }
 @media (orientation: portrait) {
-  .pad-page .keys {
+  .pad-page:not(.has-fight) .keys {
     grid-template-rows: repeat(2, calc(var(--u) * 2.9));
   }
 }
@@ -675,4 +677,44 @@ html[data-lobby] :is(#pad-start, #pad-targets, #pad-stage) {
   margin: 0;
   text-align: center;
   background: var(--to-ink);
+}
+
+/* ---------- The fight on the phone itself: as on one phone alone ---------- */
+.own {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+}
+.has-fight .own {
+  visibility: visible;
+}
+.pad-page:not(.has-fight) :is(.cards, .call),
+.has-fight :is(.pad-link, .pad-top > :not(#pad-reset, #pad-look)) {
+  display: none;
+}
+/* Between the cards and the thumbs. */
+.has-fight .pad-top {
+  position: absolute;
+  top: 48px;
+  right: max(var(--space-2), env(safe-area-inset-right));
+  gap: var(--space-2);
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+@media (orientation: portrait) {
+  .has-fight .pad-top {
+    top: auto;
+    bottom: calc(4.7 * clamp(38px, min(11.6vw, 17vh), 62px) + env(safe-area-inset-bottom) + var(--space-2));
+  }
+}
+.has-fight .pad-top .btn {
+  height: 36px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--to-hat);
+  background: rgb(28 34 48 / 0.7);
+  border-color: transparent;
 }

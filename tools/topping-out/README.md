@@ -10,6 +10,10 @@ It is in the [Game Lobby](../lobby/README.md) too, with room for everybody in th
 2. As soon as somebody else joins, the two of you fight. Join by scanning the code, or by pressing a button on a gamepad or a key on the other half of the keyboard.
 3. Up to eight can join. Whoever comes in during a fight is in the next one. Every stage is wider for three or more, and wider again for five or more.
 
+**Two phones and no TV?** Open the page on one of them and scan its code with the other, or send the link. Everybody has the fight and the buttons on their own phone. The first phone has to keep the page open, because it is the one that decides who hit whom.
+
+**With a big screen,** a phone shows the fight too. **Buttons only** gives you larger buttons instead, for when you look at the TV, and the phone remembers it.
+
 **Only one phone?** Open the page on it and press **Practise** or **Target test**. The buttons are on the fight itself, and nothing else is needed. Once it has loaded, it works offline too.
 
 **Stages.** Choose one under **Start**, or on the phone of player 1. In the lobby, the host chooses, and can also make it a short fight with one stock each.
@@ -74,8 +78,10 @@ gestures.ts          what thumbs on glass mean: points and times -> pads
 thumbs.ts            the left half and the four buttons, drawn and wired up
 targets.ts           target test: where they are, and the time
 wire.ts              what the phone and the screen say, checked on arrival
+pack.ts              the whole fight as a message, for the phones that run it too
 rig.ts               a pose for every tick of everything
 view.ts              canvas drawing: site, people, camera, sparks
+hud.ts               the cards and calls over it, on the big screen and on a phone
 text.ts, sound.ts    words and noises
 screen.ts, phone.ts  the two pages; main.ts picks one from the link
 ```
@@ -84,14 +90,16 @@ Pairing, seats and rollback come from [src/motion](../../src/motion/README.md), 
 
 **Late presses.** A controller's state goes out whenever it changes, stamped with the screen's clock. The screen files it under the tick it was made in and replays from there. The simulation runs one tick ahead of what is drawn, so even a key on the same computer goes through rollback, and nothing waits for the next tick. When a late press moves somebody, they are drawn sliding there. Run `stats`, then `lag 100`, to see it.
 
+**The fight on a phone** is a second copy, run by the phone. It does what your thumbs do at once and slots in the others' presses when they arrive, so your own fighter never waits for the network. The screen has the last word, and says about once a second how things were.
+
 **Gestures** are only clear once they are under way, so they are dated back to when the thumb began, and rollback does the rest. The left thumb, the jumps it makes and the right thumb are three separate streams, so that one can be dated back past another.
 
-**On a TV,** use **Check this TV's delay** once. Presses then count from what was on the screen, up to 120 ms back, so a move comes up already under way instead of late.
+**On a TV,** use **Check this TV's delay** once. Presses then count from what was on the screen, up to 120 ms back, so a move comes up already under way instead of late. Presses on a phone that shows the fight don't need that, and count from when they were made.
 
 ## Limits
 
 - The numbers in `moves.ts` and at the top of `fight.ts` were set by calculation and scripted fights. They need people.
-- One screen for everybody. There is one fighter, in eight colours, and three places to fight, in three sizes each. No teams.
+- There is one fighter, in eight colours, and three places to fight, in three sizes each. No teams.
 - With more than two it has only been played by scripts, not by people.
 - Some keyboards miss keys when many are down at once, which two people sharing one will notice.
 - There is no computer opponent.

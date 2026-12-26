@@ -89,17 +89,24 @@ export class Players {
 
   /**
    * The place this device has or gets. A phone was paired on purpose, so it can take the place of
-   * something that wasn't: one that `isLeft`, or any at all once every place is taken.
+   * something that wasn't: one that `isLeft`, or any at all once every place is taken. Whoever
+   * plays on this screen has a phone too.
    */
   join(device: Device, isLeft: (d: Device) => boolean = () => false): Player | null {
     const own = this.of(device);
     if (own !== null) return own;
     const full = this.who.length >= MOST;
-    const place = isPhone(device) ? this.who.findLastIndex((d) => !isPhone(d) && (full || isLeft(d))) : -1;
+    const place = isPhone(device) ? this.who.findLastIndex((d) => !isPhone(d) && d !== 'touch' && (full || isLeft(d))) : -1;
     if (place < 0 && full) return null;
     if (place < 0) return this.who.push(device) - 1;
     this.who[place] = device;
     return place;
+  }
+
+  /** Somebody goes on with something else. */
+  swap(from: Device, to: Device): void {
+    const i = this.of(from);
+    if (i !== null && this.of(to) === null) this.who[i] = to;
   }
 
   leave(device: Device): void {

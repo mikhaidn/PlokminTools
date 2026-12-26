@@ -303,11 +303,3 @@ export function heightOf(board: Board): number {
   const top = SPOTS.findLast((i) => board[i]);
   return top === undefined ? 0 : rowOf(top) + 1;
 }
-
-/** The next tick as a phone can guess it, from its own table alone. Where it would depend on anybody else, it waits to be told. */
-export function guess(t: Table, speed: number): Table {
-  const clock = t.clock + 1;
-  if (t.phase === 'falling' && t.piece) return { ...t, clock, piece: { ...t.piece, y: Math.max(restAt(t.board, t.piece.x, t.piece.turn), t.piece.y - Math.max(speed, t.soft ? SOFT : 0)) } };
-  if (t.phase === 'rolling') return { ...t, clock, board: clock % ROLL_TICKS ? t.board : (roll(t.board, t.lean) ?? t.board) };
-  return t.phase === 'popping' ? stepTable(t, { tick: 0, seed: 0, speed }).table : { ...t, clock };
-}

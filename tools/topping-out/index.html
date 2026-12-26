@@ -78,6 +78,9 @@
 
     <!-- The phone: what it shows after scanning the code. -->
     <main id="player" class="pad-page" data-step="join" hidden>
+      <canvas id="own-site" class="own" aria-label="The fight" role="img"></canvas>
+      <div id="own-cards" class="cards" hidden></div>
+      <div id="own-call" class="call" role="status" aria-live="polite" hidden><strong></strong><span></span></div>
       <p id="player-link" class="pad-link" role="status"></p>
       <section class="pad-step" data-for="join">
         <h1>Get on the slab</h1>
@@ -107,6 +110,7 @@
           <button id="pad-targets" class="btn" type="button" data-cmd="targets" hidden>Target test</button>
           <button id="pad-stage" class="btn" type="button" data-cmd="stage" hidden></button>
           <button id="pad-reset" class="btn" type="button" data-cmd="reset" hidden>Reset Sandbag</button>
+          <button id="pad-look" class="btn" type="button" data-cmd="look">Buttons only</button>
         </div>
         <div id="pad-thumbs" class="thumbs"></div>
       </section>
