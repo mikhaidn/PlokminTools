@@ -23,7 +23,7 @@ async function joinLobby(page: Page, context: BrowserContext): Promise<Page> {
 for (const { name, choice, buttons = false } of [
   { name: 'Kendo', choice: 'Kendo 2 at a time' },
   { name: 'Shuriken', choice: 'Shuriken Up to 8 people' },
-  { name: 'Topping Out', choice: 'Topping Out 2 at a time', buttons: true },
+  { name: 'Topping Out', choice: 'Topping Out Up to 8 people', buttons: true },
 ]) {
   test(`the host can check the TV’s delay in the middle of ${name}`, async ({ page, context }) => {
     const ana = await joinLobby(page, context);
