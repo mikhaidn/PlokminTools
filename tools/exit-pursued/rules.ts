@@ -29,7 +29,7 @@ export const ALL_BUTTONS = (1 << BUTTONS.length) - 1;
 
 /** Everything a controller says. */
 export interface Pad {
-  /** Left or right. */
+  /** Left or right: half of it is a walk, all of it a run. */
   x: number;
   /** Each push up or down moves the blade one height. */
   y: number;
@@ -37,6 +37,7 @@ export interface Pad {
   g: Guard | null;
   b: number;
 }
+export const WALKS = 0.5;
 export const REST: Pad = { x: 0, y: 0, g: null, b: 0 };
 export const samePad = (a: Pad, b: Pad): boolean => a.x === b.x && a.y === b.y && a.g === b.g && a.b === b.b;
 

@@ -15,17 +15,18 @@ Player 1 leaves on the right, player 2 on the left. There are 3, 5 or 7 sets bet
 
 | | Phone | Keyboard | Second player | Gamepad |
 | --- | --- | --- | --- | --- |
-| Move | Left thumb: slide | <kbd>A</kbd> <kbd>D</kbd> | <kbd>←</kbd> <kbd>→</kbd> | Left stick or cross |
+| Walk, run | Left thumb: slide a little, or further | <kbd>A</kbd> <kbd>D</kbd> | <kbd>←</kbd> <kbd>→</kbd> | Left stick, part of the way or all of it |
 | Blade up and down | Right thumb: where it is | <kbd>W</kbd> <kbd>S</kbd> | <kbd>↑</kbd> <kbd>↓</kbd> | Up and down |
 | Lunge | Right thumb: tap | <kbd>F</kbd> or <kbd>J</kbd> | <kbd>,</kbd> | A or RT |
-| Throw the sword | Right thumb: flick sideways | <kbd>G</kbd> or <kbd>K</kbd> | <kbd>.</kbd> | B |
+| Throw the sword | **Throw**, or flick sideways | <kbd>G</kbd> or <kbd>K</kbd> | <kbd>.</kbd> | B |
 | Jump | Left thumb: swipe up | <kbd>Space</kbd> | <kbd>/</kbd> | X or Y |
-| Duck, or roll while running | Left thumb: swipe down | <kbd>E</kbd> or <kbd>L</kbd> | <kbd>;</kbd> | LB, RB or LT |
+| Duck and crawl, or roll while running | Left thumb: swipe down | <kbd>E</kbd> or <kbd>L</kbd> | <kbd>;</kbd> | LB, RB or LT |
 
 - **Three heights.** A lunge gets through where their blade isn't. Where it is, that is a parry, and it leaves the lunger open.
 - **Disarming.** Up close, move your blade into theirs from above or below and it flies out of their hand.
-- **Getting past.** Roll under a high blade and jump over a low one. Lunge in the air for a kick, which knocks them down.
-- **Without a sword** you can shove. Walk over one that lies there to pick it up.
+- **Walking** keeps the blade up and stops at the edge of a gap. Running does neither.
+- **Getting past.** Roll under a high blade and jump over a low one. Crawling goes under anything but a low one, slowly, with the blade on the floor. Lunge in the air for a kick, which knocks them down.
+- **Without a sword** you can shove. Go over one that lies there, on foot or crawling, to pick it up. An arrow points at them while somebody has none. After a few seconds, one comes down from the loft.
 - **Gaps** are for jumping over. Falling into one costs you the right of way.
 - **The bear** comes after the bow. There is nothing to be done about the bear.
 

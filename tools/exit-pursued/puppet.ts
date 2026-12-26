@@ -81,8 +81,14 @@ export function poseOf(f: Fencer, time: number): Pose {
       return { ...stand, hip: [0, 16], neck: [3, 27], hand: [9, 22], tip: [16, 37], free: [-9, 31], front: [6, 7 - clamp(-f.vy) * 4], back: [-7, 4], nod: 0.05 };
     case 'kick':
       return { ...stand, hip: [-1, 13], neck: [-7, 22], hand: [-9, 27], tip: [-21, 39], free: [-14, 17], front: [12, 4], back: [11, 1], nod: 0.2 };
-    case 'duck':
+    case 'duck': {
+      if (Math.abs(f.vx) > 0.3) {
+        // On hands and knees, and one hand still has the sword.
+        const reach = Math.sin((f.x * f.face) / 4.5) * 3;
+        return { ...stand, hip: [-7, 6.5 + Math.abs(reach) * 0.2], neck: [5, 9], hand: [10 + reach, 1.8], tip: [REACH + 4 + reach, 3.5], free: [8 - reach, 1.5], front: [-10 + reach, 0], back: [-14 - reach, 0], nod: 0.25 };
+      }
       return { ...stand, hip: [-2, 6], neck: [2, 13.5], hand: [8, 8], tip: [REACH, 8], free: [-9, 14], front: [8, 0], back: [-7, 0], nod: 0.1 };
+    }
     case 'roll':
       return { ...stand, hip: [-2, 5], neck: [3, 9], hand: [6, 6], tip: [-6, 3], free: [5, 4], front: [5, 3], back: [2, 1], nod: -0.8, spin: -(t / 22) * 2 * Math.PI };
     case 'lunge': {

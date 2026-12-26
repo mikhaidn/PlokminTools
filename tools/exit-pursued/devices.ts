@@ -1,6 +1,6 @@
 /** What people play with: which keys and gamepad buttons do what, and which device is which player. Knows nothing of the page. */
 import type { PadGame } from '../../src/motion/gamepad.ts';
-import { bit, HIGH, LOW, REST, samePad, type Button, type Pad, type Player } from './rules.ts';
+import { bit, HIGH, LOW, REST, samePad, WALKS, type Button, type Pad, type Player } from './rules.ts';
 import { readToPhone, type Feeling } from './wire.ts';
 
 /** `keys` is the left half of a keyboard (or all of it, for one), `arrows` the right half, `touch` this very screen. */
@@ -36,7 +36,7 @@ export function padOfGamepad(g: { axes: readonly number[]; buttons: readonly { p
   const on = (i: number) => Number(g.buttons[i]?.pressed ?? false);
   const [lx, ly, ry] = [g.axes[0] ?? 0, -(g.axes[1] ?? 0), -(g.axes[3] ?? 0)];
   return {
-    x: on(15) - on(14) || sideOf(lx, 0.35),
+    x: on(15) - on(14) || sideOf(lx, 0.3) * (Math.abs(lx) > 0.8 ? 1 : WALKS),
     // Only when it is meant: a stick pushed sideways is rarely quite level.
     y: on(12) - on(13) || (Math.abs(ly) > Math.abs(lx) * 0.8 ? sideOf(ly, 0.6) : 0),
     // The second stick is the blade.
@@ -50,7 +50,7 @@ export const SHAKES: Record<Feeling, number> = { clash: 0.35, hit: 0.6, touched:
 
 /** In the lobby, a gamepad at the big screen says the same things as a phone. */
 export const foilPad: PadGame = {
-  help: [['Stick', 'move, and the blade up and down'], ['A', 'lunge'], ['B', 'throw your sword'], ['X or Y', 'jump'], ['LB, RB, LT', 'duck, or roll']],
+  help: [['Stick', 'move, and the blade up and down'], ['A', 'lunge'], ['B', 'throw your sword'], ['X or Y', 'jump'], ['LB, RB, LT', 'duck and crawl, or roll']],
   hand: (out) => {
     let pad = REST;
     let seq = 0;

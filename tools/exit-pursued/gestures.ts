@@ -2,11 +2,12 @@
  * What thumbs on glass mean. Pure: points and times go in, parts of a controller come out.
  * Distances are CSS pixels, y grows downwards, and times are milliseconds on one clock.
  *
- * The left thumb is the feet: slide to walk and run, swipe up to jump, down to duck. The right
- * thumb is the blade: it is held where the thumb is, a tap lunges there, a flick sideways throws.
- * What a gesture means is dated back to when it began, and rollback on the screen does the rest.
+ * The left thumb is the feet: slide a little to walk, further to run, swipe up to jump, down to duck
+ * and crawl. The right
+ * thumb is the blade: it is held where the thumb is, a tap lunges there, a flick sideways throws, and
+ * so does a tap on the button for it. What a gesture means is dated back to when it began, and rollback on the screen does the rest.
  */
-import { bit, clamp, HIGH, LOW, MID, REST, type Button, type Guard, type Hand, type Pad } from './rules.ts';
+import { bit, clamp, HIGH, LOW, MID, REST, WALKS, type Button, type Guard, type Hand, type Pad } from './rules.ts';
 
 export const FEET: Hand = 0;
 export const BLADE: Hand = 1;
@@ -19,16 +20,19 @@ interface Point {
   t: number;
 }
 
-/** Further than `dead` from the middle is walking that way. The middle comes along behind, `reach` away at most. */
-const SLIDE = { dead: 10, reach: 26 };
+/**
+ * Further than `dead` from the middle is walking that way, further than `run` is running. The middle
+ * comes along behind, `reach` away at most. Going back to less takes `slack` more, so nothing flickers.
+ */
+const SLIDE = { dead: 16, run: 38, reach: 46, slack: 5 };
 /** This far, this quickly, and more up or down than sideways. */
 const SWIPE = { far: 24, over: 170 };
 /** Back up by this much, and they stand again. */
-const RISE = 14;
+const RISE = 24;
 const PRESS_MS = 70;
 /** Shorter than this and in one place, it was a tap. */
 const TAP = { ms: 210, still: 16 };
-const FLICK = { far: 34, over: 200 };
+const FLICK = { far: 30, over: 220, slant: 1.1 };
 /** How far past the line between two heights a thumb goes before the blade follows, as a part of the whole. */
 const STICKY = 0.035;
 
@@ -64,6 +68,8 @@ export class FeetThumb {
   private readonly tell: Tell;
   private readonly later: Later;
   private middle: number | null = null;
+  /** Which way, and how fast. */
+  private pace = 0;
   private points: Point[] = [];
   private from = { x: 0, y: 0 };
   /** The lowest a ducking thumb has been. */
@@ -80,17 +86,20 @@ export class FeetThumb {
     return this.later.busy;
   }
   /** Where to draw it: where it came down, and which way it is going. */
-  get at(): { x: number; y: number; way: -1 | 0 | 1; ducking: boolean } | null {
-    return this.middle === null ? null : { x: this.from.x, y: this.from.y, way: this.way(), ducking: this.low !== null };
+  get at(): { x: number; y: number; pace: number; ducking: boolean } | null {
+    return this.middle === null ? null : { x: this.from.x, y: this.from.y, pace: this.pace, ducking: this.low !== null };
   }
 
-  private way(): -1 | 0 | 1 {
-    const off = this.middle === null ? 0 : this.points.at(-1)!.x - this.middle;
-    return off > SLIDE.dead ? 1 : off < -SLIDE.dead ? -1 : 0;
+  private paced(off: number): number {
+    const [way, far] = [Math.sign(off), Math.abs(off)];
+    const now = this.pace * way;
+    if (far > SLIDE.run - (now === 1 ? SLIDE.slack : 0)) return way;
+    return far > SLIDE.dead - (now > 0 ? SLIDE.slack : 0) ? way * WALKS : 0;
   }
 
   down(x: number, y: number, t: number): void {
     this.middle = x;
+    this.pace = 0;
     this.from = { x, y };
     this.points = [{ x, y, t }];
     this.low = this.top = null;
@@ -101,7 +110,8 @@ export class FeetThumb {
     this.later.wait(t);
     this.points = [...this.points.filter((p) => t - p.t <= SWIPE.over), { x, y, t }];
     this.middle = clamp(this.middle, x - SLIDE.reach, x + SLIDE.reach);
-    this.tell(FEET, { ...REST, x: this.way() }, t);
+    this.pace = this.paced(x - this.middle);
+    this.tell(FEET, { ...REST, x: this.pace }, t);
 
     if (this.low !== null) {
       this.low = Math.max(this.low, y);
@@ -113,7 +123,7 @@ export class FeetThumb {
     const [up, down] = [bottom.y - y, y - top.y];
     if (this.top !== null) {
       this.top = Math.min(this.top, y);
-      if (y > this.top + SLIDE.dead) this.top = null;
+      if (y > this.top + 10) this.top = null;
       this.points = [{ x, y, t }];
     } else if (up > SWIPE.far && up > Math.abs(x - bottom.x) * 0.8) {
       this.later.press(LEAP, press('jump'), bottom.t);
@@ -138,6 +148,7 @@ export class FeetThumb {
   lift(t: number): void {
     if (this.low !== null) this.stand(t);
     this.middle = null;
+    this.pace = 0;
     this.tell(FEET, REST, t);
   }
 
@@ -180,7 +191,7 @@ export class BladeThumb {
     f.points = [...f.points.filter((p) => t - p.t <= FLICK.over), { x, y, t }];
     const start = f.points[0]!;
     const [dx, dy] = [Math.abs(x - start.x), Math.abs(y - start.y)];
-    if (dx > FLICK.far && dx > dy * 1.5) {
+    if (dx > FLICK.far && dx > dy * FLICK.slant) {
       f.thrown = true;
       this.press('throw', start.t);
       return;
@@ -188,6 +199,11 @@ export class BladeThumb {
     // Between a third and the next it stays as it was.
     const edge = this.guard === HIGH ? [-1, 1 / 3] : this.guard === MID ? [1 / 3, 2 / 3] : [2 / 3, 2];
     if (high < edge[0]! - STICKY || high > edge[1]! + STICKY) this.hold(high < 1 / 3 ? HIGH : high < 2 / 3 ? MID : LOW, t);
+  }
+
+  /** The button for it, at the height the blade is held. */
+  toss(t: number): void {
+    this.press('throw', t);
   }
 
   lift(id: number, t: number): void {

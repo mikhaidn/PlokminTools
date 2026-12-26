@@ -15,10 +15,11 @@ export interface Thumbs {
 export function mountThumbs(into: HTMLElement, changed: Tell): Thumbs {
   const arrow = (way: string) => h('i', { className: 'arrow', dataset: { way } });
   const cross = h('div', { className: 'cross' }, ...['left', 'right', 'up', 'down'].map(arrow));
-  const feet = h('div', { className: 'feet', ariaHidden: 'true' }, cross, h('p', {}, 'Slide to move. Swipe up to jump, down to duck.'));
+  const feet = h('div', { className: 'feet', ariaHidden: 'true' }, cross, h('p', {}, 'Slide a little to walk, further to run. Swipe up to jump, down to duck and crawl.'));
   const rows = HEIGHTS.map(([guard, name]) => h('span', { className: 'height', dataset: { guard: String(guard) } }, h('b', {}, name), h('i', { className: 'foil' })));
+  const throws = h('span', { className: 'toss' }, '');
   const hint = h('p', {}, '');
-  const blade = h('div', { className: 'blade', ariaHidden: 'true' }, ...rows, hint);
+  const blade = h('div', { className: 'blade', ariaHidden: 'true' }, ...rows, throws, hint);
   into.append(feet, blade);
 
   const pads = HANDS.map(() => REST);
@@ -46,7 +47,7 @@ export function mountThumbs(into: HTMLElement, changed: Tell): Thumbs {
     feet.classList.toggle('is-held', at !== null);
     const box = feet.getBoundingClientRect();
     cross.style.translate = at ? `${at.x - box.left}px ${at.y - box.top}px` : '';
-    cross.dataset.going = [at?.way === 1 && 'right', at?.way === -1 && 'left', at?.ducking && 'down'].filter(Boolean).join(' ');
+    cross.dataset.going = [at && at.pace > 0 && 'right', at && at.pace < 0 && 'left', at && Math.abs(at.pace) === 1 && 'fast', at?.ducking && 'down'].filter(Boolean).join(' ');
     lit(fencer.guard);
     if (!ticking) {
       ticking = true;
@@ -81,6 +82,10 @@ export function mountThumbs(into: HTMLElement, changed: Tell): Thumbs {
     return clamp((e.clientY - top) / Math.max(1, bottom - top));
   };
   blade.addEventListener('pointerdown', (e) => {
+    if (throws.contains(e.target as Node)) {
+      fencer.toss(e.timeStamp);
+      return draw();
+    }
     blade.setPointerCapture(e.pointerId);
     fencer.down(e.pointerId, e.clientX, e.clientY, high(e), e.timeStamp);
     draw();
@@ -116,7 +121,8 @@ export function mountThumbs(into: HTMLElement, changed: Tell): Thumbs {
       if (shown === String(armed)) return;
       shown = String(armed);
       blade.classList.toggle('is-bare', !armed);
-      hint.textContent = armed ? 'Tap to lunge there. Flick sideways to throw.' : 'No sword! Tap to shove, or walk over one.';
+      throws.textContent = armed ? 'Throw' : 'No sword!';
+      hint.textContent = armed ? 'Tap a height to lunge there.' : 'Walk over a sword to pick it up. Tap to shove.';
     },
   };
   lit(fencer.guard);

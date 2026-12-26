@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { Script } from '../../src/motion/pad-hand.ts';
 import { deviceOfKey, foilPad, padOfGamepad, padOfKeys, Players } from './devices.ts';
-import { bit, HIGH, LOW, REST } from './rules.ts';
+import { bit, HIGH, LOW, REST, WALKS } from './rules.ts';
 import { readFromPhone } from './wire.ts';
 
 it('both halves of a keyboard are a whole controller', () => {
@@ -17,6 +17,7 @@ it('a stick pushed sideways doesn’t move the blade, and the second one holds i
   expect(pad([0, 0, 0, -1]).g).toBe(HIGH);
   expect(pad([0, 0, 0, 1]).g).toBe(LOW);
   expect(pad([0.1, 0.1, 0, 0.2])).toEqual(REST);
+  expect(pad([-0.5, 0, 0, 0]).x).toBe(-WALKS);
 });
 
 it('phones go before keyboards, and nobody takes a phone’s place', () => {

@@ -96,11 +96,14 @@ const KEEP_EVENTS = 15;
 // ---------- How a fencer moves ----------
 const GRAVITY = 0.19;
 const JUMP = 3.7;
-const RUN = 2.25;
+const RUN = 2.05;
+/** Slow enough to keep the blade up, and to stop at the edge of a gap. */
+const WALK = 1.1;
+const CRAWL = 0.8;
 /** Whoever is behind is a little faster. */
-const CHASE = 2.5;
-const STEP = 1.35;
-const BACK = 1.25;
+const CHASE = 2.28;
+const STEP = 1.25;
+const BACK = 1.15;
 const ROLL = 3;
 const ROLL_TICKS = 22;
 /** From here on, two people facing each other are on guard. */
@@ -144,6 +147,8 @@ const ENTER = 28;
 export const LOFT = 150;
 /** Without a sword for this long, one comes down from the loft. */
 const PROP = 210;
+/** Feet this close to a sword that lies there pick it up. */
+const HANDY = 11;
 const LOST = 50;
 const NEVER = 999;
 
@@ -165,6 +170,7 @@ export const present = (f: Fencer): boolean => f.act !== 'touched' && f.act !== 
 export const tallness = (f: Fencer): number => (f.act === 'duck' || f.act === 'roll' ? DUCKED : f.act === 'down' ? SAT : TALL);
 const holds = (f: Fencer, b: Button) => (f.pad.b & bit(b)) !== 0;
 const side = (v: number): -1 | 0 | 1 => (v > 0.35 ? 1 : v < -0.35 ? -1 : 0);
+const hurries = (f: Fencer) => Math.abs(f.pad.x) > 0.75;
 
 /** Uses up a press, if there was one just now. */
 function take(f: Fencer, b: Button): boolean {
@@ -186,7 +192,8 @@ export function bladeOf(f: Fencer): Blade | null {
   if (!f.armed) return null;
   const at = (reach: number, height: number, out = false): Blade => ({ tip: f.x + f.face * reach, y: f.y + height, out });
   if (f.act === 'stand') return at(REACH, HEIGHTS[f.guard]);
-  if (f.act === 'duck') return at(REACH, DUCK_HEIGHT);
+  // Whoever crawls has both hands on the floor.
+  if (f.act === 'duck') return Math.abs(f.vx) > 0.3 ? null : at(REACH, DUCK_HEIGHT);
   if (f.act !== 'lunge') return null;
   if (f.t < LUNGE.from) return at(REACH - 5, HEIGHTS[f.cut]);
   return f.t < LUNGE.until ? at(LUNGE.reach, HEIGHTS[f.cut], true) : null;
@@ -373,11 +380,12 @@ function onFeet(f: Fencer, p: Player, foe: Fencer, s: Play, say: Say): void {
     return say('jump', p, f.x, f.y);
   }
   if (holds(f, 'duck') || f.sunk) {
-    if (x && take(f, 'duck')) {
+    if (x && hurries(f) && take(f, 'duck')) {
       Object.assign(go(f, 'roll'), { face: x });
       return say('roll', p, f.x, f.y);
     }
-    f.vx *= 0.7;
+    if (x && !engaged(f, foe)) f.face = x;
+    f.vx = x ? ease(f.vx, x * CRAWL, 0.12) : f.vx * 0.7;
     if (f.act !== 'duck') go(f, 'duck');
   } else if (f.act === 'duck') go(f, 'stand');
   if (take(f, 'lunge')) {
@@ -391,15 +399,20 @@ function onFeet(f: Fencer, p: Player, foe: Fencer, s: Play, say: Say): void {
   if (engaged(f, foe)) {
     f.behind = 0;
     if (f.act !== 'stand') go(f, 'stand');
-    f.vx = ease(f.vx, x === f.face ? x * STEP : x * BACK, 0.35);
+    f.vx = ease(f.vx, x * (x === f.face ? STEP : BACK) * (hurries(f) ? 1 : 0.6), 0.22);
     return;
   }
   if (x) {
     f.behind = 0;
     f.face = x;
+    if (!hurries(f)) {
+      if (f.act !== 'stand') go(f, 'stand');
+      f.vx = ease(f.vx, x * WALK, 0.2);
+      return;
+    }
     if (f.act !== 'run') go(f, 'run');
     const chasing = s.lead !== null && s.lead !== p && present(foe) && (foe.x - f.x) * x > 0;
-    f.vx = ease(f.vx, x * (chasing ? CHASE : RUN), 0.3);
+    f.vx = ease(f.vx, x * (chasing ? CHASE : RUN), 0.17);
     return;
   }
   if (f.act !== 'stand') go(f, 'stand');
@@ -423,8 +436,8 @@ function travel(f: Fencer, p: Player, s: Play, say: Say): void {
 
   let x = f.x + f.vx;
   const under = f.on ? floorAt(f.x) : null;
-  // On guard, nobody steps into a gap. Running, rolling and being pushed are another matter.
-  if (under !== null && floorAt(x) === null && (f.act === 'stand' || f.act === 'lunge' || f.act === 'shove')) x = f.x;
+  // On guard, walking or crawling, nobody steps into a gap. Running, rolling and being pushed are another matter.
+  if (under !== null && floorAt(x) === null && (f.act === 'stand' || f.act === 'duck' || f.act === 'lunge' || f.act === 'shove')) x = f.x;
   // Something in the way: the side of a step, or of a gap.
   const ahead = floorAt(x, 1);
   if (ahead !== null && ahead > f.y + KERB) {
@@ -601,7 +614,7 @@ function swords(s: Play & { loose: Loose[] }, say: Say): void {
   for (const p of PLAYERS) {
     const f = s.fencers[p];
     if (f.armed || !present(f)) continue;
-    const found = f.on && f.act !== 'down' && f.act !== 'stagger' && f.act !== 'toss' && s.loose.find((l) => l.how === 'lie' && Math.abs(l.x - f.x) < 8 && Math.abs(l.y - f.y) < 6);
+    const found = f.on && f.act !== 'down' && f.act !== 'stagger' && f.act !== 'toss' && s.loose.find((l) => l.how === 'lie' && Math.abs(l.x - f.x) < HANDY && Math.abs(l.y - f.y) < 6);
     if (found) {
       s.loose = s.loose.filter((l) => l !== found);
       f.armed = true;
