@@ -6,7 +6,9 @@ import { ahead, person, type Room } from './room.ts';
 /** The posters hang right of the way in, above the people. */
 const WALL = { x: 428, y: 36, width: 1116, height: 536 };
 const GAP = 14;
+/** Four in a row, until that would take more rows than this. */
 const COLUMNS = 4;
+const ROWS = 3;
 /** How much wider and taller the poster in front is than the others. */
 const AHEAD = 1.35;
 /** People stand this far apart, so eight fit side by side. */
@@ -42,7 +44,7 @@ function shareOut(shares: readonly number[], start: number, length: number): { a
 
 /** As few rows as possible, all of them full. The lower ones take what doesn't divide. */
 function rowsOf<T>(list: readonly T[]): T[][] {
-  const count = Math.ceil(list.length / COLUMNS);
+  const count = Math.min(ROWS, Math.ceil(list.length / COLUMNS));
   const start = (row: number) => Math.floor((row * list.length) / count);
   return Array.from({ length: count }, (_, row) => list.slice(start(row), start(row + 1)));
 }

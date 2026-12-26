@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#2a1c42" />
+    <meta name="description" content="A puzzle battle for up to eight in a pool hall. Drop balls three at a time, and six in a shape send eight-balls to somebody else." />
+    <title>6 Ball Monty · Plokmin Tools</title>
+    <link rel="icon" href="/icons/six-ball-monty.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/six-ball-monty-192.png" />
+    <link rel="manifest" href="/tools/six-ball-monty/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- The screen: the hall and its setup. Shown unless the link carries a code. -->
+    <div id="screen" class="app" hidden>
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">6 Ball Monty</h1>
+        <span class="spacer"></span>
+        <span id="phone-state" class="badge" role="status">No phone yet</span>
+        <button id="stop" class="btn btn-sm" type="button" data-cmd="stop" hidden>Stop <kbd>Esc</kbd></button>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main stage" data-phase="idle">
+        <canvas id="hall" aria-label="Pool tables seen from above, with coloured balls piling up on them" role="img"></canvas>
+        <div id="call" class="call" role="status" aria-live="polite" hidden>
+          <strong id="call-title"></strong>
+          <span id="call-detail"></span>
+        </div>
+        <p id="touch-help" class="touch-help" hidden>Slide to move. Tap to turn. Flick down to drop.</p>
+        <p id="net-stats" class="net-stats" hidden></p>
+
+        <section id="panel" class="panel" aria-labelledby="panel-title">
+          <div class="pair">
+            <canvas id="qr" class="qr" role="img" aria-label="QR code that gives a phone its own table"></canvas>
+            <p id="pair-text" class="text-sm"></p>
+            <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
+          </div>
+          <div class="setup stack">
+            <h2 id="panel-title"></h2>
+            <p id="panel-text" class="muted"></p>
+            <ul class="shapes" aria-label="Shapes and what they send">
+              <li><svg viewBox="0 0 60 44" aria-hidden="true"><g class="three"><circle cx="30" cy="8" r="7" /><circle cx="22" cy="22" r="7" /><circle cx="38" cy="22" r="7" /><circle cx="14" cy="36" r="7" /><circle cx="30" cy="36" r="7" /><circle cx="46" cy="36" r="7" /></g></svg><strong>Triangle</strong><span id="power-triangle"></span></li>
+              <li><svg viewBox="0 0 100 44" aria-hidden="true"><g class="one"><circle cx="10" cy="22" r="7" /><circle cx="26" cy="22" r="7" /><circle cx="42" cy="22" r="7" /><circle cx="58" cy="22" r="7" /><circle cx="74" cy="22" r="7" /><circle cx="90" cy="22" r="7" /></g></svg><strong>Line</strong><span id="power-line"></span></li>
+              <li><svg viewBox="0 0 60 44" aria-hidden="true"><g class="two"><circle cx="22" cy="8" r="7" /><circle cx="38" cy="8" r="7" /><circle cx="14" cy="22" r="7" /><circle cx="46" cy="22" r="7" /><circle cx="22" cy="36" r="7" /><circle cx="38" cy="36" r="7" /></g></svg><strong>Hexagon</strong><span id="power-hexagon"></span></li>
+            </ul>
+            <ol id="who" class="who" aria-label="Players"></ol>
+            <div class="fields">
+              <label class="for-one">On your own
+                <select id="mode" class="input" data-cmd="mode">
+                  <option value="monty">Against Monty</option>
+                  <option value="practice">Practice</option>
+                </select>
+              </label>
+              <label class="for-one">Monty
+                <select id="level" class="input" data-cmd="level">
+                  <option value="calm">Calm</option>
+                  <option value="keen">Keen</option>
+                  <option value="fierce">Fierce</option>
+                </select>
+              </label>
+              <label>Speed
+                <select id="pace" class="input" data-cmd="pace">
+                  <option value="easy">Easy</option>
+                  <option value="normal">Normal</option>
+                  <option value="quick">Quick</option>
+                </select>
+              </label>
+            </div>
+            <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Play Monty <kbd>↵</kbd></button>
+            <table class="controls text-sm">
+              <thead>
+                <tr><th scope="col">Phone</th><th scope="col">Keyboard</th><th scope="col">Second player</th><th scope="col">Gamepad</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Slide: move</th><td><kbd>A</kbd><kbd>D</kbd></td><td><kbd>←</kbd><kbd>→</kbd></td><td>Stick or cross</td></tr>
+                <tr><th scope="row">Tap: turn</th><td><kbd>W</kbd>, back <kbd>Q</kbd></td><td><kbd>↑</kbd>, back <kbd>,</kbd></td><td>A, back B</td></tr>
+                <tr><th scope="row">Pull down: hurry</th><td><kbd>S</kbd></td><td><kbd>↓</kbd></td><td>Down</td></tr>
+                <tr><th scope="row">Flick down: drop</th><td><kbd>Space</kbd></td><td><kbd>↵</kbd></td><td>Up or Y</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- The phone: what it shows after scanning the code. -->
+    <main id="player" class="pad-page" data-step="join" hidden>
+      <canvas id="own" aria-label="Your own table" role="img"></canvas>
+      <p id="player-link" class="pad-link" role="status"></p>
+      <section class="pad-step" data-for="join">
+        <h1>Take a table</h1>
+        <button id="player-back" class="btn pad-main" type="button" data-cmd="rejoin" hidden></button>
+        <form data-cmd="join">
+          <label for="player-name">Your name</label>
+          <input id="player-name" class="input" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" />
+          <button class="btn btn-primary pad-main" type="submit">Join</button>
+        </form>
+      </section>
+      <section class="pad-step" data-for="full">
+        <h1>All eight tables are taken</h1>
+      </section>
+      <section class="pad-step" data-for="moved">
+        <h1>You’re playing in another tab</h1>
+        <button class="btn btn-primary pad-main" type="button" data-cmd="play-here">Play here instead</button>
+      </section>
+      <section class="pad-step pad-play" data-for="play">
+        <div class="pad-words" role="status" aria-live="polite">
+          <strong id="pad-title"></strong>
+          <span id="pad-detail"></span>
+        </div>
+        <button id="pad-start" class="btn btn-primary pad-main" type="button" data-cmd="start" hidden>Rack ’em</button>
+        <ul class="how">
+          <li><strong>Slide</strong> to move</li>
+          <li><strong>Tap</strong> to turn. The left half turns it back</li>
+          <li><strong>Pull down</strong> to hurry, <strong>flick down</strong> to drop</li>
+        </ul>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

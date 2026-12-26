@@ -6,7 +6,7 @@ const games = (count: number) => Array.from({ length: count }, (_, i) => ({ slug
 const full = Array.from({ length: 8 }).reduce<R.Room>((r, _, n) => R.enter(r, n, `P${n}`), R.emptyRoom('a'));
 const rows = (worlds: Map<string, Box>) => [...new Set([...worlds.values()].map((b) => b.y))].map((y) => [...worlds.values()].filter((b) => b.y === y));
 
-it.each([[4, [4]], [8, [4, 4]], [9, [3, 3, 3]], [10, [3, 3, 4]], [12, [4, 4, 4]]])('hangs %i posters in full rows', (count, expected) => {
+it.each([[4, [4]], [8, [4, 4]], [9, [3, 3, 3]], [10, [3, 3, 4]], [12, [4, 4, 4]], [13, [4, 4, 5]]])('hangs %i posters in full rows', (count, expected) => {
   for (const { slug } of games(count)) {
     const { worlds } = arrange({ ...full, pick: slug }, games(count));
     const wall = rows(worlds);

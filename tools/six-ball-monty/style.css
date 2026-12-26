@@ -1,0 +1,344 @@
+@font-face {
+  font-family: 'Shrikhand';
+  src: url('./font/shrikhand.woff2') format('woff2');
+  font-display: swap;
+}
+
+/* The pool hall keeps its own light in both themes; everything around it uses the tokens. */
+.stage,
+.pad-page {
+  /* The balls of a pool table, with the pink one that television uses, because purple is too close to blue. */
+  --sb-ball-1: #ffcf26;
+  --sb-ball-2: #2b62e3;
+  --sb-ball-3: #dc2136;
+  --sb-ball-4: #ff8fc4;
+  --sb-ball-5: #ff7d1a;
+  --sb-ball-6: #12935a;
+  --sb-ball-8: #25222f;
+  --sb-ink: #1a1230;
+  --sb-cream: #fff6e2;
+  --sb-chalk: #ffffff;
+  --sb-felt: #cfe6dd;
+  --sb-felt-low: #9cc7bc;
+  --sb-wood: #8a4a2c;
+  --sb-wood-low: #6d3720;
+  --sb-carpet: #2a1c42;
+  --sb-carpet-high: #4c3270;
+  --sb-confetti-1: #3f6f8c;
+  --sb-confetti-2: #8a3f6f;
+  --sb-confetti-3: #7a6434;
+  --sb-brass: #e9b44c;
+  --sb-danger: #ff3b4e;
+  --sb-loud: 'Shrikhand', 'Cooper Black', serif;
+}
+
+/* ---------- During a match ---------- */
+.stage .call {
+  top: 50%;
+  translate: 0 -50%;
+  width: max-content;
+  max-width: 94%;
+  padding: 0;
+  background: none;
+  color: var(--sb-cream);
+  text-align: center;
+  white-space: normal;
+}
+/* Lower once it is over, clear of what each table says. */
+.stage[data-phase='over'] .call {
+  top: 76%;
+}
+.stage .call strong {
+  padding: 0.05em 0.5em 0.15em;
+  font-family: var(--sb-loud);
+  font-size: clamp(1.75rem, min(7vw, 12vh), 6rem);
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: 0;
+  color: var(--sb-ink);
+  background: var(--sb-brass);
+  border: 4px solid var(--sb-ink);
+  border-radius: 0.3em;
+  rotate: -3deg;
+}
+.stage .call span:not(:empty) {
+  margin-top: var(--space-2);
+  padding: var(--space-1) var(--space-4);
+  font-size: clamp(1rem, 1.7vw, 1.6rem);
+  font-weight: 600;
+  background: var(--sb-ink);
+  border-radius: var(--radius-md);
+}
+.touch-help {
+  position: absolute;
+  inset: auto 0 max(var(--space-2), env(safe-area-inset-bottom));
+  margin: 0;
+  font-weight: 600;
+  text-align: center;
+  color: var(--sb-cream);
+  text-shadow: 0 0 6px var(--sb-ink), 0 0 6px var(--sb-ink);
+  pointer-events: none;
+}
+.stage[data-touch]:not([data-phase='idle']) {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* ---------- Between matches ---------- */
+.stage .panel {
+  grid-template-columns: auto minmax(0, 480px);
+}
+.shapes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shapes li {
+  display: grid;
+  justify-items: center;
+  padding: var(--space-3) var(--space-2) var(--space-2);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  text-align: center;
+  color: var(--sb-ink);
+  background: var(--sb-felt);
+  border-radius: var(--radius-md);
+}
+.shapes svg {
+  height: 44px;
+  margin-bottom: var(--space-1);
+}
+.shapes circle {
+  stroke: var(--sb-ink);
+  stroke-width: 1.8;
+}
+.shapes .one {
+  fill: var(--sb-ball-1);
+}
+.shapes .two {
+  fill: var(--sb-ball-2);
+}
+.shapes .three {
+  fill: var(--sb-ball-3);
+}
+.shapes strong {
+  font-size: var(--text-md);
+}
+.who {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.who li {
+  --mine: var(--player-1);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  background: var(--surface-2);
+  border-left: 6px solid var(--mine);
+  border-radius: var(--radius-sm);
+}
+.who:has(> :nth-child(3)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.who:has(> :nth-child(3)) li > .muted {
+  display: none;
+}
+.who strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who .btn {
+  margin-left: auto;
+}
+:is(.who li, .pad-page)[data-side='1'] {
+  --mine: var(--player-1);
+}
+:is(.who li, .pad-page)[data-side='2'] {
+  --mine: var(--player-2);
+}
+:is(.who li, .pad-page)[data-side='3'] {
+  --mine: var(--player-3);
+}
+:is(.who li, .pad-page)[data-side='4'] {
+  --mine: var(--player-4);
+}
+:is(.who li, .pad-page)[data-side='5'] {
+  --mine: var(--player-5);
+}
+:is(.who li, .pad-page)[data-side='6'] {
+  --mine: var(--player-6);
+}
+:is(.who li, .pad-page)[data-side='7'] {
+  --mine: var(--player-7);
+}
+:is(.who li, .pad-page)[data-side='8'] {
+  --mine: var(--player-8);
+}
+.who li[data-side='monty'] {
+  --mine: var(--sb-brass);
+}
+.stage .fields {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+}
+.fields [hidden] {
+  display: none;
+}
+.controls {
+  width: 100%;
+  border-collapse: collapse;
+}
+.controls :is(th, td) {
+  padding: 4px var(--space-2) 4px 0;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.controls thead th {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+@media (pointer: coarse) {
+  .stage .controls {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .stage .panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .controls :is(td, th):nth-child(3) {
+    display: none;
+  }
+}
+
+/* ---------- The phone ---------- */
+.pad-page {
+  --player-1: #ff6a2b;
+  --player-2: #2fc4e0;
+  --player-3: #62cf6a;
+  --player-4: #f06ab8;
+  --player-5: #ffd23f;
+  --player-6: #a78bff;
+  --player-7: #f4f2ff;
+  --player-8: #d81e3f;
+  position: fixed;
+  inset: 0;
+  color: var(--sb-cream);
+  background: var(--sb-carpet);
+  border-top: 10px solid var(--mine, var(--sb-carpet-high));
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#own {
+  position: absolute;
+  inset: 0 0 env(safe-area-inset-bottom);
+  width: 100%;
+  height: calc(100% - env(safe-area-inset-bottom));
+  visibility: hidden;
+}
+.pad-page[data-step='play'][data-table] #own {
+  visibility: visible;
+}
+.pad-link {
+  position: relative;
+  margin: 0;
+  padding: var(--space-2) max(var(--space-4), env(safe-area-inset-left));
+  font-size: var(--text-sm);
+  opacity: 0.8;
+}
+.pad-page[data-table].is-linked .pad-link {
+  display: none;
+}
+.pad-step {
+  position: relative;
+  display: none;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 420px;
+  margin: 6vh auto 0;
+  padding: 0 var(--space-5);
+}
+.pad-page[data-step='join'] [data-for='join'],
+.pad-page[data-step='full'] [data-for='full'],
+.pad-page[data-step='moved'] [data-for='moved'],
+.pad-page[data-step='play'] [data-for='play'] {
+  display: flex;
+}
+.pad-page h1,
+.pad-words strong {
+  margin: 0;
+  font-family: var(--sb-loud);
+  font-size: 2.25rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+.pad-page form {
+  display: grid;
+  gap: var(--space-3);
+}
+.pad-page .input {
+  height: 52px;
+  font-size: 1.125rem;
+}
+.pad-page .pad-main {
+  height: 56px;
+  font-size: var(--text-lg);
+}
+.pad-page .btn-primary {
+  color: var(--sb-ink);
+  background: var(--sb-brass);
+  border-color: transparent;
+}
+.pad-words {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+  font-size: var(--text-lg);
+  text-align: center;
+}
+.how {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  list-style: none;
+  font-size: var(--text-lg);
+  background: color-mix(in srgb, var(--sb-ink) 70%, transparent);
+  border-radius: var(--radius-lg);
+}
+/* With a table there, words lie over it, and only when there are any. */
+.pad-page[data-table] .how {
+  display: none;
+}
+.pad-page[data-table] .pad-play {
+  position: absolute;
+  inset: 36% 0 auto;
+  margin-top: 0;
+  pointer-events: none;
+}
+.pad-page[data-table] .pad-play .btn {
+  pointer-events: auto;
+}
+.pad-page[data-table] .pad-words:has(:not(:empty)) {
+  padding: var(--space-4);
+  background: color-mix(in srgb, var(--sb-ink) 90%, transparent);
+  border-radius: var(--radius-lg);
+}
+/* The lobby starts the matches. */
+html[data-lobby] #pad-start {
+  display: none;
+}
