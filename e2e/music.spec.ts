@@ -7,7 +7,7 @@ test.beforeEach(async ({ context }) => {
   await listen(context);
 });
 
-for (const slug of ['return-machine', 'kendo', 'bowling', 'mini-golf', 'shuriken', 'fishing', 'topping-out', 'exit-pursued', 'jigsaw'])
+for (const slug of ['return-machine', 'kendo', 'bowling', 'mini-golf', 'shuriken', 'fishing', 'topping-out', 'exit-pursued', 'six-ball-monty', 'jigsaw'])
   test(`${slug}: music plays while the game is on`, async ({ page }) => {
     await page.goto(`./tools/${slug}/`);
     await expect(page.locator('#start')).toBeEnabled();

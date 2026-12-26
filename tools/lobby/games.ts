@@ -13,11 +13,12 @@ import lamplighters from './art/lamplighters.webp';
 import golf from './art/mini-golf.webp';
 import paperweight from './art/paperweight.webp';
 import tennis from './art/return-machine.webp';
+import monty from './art/six-ball-monty.webp';
 import shuriken from './art/shuriken.webp';
 import topping from './art/topping-out.webp';
 
 /** What a figure waiting for this game holds. */
-export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp';
+export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp' | 'rack';
 
 /** Something the host can choose about a game. The game gets it in `play`. */
 export interface Option {
@@ -156,6 +157,14 @@ export const GAMES: readonly Game[] = [
       { id: 'pace', name: 'Clock', values: [{ value: 'quick', name: 'Quick' }, { value: 'normal', name: 'Normal' }, { value: 'slow', name: 'Slow' }, { value: 'off', name: 'Off' }], usual: 'normal' },
     ],
     actions: [{ id: 'hurry', name: 'Don’t wait any longer' }],
+  },
+  {
+    slug: 'six-ball-monty', name: '6 Ball Monty', about: 'Six in a shape, and it’s their problem', fewest: 1, seats: 8, hash: 'table', thing: 'table', prop: 'rack', art: monty, focus: '52%',
+    options: [
+      { id: 'mode', name: 'On your own', values: [{ value: 'monty', name: 'Against Monty' }, { value: 'practice', name: 'Practice' }], usual: 'monty', alone: true },
+      { id: 'level', name: 'Monty', values: [{ value: 'calm', name: 'Calm' }, { value: 'keen', name: 'Keen' }, { value: 'fierce', name: 'Fierce' }], usual: 'calm', alone: true },
+      { id: 'pace', name: 'Speed', values: [{ value: 'easy', name: 'Easy' }, { value: 'normal', name: 'Normal' }, { value: 'quick', name: 'Quick' }], usual: 'normal' },
+    ],
   },
   {
     slug: 'jigsaw', name: 'Jigsaw', about: 'One puzzle, all of you', fewest: 1, seats: 8, latecomers: true, hash: 'piece', thing: 'pieces', prop: 'piece', art: jigsaw, focus: '20%',

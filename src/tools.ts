@@ -168,6 +168,14 @@ export const tools: Tool[] = [
     tags: ['board', 'game', 'party', 'phone', 'multiplayer', 'dice', 'minigames', 'lobby'],
     status: 'beta',
   },
+  {
+    slug: 'six-ball-monty',
+    name: '6 Ball Monty',
+    description: 'A puzzle battle in a pool hall for up to eight. Drop balls three at a time, and six in a triangle, a line or a hexagon send eight-balls to somebody else. Use phones, a keyboard or gamepads, or play Monty.',
+    icon: '🎱',
+    tags: ['puzzle', 'balls', 'hexagon', 'battle', 'versus', 'game', 'phone', 'keyboard', 'gamepad', 'multiplayer', 'party'],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 
