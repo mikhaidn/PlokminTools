@@ -1,5 +1,5 @@
 /** Draws the play on a canvas, as a toy theatre of cut paper. Reads states, never changes them; what it remembers is only for looks. */
-import { BEAR, LOFT, lastSet, READY, type Fencer, type Loose, type Play } from './play.ts';
+import { BEAR, LOFT, lastSet, present, READY, type Fencer, type Loose, type Play } from './play.ts';
 import { bend, blend, bowing, poseOf, running, startled, type P, type Pose } from './puppet.ts';
 import { clamp, mix, PLAYERS, wayOf, type Player, type PlayEvent } from './rules.ts';
 import { Cutter, sceneOf } from './sets.ts';
@@ -142,6 +142,8 @@ export class StageView {
         for (let i = 0; i < 9; i++) this.bit({ x: e.x, y: e.y + 6, vx: (Math.random() - 0.5) * 70, vy: 10 + Math.random() * 40, size: 1.6, color: i % 2 ? color : PAPER, life: 900, kind: 'petal' });
         return;
       }
+      case 'pick':
+        return burst('Got it!', 8, BRASS, e.y + 18);
       case 'land':
         return puff(2 + e.power * 6, 6);
       case 'trap':
@@ -205,7 +207,11 @@ export class StageView {
     for (const set of sets) this.boards(set);
 
     if (s.phase !== 'idle') this.light(s, spots, end);
-    for (const l of s.loose) this.loose(l, l.how === 'lie' ? 0 : f.part - 1);
+    const bare = s.phase === 'play' && s.fencers.some((f) => !f.armed && present(f));
+    for (const l of s.loose) {
+      if (bare && l.how === 'lie') this.pointOut(l, time);
+      this.loose(l, l.how === 'lie' ? 0 : f.part - 1);
+    }
     if (end?.bear) this.bear(end.bear, s.winner ? 1 : -1, time);
     const order: readonly Player[] = s.fencers[1].act === 'lunge' ? [0, 1] : [1, 0];
     for (const p of s.phase === 'idle' ? [] : order) {
@@ -642,6 +648,21 @@ export class StageView {
       for (const [y, long] of [[2.4, 16], [-2.4, 11]] as const) this.live.ink(PAPER, 0.7, [[-12, y], [-12 - long, y]]);
     }
     ctx.restore();
+  }
+
+  /** Somebody could use this one. */
+  private pointOut(l: Loose, time: number): void {
+    const { ctx, live } = this;
+    const y = l.y + 13 + Math.sin(time / 8) * 2;
+    ctx.save();
+    ctx.globalAlpha = 0.35 + 0.15 * Math.sin(time / 8);
+    ctx.fillStyle = BRASS;
+    ctx.beginPath();
+    ctx.ellipse(l.x, l.y + 1, 15, 2.6, 0, 0, 7);
+    ctx.fill();
+    ctx.restore();
+    live.shape(INK, [[l.x - 6, y + 6.6], [l.x + 6, y + 6.6], [l.x, y - 1.8]]);
+    live.shape(BRASS, [[l.x - 4.2, y + 5.6], [l.x + 4.2, y + 5.6], [l.x, y]]);
   }
 
   private dizzy([x, y]: P, time: number): void {

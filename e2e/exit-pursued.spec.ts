@@ -82,7 +82,11 @@ test('two phones: a thrown sword gives the right of way', async ({ page, context
   await expect(ana.locator('#pad-title')).toHaveText('Run!');
   await expect(ana.locator('.blade')).toContainText('No sword!');
   await expect(ben.locator('#pad-title')).toHaveText('Stop them!', { timeout: 10_000 });
-  await expect(ben.locator('.blade')).toContainText('Tap to lunge');
+  await expect(ben.locator('.blade')).toContainText('Tap a height to lunge');
+  // Ben has a button for it, too. Ana stands there with no blade to stop it.
+  await ben.locator('.toss').click();
+  await expect(ben.locator('.toss')).toHaveText('No sword!');
+  await expect(page.locator('#track .is-open')).toHaveText(/Ben/);
 });
 
 test.describe('on one phone alone', () => {
@@ -98,10 +102,10 @@ test.describe('on one phone alone', () => {
     const foot = { x: feet.x + 70, y: feet.y + 90, id: 1 };
     const sword = { x: low.x + 60, y: low.y + low.height / 2, id: 2 };
     await send('touchStart', foot);
-    await send('touchMove', { ...foot, x: foot.x - 40 });
+    await send('touchMove', { ...foot, x: foot.x - 28 });
     await expect(page.locator('.cross')).toHaveAttribute('data-going', 'left');
     // The other thumb at the same time.
-    await send('touchStart', { ...foot, x: foot.x - 40 }, sword);
+    await send('touchStart', { ...foot, x: foot.x - 28 }, sword);
     await expect(page.locator('.height.is-held')).toContainText('Low');
     await expect(page.locator('.cross')).toHaveAttribute('data-going', 'left');
     await send('touchEnd');
@@ -118,13 +122,11 @@ test('the lobby puts two on stage, and hears who got away', async ({ page, conte
   await expect(page.locator('.person')).toHaveText(['Pad 1', 'Pad 2']);
   await page.locator('.world', { hasText: 'Exit, Pursued' }).click();
   await expect(page.locator('.world.is-ahead')).toContainText('Exit, Pursued');
-  // Down to its settings, for the short one.
-  await press(page, 'down');
+  // Into its settings, for the short one.
+  await press(page, 'x');
   await press(page, 'left');
   await expect(page.locator('#pad-menu .is-marked')).toHaveText('Sets3');
-  await press(page, 'up');
-  await press(page, 'right');
-  await press(page, 'left');
+  await press(page, 'b');
   await press(page, 'a');
   await expect(page.locator('#pad-help')).toContainText('A: lunge');
   await press(page, 'a');

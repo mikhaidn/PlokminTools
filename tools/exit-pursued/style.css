@@ -306,7 +306,7 @@
 }
 .blade {
   display: grid;
-  grid-template-rows: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr)) minmax(40px, 0.62fr);
   gap: 6px;
   padding: 6px max(6px, env(safe-area-inset-right)) calc(max(var(--space-3), env(safe-area-inset-bottom)) + 2.6em) 0;
 }
@@ -326,6 +326,25 @@
   font-family: var(--playbill);
   font-size: 1.0625rem;
   font-weight: 400;
+}
+/* The button for throwing. Without a sword it says so. */
+.toss {
+  display: grid;
+  place-items: center;
+  font-family: var(--playbill);
+  font-size: 1.0625rem;
+  color: var(--ep-brass);
+  border: 2px solid currentColor;
+  border-radius: 14px;
+}
+.toss:active {
+  color: var(--ep-ink);
+  background: var(--ep-brass);
+}
+.blade.is-bare .toss {
+  color: inherit;
+  border-style: dashed;
+  opacity: 0.5;
 }
 /* A rapier: grip, guard, blade, and a cork. */
 .foil {
@@ -391,6 +410,12 @@
   }
   .stage .thumbs p {
     display: none;
+  }
+  .stage .blade {
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .stage .toss {
+    background: rgb(31 21 48 / 0.7);
   }
 }
 

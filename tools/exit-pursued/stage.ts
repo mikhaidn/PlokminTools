@@ -16,9 +16,9 @@ export interface Boards {
 /** Every step away from the middle. Those on the left are the same, mirrored, so it is as far for both. */
 const PLANS: readonly (readonly Boards[])[] = [
   [{ from: -HALF, to: HALF, y: 0 }],
-  [{ from: -HALF, to: -32, y: 0 }, { from: 16, to: 62, y: 0 }, { from: 62, to: 98, y: 14 }, { from: 98, to: HALF, y: 0 }],
-  [{ from: -HALF, to: -98, y: 0 }, { from: -98, to: -56, y: 14 }, { from: -56, to: -10, y: 0 }, { from: 38, to: HALF, y: 0 }],
-  [{ from: -HALF, to: -62, y: 0 }, { from: -20, to: 28, y: 0 }, { from: 68, to: HALF, y: 0 }],
+  [{ from: -HALF, to: -26, y: 0 }, { from: 10, to: 62, y: 0 }, { from: 62, to: 98, y: 14 }, { from: 98, to: HALF, y: 0 }],
+  [{ from: -HALF, to: -98, y: 0 }, { from: -98, to: -56, y: 14 }, { from: -56, to: -4, y: 0 }, { from: 32, to: HALF, y: 0 }],
+  [{ from: -HALF, to: -57, y: 0 }, { from: -25, to: 33, y: 0 }, { from: 63, to: HALF, y: 0 }],
 ];
 
 /** In units from the middle of the set. */
