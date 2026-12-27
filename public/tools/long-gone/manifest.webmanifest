@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Plokmin Long Gone",
+  "short_name": "Long Gone",
+  "description": "Baseball in a cornfield. Swing your bare hands in front of the camera, or your phone. For one or two.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e0e11",
+  "theme_color": "#3a2a6e",
+  "icons": [
+    { "src": "../../icons/long-gone.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "../../icons/long-gone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../../icons/long-gone-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

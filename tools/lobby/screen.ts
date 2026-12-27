@@ -13,7 +13,7 @@ import { installPalette } from '../../src/shared/palette.ts';
 import { COLOURS, inkOn } from './colours.ts';
 import { CROWN, drawFigure, drawHeads } from './figure.ts';
 import { openGame } from './frame.ts';
-import { ANY_GAME, gameBy, GAMES, LOUDNESS, optionOf, posterBy, POSTERS, settingsFor, SKILL, SOUND } from './games.ts';
+import { ANY_GAME, gameBy, GAMES, handsFree, LOUDNESS, optionOf, posterBy, POSTERS, settingsFor, SKILL, SOUND } from './games.ts';
 import { arrange } from './layout.ts';
 import { TUNE } from './music.ts';
 import { keyTexts, padMenu, stepIn, type PadMenu } from './pads.ts';
@@ -383,7 +383,8 @@ export function startLobby(): () => boolean {
   function putOn(): void {
     game = run();
     // Whoever has played it knows the buttons already.
-    set(padsPlaying().filter(({ n }) => knows.has(`${n} ${room.pick}`)).reduce((r, { n }) => R.setReady(r, n), room));
+    const known = padsPlaying().filter(({ n }) => knows.has(`${n} ${room.pick}`)).map(({ n }) => n);
+    set((handsFree(gameBy(room.pick), room.options[room.pick]) ? room.seats : known).reduce(R.setReady, room));
   }
 
   /** What the buttons of gamepads do in this game, for a while. */

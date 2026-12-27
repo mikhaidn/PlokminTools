@@ -184,6 +184,14 @@ export const tools: Tool[] = [
     tags: ['fruit', 'slice', 'camera', 'body', 'hands', 'kinect', 'game', 'swipe', 'party', 'multiplayer'],
     status: 'beta',
   },
+  {
+    slug: 'long-gone',
+    name: 'Long Gone',
+    description: 'Baseball in a cornfield, where a scarecrow pitches and crows field. Swing your bare hands in front of the camera, or your phone, for one or two.',
+    icon: '⚾',
+    tags: ['baseball', 'bat', 'home run', 'camera', 'body', 'hands', 'kinect', 'game', 'phone', 'gyro', 'swing', 'gamepad', 'party', 'multiplayer'],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 

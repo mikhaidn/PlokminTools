@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#3a2a6e" />
+    <meta name="description" content="Baseball in a cornfield. Swing your bare hands in front of the camera, or your phone." />
+    <title>Long Gone · Plokmin Tools</title>
+    <link rel="icon" href="/icons/long-gone.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/long-gone-192.png" />
+    <link rel="manifest" href="/tools/long-gone/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- The screen: the park, the score and setup. Shown unless the link carries a bat's code. -->
+    <div id="screen" class="app" hidden>
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Long Gone</h1>
+        <span class="spacer"></span>
+        <span id="phone-state" class="badge" role="status"></span>
+        <button id="stop" class="btn btn-sm" type="button" data-cmd="stop" hidden>Stop <kbd>Esc</kbd></button>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main stage" data-phase="idle">
+        <canvas id="park" aria-label="A ballpark in a cornfield, seen from behind the plate" role="img"></canvas>
+
+        <div id="board" class="board" hidden>
+          <div id="lanes" class="lanes"></div>
+          <p class="pitches"><b id="left"></b><span>to go</span></p>
+        </div>
+        <p id="shout" class="shout" role="status" aria-live="polite" hidden></p>
+        <p id="net-stats" class="net-stats" hidden></p>
+
+        <section id="panel" class="panel" aria-labelledby="panel-title">
+          <div class="pair">
+            <canvas id="qr" class="qr" role="img" aria-label="QR code that turns a phone into a bat"></canvas>
+            <p id="pair-text" class="text-sm"></p>
+            <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
+          </div>
+          <div class="setup stack">
+            <h2 id="panel-title"></h2>
+            <p id="panel-text" class="muted"></p>
+            <button id="allow-late" class="btn" type="button" data-cmd="screen-delay 0" hidden></button>
+            <div class="fields">
+              <label>Bat
+                <select id="by" class="input" data-cmd="by">
+                  <option value="camera">Bare hands, by camera</option>
+                  <option value="phones">A phone, or a key</option>
+                </select>
+              </label>
+              <label>Players
+                <select id="players" class="input" data-cmd="players">
+                  <option value="1">1</option>
+                  <option value="2">2, side by side</option>
+                </select>
+              </label>
+              <label>Pitches
+                <select id="pitches" class="input" data-cmd="pitches">
+                  <option value="10">10</option>
+                  <option value="15">15</option>
+                  <option value="20">20</option>
+                </select>
+              </label>
+              <label>Scarecrow
+                <select id="level" class="input" data-cmd="level">
+                  <option value="rookie">Rookie</option>
+                  <option value="regular">Regular</option>
+                  <option value="star">Star</option>
+                </select>
+              </label>
+            </div>
+            <button class="btn btn-sm for-camera" type="button" data-cmd="check-camera">Check the camera</button>
+            <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Start <kbd>↵</kbd></button>
+            <ul class="tips text-sm muted">
+              <li class="for-camera"><strong>Room.</strong> Two metres or so from the camera, with a light in front of you. Two batters stand well apart. The picture never leaves this device.</li>
+              <li class="for-camera"><strong>Swing.</strong> Hands together at your shoulder, as if you held a bat, and round as the ball gets to you. No real bat, please.</li>
+              <li class="for-phones"><strong>Swing.</strong> Your phone is the bat, so hold on tight. Or press <kbd>Space</kbd>, and <kbd>↵</kbd> for a second player. Or tap the park.</li>
+              <li><strong>Timing.</strong> On time it goes straight and far. Early pulls it to your side, and late goes the other way. Swing upwards for a fly ball.</li>
+              <li><strong>Blue ones.</strong> A ball with a blue tail is too wild to hit. Leave it alone and you walk.</li>
+              <li><strong>Outs.</strong> Three strikes are an out, and so is a ball a crow catches. Three outs and your bases are empty again.</li>
+            </ul>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- The bat: what the phone shows after scanning the code. -->
+    <main id="phone" class="phone" data-step="pickup" hidden>
+      <p id="phone-link" class="phone-link" role="status">Looking for the screen…</p>
+      <section class="phone-away">
+        <h1>Put your phone away</h1>
+        <p>The big screen’s camera watches your hands. Stand where it can see you, and swing as if you held a bat.</p>
+      </section>
+      <section class="phone-step" data-for="pickup">
+        <h1>Your phone is the bat</h1>
+        <p>Hold it by the bottom, like a handle. Grip it tight and give yourself room to swing.</p>
+        <button id="phone-pickup" class="btn btn-primary phone-main" type="button" data-cmd="pick-up">Pick up the bat</button>
+      </section>
+      <section class="phone-step" data-for="aim">
+        <h1>Point it at the screen</h1>
+        <p>Aim the top edge of the phone at the scarecrow, then tap.</p>
+        <button class="btn btn-primary phone-main" type="button" data-cmd="centre">It’s pointing at the scarecrow</button>
+      </section>
+      <section class="phone-step phone-play" data-for="play" id="pad">
+        <div class="phone-call" role="status" aria-live="polite">
+          <strong id="phone-title">Ready</strong>
+          <span id="phone-detail"></span>
+        </div>
+        <div class="phone-buttons">
+          <button id="phone-start" class="btn btn-primary phone-main" type="button" data-cmd="start">Start</button>
+          <button id="phone-centre" class="btn" type="button" data-cmd="centre">Re-centre</button>
+          <button id="phone-mode" class="btn" type="button" data-cmd="input"></button>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
