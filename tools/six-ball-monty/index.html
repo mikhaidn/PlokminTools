@@ -46,6 +46,10 @@
               <li><svg viewBox="0 0 60 44" aria-hidden="true"><g class="two"><circle cx="22" cy="8" r="7" /><circle cx="38" cy="8" r="7" /><circle cx="14" cy="22" r="7" /><circle cx="46" cy="22" r="7" /><circle cx="22" cy="36" r="7" /><circle cx="38" cy="36" r="7" /></g></svg><strong>Hexagon</strong><span id="power-hexagon"></span></li>
             </ul>
             <ol id="who" class="who" aria-label="Players"></ol>
+            <form id="my-name" class="my-name" data-cmd="name" hidden>
+              <label for="screen-name">What you’re called</label>
+              <input id="screen-name" class="input" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" />
+            </form>
             <div class="fields">
               <label class="for-one">On your own
                 <select id="mode" class="input" data-cmd="mode">
@@ -111,6 +115,7 @@
           <span id="pad-detail"></span>
         </div>
         <button id="pad-start" class="btn btn-primary pad-main" type="button" data-cmd="start" hidden>Rack ’em</button>
+        <ol id="pad-who" class="who" aria-label="Players" hidden></ol>
         <ul class="how">
           <li><strong>Slide</strong> to move</li>
           <li><strong>Tap</strong> to turn. The left half turns it back</li>

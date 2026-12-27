@@ -168,6 +168,41 @@ test.describe('two phones and no big screen', () => {
   });
 });
 
+test.describe('a room full of phones', () => {
+  test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+  test('eight gather, all see who is in, start together, and the last one standing wins', async ({ page, context }) => {
+    test.setTimeout(120_000);
+    await page.goto(PAGE);
+    await page.getByLabel('What you’re called').fill('Hal');
+    await page.getByLabel('What you’re called').blur();
+    await expect(page.locator('#who')).toContainText('Hal');
+    const phones: Page[] = [];
+    for (const name of ['Ana', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay', 'Gus']) phones.push(await join(page, context, name));
+    for (const phone of phones) {
+      await expect(phone.locator('#pad-detail')).toHaveText('All eight are in. Anybody can start.');
+      await expect(phone.locator('#pad-who li')).toHaveText([/^Hal/, /^Ana/, /^Ben/, /^Cleo/, /^Dev/, /^Eli/, /^Fay/, /^Gus/]);
+    }
+    await expect(phones[2]!.locator('#pad-who li', { hasText: 'you' })).toHaveText(/^Cleo/);
+    await phones[2]!.bringToFront();
+    await phones[2]!.getByRole('button', { name: 'Rack ’em' }).tap();
+    for (const phone of phones) {
+      await expect(phone.locator('#player')).toHaveAttribute('data-playing', '', { timeout: 10_000 });
+      await expect(phone.locator('#pad-who')).toBeHidden();
+    }
+    // Everybody but Hal piles up, one after the other.
+    for (const phone of phones) {
+      await phone.bringToFront();
+      await lose(async () => {
+        await drag(phone, 0, 160, 3);
+        await phone.waitForTimeout(100);
+      }, async () => !(await phone.locator('#player').evaluate((el) => el.hasAttribute('data-playing'))));
+    }
+    await expect(page.locator('#call-title')).toHaveText('Hal wins');
+    await expect(phones[6]!.locator('#pad-title')).toHaveText('Hal wins');
+    await expect(phones[6]!.locator('#pad-detail')).toHaveText('You came 2nd');
+  });
+});
+
 test('the lobby gives everybody a table, and hears who won', async ({ page, context }) => {
   test.setTimeout(90_000);
   await page.goto('./tools/lobby/');

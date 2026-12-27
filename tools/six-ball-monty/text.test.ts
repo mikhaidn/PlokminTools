@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { initialMatch, stepMatch, type Kind, type Match } from './match.ts';
-import { callFor, nameOf, panelFor, phoneCall, readSettings, tallied } from './text.ts';
+import { callFor, nameOf, panelFor, phoneCall, readSettings, tallied, waiting } from './text.ts';
 
 const match = (kinds: Kind[], places: (number | null)[]): Match => {
   const m = stepMatch(initialMatch(), [{ k: 'start', kinds, pace: 'normal', seed: 1 }]);
@@ -33,4 +33,11 @@ it('counts what somebody made', () => {
 it('falls back when what was kept is broken', () => {
   expect(readSettings('{"level":"fierce","pace":"warp"}')).toEqual({ mode: 'monty', level: 'fierce', pace: 'normal' });
   expect(readSettings('no')).toEqual(settings);
+});
+
+it('before the start every phone says how many are in, and who', () => {
+  const m = initialMatch();
+  expect(phoneCall(m, 1, 3, []).detail).toBe('3 of 8 are in. Anybody can start.');
+  expect(phoneCall(m, 1, 8, []).detail).toBe('All eight are in. Anybody can start.');
+  expect(waiting([null, 'Ana', null])).toEqual(['Player 1', 'Ana', 'Player 3']);
 });

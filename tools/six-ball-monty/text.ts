@@ -1,6 +1,6 @@
 /** Every word on the screen and the phones that depends on how it is going, and what is kept between visits. */
 import type { Device } from './devices.ts';
-import { PACES, READY, standing, winnersOf, type Match, type Pace, type Player } from './match.ts';
+import { MOST, PACES, READY, standing, winnersOf, type Match, type Pace, type Player } from './match.ts';
 import { LEVELS, type Level } from './monty.ts';
 import type { Shape } from './rack.ts';
 import type { Tally } from './table.ts';
@@ -29,6 +29,9 @@ export function nameOf(m: Pick<Match, 'sides'>, p: Player, names: Names): string
   if (m.sides.length === 1) return 'Practice';
   return m.sides.some((s) => s.kind === 'monty') ? YOU : `Player ${p + 1}`;
 }
+
+/** Everybody who waits for the start, on every phone. */
+export const waiting = (names: Names): string[] => names.map((name, p) => name ?? `Player ${p + 1}`);
 
 export interface Call {
   title: string;
@@ -66,7 +69,7 @@ export function phoneCall(m: Match, player: Player | null, players: number, name
   const side = player === null ? undefined : m.sides[player];
   if (m.phase === 'idle') {
     if (player === null) return { title: 'Watching', detail: 'Eight are playing already' };
-    return players < 2 ? { title: 'You’re in', detail: 'Start against Monty, or wait for somebody' } : { title: 'Ready', detail: `${many(players, 'player')}` };
+    return players < 2 ? { title: 'You’re in', detail: 'Start against Monty, or wait for somebody' } : { title: 'Ready', detail: players < MOST ? `${players} of ${MOST} are in. Anybody can start.` : 'All eight are in. Anybody can start.' };
   }
   if (!side) return { title: 'Watching', detail: 'You’re in the next one' };
   if (m.phase === 'over' && m.sides.length > 1) {
