@@ -5,6 +5,8 @@ import { cpSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 const root = import.meta.dirname;
+/** Its version is in the address, because the service worker never asks for a file it has again. */
+const POSE = `vendor/pose-${(JSON.parse(readFileSync(resolve(root, 'node_modules/@mediapipe/tasks-vision/package.json'), 'utf8')) as { version: string }).version}`;
 const BUILD = (process.env.GITHUB_SHA ?? 'local').slice(0, 10);
 
 function listFiles(dir: string, prefix = ''): string[] {
@@ -34,6 +36,25 @@ function pdfjsAssets(): Plugin {
       for (const sub of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) {
         cpSync(resolve(src, sub), resolve(opts.dir!, 'vendor/pdfjs', sub), { recursive: true });
       }
+    },
+  };
+}
+
+/**
+ * Copies the body tracker for the camera games into dist/vendor. It is large, so it isn't in the
+ * precache: the service worker keeps it from the first time somebody plays one.
+ */
+function poseAssets(): Plugin {
+  return {
+    name: 'pose-assets',
+    apply: 'build',
+    writeBundle(opts) {
+      const out = resolve(opts.dir!, POSE);
+      for (const ext of ['js', 'wasm']) {
+        const file = `vision_wasm_module_internal.${ext}`;
+        cpSync(resolve(root, 'node_modules/@mediapipe/tasks-vision/wasm', file), resolve(out, 'wasm', file));
+      }
+      cpSync(resolve(root, 'src/camera/pose_landmarker_lite.task'), resolve(out, 'pose_landmarker_lite.task'));
     },
   };
 }
@@ -100,12 +121,12 @@ export default defineConfig({
   // GitHub Pages serves project sites from /<repo>/; CI passes BASE_PATH. Local dev uses "/".
   base: process.env.BASE_PATH ?? '/',
   // Which deploy this is. The lobby asks for a game's page by it, so it never gets an older one from a cache.
-  define: { __BUILD__: JSON.stringify(BUILD) },
+  define: { __BUILD__: JSON.stringify(BUILD), __POSE__: JSON.stringify(POSE) },
   build: {
     target: 'es2022',
     rollupOptions: { input: toolPages() },
   },
-  plugins: [bundledText(), pdfjsAssets(), serviceWorker()],
+  plugins: [bundledText(), pdfjsAssets(), poseAssets(), serviceWorker()],
   test: {
     include: ['src/**/*.test.ts', 'tools/**/*.test.ts', 'scripts/**/*.test.ts'],
     environment: 'node',

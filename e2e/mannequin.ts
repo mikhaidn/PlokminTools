@@ -1,0 +1,139 @@
+import type { Page } from '@playwright/test';
+
+/** What each of them does: stand still, clap on the beats of the camera check, swing both arms, or hold both hands up. */
+export type Doing = 'stand' | 'clap' | 'swing' | 'up';
+export interface Mannequin {
+  /** Between the shoulders, 0 to 1 across the camera's own picture, and the length of the upper body in its heights. */
+  x: number;
+  size: number;
+  doing: Doing;
+}
+
+/** The camera shows drawn people in a drawn room. They are good enough for the real tracker to find. */
+export async function putMannequins(page: Page, people: readonly Mannequin[], { clapsLate = 0, light = 1 } = {}): Promise<void> {
+  await page.addInitScript(
+    ({ people, clapsLate, light }) => {
+      const W = 640;
+      const H = 360;
+      const w = window as typeof window & { mannequins?: typeof people };
+      w.mannequins = people;
+      const canvas = document.createElement('canvas');
+      Object.assign(canvas, { width: W, height: H });
+      const c = canvas.getContext('2d')!;
+      let beats = 0;
+      let beatAt = -Infinity;
+
+      const SKIN = ['#e8b595', '#d9a282', '#a06a4c'];
+      const SHIRTS = [['#d8604c', '#b5402f', '#7c2a1f'], ['#4fae7c', '#2f8a5c', '#1c5a3b']];
+      const JEANS = ['#4a628c', '#34496b', '#1f2d45'];
+      const limb = (x0: number, y0: number, x1: number, y1: number, w0: number, w1: number, shades: string[]) => {
+        const a = Math.atan2(y1 - y0, x1 - x0);
+        const g = c.createLinearGradient(x0 + Math.sin(a) * w0, y0 - Math.cos(a) * w0, x0 - Math.sin(a) * w0, y0 + Math.cos(a) * w0);
+        shades.forEach((s, i) => g.addColorStop(i / 2, s));
+        c.fillStyle = g;
+        c.beginPath();
+        c.arc(x0, y0, w0, a + Math.PI / 2, a - Math.PI / 2);
+        c.arc(x1, y1, w1, a - Math.PI / 2, a + Math.PI / 2);
+        c.fill();
+      };
+      const oval = (x: number, y: number, rx: number, ry: number, fill: string) => {
+        c.fillStyle = fill;
+        c.beginPath();
+        c.ellipse(x, y, rx, ry, 0, 0, 7);
+        c.fill();
+      };
+
+      /** Where a hand is, in upper bodies from its shoulder: outwards and down. */
+      function handAt(doing: string, side: number, t: number): [number, number] {
+        if (doing === 'up') return [0.1, -0.95];
+        if (doing === 'swing') {
+          // In the picture: both sweep from side to side and up and down, out of step.
+          const p = t / 1000;
+          return side < 0 ? [0.15 + 0.75 * Math.sin(p * 7), -0.25 + 0.6 * Math.cos(p * 4.3)] : [0.15 + 0.75 * Math.cos(p * 6.1), -0.25 + 0.6 * Math.sin(p * 4.9)];
+        }
+        if (doing === 'clap') {
+          const pips = document.querySelectorAll('.check-pips .is-on').length;
+          if (pips !== beats) {
+            beats = pips;
+            if (pips) beatAt = t;
+          }
+          if (!pips) return [0.5, -0.1];
+          // Together from `clapsLate` after the beat, for a moment, and apart again.
+          const since = t - beatAt - clapsLate;
+          const next = since - 700;
+          const gap = Math.min(since < 0 ? -since / 200 : Math.max(0, since - 70) / 200, next < 0 ? -next / 200 : 0, 1);
+          return [-0.24 + 0.75 * gap, -0.1];
+        }
+        return [0.15, 0.95];
+      }
+
+      function person({ x, size, doing }: (typeof people)[number], n: number, t: number): void {
+        const s = size * H;
+        const px = x * W;
+        const py = H * (0.97 - size * 1.15) + 0;
+        const shirt = SHIRTS[n % 2]!;
+        for (const d of [-1, 1]) {
+          limb(px + d * 0.16 * s, py + s, px + d * 0.2 * s, py + 1.75 * s, 0.155 * s, 0.11 * s, JEANS);
+          limb(px + d * 0.2 * s, py + 1.75 * s, px + d * 0.21 * s, py + 2.5 * s, 0.11 * s, 0.075 * s, JEANS);
+        }
+        limb(px, py - 0.05 * s, px, py - 0.25 * s, 0.1 * s, 0.1 * s, SKIN);
+        const g = c.createLinearGradient(px - 0.4 * s, 0, px + 0.4 * s, 0);
+        [shirt[2]!, shirt[0]!, shirt[1]!, shirt[2]!].forEach((f, i) => g.addColorStop([0, 0.35, 0.7, 1][i]!, f));
+        c.fillStyle = g;
+        c.beginPath();
+        for (const [dx, dy] of [[-0.14, -0.1], [-0.38, -0.04], [-0.42, 0.1], [-0.3, 0.6], [-0.32, 1.08], [0.32, 1.08], [0.3, 0.6], [0.42, 0.1], [0.38, -0.04], [0.14, -0.1]] as const) c.lineTo(px + dx * s, py + dy * s);
+        c.fill();
+        oval(px, py - 0.42 * s, 0.165 * s, 0.215 * s, SKIN[1]!);
+        c.fillStyle = '#2b1c14';
+        c.beginPath();
+        c.ellipse(px, py - 0.5 * s, 0.18 * s, 0.16 * s, 0, Math.PI, 0);
+        c.fill();
+        for (const d of [-1, 1]) {
+          oval(px + d * 0.17 * s, py - 0.41 * s, 0.03 * s, 0.05 * s, SKIN[2]!);
+          oval(px + d * 0.065 * s, py - 0.44 * s, 0.032 * s, 0.018 * s, '#fff');
+          oval(px + d * 0.065 * s, py - 0.44 * s, 0.015 * s, 0.015 * s, '#20140e');
+        }
+        oval(px, py - 0.38 * s, 0.02 * s, 0.035 * s, SKIN[2]!);
+        oval(px, py - 0.3 * s, 0.05 * s, 0.012 * s, '#8c3b35');
+
+        for (const d of [-1, 1]) {
+          const [sx, sy] = [px + d * 0.36 * s, py + 0.04 * s];
+          const [out, down] = handAt(doing, d, t);
+          const [a, b] = [0.55 * s, 0.5 * s];
+          const [dx, dy] = [d * out * s, down * s];
+          const far = Math.min(a + b - 1, Math.max(Math.abs(a - b) + 1, Math.hypot(dx, dy)));
+          const bend = Math.acos((a * a + far * far - b * b) / (2 * a * far));
+          // Elbows hang down.
+          const way = [1, -1].map((side) => Math.atan2(dy, dx) + side * bend).sort((a, b) => Math.sin(b) - Math.sin(a))[0]!;
+          const [ex, ey] = [sx + Math.cos(way) * a, sy + Math.sin(way) * a];
+          const to = Math.atan2(sy + (dy * far) / Math.hypot(dx, dy) - ey, sx + (dx * far) / Math.hypot(dx, dy) - ex);
+          const [wx, wy] = [ex + Math.cos(to) * b, ey + Math.sin(to) * b];
+          limb(ex, ey, wx, wy, 0.075 * s, 0.05 * s, SKIN);
+          limb(sx, sy, ex, ey, 0.115 * s, 0.085 * s, shirt);
+          limb(wx, wy, wx + Math.cos(to) * 0.1 * s, wy + Math.sin(to) * 0.1 * s, 0.055 * s, 0.062 * s, SKIN);
+          for (let k = -1.5; k <= 1.5; k++) limb(wx, wy, wx + Math.cos(to + k * 0.16) * 0.24 * s, wy + Math.sin(to + k * 0.16) * 0.24 * s, 0.018 * s, 0.014 * s, SKIN);
+        }
+      }
+
+      function draw(): void {
+        const g = c.createLinearGradient(0, 0, 0, H);
+        [['#cfc8ba', 0], ['#bdb5a5', 0.74], ['#7d6650', 0.75], ['#5d4a39', 1]].forEach(([f, at]) => g.addColorStop(at as number, f as string));
+        c.fillStyle = g;
+        c.fillRect(0, 0, W, H);
+        c.fillStyle = '#8f9ba3';
+        c.fillRect(W * 0.04, H * 0.08, W * 0.14, H * 0.25);
+        const t = performance.now();
+        w.mannequins!.forEach((p, n) => person(p, n, t));
+        c.fillStyle = `rgb(0 0 0 / ${1 - light})`;
+        c.fillRect(0, 0, W, H);
+      }
+      draw();
+      setInterval(draw, 25);
+      navigator.mediaDevices.getUserMedia = () => Promise.resolve(canvas.captureStream(40));
+    },
+    { people: people.map((p) => ({ ...p })), clapsLate, light },
+  );
+}
+
+export const tell = (page: Page, doing: Doing): Promise<void> =>
+  page.evaluate((doing) => (window as typeof window & { mannequins?: Mannequin[] }).mannequins!.forEach((m) => (m.doing = doing)), doing);

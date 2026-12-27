@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#2f86c9" />
+    <meta name="description" content="The wind throws fruit at your washing, and your hands cut it. Played in front of a camera, for one or two." />
+    <title>Windfall · Plokmin Tools</title>
+    <link rel="icon" href="/icons/windfall.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/windfall-192.png" />
+    <link rel="manifest" href="/tools/windfall/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- The screen: the orchard, scores and setup. Shown unless the link carries a code. -->
+    <div id="screen" class="app" hidden>
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Windfall</h1>
+        <span class="spacer"></span>
+        <span id="phone-state" class="badge" role="status"></span>
+        <button id="stop" class="btn btn-sm" type="button" data-cmd="stop" hidden>Stop <kbd>Esc</kbd></button>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main stage" data-phase="idle">
+        <canvas id="orchard" aria-label="An orchard on a windy day, with a white sheet on the washing line" role="img"></canvas>
+
+        <div id="board" class="board" hidden>
+          <ol id="scores-left" aria-label="Score"></ol>
+          <div id="clock" class="clock" role="timer" aria-label="Seconds left"></div>
+          <ol id="scores-right" aria-label="The other score"></ol>
+        </div>
+        <p id="shout" class="shout" role="status" aria-live="polite" hidden></p>
+        <p id="net-stats" class="net-stats" hidden></p>
+
+        <section id="panel" class="panel" aria-labelledby="panel-title">
+          <div class="pair">
+            <canvas id="qr" class="qr" role="img" aria-label="QR code that turns a phone into a blade"></canvas>
+            <p id="pair-text" class="text-sm"></p>
+            <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
+          </div>
+          <div class="setup stack">
+            <h2 id="panel-title"></h2>
+            <p id="panel-text" class="muted"></p>
+            <div class="fields">
+              <label>Blades
+                <select id="by" class="input" data-cmd="by">
+                  <option value="camera">Hands, by camera</option>
+                  <option value="fingers">Fingers, by swiping</option>
+                </select>
+              </label>
+              <label>Players
+                <select id="players" class="input" data-cmd="players">
+                  <option value="1">1</option>
+                  <option value="2">2, side by side</option>
+                </select>
+              </label>
+              <label>Length
+                <select id="seconds" class="input" data-cmd="seconds">
+                  <option value="30">30 seconds</option>
+                  <option value="60">60 seconds</option>
+                  <option value="90">90 seconds</option>
+                </select>
+              </label>
+              <button class="btn for-camera check-button" type="button" data-cmd="check-camera">Check the camera</button>
+            </div>
+            <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Start <kbd>↵</kbd></button>
+            <ul class="tips text-sm muted">
+              <li class="for-camera"><strong>Stand back.</strong> Two metres or so from the camera, with a light in front of you. The picture never leaves this device.</li>
+              <li class="for-camera"><strong>Hands-free.</strong> Once the camera is on, raise both hands to play again.</li>
+              <li class="for-fingers"><strong>Swipe.</strong> Drag through the fruit with a finger or the mouse.</li>
+              <li><strong>Points.</strong> Apples and pears 1, plums 2, golden apples 5. Keep hitting a pumpkin until it bursts.</li>
+              <li><strong>One go.</strong> Three or more without a pause are worth as many points again.</li>
+              <li><strong>Wasps.</strong> Cutting their nest costs you 3, and for a moment you can’t cut anything.</li>
+            </ul>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- The phone: out of the way, or something to swipe on. -->
+    <main id="player" class="phone blade" data-step="join" hidden>
+      <p id="player-link" class="phone-link" role="status"></p>
+      <section class="blade-step" data-for="join">
+        <h1>Your finger is a blade</h1>
+        <p>For when the big screen has no camera. Swipe here, and cut there.</p>
+        <button id="player-back" class="btn btn-primary phone-main" type="button" data-cmd="rejoin" hidden></button>
+        <form data-cmd="join" class="blade-form">
+          <label for="player-name">Your name</label>
+          <input id="player-name" class="input" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" />
+          <button class="btn btn-primary phone-main" type="submit">Join</button>
+        </form>
+      </section>
+      <section class="blade-step" data-for="full"><h1>Two are playing already</h1></section>
+      <section class="blade-step" data-for="moved">
+        <h1>You’re playing in another tab</h1>
+        <button class="btn btn-primary phone-main" type="button" data-cmd="play-here">Play here instead</button>
+      </section>
+      <section class="blade-step" data-for="left"><h1>You left</h1></section>
+      <section class="blade-step" data-for="play">
+        <div id="pad" class="blade-pad" role="status">
+          <strong id="pad-title">Ready</strong>
+          <span id="pad-detail"></span>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
