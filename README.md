@@ -1,6 +1,6 @@
 # Plokmin Tools
 
-Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine, Kendo, Bowling, Mini Golf, Shuriken, Fishing, Texas Hold’em, FreeCell together, Jigsaw, Crossed Lines, Paperweight, Topping Out, Exit, Pursued, 6 Ball Monty, Lamplighters, Windfall and the Game Lobby are the ones that talk to another device: your phone, directly. On one phone alone, swipe to play the first six, pass Crossed Lines around, drag the pieces in Jigsaw, use the buttons in Topping Out, or both thumbs in Exit, Pursued. Two phones without a big screen are enough for Topping Out and 6 Ball Monty.)
+Small, offline-friendly browser tools behind one launcher. Static site on GitHub Pages: no backend, files never leave the device. (Return Machine, Kendo, Bowling, Mini Golf, Shuriken, Fishing, Texas Hold’em, FreeCell together, Jigsaw, Crossed Lines, Paperweight, Topping Out, Exit, Pursued, 6 Ball Monty, Lamplighters, Windfall, Long Gone and the Game Lobby are the ones that talk to another device: your phone, directly. On one phone alone, swipe to play the first six, pass Crossed Lines around, drag the pieces in Jigsaw, use the buttons in Topping Out, or both thumbs in Exit, Pursued. Two phones without a big screen are enough for Topping Out and 6 Ball Monty.)
 
 **Live:** https://mikhaidn.github.io/PlokminTools/
 
@@ -24,6 +24,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | [6 Ball Monty](tools/six-ball-monty/) | A puzzle battle for up to eight in a pool hall. Drop balls three at a time on a hex table: six of a colour are gone, and a triangle, line or hexagon sends eight-balls to somebody else. Alone, you play Monty. Two phones can play without a big screen. |
 | [Lamplighters](tools/lamplighters/) | A board game for one to eight in the Game Lobby, with computer players for the empty places. Throw a die, light the town in your colour, and win the matches for it in short rounds of the other games between turns. |
 | [Windfall](tools/windfall/) | The wind throws fruit at your washing, and your bare hands cut it. One or two people in front of the computer's camera, whose pictures stay on the device. Without a camera, swipe with a finger, the mouse or a phone. |
+| [Long Gone](tools/long-gone/) | Baseball in a cornfield: a scarecrow pitches, crows field, and home runs pop the corn. One or two people swing their bare hands in front of the computer's camera, whose pictures stay on the device, or their phones. |
 | [Dojo](tools/dojo/) | Sixteen coding challenges in four levels: one thing at a time, things overlap, things fail, things die. Your code runs in a sealed box with its own clock and database. When an order of events breaks it, you see that order step by step. |
 
 **Gamepads.** An Xbox controller, or any other that browsers lay out the same way, plays the phone games too, over Bluetooth or a cable. Pair it with the TV's computer and press any button to join, or pair it with your phone and it takes over from motion and touch. In the Game Lobby it can do everything the host's phone does. Texas Hold’em, FreeCell, Crossed Lines and Paperweight need a phone, where a gamepad works the buttons, and Windfall needs hands.
@@ -53,6 +54,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | 6 Ball Monty | `start`, `stop`, `mode <monty\|practice>`, `level <calm\|keen\|fierce>`, `pace <easy\|normal\|quick>`, `leave <1-8>`, `play-here-too`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
 | Lamplighters | `throw <player>`, `pick <player> <number>`, `go-on`, `mute`, `music`. On a phone: `throw`, `pick <number>` |
 | Windfall | `start`, `stop`, `by <camera\|fingers>`, `players <1\|2>`, `seconds <30\|60\|90>`, `swipe <x y x y>`, `check-camera`, `camera-lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
+| Long Gone | `start`, `stop`, `by <camera\|phones>`, `players <1\|2>`, `pitches <10\|15\|20>`, `level <rookie\|regular\|star>`, `swing [1\|2]`, `check-camera`, `camera-lag <ms>`, `screen-delay <ms>`, `stats`, `mute`, `music`, `copy-link` |
 | Dojo | `run`, `hint`, `next`, `levels`, `challenge <name>`, `line <n>`, `copy`, `start-over`, `bring-back` |
 
 Tools register theirs with `installPalette([...])`. See `src/shared/commands.ts`.
@@ -90,7 +92,7 @@ That copies `scripts/template/` to `tools/color-picker/` and registers it in `sr
 
 ## Add a camera game
 
-`src/camera/` finds people in the camera, checks whether it is good enough, and measures how far behind it is. [The notes](src/camera/README.md) say how to use it, and [Windfall](tools/windfall/) is the example.
+`src/camera/` finds people in the camera, checks whether it is good enough, and measures how far behind it is. [The notes](src/camera/README.md) say how to use it, and [Windfall](tools/windfall/) and [Long Gone](tools/long-gone/) are the examples.
 
 ## Add a Dojo challenge
 

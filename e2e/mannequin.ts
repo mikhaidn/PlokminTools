@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-/** What each of them does: stand still, clap on the beats of the camera check, swing both arms, or hold both hands up. */
-export type Doing = 'stand' | 'clap' | 'swing' | 'up';
+/** What each of them does: stand still, clap on the beats of the camera check, swing both arms, hold both hands up, or bat at every pitch that isn't wild. */
+export type Doing = 'stand' | 'clap' | 'swing' | 'up' | 'bat';
 export interface Mannequin {
   /** Between the shoulders, 0 to 1 across the camera's own picture, and the length of the upper body in its heights. */
   x: number;
@@ -22,6 +22,7 @@ export async function putMannequins(page: Page, people: readonly Mannequin[], { 
       const c = canvas.getContext('2d')!;
       let beats = 0;
       let beatAt = -Infinity;
+      let batAt = Infinity;
 
       const SKIN = ['#e8b595', '#d9a282', '#a06a4c'];
       const SHIRTS = [['#d8604c', '#b5402f', '#7c2a1f'], ['#4fae7c', '#2f8a5c', '#1c5a3b']];
@@ -50,6 +51,16 @@ export async function putMannequins(page: Page, people: readonly Mannequin[], { 
           // In the picture: both sweep from side to side and up and down, out of step.
           const p = t / 1000;
           return side < 0 ? [0.15 + 0.75 * Math.sin(p * 7), -0.25 + 0.6 * Math.cos(p * 4.3)] : [0.15 + 0.75 * Math.cos(p * 6.1), -0.25 + 0.6 * Math.sin(p * 4.9)];
+        }
+        if (doing === 'bat') {
+          // Both hands at the right shoulder, and round to the left: in the picture that is from left to right.
+          const { arrives, wild }: DOMStringMap = document.querySelector<HTMLElement>('.stage')?.dataset ?? {};
+          if (arrives && wild === undefined) batAt = Number(arrives) + clapsLate;
+          // Round in a quarter of a second, and slowly back again.
+          const part = (from: number, ms: number) => Math.min(1, Math.max(0, (t - from) / ms));
+          const p = part(batAt - 130, 260) - part(batAt + 900, 700);
+          const across = -0.55 + 1.3 * p * p * (3 - 2 * p);
+          return [side * across - 0.36, 0.1];
         }
         if (doing === 'clap') {
           const pips = document.querySelectorAll('.check-pips .is-on').length;

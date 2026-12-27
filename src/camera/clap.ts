@@ -16,8 +16,9 @@ const EARLY_MS = 180;
 /** In upper bodies: hands this close may be clapping, and had to be this much further apart just before. */
 const TOGETHER = 0.75;
 const OPENED = 0.35;
-/** They count as meeting this far above their closest: the end of the movement is slow and hard to time. */
-const MEET = 0.12;
+/** Parts of the way they closed, still to go. The end is hard to time, because hands that touch hide each other, so these two say when it was. */
+const NEARLY = 0.25;
+const HALFWAY = 0.5;
 /** Nobody claps twice this fast. Hands that cross would look like it. */
 const APART_MS = 280;
 
@@ -39,14 +40,20 @@ export class Claps {
     if (closest.gap > TOGETHER || this.widest - closest.gap < OPENED || gap - closest.gap < OPENED / 2) return null;
 
     const met = this.past.indexOf(closest);
-    let i = met;
-    while (i > 0 && this.past[i - 1]!.gap < closest.gap + MEET) i--;
-    const [before, after] = [this.past[i - 1], this.past[i]!];
+    const coming = this.past.slice(0, met + 1);
+    const way = this.widest - closest.gap;
+    /** When they were last this far apart on the way in. */
+    const passed = (part: number) => {
+      const level = closest.gap + part * way;
+      const i = coming.findLastIndex((p) => p.gap > level);
+      const [before, after] = [coming[i], coming[i + 1]];
+      return before && after && before.at + ((before.gap - level) / (before.gap - after.gap)) * (after.at - before.at);
+    };
+    const [halfway, nearly] = [passed(HALFWAY), passed(NEARLY)];
     this.past.splice(0, met + 1);
     this.widest = gap;
-    if (!before) return null; // they were together all along
-    const part = (before.gap - closest.gap - MEET) / (before.gap - after.gap);
-    const clap = before.at + part * (after.at - before.at);
+    if (halfway === undefined || nearly === undefined) return null; // they were together all along
+    const clap = Math.min(closest.at, nearly + ((nearly - halfway) * NEARLY) / (HALFWAY - NEARLY));
     if (clap - this.last < APART_MS) return null;
     return (this.last = clap);
   }

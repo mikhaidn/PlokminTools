@@ -1,0 +1,285 @@
+/* The park keeps its own evening in both themes; everything around it uses the tokens. */
+.stage {
+  --lg-sky: #2e2562;
+  --lg-sky-mid: #a8477a;
+  --lg-sky-low: #ffb25c;
+  --lg-sun: #ffe39a;
+  --lg-hill: #5a3569;
+  --lg-corn: #a98a2c;
+  --lg-corn-dark: #5f6a2a;
+  --lg-corn-top: #e0b03c;
+  --lg-grass: #3f8a4d;
+  --lg-grass-light: #4c9c58;
+  --lg-dirt: #c07a4a;
+  --lg-line: #fff6e3;
+  --lg-fence: #24443f;
+  --lg-fence-top: #ffd23f;
+  --lg-ink: #1d1530;
+  --lg-straw: #f0cb6c;
+  --lg-shirt: #4a78c9;
+  --lg-patch: #d9553f;
+  --lg-hat: #6b4226;
+  --lg-crow: #191a2e;
+  --lg-beak: #ffb02e;
+  --lg-ball: #ffffff;
+  --lg-seam: #d8342f;
+  --lg-wild: #58d3ff;
+  --lg-wood: #e8b670;
+  --lg-barn: #b8362f;
+  --lg-roof: #5b2436;
+  --lg-steel: #a9b5c9;
+  --lg-lamp: #fff3b0;
+  --lg-pop: #fffaf0;
+  --lg-pop-dark: #f0b944;
+  background: var(--lg-sky);
+}
+.stage[data-by='camera'] .for-phones,
+.stage[data-by='phones'] .for-camera {
+  display: none;
+}
+/* Raised hands fill it up. */
+#start {
+  background-image: linear-gradient(90deg, #12875a calc(var(--yes, 0) * 100%), transparent 0);
+}
+
+/* ---------- Over the park ---------- */
+.board {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.board[hidden] {
+  display: none;
+}
+.lanes {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  height: 100%;
+}
+.lane {
+  position: relative;
+  container-type: inline-size;
+}
+[data-player='1'] {
+  --who: var(--player-1);
+}
+[data-player='2'] {
+  --who: var(--player-2);
+}
+.card {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  display: grid;
+  grid-template: 'who who' auto 'runs bases' auto 'counts counts' auto / auto auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-5);
+  padding: var(--space-2) var(--space-4);
+  color: var(--stage-on-glass);
+  background: var(--stage-glass);
+  border-bottom: 6px solid var(--who);
+  border-radius: var(--radius-md);
+}
+/* The second park has its card on the far side, clear of the pitches in the middle. */
+.lane + .lane .card {
+  right: var(--space-3);
+  left: auto;
+}
+.who {
+  grid-area: who;
+  font-size: clamp(var(--text-sm), 1.4vw, 1.4rem);
+  white-space: nowrap;
+}
+.card b {
+  grid-area: runs;
+  font-size: clamp(2rem, 4.4vw, 4.5rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+/* First on the right, second at the top, third on the left. */
+.bases {
+  grid-area: bases;
+  position: relative;
+  width: clamp(44px, 5vw, 84px);
+  aspect-ratio: 1.5;
+}
+.bases i {
+  position: absolute;
+  width: 34%;
+  aspect-ratio: 1;
+  border: 2px solid var(--stage-on-glass);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.bases .is-on {
+  background: var(--who);
+}
+.bases i:nth-child(1) {
+  top: 68%;
+  left: 82%;
+}
+.bases i:nth-child(2) {
+  top: 28%;
+  left: 50%;
+}
+.bases i:nth-child(3) {
+  top: 68%;
+  left: 18%;
+}
+.counts {
+  grid-area: counts;
+  display: flex;
+  gap: var(--space-4);
+}
+.lamps {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.lamps::before {
+  font-size: clamp(var(--text-xs), 1vw, 1rem);
+  opacity: 0.8;
+}
+.is-strikes::before {
+  content: 'Strikes';
+}
+.is-outs::before {
+  content: 'Outs';
+}
+.lamps i {
+  width: clamp(9px, 0.9vw, 15px);
+  aspect-ratio: 1;
+  border: 2px solid var(--stage-on-glass);
+  border-radius: 50%;
+}
+.is-strikes .is-on {
+  background: #ffd23f;
+}
+.is-outs .is-on {
+  background: #ff5a4d;
+}
+.pitches {
+  position: absolute;
+  top: var(--space-3);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  min-width: 5em;
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  color: var(--stage-on-glass);
+  background: var(--stage-glass);
+  border-radius: var(--radius-md);
+  transform: translateX(-50%);
+}
+.pitches b {
+  font-size: clamp(1.75rem, 3.6vw, 3.75rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+}
+.pitches span {
+  font-size: clamp(var(--text-xs), 1vw, 1rem);
+}
+.verdict {
+  position: absolute;
+  inset: auto 0 9%;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  text-align: center;
+  animation: verdict 0.22s ease-out;
+}
+.verdict[hidden] {
+  display: none;
+}
+.verdict strong {
+  font-size: clamp(2.25rem, min(15cqw, 15vh), 11rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: #fff;
+  -webkit-text-stroke: 0.14em var(--lg-ink);
+  paint-order: stroke fill;
+}
+.verdict[data-tone='great'] strong {
+  color: #ffd23f;
+}
+.verdict[data-tone='good'] strong {
+  color: #9af08e;
+}
+.verdict[data-tone='bad'] strong {
+  color: #ffb3a6;
+}
+.verdict span {
+  padding: var(--space-1) var(--space-4);
+  font-size: clamp(var(--text-md), min(4cqw, 3.4vh), 2.2rem);
+  color: var(--stage-on-glass);
+  background: var(--stage-glass);
+  border-radius: 999px;
+}
+@keyframes verdict {
+  from {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .verdict {
+    animation: none;
+  }
+}
+.shout {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  margin: 0;
+  font-size: clamp(3rem, 12vw, 13rem);
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+  text-align: center;
+  letter-spacing: -0.03em;
+  -webkit-text-stroke: 0.14em var(--lg-ink);
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+.shout[hidden] {
+  display: none;
+}
+@media (max-width: 720px) {
+  .pitches {
+    top: auto;
+    bottom: var(--space-2);
+  }
+  .card {
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-1) var(--space-3);
+  }
+  .counts {
+    display: grid;
+    gap: 0;
+  }
+  .verdict {
+    bottom: 18%;
+  }
+}
+
+/* The phone, while the camera does the work. */
+.phone-away {
+  display: none;
+}
+.phone[data-away] .phone-away {
+  display: grid;
+  gap: var(--space-4);
+  margin: auto 0;
+  font-size: var(--text-lg);
+  color: var(--text-muted);
+}
+.phone[data-away] .phone-away h1 {
+  color: var(--text);
+}
+.phone[data-away] .phone-step[data-for] {
+  display: none;
+}

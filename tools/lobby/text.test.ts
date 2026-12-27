@@ -34,6 +34,12 @@ it('follows a game from start to finish', () => {
   expect(phoneScreen(r, 0)).toMatchObject({ title: 'Ben wins', start: { text: 'Start the next game' }, back: true });
 });
 
+it('has nobody pick anything up for the camera', () => {
+  const r = R.start(R.choose(three, 0, 'long-gone'), 2);
+  expect(cardFor(r)?.title).toBe('Put your phones away');
+  expect(cardFor(R.setOption(r, 'long-gone', 'by', 'phones'))?.title).toBe('Pick up your bats');
+});
+
 it('lets everybody win a game that is solved together', () => {
   const r = R.start(R.choose(three, 0, 'freecell'), 8);
   expect(cardFor(r)?.title).toBe('Pick up your cards');

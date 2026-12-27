@@ -10,6 +10,7 @@ import holdem from './art/holdem.webp';
 import jigsaw from './art/jigsaw.webp';
 import kendo from './art/kendo.webp';
 import lamplighters from './art/lamplighters.webp';
+import longGone from './art/long-gone.webp';
 import golf from './art/mini-golf.webp';
 import paperweight from './art/paperweight.webp';
 import tennis from './art/return-machine.webp';
@@ -19,7 +20,7 @@ import topping from './art/topping-out.webp';
 import windfall from './art/windfall.webp';
 
 /** What a figure waiting for this game holds. */
-export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp' | 'rack' | 'apple';
+export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp' | 'rack' | 'apple' | 'bat';
 
 /** Something the host can choose about a game. The game gets it in `play`. */
 export interface Option {
@@ -66,6 +67,8 @@ export interface Game {
   together?: string;
   /** Can't be played with a gamepad at the big screen: there is something to hide, or to draw. */
   phoneOnly?: true;
+  /** Set like this, nobody holds anything, so it doesn't wait for people to pick up their phones. */
+  handsFree?: Readonly<Record<string, string>>;
   /** Shares a poster with the others of its kind (KINDS). */
   kind?: string;
   options: readonly Option[];
@@ -133,6 +136,17 @@ export const GAMES: readonly Game[] = [
       { id: 'by', name: 'Blades', values: [{ value: 'camera', name: 'Hands, by camera' }, { value: 'fingers', name: 'Swipe on phones' }], usual: 'camera' },
       { id: 'seconds', name: 'Seconds', values: [{ value: '30', name: '30' }, { value: '60', name: '60' }, { value: '90', name: '90' }], usual: '60' },
     ],
+    handsFree: { by: 'camera' },
+    actions: [{ id: 'camera', name: 'Check the camera' }],
+  },
+  {
+    slug: 'long-gone', name: 'Long Gone', about: 'Hit it into the corn, by camera', fewest: 1, seats: 2, hash: 'bat', thing: 'bat', prop: 'bat', art: longGone, focus: '45%',
+    options: [
+      { id: 'by', name: 'Bats', values: [{ value: 'camera', name: 'Bare hands, by camera' }, { value: 'phones', name: 'Phones' }], usual: 'camera' },
+      { id: 'level', name: 'Scarecrow', values: [{ value: 'rookie', name: 'Rookie' }, { value: 'regular', name: 'Regular' }, { value: 'star', name: 'Star' }], usual: 'rookie' },
+      { id: 'pitches', name: 'Pitches', values: [{ value: '10', name: '10' }, { value: '15', name: '15' }, { value: '20', name: '20' }], usual: '10' },
+    ],
+    handsFree: { by: 'camera' },
     actions: [{ id: 'camera', name: 'Check the camera' }],
   },
   {
@@ -233,3 +247,6 @@ export const gameBy = (slug: string): Game => GAMES.find((g) => g.slug === slug)
 export function settingsFor(game: Game, players: number, chosen: Readonly<Record<string, string>> = {}): { option: Option; value: string }[] {
   return game.options.filter((o) => !o.alone || players < 2).map((option) => ({ option, value: option.values.some((v) => v.value === chosen[option.id]) ? chosen[option.id]! : option.usual }));
 }
+
+export const handsFree = (game: Game, chosen?: Readonly<Record<string, string>>): boolean =>
+  !!game.handsFree && settingsFor(game, game.seats, chosen).every(({ option, value }) => (game.handsFree![option.id] ?? value) === value);
