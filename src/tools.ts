@@ -176,6 +176,14 @@ export const tools: Tool[] = [
     tags: ['puzzle', 'balls', 'hexagon', 'battle', 'versus', 'game', 'phone', 'keyboard', 'gamepad', 'multiplayer', 'party'],
     status: 'beta',
   },
+  {
+    slug: 'windfall',
+    name: 'Windfall',
+    description: 'The wind throws fruit at your washing, and your hands cut it. Stand in front of the camera, one or two of you, or swipe with a finger.',
+    icon: '🍎',
+    tags: ['fruit', 'slice', 'camera', 'body', 'hands', 'kinect', 'game', 'swipe', 'party', 'multiplayer'],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 

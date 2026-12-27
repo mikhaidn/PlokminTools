@@ -16,9 +16,10 @@ import tennis from './art/return-machine.webp';
 import monty from './art/six-ball-monty.webp';
 import shuriken from './art/shuriken.webp';
 import topping from './art/topping-out.webp';
+import windfall from './art/windfall.webp';
 
 /** What a figure waiting for this game holds. */
-export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp' | 'rack';
+export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp' | 'rack' | 'apple';
 
 /** Something the host can choose about a game. The game gets it in `play`. */
 export interface Option {
@@ -125,6 +126,14 @@ export const GAMES: readonly Game[] = [
   {
     slug: 'fishing', name: 'Fishing', about: 'Your phone is a rod', fewest: 1, seats: 8, latecomers: true, hash: 'rod', thing: 'fishing rod', prop: 'rod', art: fishing, focus: '70%',
     options: [{ id: 'minutes', name: 'Minutes', values: [{ value: '1', name: '1' }, { value: '2', name: '2' }, { value: '3', name: '3' }], usual: '2' }],
+  },
+  {
+    slug: 'windfall', phoneOnly: true, name: 'Windfall', about: 'Your hands are blades, by camera', fewest: 1, seats: 2, hash: 'blade', thing: 'blades', prop: 'apple', art: windfall, focus: '40%',
+    options: [
+      { id: 'by', name: 'Blades', values: [{ value: 'camera', name: 'Hands, by camera' }, { value: 'fingers', name: 'Swipe on phones' }], usual: 'camera' },
+      { id: 'seconds', name: 'Seconds', values: [{ value: '30', name: '30' }, { value: '60', name: '60' }, { value: '90', name: '90' }], usual: '60' },
+    ],
+    actions: [{ id: 'camera', name: 'Check the camera' }],
   },
   {
     slug: 'topping-out', name: 'Topping Out', about: 'Knock them off the slab', fewest: 1, seats: 8, hash: 'pad', thing: 'controller', prop: 'spanner', art: topping, focus: '54%',

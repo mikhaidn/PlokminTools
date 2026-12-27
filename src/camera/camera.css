@@ -1,0 +1,222 @@
+/* While nobody is looking at it, but the tracker is. */
+body > .camera-eye {
+  position: fixed;
+  width: 2px;
+  height: 2px;
+  opacity: 0.01;
+  pointer-events: none;
+}
+
+/* The camera check, big enough to read from the other side of the room. */
+.camera-check {
+  --check-yes: #7ee08a;
+  --check-maybe: #ffd34d;
+  --check-no: #ff8d7a;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  justify-items: center;
+  gap: clamp(var(--space-2), 2vh, var(--space-5));
+  padding: clamp(var(--space-3), 3vh, 40px) var(--space-4);
+  color: #f4f2ff;
+  text-align: center;
+  background: #10131c;
+}
+.camera-check :is(h2, p, ul) {
+  margin: 0;
+}
+.camera-check h2 {
+  font-size: clamp(1.75rem, 7vh, 5rem);
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.camera-check p {
+  min-height: 1.4em;
+  font-size: clamp(1rem, 3vh, 2rem);
+  opacity: 0.85;
+}
+/* As large as fits, in the shape of the picture. */
+.check-view {
+  position: relative;
+  grid-row: 2;
+  grid-column: 1;
+  align-self: center;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: var(--wide, 1.778);
+  overflow: hidden;
+  background: #1c2130;
+  border-radius: var(--radius-lg);
+}
+@supports (width: 1cqh) {
+  .camera-check {
+    container-type: size;
+  }
+  .check-view {
+    width: min(100%, 62cqh * var(--wide, 1.778));
+    height: auto;
+  }
+}
+.check-view > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.check-view video {
+  object-fit: cover;
+  transform: scaleX(-1);
+  filter: brightness(0.75);
+}
+.check-person path {
+  fill: rgb(255 255 255 / 0.06);
+  stroke: #fff;
+  stroke-width: 5px;
+  stroke-dasharray: 14 12;
+  stroke-linejoin: round;
+}
+.check-person text {
+  font: 700 6px var(--font-sans);
+  fill: var(--who);
+  stroke: #10131c;
+  stroke-width: 1.4px;
+  paint-order: stroke;
+}
+.check-person.is-in path {
+  fill: color-mix(in srgb, var(--check-yes) 22%, transparent);
+  stroke: var(--check-yes);
+  stroke-dasharray: none;
+}
+.camera-check:not([data-step='stand']) .check-person path {
+  display: none;
+}
+
+/* Two hands that meet on the beat. */
+.check-beat {
+  display: none;
+  position: relative;
+  grid-row: 2;
+  grid-column: 1;
+  place-self: end center;
+  width: min(70%, 60vh);
+  height: clamp(70px, 17vh, 180px);
+  margin-bottom: 2vh;
+}
+.check-beat i {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 100%;
+  aspect-ratio: 0.5;
+  background: #fff;
+  border: 6px solid #10131c;
+  border-radius: 999px 0 0 999px;
+  transform: translateX(calc(-100% - var(--apart, 1) * 130%));
+}
+.check-beat i + i {
+  border-radius: 0 999px 999px 0;
+  transform: translateX(calc(var(--apart, 1) * 130%));
+}
+.check-pips {
+  display: none;
+  gap: var(--space-3);
+  grid-row: 3;
+}
+.check-pips i {
+  width: clamp(14px, 2.6vh, 26px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.22);
+}
+.check-pips .is-on {
+  background: var(--check-yes);
+}
+.camera-check[data-step='clap'] .check-beat {
+  display: block;
+}
+.camera-check[data-step='clap'] .check-pips {
+  display: flex;
+}
+
+/* What came out. */
+.check-findings {
+  display: none;
+  grid-row: 2;
+  grid-column: 1;
+  align-content: center;
+  gap: clamp(var(--space-2), 2.4vh, var(--space-5));
+  padding: 0;
+  text-align: left;
+  list-style: none;
+}
+.check-findings li {
+  display: grid;
+  padding: clamp(var(--space-2), 2vh, var(--space-5)) clamp(var(--space-4), 3vw, 48px);
+  font-size: clamp(1.1rem, 3.6vh, 2.4rem);
+  line-height: 1.3;
+  background: #1c2130;
+  border-left: 12px solid var(--check-yes);
+  border-radius: var(--radius-md);
+}
+.check-findings [data-grade='fair'] {
+  border-color: var(--check-maybe);
+}
+.check-findings [data-grade='poor'] {
+  border-color: var(--check-no);
+}
+.check-findings span {
+  font-size: 0.8em;
+  opacity: 0.85;
+}
+.camera-check[data-step='verdict'] .check-findings {
+  display: grid;
+}
+.camera-check[data-step='verdict'] .check-view {
+  visibility: hidden;
+}
+.camera-check[data-grade='good'] h2 {
+  color: var(--check-yes);
+}
+.camera-check[data-grade='fair'] h2 {
+  color: var(--check-maybe);
+}
+.camera-check[data-grade='poor'] h2 {
+  color: var(--check-no);
+}
+.check-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: center;
+  grid-row: 4;
+}
+.check-buttons .btn {
+  height: 44px;
+  padding: 0 var(--space-5);
+  font-size: var(--text-md);
+}
+/* Fills up until it goes by itself. */
+.camera-check[data-step='verdict'] .btn-primary {
+  background: linear-gradient(90deg, var(--accent) calc(var(--part, 1) * 100%), color-mix(in srgb, var(--accent) 45%, #10131c) 0);
+}
+.camera-check:not([data-step='verdict']) [data-cmd='check-again'] {
+  display: none;
+}
+.check-wait {
+  grid-row: 2;
+  align-self: center;
+  width: clamp(60px, 14vh, 140px);
+  aspect-ratio: 1;
+  border: 10px solid rgb(255 255 255 / 0.2);
+  border-top-color: var(--check-yes);
+  border-radius: 50%;
+  animation: check-wait 1s linear infinite;
+}
+@keyframes check-wait {
+  to {
+    rotate: 1turn;
+  }
+}
