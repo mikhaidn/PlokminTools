@@ -12,7 +12,7 @@ It is in the [Game Lobby](../lobby/README.md) too, with a table for everybody in
 
 **With a phone,** all the tables are on it too, yours the largest, so you can look at your thumb or at the big screen.
 
-**Two phones and no TV?** Open the page on one of them and scan its code with the other, or send the link. Everybody plays on their own phone. The first phone has to keep the page open, because it is the one that keeps score.
+**Two to eight phones and no TV?** Open the page on one of them, and let the others scan its code or open its link. Every phone shows who is in so far. Once everybody is there, anybody can press **Rack ’em**, and all the tables start together. Whoever comes later is in the next match. The first phone has to keep the page open, because it is the one that keeps score.
 
 **Only one phone?** Open the page on it and press **Play Monty**. Once it has loaded, it works offline too.
 

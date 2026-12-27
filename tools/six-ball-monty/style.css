@@ -188,6 +188,17 @@
 .who li[data-side='monty'] {
   --mine: var(--sb-brass);
 }
+.my-name {
+  display: grid;
+  gap: var(--space-1);
+}
+.my-name[hidden] {
+  display: none;
+}
+.my-name label {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
 .stage .fields {
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
 }
@@ -320,6 +331,18 @@
   background: color-mix(in srgb, var(--sb-ink) 70%, transparent);
   border-radius: var(--radius-lg);
 }
+/* Everybody in the lobby, on the carpet instead of a panel. */
+.pad-page .who[hidden] {
+  display: none;
+}
+.pad-page .who li {
+  color: var(--sb-cream);
+  background: color-mix(in srgb, var(--sb-ink) 70%, transparent);
+}
+.pad-page .who li span {
+  margin-left: auto;
+  opacity: 0.8;
+}
 /* With a table there, words lie over it, and only when there are any. */
 .pad-page[data-table] .how {
   display: none;
@@ -339,6 +362,6 @@
   border-radius: var(--radius-lg);
 }
 /* The lobby starts the matches. */
-html[data-lobby] #pad-start {
+html[data-lobby] :is(#pad-start, #pad-who) {
   display: none;
 }

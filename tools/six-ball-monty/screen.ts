@@ -2,6 +2,7 @@
 import { Cast } from '../../src/motion/cast.ts';
 import { musicCommand } from '../../src/motion/music.ts';
 import { Phones } from '../../src/motion/phones.ts';
+import { LONGEST_NAME, tidyName } from '../../src/motion/protocol.ts';
 import { Rollback } from '../../src/motion/rollback.ts';
 import type { Seat } from '../../src/motion/seats.ts';
 import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
@@ -21,6 +22,8 @@ import { HallView, type Seen } from './view.ts';
 import { feltBy, packMatch, readFromPhone, type PhoneView, type Said } from './wire.ts';
 
 const SETTINGS_KEY = 'plokmin:six-ball-monty';
+/** What whoever plays on this very screen is called. */
+const NAME_KEY = 'plokmin:six-ball-monty:name';
 /** Half a second of history: a move can be this late and still count from when it was made. */
 const WINDOW = 30;
 /** After a pause longer than this the match goes on where it was instead of catching up. */
@@ -82,8 +85,10 @@ export function startScreen(): void {
 
   // ---------- Who plays ----------
 
+  let myName = tidyName(localStorage.getItem(NAME_KEY) ?? '');
   const names = (): Names =>
     players.who.map((device) => {
+      if (device === 'touch') return myName || null;
       const seat = seatOf(device);
       return seat === null ? null : phones.nameOf(seat);
     });
@@ -197,6 +202,12 @@ export function startScreen(): void {
         if (seatOf(device) !== null) throw new Error('Close the page on that phone instead');
         leave(device);
       } },
+      { id: 'name', title: 'Say what you are called, if you play on this screen', args: '<your name>', enabled: idle, run: (a) => {
+        myName = tidyName(a);
+        localStorage.setItem(NAME_KEY, myName);
+        $<HTMLInputElement>('#screen-name').value = myName;
+        showPlayers();
+      } },
       { id: 'play-here-too', title: 'Play on this screen too', enabled: () => idle() && canPlayHere(), run: () => join('touch') },
       { id: 'lag', title: 'Pretend the network is slow (to see rollback work)', args: '<ms>', run: (a) => {
         const n = Number(a.replace(/\s*ms$/, ''));
@@ -285,6 +296,7 @@ export function startScreen(): void {
       }),
       ...(players.count && players.count < MOST && canPlayHere() ? [h('li', {}, h('button', { type: 'button', className: 'btn btn-sm', dataset: { cmd: 'play-here-too' } }, 'Play on this screen too'))] : []),
     );
+    $('#my-name').hidden = phones.inLobby || mine() === null;
     for (const el of document.querySelectorAll<HTMLElement>('.for-one')) el.hidden = !alone || (el.contains($('#level')) && settings.mode === 'practice');
     shown = '';
   }
@@ -391,6 +403,11 @@ export function startScreen(): void {
 
   // Whoever opens this on a phone means to play on it, also once others have joined.
   if (handheld && !phones.inLobby) players.join('touch');
+  const nameBox = $<HTMLInputElement>('#screen-name');
+  nameBox.maxLength = LONGEST_NAME;
+  nameBox.value = myName;
+  // Whoever types it and goes straight to Start means it too.
+  nameBox.addEventListener('change', () => void palette.exec(`name ${nameBox.value}`));
   showSettings();
   requestAnimationFrame(frame);
 }
