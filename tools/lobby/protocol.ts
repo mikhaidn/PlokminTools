@@ -2,6 +2,7 @@
  * What the lobby and a phone say to each other. A game's own messages travel over the same
  * connection, and are told apart by having no `r`.
  */
+import { HALVES } from '../../src/motion/keyboard.ts';
 import { tidyName } from '../../src/motion/protocol.ts';
 import { MOST_SEATS } from '../../src/motion/seats.ts';
 import type { Chosen, Outer, Person, Phase, Room } from './room.ts';
@@ -15,6 +16,8 @@ export type ToLobby =
   /** The phone is ready for the game that is about to start. */
   | { r: 'ready' }
   | { r: 'leave' }
+  /** The next player is me, while everybody lines up. Or else: I don't sit out any more. */
+  | { r: 'here' }
   // The rest is for the host.
   | { r: 'voting'; on: boolean }
   | { r: 'start' }
@@ -26,6 +29,8 @@ export type ToLobby =
   | { r: 'option'; game: string; id: string; value: string }
   /** One of the game's own actions. */
   | { r: 'act'; id: string }
+  /** Everybody presses in the order they want to play. */
+  | { r: 'lineup'; to: 'open' | 'done' | 'cancel' }
   | { r: 'host'; n: number }
   | { r: 'remove'; n: number };
 
@@ -67,6 +72,8 @@ export function readToLobby(data: unknown): ToLobby | null {
       return typeof m.on === 'boolean' ? { r: m.r, on: m.on } : null;
     case 'option':
       return slug(m.game) && slug(m.id) && slug(m.value) ? { r: 'option', game: m.game, id: m.id, value: m.value } : null;
+    case 'lineup':
+      return m.to === 'open' || m.to === 'done' || m.to === 'cancel' ? { r: 'lineup', to: m.to } : null;
     case 'act':
       return slug(m.id) ? { r: 'act', id: m.id } : null;
     case 'host':
@@ -75,6 +82,7 @@ export function readToLobby(data: unknown): ToLobby | null {
     case 'beat':
     case 'ready':
     case 'leave':
+    case 'here':
     case 'start':
     case 'back':
     case 'again':
@@ -88,7 +96,7 @@ function readPerson(v: unknown): Person | null {
   const p = v as Person | null;
   if (typeof p !== 'object' || p === null || !place(p.n) || typeof p.name !== 'string' || typeof p.here !== 'boolean') return null;
   if (!Number.isInteger(p.wins) || !(p.vote === null || slug(p.vote))) return null;
-  return { n: p.n, name: tidyName(p.name), here: p.here, wins: p.wins, vote: p.vote, ...(p.pad === true && { pad: true as const }), ...(p.com === true && { com: true as const }) };
+  return { n: p.n, name: tidyName(p.name), here: p.here, wins: p.wins, vote: p.vote, ...(p.pad === true && { pad: true as const }), ...(HALVES.includes(p.keys!) && { keys: p.keys! }), ...(p.out === true && { out: true as const }), ...(p.com === true && { com: true as const }) };
 }
 
 /** A page from before a game had options has none to tell. */
@@ -114,7 +122,7 @@ export function readRoom(v: unknown): Room | null {
   const chairs = r.chairs ?? seats;
   const phase = PHASES.find((p) => p === r.phase);
   if (!phase || !people.every((p) => p !== null) || !(host === null || place(host)) || !slug(pick) || typeof voting !== 'boolean' || !Number.isInteger(round)) return null;
-  return places(line) && places(seats) && places(chairs) && places(ready) && places(winners) ? { people, host, phase, pick, voting, line, seats, chairs, ready, winners, round, owner: place(r.owner) ? r.owner : host, paused: r.paused === true, options: readOptions(r.options), outer: readOuter(r.outer) } : null;
+  return places(line) && places(seats) && places(chairs) && places(ready) && places(winners) ? { people, host, phase, pick, voting, line, seats, chairs, ready, winners, round, owner: place(r.owner) ? r.owner : host, paused: r.paused === true, options: readOptions(r.options), outer: readOuter(r.outer), lineup: places(r.lineup) ? r.lineup : null } : null;
 }
 
 export function readFromLobby(data: unknown): FromLobby | null {

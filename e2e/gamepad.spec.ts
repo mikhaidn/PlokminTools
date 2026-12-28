@@ -53,6 +53,15 @@ test('two gamepads run the lobby without a phone: join, choose, fight, pause, an
   await press(page, 'a', 1);
   await expect(page.locator('.person')).toHaveText(['Pad 1', 'Pad 2']);
 
+  // The host's gamepad and a mouse share a corner. It is for whichever was used last.
+  await page.mouse.move(700, 600);
+  await page.mouse.move(720, 620);
+  await expect(page.locator('#mouse-keys')).toBeVisible();
+  await expect(page.locator('#pad-menu')).toBeHidden();
+  await press(page, 'b');
+  await expect(page.locator('#mouse-keys')).toBeHidden();
+  await expect(page.locator('#pad-menu')).toBeVisible();
+
   // Only the first one is the host.
   await press(page, 'right', 1);
   const front = page.locator('.world.is-ahead');

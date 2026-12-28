@@ -7,6 +7,7 @@ export const PULL_MS = 2200;
 const ACROSS_S = 1.1;
 
 export const discPad: PadGame = {
+  gentle: true,
   help: [['Left stick', 'aim'], ['Hold A', 'power, let go to throw'], ['Right stick', 'tilt as you let go'], ['LB, RB', 'another disc'], ['B', 'cancel']],
   hand: (out) => {
     const windup = new Windup(PULL_MS);

@@ -6,6 +6,7 @@ export const METER_MS = 1700;
 const ACROSS_S = 1.3;
 
 export const ballPad: PadGame = {
+  gentle: true,
   help: [['Left stick', 'aim'], ['LB, RB', 'step aside'], ['Hold A', 'power, let go to bowl'], ['Lean the stick as you let go', 'hook'], ['B', 'cancel']],
   hand: (out) => {
     const windup = new Windup(METER_MS);

@@ -40,7 +40,8 @@ body.hand {
   background: var(--lb-ground);
 }
 .scene,
-.game > * {
+.game > *,
+.menu > * {
   --u: min(100cqw / 1600, 100cqh / 900);
 }
 .scene {
@@ -119,6 +120,9 @@ body.hand {
   cursor: pointer;
   transition: 0.6s var(--ease);
   transition-property: left, top, width, height;
+}
+.world:hover {
+  border-color: #fff;
 }
 .world:focus-visible {
   outline: calc(6 * var(--u)) solid #fff;
@@ -388,6 +392,13 @@ body.hand {
   text-align: center;
 }
 
+.pad-help span {
+  display: block;
+}
+.pad-help strong {
+  color: var(--lb-ground);
+}
+
 /* The menu of somebody with a gamepad, who has no phone to look at. */
 .pad-menu {
   display: grid;
@@ -457,6 +468,242 @@ body.hand {
 }
 .card .pad-keys {
   justify-content: center;
+}
+/* ---------- The mouse at the big screen. Its buttons are only there once it has been used. ---------- */
+.tv :is(.mouse-keys, .card-mouse, .menu) :is(.big-button, .line-button),
+.tv .mouse-menu {
+  min-height: calc(60 * var(--u));
+  padding: calc(6 * var(--u)) calc(18 * var(--u));
+  font-size: calc(26 * var(--u));
+  line-height: 1.15;
+  border-radius: calc(16 * var(--u));
+}
+.tv :is(.mouse-keys, .card-mouse, .menu) .line-button {
+  min-height: calc(52 * var(--u));
+  font-size: calc(24 * var(--u));
+  border-width: calc(4 * var(--u));
+}
+.tv :is(.big-button, .line-button):not(:disabled):hover {
+  filter: brightness(1.25);
+}
+.tv .line-button:not(:disabled):hover {
+  background: rgb(255 255 255 / 0.4);
+}
+.tv :is(.big-button, .line-button):focus-visible {
+  outline: calc(4 * var(--u)) solid #fff;
+  outline-offset: calc(2 * var(--u));
+}
+.tv :is(.mouse-keys, .card-mouse, .menu, .mouse-menu)[hidden],
+.menu [hidden] {
+  display: none;
+}
+.mouse-keys {
+  position: absolute;
+  left: calc(56 * var(--u));
+  top: calc(622 * var(--u));
+  display: grid;
+  gap: calc(10 * var(--u));
+  width: calc(344 * var(--u));
+}
+.mouse-keys p {
+  margin: 0;
+  font-size: calc(22 * var(--u));
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+}
+.mouse-keys kbd {
+  padding: 0 calc(8 * var(--u));
+  font: inherit;
+  font-weight: 800;
+  color: var(--lb-cream);
+  background: var(--lb-ink);
+  border: 0;
+  border-radius: calc(6 * var(--u));
+}
+.has-mouse .floor-text {
+  left: calc(420 * var(--u));
+}
+.card-mouse {
+  display: flex;
+  gap: calc(14 * var(--u));
+}
+.tv .card-mouse .big-button {
+  color: var(--lb-ink);
+  background: var(--lb-ground);
+}
+/* Over the letters in the corner that every game leaves free, for as long as the mouse moves. The code to scan stays. */
+.mouse-menu {
+  position: absolute;
+  right: calc(16 * var(--u));
+  bottom: calc(16 * var(--u));
+  width: calc(160 * var(--u));
+}
+.mouse-menu:not(.is-awake, :hover, :focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+.menu {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  container-type: size;
+  background: rgb(10 8 24 / 0.6);
+}
+.menu-page {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: calc(48 * var(--u));
+  box-sizing: border-box;
+  width: calc(1360 * var(--u));
+  max-height: calc(860 * var(--u));
+  padding: calc(36 * var(--u)) calc(44 * var(--u));
+  overflow: hidden auto;
+  background: var(--lb-ground);
+  border-radius: calc(28 * var(--u));
+  transform: translate(-50%, -50%);
+}
+.menu-side {
+  display: grid;
+  align-content: start;
+  gap: calc(14 * var(--u));
+  min-width: 0;
+}
+.menu h2 {
+  margin: 0;
+  font-family: var(--lb-loud);
+  font-size: calc(40 * var(--u));
+  font-weight: 400;
+  line-height: 1.2;
+}
+.menu p {
+  margin: 0;
+  font-size: calc(24 * var(--u));
+}
+.menu .options {
+  gap: calc(10 * var(--u));
+}
+.menu .option {
+  gap: calc(14 * var(--u));
+  font-size: calc(24 * var(--u));
+}
+.menu .values {
+  border-width: calc(4 * var(--u));
+  border-radius: calc(14 * var(--u));
+}
+.menu .values button {
+  min-height: calc(46 * var(--u));
+  padding: calc(4 * var(--u)) calc(6 * var(--u));
+}
+.menu .values button + button {
+  border-left-width: calc(4 * var(--u));
+}
+.menu .values button:not([aria-pressed='true']):hover {
+  background: var(--lb-cream);
+}
+.menu .values button:focus-visible {
+  outline: calc(4 * var(--u)) solid var(--lb-ground);
+  outline-offset: calc(-6 * var(--u));
+}
+.menu .pair-of-buttons {
+  gap: calc(10 * var(--u));
+}
+.menu .people {
+  gap: calc(8 * var(--u));
+  min-height: 0;
+  overflow: visible;
+}
+.menu .people:empty {
+  display: none;
+}
+.menu .people li {
+  gap: calc(12 * var(--u));
+  padding: calc(8 * var(--u)) calc(14 * var(--u));
+  border-radius: calc(14 * var(--u));
+}
+.menu .people .line-button {
+  min-height: calc(46 * var(--u));
+  padding: calc(4 * var(--u)) calc(12 * var(--u));
+  font-size: calc(20 * var(--u));
+}
+.menu .people .line-button:not(:disabled):hover {
+  background: var(--lb-cream);
+}
+.menu .people .who-text {
+  font-size: calc(20 * var(--u));
+}
+.menu .people .who-text strong {
+  font-size: calc(26 * var(--u));
+}
+.menu .people .dot {
+  width: calc(26 * var(--u));
+  height: calc(26 * var(--u));
+}
+/* Everybody presses in the order they want to play. */
+.menu-page.lineup {
+  grid-template-columns: 1fr;
+  gap: calc(22 * var(--u));
+  justify-items: center;
+  text-align: center;
+}
+.lineup h2 {
+  font-size: calc(56 * var(--u));
+}
+.lineup p {
+  max-width: calc(1100 * var(--u));
+  font-size: calc(30 * var(--u));
+  line-height: 1.35;
+}
+.lineup ol {
+  display: flex;
+  /* Four in a row. */
+  max-width: calc(960 * var(--u));
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(20 * var(--u));
+  margin: calc(10 * var(--u)) 0;
+  padding: 0;
+  list-style: none;
+}
+.lineup li {
+  display: grid;
+  gap: calc(6 * var(--u));
+  box-sizing: border-box;
+  width: calc(220 * var(--u));
+  padding: calc(14 * var(--u)) calc(12 * var(--u)) calc(16 * var(--u));
+  border: calc(5 * var(--u)) dashed var(--lb-ink);
+  border-radius: calc(20 * var(--u));
+}
+.lineup li.is-in {
+  color: var(--on-them);
+  background: var(--them);
+  border-style: solid;
+}
+.lineup li strong {
+  font-family: var(--lb-loud);
+  font-size: calc(72 * var(--u));
+  font-weight: 400;
+  line-height: 1.1;
+}
+.lineup li span {
+  overflow: hidden;
+  font-size: calc(28 * var(--u));
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv .lineup .card-mouse .big-button {
+  min-width: calc(220 * var(--u));
+  color: var(--lb-cream);
+  background: var(--lb-ink);
+}
+.tv .lineup .card-mouse .big-button:disabled {
+  color: var(--lb-ink);
+  background: rgb(255 255 255 / 0.45);
 }
 /* For whoever walks in: the code to scan, or the address and the letters to type. */
 .join {
@@ -609,6 +856,7 @@ body.hand {
 .me[data-view='room'] [data-for='room'],
 .me[data-view='people'] [data-for='people'],
 .me[data-view='menu'] [data-for='menu'],
+.me[data-view='lineup'] [data-for='lineup'],
 .me[data-in-game] [data-for='game'],
 .me[data-view='game'] [data-for='game'],
 .me[data-view='out'] [data-for='out'] {
@@ -718,6 +966,12 @@ body.hand {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+.lineup-in {
+  flex: 1;
+  font-family: var(--lb-loud);
+  font-size: 3rem;
+  font-weight: 400;
 }
 .pair-of-buttons.is-one {
   grid-template-columns: 1fr;

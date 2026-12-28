@@ -29,7 +29,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | [Fetch](tools/fetch/) | Frisbee golf in a birch wood, with a dog that runs after every disc. One or two people take a disc out of the air with their bare hands and throw it, in front of the computer's camera, whose pictures stay on the device, or with their phones. |
 | [Dojo](tools/dojo/) | Sixteen coding challenges in four levels: one thing at a time, things overlap, things fail, things die. Your code runs in a sealed box with its own clock and database. When an order of events breaks it, you see that order step by step. |
 
-**Gamepads.** An Xbox controller, or any other that browsers lay out the same way, plays the phone games too, over Bluetooth or a cable. Pair it with the TV's computer and press any button to join, or pair it with your phone and it takes over from motion and touch. In the Game Lobby it can do everything the host's phone does. Texas Hold’em, FreeCell, Crossed Lines and Paperweight need a phone, where a gamepad works the buttons, and Windfall needs hands.
+**Gamepads.** An Xbox controller, or any other that browsers lay out the same way, plays the phone games too, over Bluetooth or a cable. Pair it with the TV's computer and press any button to join, or pair it with your phone and it takes over from motion and touch. In the Game Lobby it can do everything the host's phone does, and one or two people can play the same games with the keyboard there. Texas Hold’em, FreeCell, Crossed Lines and Paperweight need a phone, where a gamepad works the buttons, and Windfall needs hands.
 
 ## Command palette
 
@@ -39,7 +39,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | --- | --- |
 | Everywhere | `home`, `design`, `theme <light\|dark\|auto>`, `<tool-slug>` to open a tool |
 | PDF Viewer | `open`, `set-col <1-15\|auto\|stacked>`, `page-cols <1-15>`, `pop [range]`, `popout`, `close`, `close-all`, `zoom <in\|out\|fit\|150%>`, `goto <page>`, `select <range\|all\|none>`, `doc <name>` |
-| Game Lobby | `pick <game>`, `vote <on\|off>`, `start`, `back`, `host <name>`, `remove <name>`, `option sound <off\|quiet\|medium\|loud>`, `option music <on\|off>`, `copy-link` |
+| Game Lobby | `pick <game>`, `vote <on\|off>`, `start`, `menu <open\|close>`, `keyboard <join\|second\|leave>`, `recalibrate [done\|cancel]`, `back`, `host <name>`, `remove <name>`, `option sound <off\|quiet\|medium\|loud>`, `option music <on\|off>`, `copy-link` |
 | Return Machine | `start`, `stop`, `game <return\|wall\|practice>`, `players <1\|2>`, `swing [flat\|topspin\|backspin\|left\|right]`, `level`, `spin`, `place`, `hand`, `check-delay`, `screen-delay <ms>`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
 | Kendo | `start`, `stop`, `mode <versus\|practice\|slice>`, `level`, `cut <down\|left\|right>`, `guard <head\|left\|right\|none>`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
 | Bowling | `start`, `stop`, `mode <together\|turns>`, `players <1-8>`, `frames <3\|5\|10>`, `aim <left\|right\|-100 to 100>`, `step <left\|right> [lane]`, `hook <left\|right\|none>`, `bowl [power]`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |

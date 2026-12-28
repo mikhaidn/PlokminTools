@@ -304,3 +304,61 @@ describe('computer players', () => {
     expect(R.again(R.play(all)).people).toEqual(all.people);
   });
 });
+
+describe('lining up', () => {
+  const people = ['Ana', 'Ben', 'Cleo', 'Dev'].reduce((r, name, n) => R.enter(r, n, name), R.emptyRoom('bowling'));
+  const press = (r: R.Room, ...who: number[]) => who.reduce(R.lineUp, R.openLineup(r));
+
+  it('plays in the order they pressed, and everything else stays theirs', () => {
+    const won = R.back(R.finish(R.play(R.start(people, 8)), [2]));
+    expect(R.allLinedUp(press(won, 3, 2, 0))).toBe(false);
+    const all = press(won, 3, 2, 0, 2, 1);
+    expect(all.lineup).toEqual([3, 2, 0, 1]);
+    expect(R.allLinedUp(all)).toBe(true);
+    const r = R.closeLineup(all);
+    expect([0, 1, 2, 3].map((n) => R.playerNumber(r, n))).toEqual([3, 4, 2, 1]);
+    expect(R.person(r, 2)).toEqual({ n: 2, name: 'Cleo', here: true, wins: 1, vote: null });
+    expect(r).toMatchObject({ host: 0, owner: 0, lineup: null });
+    const game = R.play(R.start(r, 8));
+    expect(game.seats).toEqual([3, 2, 0, 1]);
+    // Seat 0 is Dev now.
+    expect(R.person(R.finish(game, [0]), 3)!.wins).toBe(1);
+    // Nobody lines up during a game.
+    expect(R.openLineup(game)).toBe(game);
+  });
+
+  it('lets the first ones go first where not everybody fits', () => {
+    const r = R.start(R.pick(R.closeLineup(press(people, 2, 1, 3, 0)), 'kendo'), 2);
+    expect(r.seats).toEqual([2, 1]);
+    // Next time it is the others' turn, in their order.
+    expect(R.start(R.finish(R.play(r), [0]), 2).seats).toEqual([3, 0]);
+  });
+
+  it('whoever doesn’t press sits out, until they say so', () => {
+    const r = R.closeLineup(press(people, 3, 1));
+    expect(r.people.map((p) => [p.name, !!p.out])).toEqual([['Dev', false], ['Ben', false], ['Ana', true], ['Cleo', true]]);
+    expect(R.playerNumber(r, 0)).toBeNull();
+    // The host can run it all without playing.
+    expect(r.host).toBe(0);
+    const game = R.start(r, 8);
+    expect(game.seats).toEqual([3, 1]);
+    // Not by themselves, as somebody would who has just walked in.
+    expect(R.joinIn(game, 2)).toBe(game);
+    expect(R.joinIn(R.comeIn(game, 2), 2).people.find((p) => p.n === 2)).not.toHaveProperty('out');
+    expect(R.start(R.comeIn(r, 0), 8).seats).toEqual([3, 1, 0]);
+    // Pressing the next time is enough as well.
+    expect(R.closeLineup(press(r, 2, 3, 1, 0)).people.some((p) => p.out)).toBe(false);
+  });
+
+  it('changes nothing when nobody has pressed, when it is cancelled, or for whoever is away', () => {
+    expect(R.closeLineup(R.openLineup(people))).toEqual(people);
+    expect(R.cancelLineup(press(people, 2))).toEqual(people);
+    const away = R.setHere(people, 1, false);
+    const r = R.closeLineup(press(away, 2, 1, 0, 3));
+    expect(r.people.map((p) => p.n)).toEqual([2, 0, 3, 1]);
+    expect(R.person(r, 1)).not.toHaveProperty('out');
+    // The last one who hadn't pressed has left.
+    expect(R.allLinedUp(R.leave(press(people, 2, 1, 0), 3))).toBe(true);
+    expect(R.canLineUp(R.enter(R.emptyRoom('kendo'), 0, 'Ana'))).toBe(false);
+  });
+});

@@ -374,7 +374,7 @@ export function startScreen(): void {
       const lane = s.lanes[i];
       if (!lane || !playing) return null;
       const seat = phones.taken.find((n) => laneAt(n) === i) ?? phones.taken.find((n) => !together() || n === i);
-      return { call: laneCall(s, lane), hint: seat !== undefined && phones.isCom(seat) ? '' : laneHint(s, lane, seat !== undefined ? (phones.isPad(seat) ? 'pad' : 'phone') : swiping() ? 'touch' : keys === i ? 'keys' : 'later', hook, meter?.lane === i) };
+      return { call: laneCall(s, lane), hint: seat !== undefined && phones.isCom(seat) ? '' : laneHint(s, lane, seat !== undefined ? (phones.isPad(seat) ? 'pad' : 'phone') : swiping() ? 'touch' : keys === i ? 'keys' : 'later', hook, meter?.lane === i, (text) => (seat === undefined ? text : phones.words(seat, text))) };
     });
     const place = places(s);
     const key = JSON.stringify([place, s.phase, s.rolls, s.config, lanes, s.lanes.map((l) => [l.phase, l.up, l.aimed, l.held !== null, l.dropped]), phones.taken]);

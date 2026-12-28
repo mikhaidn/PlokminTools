@@ -1,9 +1,10 @@
 /** What a gamepad at the big screen does in the lobby. It says the same things as a phone, so everything a host can do works. Pure. */
 import type { PadKey, Way } from '../../src/motion/gamepad.ts';
+import { keyWords, type Half } from '../../src/motion/keyboard.ts';
 import { gameBy, POSTERS, posterSlug } from './games.ts';
 import { beside } from './layout.ts';
 import type { ToLobby } from './protocol.ts';
-import { ahead, person, running, type Room } from './room.ts';
+import { ahead, canLineUp, person, running, type Room } from './room.ts';
 import { alwaysNow, menuFor, optionsNow, shortOf } from './text.ts';
 
 /** Something to go through with left and right. */
@@ -27,11 +28,14 @@ export interface PadMenu {
 }
 
 const LETTERS: Partial<Record<PadKey, string>> = { a: 'A', b: 'B', x: 'X', y: 'Y', start: 'Start' };
-/** "A: Start". When a second key does the same, it goes without saying. */
-export const keyTexts = ({ poster, keys }: PadMenu): string[] => [
-  ...(poster === undefined ? [] : ['Stick: Pick a game']),
-  ...keys.filter(({ does }, i) => keys.findIndex((k) => k.does === does) === i).map(({ key, does }) => `${LETTERS[key] ?? key}: ${does}`),
-];
+/** "A: Start". When a second key does the same, it goes without saying. `half` is for somebody at the keyboard, where Esc opens the menu. */
+export function keyTexts({ poster, keys }: PadMenu, half?: Half): string[] {
+  const words = (button: string) => (!half ? button : button === 'Start' ? 'Esc' : keyWords(half, button));
+  return [
+    ...(poster === undefined ? [] : [`${words('Stick')}: Pick a game`]),
+    ...keys.filter(({ does }, i) => keys.findIndex((k) => k.does === does) === i).map(({ key, does }) => `${words(LETTERS[key] ?? key)}: ${does}`),
+  ];
+}
 
 /** The one `by` places further, and round again at the end. */
 const next = <T>(list: readonly T[], now: number, by: number): T => list[(now + by + list.length) % list.length]!;
@@ -49,12 +53,19 @@ function options(r: Room): Row[] {
 export function padMenu(r: Room, n: number, settings = false): PadMenu {
   const host = r.host === n;
   const game = gameBy(ahead(r) ?? r.pick);
+  if (r.lineup) {
+    const [mine, done] = [r.lineup.includes(n), r.lineup.length > 0];
+    const press: Key[] = mine ? [] : (['a', 'b', 'x'] as const).map((key) => ({ key, does: 'I’m in', say: { r: 'here' } }));
+    const end: Key[] = done ? (['y', 'start'] as const).map((key) => ({ key, does: 'Done', say: { r: 'lineup', to: 'done' } })) : [];
+    return { rows: [], keys: [...press, ...(host ? [...end, ...(mine ? [{ key: 'b' as const, does: 'Cancel', say: { r: 'lineup' as const, to: 'cancel' as const } }] : [])] : [])] };
+  }
+  const out = person(r, n)?.out;
   const start = (does: string) => (ahead(r) && !shortOf(r, game) ? both(does, { r: 'start' }) : []);
   if (r.phase === 'choose') {
     const poster = r.voting ? (person(r, n)?.vote ?? null) : posterSlug(r.pick);
-    if (!host) return { ...(r.voting && { poster }), rows: [], keys: [] };
-    if (settings) return { rows: options(r), keys: [...start('Start'), { key: 'b', does: 'Done', say: null }, { key: 'x', does: 'Done', say: null }] };
-    return { poster, rows: options(r), keys: [...start('Start'), { key: 'x', does: 'Settings', say: null }, { key: 'y', does: r.voting ? 'End the vote' : 'Hold a vote', say: { r: 'voting', on: !r.voting } }] };
+    if (!host) return { ...(r.voting && { poster }), rows: [], keys: out ? [{ key: 'a', does: 'Play', say: { r: 'here' } }] : [] };
+    if (settings) return { rows: options(r), keys: [...start('Start'), { key: 'b', does: 'Done', say: null }, { key: 'x', does: 'Done', say: null }, ...(canLineUp(r) ? [{ key: 'y' as const, does: 'Recalibrate players', say: { r: 'lineup' as const, to: 'open' as const } }] : [])] };
+    return { poster, rows: options(r), keys: [...start('Start'), { key: 'x', does: 'Settings', say: null }, { key: 'y', does: r.voting ? 'End the vote' : 'Hold a vote', say: { r: 'voting', on: !r.voting } }, ...(out ? [{ key: 'b' as const, does: 'Stop sitting out', say: { r: 'here' as const } }] : [])] };
   }
   const back: Key = { key: 'b', does: 'Back to the lobby', say: { r: 'back' } };
   if (r.phase === 'over' && r.outer) return { rows: [], keys: [] };

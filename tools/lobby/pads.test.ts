@@ -36,7 +36,7 @@ it('the settings of a game open by themselves, and go round at the ends', () => 
   expect(stepIn(menu, 0, 'right').say).toEqual({ r: 'option', game: 'bowling', id: 'frames', value: '5' });
   // The mark was on a row that this game doesn't have.
   expect(stepIn(menu, 5, 'up').at).toBe(1);
-  expect(keyTexts(menu)).toEqual(['A: Start', 'B: Done']);
+  expect(keyTexts(menu)).toEqual(['A: Start', 'B: Done', 'Y: Recalibrate players']);
 });
 
 it('everybody votes for themselves, and the host ends it', () => {
@@ -78,4 +78,28 @@ it('games with something to hide are for phones', () => {
 
 it('a name on a gamepad isn’t somebody’s name', () => {
   expect(R.comingBack(R.setHere(pads, 1, false), 'Pad 2')).toBeNull();
+});
+
+it('somebody at the keyboard reads about keys', () => {
+  const keys = R.enter(R.emptyRoom('kendo'), 0, 'WASD', true, 'left');
+  expect(readRoom(JSON.parse(JSON.stringify(keys)))).toEqual(keys);
+  expect(keyTexts(padMenu(keys, 0), 'left')).toEqual(['WASD: Pick a game', 'F: Start', 'Space: Settings', 'T: Hold a vote']);
+  const playing = R.play(R.start(keys, 2));
+  expect(keyTexts(padMenu(playing, 0), 'left')).toEqual(['Esc: Menu']);
+  expect(floorText(R.setVoting(keys, true))).toBe('Pick a game on your phone, or with your keys. 0 of 1 have voted.');
+});
+
+it('a gamepad presses to be the next player, and the host’s ends it', () => {
+  const open = R.openLineup(mixed);
+  expect(readRoom(JSON.parse(JSON.stringify(open)))).toEqual(open);
+  expect([says(open, 1, 'a'), says(open, 1, 'x'), says(open, 1, 'start')]).toEqual([{ r: 'here' }, { r: 'here' }, undefined]);
+  // Somebody has to have pressed.
+  expect(says(open, 0, 'start')).toBeUndefined();
+  const one = R.lineUp(open, 0);
+  expect(says(one, 0, 'a')).toBeUndefined();
+  expect(keyTexts(padMenu(one, 0))).toEqual(['Y: Done', 'B: Cancel']);
+  const r = R.closeLineup(R.lineUp(open, 2));
+  expect(says(r, 1, 'a')).toEqual({ r: 'here' });
+  expect(says(r, 0, 'b')).toEqual({ r: 'here' });
+  expect(readRoom(JSON.parse(JSON.stringify(r)))).toEqual(r);
 });

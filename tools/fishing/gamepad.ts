@@ -14,6 +14,7 @@ const RIM = 0.6;
 const clamp = (v: number) => Math.min(1, Math.max(-1, v));
 
 export const rodPad: PadGame = {
+  gentle: true,
   help: [['Left stick', 'aim, and lean against a fish'], ['Hold A', 'cast, let go to throw'], ['A', 'strike when it bites'], ['RT or right stick round', 'wind the reel']],
   hand: (out) => {
     const windup = new Windup(METER_MS);

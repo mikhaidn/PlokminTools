@@ -3,7 +3,8 @@ import { checkCommands, checking } from '../../src/camera/camera-check.ts';
 import { CameraKeeper } from '../../src/camera/keeper.ts';
 import { answerCode, isCode, newCode } from '../../src/motion/code.ts';
 import { comId, isComId, SKILLS } from '../../src/motion/com.ts';
-import { helpLine, isPadId, ownPads, padId, Steps, watchPads, type PadGame, type PadMoment } from '../../src/motion/gamepad.ts';
+import { helpLine, isPadId, ownPads, padId, Steps, watchPads, type PadGame, type PadMoment, type PadSource } from '../../src/motion/gamepad.ts';
+import { HALF_NAMES, HALVES, halfId, halfNumber, halfOfId, Keyboard, keyHelp, keyWords, type Half } from '../../src/motion/keyboard.ts';
 import { host, type Link, type LinkHandlers } from '../../src/motion/link.ts';
 import type { Aside, AsideResult, GameOptions, LobbyScreen } from '../../src/motion/lobby.ts';
 import { music, setMusic } from '../../src/motion/music.ts';
@@ -13,6 +14,7 @@ import { setLoudness, soundAllowed, tone, unlockSound, watchSound } from '../../
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { COLOURS, inkOn } from './colours.ts';
+import { drawOptions, drawPeople } from './controls.ts';
 import { CROWN, drawFigure, drawHeads } from './figure.ts';
 import { openGame } from './frame.ts';
 import { ANY_GAME, gameBy, GAMES, handsFree, LOUDNESS, optionOf, posterBy, POSTERS, settingsFor, SKILL, SOUND } from './games.ts';
@@ -21,7 +23,7 @@ import { TUNE } from './music.ts';
 import { keyTexts, padMenu, stepIn, type PadMenu } from './pads.ts';
 import { readRoom, readToLobby, type FromLobby, type ToLobby } from './protocol.ts';
 import * as R from './room.ts';
-import { alwaysNow, cardFor, floorText, menuFor, musicNow, optionsNow, pictureOf, shortOf, SKIP, soundNow, waitingText, winsText, worldText } from './text.ts';
+import { alwaysNow, cardFor, floorText, lineupText, menuFor, mouseKeys, musicNow, optionsNow, pictureOf, shortOf, SKIP, soundNow, waitingText, winsText, worldText } from './text.ts';
 
 /** What can be picked: a poster, or one of several games on it. */
 const CHOICES = POSTERS.flatMap((p) => (p.which ? [p, ...p.games] : [p]));
@@ -51,6 +53,10 @@ const CLICK_MS = 400;
 const NOTE_MS = 6000;
 /** Buttons that were still being hammered when a game ended don't start the next one. */
 const CALM_MS = 1500;
+/** During a game, the button for the mouse is gone this long after it last moved. */
+const MOUSE_MS = 3000;
+/** The last one to press sees which player they are for this long. */
+const LINED_UP_MS = 1400;
 /** Between games the camera waits this long for another one that wants it. */
 const CAMERA_MS = 2 * 60_000;
 
@@ -111,6 +117,7 @@ export function startLobby(): () => boolean {
   function set(next: R.Room): void {
     if (next === room) return;
     room = next;
+    settleLineup();
     seatComs();
     keep();
     for (const [me, link] of links) send(link, { r: 'room', me, room });
@@ -118,6 +125,13 @@ export function startLobby(): () => boolean {
     game?.setLoudness(loudness(), withMusic());
     for (const n of room.seats) game?.seat(n);
     draw();
+  }
+
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  /** Once everybody has pressed, nobody has to say that it is done. */
+  function settleLineup(): void {
+    clearTimeout(settling);
+    if (R.allLinedUp(room)) settling = setTimeout(() => set(R.closeLineup(room)), LINED_UP_MS);
   }
 
   // ---------- People ----------
@@ -150,7 +164,7 @@ export function startLobby(): () => boolean {
     ids.set(n, id);
     quietSince.delete(n);
     if (before && before !== link) part(before, { r: 'out', why: 'moved' });
-    const next = known === undefined ? R.enter(room, n, name, pad) : R.setHere(room, n, true);
+    const next = known === undefined ? R.enter(room, n, name, pad, halfOfId(id)) : R.setHere(room, n, true);
     // The same room again is news to a phone that has just come back.
     if (next === room) send(link, { r: 'room', me: n, room });
     else set(R.joinIn(next, n));
@@ -173,6 +187,8 @@ export function startLobby(): () => boolean {
 
   function remove(n: number, tell: boolean): void {
     const link = links.get(n);
+    const half = halfOfId(ids.get(n) ?? '');
+    if (half) keyboard.leave(half);
     links.delete(n);
     ids.delete(n);
     quietSince.delete(n);
@@ -210,7 +226,7 @@ export function startLobby(): () => boolean {
   }
   let game: Running | null = null;
   /** The game that has put another one on, and waits for it. */
-  let behind: { game: Running; options: GameOptions; help: PadGame['help']; done(result: AsideResult | null): void } | null = null;
+  let behind: { game: Running; options: GameOptions; pad: typeof padGame; done(result: AsideResult | null): void } | null = null;
 
   /** What each gamepad's connection would be, if it needed one, by its number. */
   const padLinks = new Map<number, Link>();
@@ -219,7 +235,10 @@ export function startLobby(): () => boolean {
   let row = 0;
   /** Which host has the settings open in the lobby, with a gamepad. */
   let settingsOf: number | null = null;
-  let padHelp: PadGame['help'] = [];
+  let padGame: Pick<PadGame, 'help' | 'gentle'> = { help: [] };
+  const keyboard = new Keyboard();
+  /** The keyboard counts as one or two of them. */
+  const allPads: PadSource = () => [...ownPads(), ...keyboard.pads(performance.now())];
   let helpUntil = 0;
   let calmAt = 0;
   /** Who has played what with a gamepad. */
@@ -229,6 +248,12 @@ export function startLobby(): () => boolean {
   const camera = new CameraKeeper({ into: () => $(behind ? '#aside' : '#frame') });
   window.plokminCamera = camera;
   let cameraRest: ReturnType<typeof setTimeout> | undefined;
+  /** Somebody uses the mouse at this screen, or touches it. They may be nobody in the room. */
+  let mouse = false;
+  let mouseRest: ReturnType<typeof setTimeout> | undefined;
+  /** Where they have opened the menu. It closes by itself once it is for something else. */
+  let menuIn: 'lobby' | 'game' | null = null;
+  const menuOpen = () => (menuIn === 'lobby' ? room.phase === 'choose' : menuIn === 'game' && R.running(room) && room.paused);
   /** Said on the big screen when a game's page doesn't open. */
   let trouble = '';
 
@@ -264,6 +289,10 @@ export function startLobby(): () => boolean {
     const screen: LobbyScreen = {
       colours,
       host(handlers) {
+        // The mouse over a game is the game's, so its page has to say that it moves. So are the keys.
+        const page = place.querySelector('iframe')?.contentWindow;
+        if (page) watchMouse(page);
+        if (page) watchKeys(page);
         // After the game's page has finished setting up.
         queueMicrotask(() => {
           if (over) return;
@@ -300,15 +329,15 @@ export function startLobby(): () => boolean {
         setTimeout(() => game === running && endAside(result), ASIDE_MS);
       },
       aside: (ask) => (game === running ? putAside(ask, chairs) : Promise.resolve(null)),
-      pads: () => (!over && room.phase === 'play' && !room.paused ? ownPads() : []),
-      padHelp(help) {
+      pads: () => (!over && room.phase === 'play' && !room.paused ? allPads() : []),
+      padHelp(help, gentle) {
         if (over) return;
-        padHelp = help;
+        padGame = { help, ...(gentle && { gentle }) };
         draw();
       },
     };
     window.plokminLobby = { screen };
-    padHelp = [];
+    padGame = { help: [] };
     trouble = '';
     openGame(place, gameBy(room.pick), {
       answered: () => on !== null,
@@ -357,7 +386,7 @@ export function startLobby(): () => boolean {
     if (next === room || !game) return Promise.resolve(null);
     const from = game;
     return new Promise((done) => {
-      behind = { game: from, options: ask.options, help: padHelp, done };
+      behind = { game: from, options: ask.options, pad: padGame, done };
       game = null;
       set(next);
       putOn();
@@ -366,11 +395,11 @@ export function startLobby(): () => boolean {
 
   function endAside(result: AsideResult | null): void {
     if (!behind) return;
-    const { game: outer, help, done } = behind;
+    const { game: outer, pad, done } = behind;
     behind = null;
     game?.close();
     game = outer;
-    padHelp = help;
+    padGame = pad;
     trouble = '';
     set(R.resume(room));
     // Phones open the game's page again and introduce themselves. Gamepads have no page.
@@ -444,6 +473,20 @@ export function startLobby(): () => boolean {
     game?.act(id);
   }
 
+  function setLineup(to: 'open' | 'done' | 'cancel'): void {
+    if (to === 'open') menuIn = null;
+    set(to === 'open' ? R.openLineup(room) : to === 'done' ? R.closeLineup(room) : R.cancelLineup(room));
+  }
+
+  function setMenu(open: boolean): void {
+    const running = R.running(room);
+    if (open && room.phase === 'over') throw new Error('The game is over. Start another one, or go back to the lobby.');
+    menuIn = open ? (running ? 'game' : 'lobby') : null;
+    if (running) setPaused(open);
+    draw();
+    if (open) $('#menu-close').focus();
+  }
+
   function setOption(slug: string, id: string, value: string): void {
     const option = optionOf(slug, id);
     if (!option) throw new Error(`${posterBy(slug)?.name ?? slug} has no option called ${id}`);
@@ -488,10 +531,12 @@ export function startLobby(): () => boolean {
       return void playIfReady();
     }
     if (msg.r === 'leave') return remove(n, false);
+    if (msg.r === 'here') return set(room.lineup ? R.lineUp(room, n) : R.person(room, n)?.out ? R.joinIn(R.comeIn(room, n), n) : room);
     if (n !== room.host) return;
     if (msg.r === 'voting') set(R.setVoting(room, msg.on));
     else if (msg.r === 'back') goBack();
     else if (msg.r === 'pause') setPaused(msg.on);
+    else if (msg.r === 'lineup') setLineup(msg.to);
     else if (msg.r === 'again') attempt(startOver);
     else if (msg.r === 'act') attempt(() => doAction(msg.id));
     else if (msg.r === 'option') attempt(() => setOption(msg.game, msg.id, msg.value));
@@ -513,9 +558,33 @@ export function startLobby(): () => boolean {
       else game?.message(n, data);
     },
   };
+  // ---------- The mouse at this screen ----------
+
+  function watchMouse(at: Window): void {
+    let last = '';
+    const seen = (e: PointerEvent) => {
+      const spot = `${e.screenX} ${e.screenY}`;
+      // Browsers also say that it moves when the page moves under it.
+      const moved = e.type === 'pointerdown' || (last !== '' && last !== spot);
+      last = spot;
+      if (moved) mouseMoved();
+    };
+    for (const type of ['pointermove', 'pointerdown'] as const) at.addEventListener(type, seen, { capture: true, passive: true });
+  }
+  watchMouse(window);
+
+  function mouseMoved(): void {
+    $('#mouse-menu').classList.add('is-awake');
+    clearTimeout(mouseRest);
+    mouseRest = setTimeout(() => $('#mouse-menu').classList.remove('is-awake'), MOUSE_MS);
+    if (mouse) return;
+    mouse = true;
+    draw();
+  }
+
   // ---------- Gamepads at this screen ----------
 
-  watchPads(ownPads, {
+  watchPads(allPads, {
     moment(index, m) {
       const link = padLinks.get(index);
       const n = link && placeOf(link);
@@ -540,6 +609,11 @@ export function startLobby(): () => boolean {
   function padMoment(n: number, m: PadMoment): void {
     if (!steps.has(n)) steps.set(n, new Steps());
     const way = steps.get(n)!.feed(m);
+    // What a host's gamepad can do and the buttons for the mouse are in the same place, for whichever was used last.
+    if (mouse && n === room.host && (m.down.size || way)) {
+      mouse = false;
+      draw();
+    }
     const menu = padMenu(room, n, settingsOf === n);
     if (room.phase === 'over' && m.t < calmAt) return;
     const key = menu.keys.find((k) => m.pressed(k.key));
@@ -554,6 +628,52 @@ export function startLobby(): () => boolean {
     if (say) heard(n, say);
     draw();
   }
+
+  // ---------- The keyboard at this screen, which is one gamepad or two ----------
+
+  function keysIn(half: Half): void {
+    const link: Link = { ...SILENT };
+    keyboard.join(half);
+    padLinks.set(halfNumber(half), link);
+    enter(link, halfId(half), HALF_NAMES[half]);
+    if (placeOf(link) !== null) return;
+    padLinks.delete(halfNumber(half));
+    keyboard.leave(half);
+    throw new Error('The room is full');
+  }
+
+  /** Whether keys are for something else now: a menu, a box to type in, a question. */
+  const keysElsewhere = (e: KeyboardEvent, at: Window) => {
+    const target = e.target as Element | null;
+    return e.ctrlKey || e.metaKey || e.altKey || menuOpen() || checking() || !!target?.closest?.('input, select, textarea, [contenteditable]') || !!document.querySelector('dialog[open]') || !!at.document.querySelector('dialog[open]');
+  };
+
+  /** Before anything on the page hears of them, so that Space doesn't press a button as well. */
+  function watchKeys(at: Window): void {
+    const mine = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    at.addEventListener('keydown', (e) => {
+      if (!keyboard.halves.size || keysElsewhere(e, at)) return;
+      if (e.code === 'Escape' && R.running(room)) {
+        mine(e);
+        return setMenu(true);
+      }
+      const joins = keyboard.invites(e.code) && room.phase === 'choose' && R.placeFor(room) !== null;
+      if (!joins && !keyboard.has(e.code)) return;
+      mine(e);
+      allowSound();
+      if (joins) keysIn('right');
+      else if (!e.repeat) keyboard.press(e.code, performance.now());
+    }, true);
+    at.addEventListener('keyup', (e) => {
+      if (keyboard.has(e.code) && !keysElsewhere(e, at)) mine(e);
+      keyboard.release(e.code, performance.now());
+    }, true);
+    at.addEventListener('blur', () => keyboard.clear());
+  }
+  watchKeys(window);
 
   const wayIn = $('#way-in').textContent;
   let offline: ReturnType<typeof setTimeout> | undefined;
@@ -605,14 +725,97 @@ export function startLobby(): () => boolean {
   }
 
   /** The menu of whoever holds a gamepad, on the big screen because they have no other. */
-  function drawPadMenu(into: HTMLElement, menu: PadMenu | null, note = ''): void {
+  function drawPadMenu(into: HTMLElement, menu: PadMenu | null, half?: Half, note = ''): void {
     into.hidden = !menu?.keys.length && !menu?.rows.length;
     if (!menu || into.hidden) return into.replaceChildren();
     const at = menu.poster === undefined ? Math.min(row, menu.rows.length - 1) : -1;
     into.replaceChildren(
       ...(menu.rows.length ? [h('ul', {}, ...menu.rows.map((r, i) => h('li', { className: i === at ? 'is-marked' : '' }, h('span', {}, r.name), h('strong', {}, r.value))))] : []),
       ...(note ? [h('p', {}, note)] : []),
-      h('p', { className: 'pad-keys' }, ...keyTexts(menu).map((text) => h('span', {}, text))),
+      h('p', { className: 'pad-keys' }, ...keyTexts(menu, half).map((text) => h('span', {}, text))),
+    );
+  }
+
+  /** The menu for the mouse: what the host's phone has, and in the lobby what can be chosen before a game. */
+  function drawMenu(): void {
+    const open = menuOpen();
+    if (!open) menuIn = null;
+    $('#menu').hidden = !open;
+    $('#lobby').inert = $('#game').inert = open || !!room.lineup;
+    if (!open) return;
+    const menu = menuFor(room, room.host);
+    $('#menu-title').textContent = menu?.title ?? 'Settings';
+    $('#menu-close').textContent = menu?.close ?? 'Done';
+    $('#menu-start').hidden = !menu?.start;
+    $('#menu-start').textContent = menu?.start ?? '';
+    $('#menu-actions').hidden = !menu?.actions.length;
+    $('#menu-actions').replaceChildren(...(menu?.actions ?? []).map((a) => h('button', { type: 'button', className: 'line-button', dataset: { cmd: `do ${a.id}` } }, a.name)));
+    drawOptions($('#menu-options'), optionsNow(room), ({ option }, value) => `option ${option.id} ${value}`);
+    drawOptions($('#menu-sound'), alwaysNow(room), ({ option }, value) => `option ${option.id} ${value}`);
+    $('#menu-note').hidden = !menu?.note;
+    $('#menu-note').textContent = menu?.note ?? '';
+    $('#menu-ends').hidden = !menu;
+    $('#menu-ends').classList.toggle('is-one', !menu?.again);
+    $('#menu-again').hidden = !menu?.again;
+    $('#menu-again').textContent = menu?.again?.text ?? '';
+    $<HTMLButtonElement>('#menu-again').disabled = !menu?.again?.enabled;
+    $('#menu-back').textContent = menu?.back ?? '';
+    $('#menu-lineup').hidden = !R.canLineUp(room);
+    $('#menu-nobody').hidden = room.people.length > 0;
+    drawPeople($('#menu-people'), room, room.people, { may: true, cmd: (does, p) => `${does} #${p.n + 1}` });
+  }
+
+  /** Everybody in the order they have pressed, and then whoever hasn't. */
+  function drawLineup(): void {
+    const { lineup } = room;
+    $('#lineup').hidden = !lineup;
+    if (!lineup) return;
+    const pads = R.people(room).filter((p) => p.pad);
+    const keys = pads.flatMap((p) => (p.keys ? [keyWords(p.keys, 'A')] : []));
+    const kinds = [...(pads.some((p) => !p.keys) ? ['A on a gamepad'] : []), ...(keys.length ? [`${keys.join(' or ')} on the keyboard`] : [])];
+    const { title, detail } = lineupText(room, kinds);
+    $('#lineup-title').textContent = title;
+    $('#lineup-detail').textContent = detail;
+    const rest = R.people(room).filter((p) => !lineup.includes(p.n));
+    $('#lineup-people').replaceChildren(
+      ...[...lineup.flatMap((n) => R.person(room, n) ?? []), ...rest].map((p) => {
+        const at = lineup.indexOf(p.n);
+        return h('li', { className: at < 0 ? '' : 'is-in', style: `--them: ${COLOURS[p.n]}; --on-them: ${inkOn(p.n)}` }, h('strong', {}, at < 0 ? '–' : String(at + 1)), h('span', {}, p.name));
+      }),
+    );
+    $<HTMLButtonElement>('#lineup-done').disabled = !lineup.length;
+  }
+
+  function drawMouse(): void {
+    const { start, vote, back } = mouseKeys(room);
+    $('#lobby').classList.toggle('has-mouse', mouse);
+    $('#mouse-keys').hidden = !mouse;
+    $('#card-mouse').hidden = !mouse || !back;
+    for (const id of ['#mouse-start', '#card-start']) {
+      $(id).hidden = !start;
+      $(id).textContent = start?.text ?? '';
+      $<HTMLButtonElement>(id).disabled = !start?.enabled;
+    }
+    $('#mouse-vote').hidden = !vote;
+    $('#mouse-vote').textContent = vote === 'close' ? 'End the vote' : 'Hold a vote';
+    $('#mouse-vote').dataset.cmd = `vote ${vote === 'close' ? 'off' : 'on'}`;
+    $('#mouse-keyboard').hidden = keyboard.halves.has('left') || R.placeFor(room) === null;
+    $('#mouse-second').hidden = !keyboard.halves.has('left') || keyboard.halves.has('right') || R.placeFor(room) === null;
+    $('#mouse-menu').hidden = !R.running(room);
+  }
+
+  /** One line for everybody who has a gamepad, and one for each half of the keyboard. */
+  function drawPadHelp(hosted: boolean): void {
+    const playing = padsPlaying();
+    const kinds = [...(playing.some((p) => !p.keys) ? [null] : []), ...playing.flatMap((p) => p.keys ?? [])];
+    const menu = hosted && room.phase === 'play';
+    $('#pad-help').replaceChildren(
+      ...kinds.map((half) => {
+        const line = [helpLine(half ? keyHelp(half, padGame.help) : padGame.help), ...(half || menu ? [`${half ? 'Esc' : 'Start'}: menu`] : [])].join(' · ');
+        const who = half ? HALF_NAMES[half] : 'Gamepad';
+        // "WASD: aim" says whose line it is already.
+        return h('span', {}, ...(kinds.length < 2 ? [line] : [h('strong', {}, who), line.startsWith(who) ? line.slice(who.length) : ` ${line}`]));
+      }),
     );
   }
 
@@ -622,6 +825,14 @@ export function startLobby(): () => boolean {
     button.hidden = !loudness();
     button.textContent = !soundAllowed() ? 'Click for sound' : withMusic() ? 'Stop music' : 'Play music';
     button.dataset.cmd = !soundAllowed() ? 'sound' : `option music ${withMusic() ? 'off' : 'on'}`;
+  }
+
+  /** Somebody has clicked, or pressed a key. */
+  function allowSound(by = 'keydown'): void {
+    // Not every key counts: Escape doesn't.
+    if (by === 'keydown' && navigator.userActivation?.hasBeenActive === false) return;
+    unlockSound();
+    playMusic();
   }
 
   /** Music from the start, softer while phones are being picked up. Then the game has its own. */
@@ -644,6 +855,7 @@ export function startLobby(): () => boolean {
   }
 
   function draw(): void {
+    keyboard.gentle = room.phase === 'play' && !!padGame.gentle;
     restCamera();
     playMusic();
     drawSound();
@@ -657,7 +869,7 @@ export function startLobby(): () => boolean {
     $('#aside').inert = room.phase !== 'play';
     lobby.toggleAttribute('data-voting', room.voting);
 
-    const places = arrange(room, POSTERS);
+    const places = arrange(room, POSTERS, mouse);
     for (const [slug, { poster, el, img, about, voters }] of worlds) {
       const box = places.worlds.get(slug)!;
       el.style.setProperty('--x', String(box.x));
@@ -682,30 +894,34 @@ export function startLobby(): () => boolean {
       const spot = places.folk.get(p.n)!;
       f.el.style.setProperty('--x', String(spot.x));
       f.el.classList.toggle('is-host', p.n === room.host);
-      f.el.classList.toggle('is-away', !p.here);
+      f.el.classList.toggle('is-away', !p.here || !!p.out);
       f.name.textContent = p.name;
       f.name.classList.toggle('is-long', p.name.length > 8);
-      f.wins.textContent = winsText(p.wins);
+      f.wins.textContent = !p.out ? winsText(p.wins) : p.pad && p.n !== room.host ? `${p.keys ? keyWords(p.keys, 'A') : 'A'} to play` : 'Sitting out';
       drawFigure(f.body, (spot.at && posterBy(spot.at)?.prop) || null);
     }
     $('#floor').textContent = floorText(room);
 
-    const card = cardFor(room);
+    drawMouse();
+    drawMenu();
+    drawLineup();
+    const card = menuOpen() ? null : cardFor(room);
     $('#card').hidden = !card;
     // A game without a winner has an ending of its own to look at, so this stays out of its way.
     $('#card').classList.toggle('is-strip', room.phase === 'over' && !room.winners.length);
     $('#card').classList.toggle('is-paused', room.phase === 'play');
     $('#card-title').textContent = card?.title ?? '';
     $('#card-detail').textContent = (room.phase === 'ready' && trouble) || card?.detail || '';
+    const hostKeys = R.person(room, room.host)?.keys;
     const hostPad = R.person(room, room.host)?.pad ? room.host : null;
     const menu = hostPad === null ? null : padMenu(room, hostPad, settingsOf === hostPad);
-    drawPadMenu($('#pad-menu'), choosing ? menu : null);
+    drawPadMenu($('#pad-menu'), choosing && !mouse ? menu : null, hostKeys);
     // Anybody with a gamepad says when they are ready, with the same button as the host.
     const unready = room.phase === 'ready' && !room.paused ? padsPlaying().find((p) => !room.ready.includes(p.n)) : undefined;
-    drawPadMenu($('#card-pads'), unready ? padMenu(room, unready.n) : card ? menu : null, hostPad === null ? '' : menuFor(room, hostPad)?.note);
+    drawPadMenu($('#card-pads'), unready ? padMenu(room, unready.n) : card && !(mouse && room.phase === 'over') ? menu : null, unready ? unready.keys : hostKeys, hostPad === null ? '' : menuFor(room, hostPad)?.note);
     const help = padsPlaying().length > 0 && (room.phase === 'ready' || (room.phase === 'play' && (room.paused || performance.now() < helpUntil)));
-    $('#pad-help').hidden = !help || !padHelp.length;
-    $('#pad-help').textContent = `${helpLine(padHelp)}${hostPad !== null && room.phase === 'play' ? ' · Start: menu' : ''}`;
+    $('#pad-help').hidden = !help || !padGame.help.length;
+    if (help) drawPadHelp(hostPad !== null);
     const shown = room.phase === 'ready' ? room.seats : [];
     $('#card-people').replaceChildren(
       ...shown.flatMap((n) => {
@@ -726,8 +942,10 @@ export function startLobby(): () => boolean {
 
   // ---------- Commands ----------
 
+  /** By name, or as "#2" by place, since two people can have the same name. */
   function someone(name: string): number {
-    const found = room.people.find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
+    const who = name.trim().toLowerCase();
+    const found = room.people.find((p) => who === `#${p.n + 1}`) ?? room.people.find((p) => p.name.toLowerCase() === who);
     if (!found) throw new Error(room.people.length ? `Nobody here is called that. In the room: ${room.people.map((p) => p.name).join(', ')}` : 'Nobody has joined yet');
     return found.n;
   }
@@ -750,6 +968,10 @@ export function startLobby(): () => boolean {
         if (room.phase === 'ready') playNow();
         else begin();
       } },
+      { id: 'menu', title: 'Open the menu for the mouse, which holds a game still', args: '<open | close>', run: (a) => {
+        if (a !== 'open' && a !== 'close') throw new Error('Open or close the menu');
+        setMenu(a === 'open');
+      } },
       { id: 'pause', title: 'Hold the game still, or let it go on', enabled: () => R.running(room), run: () => setPaused(!room.paused) },
       { id: 'start-over', title: 'Start the game over', enabled: () => R.running(room), run: startOver },
       { id: 'do', title: 'Do something only this game has', args: '<action>', enabled: () => !!behind || (room.phase === 'play' && !!gameBy(room.pick).actions), run: (a) => doAction(a.trim()) },
@@ -763,6 +985,27 @@ export function startLobby(): () => boolean {
       { id: 'back', title: 'Back to the lobby', enabled: () => room.phase !== 'choose', run: goBack },
       { id: 'host', title: 'Make someone the host', args: '<name>', run: (a) => set(R.makeHost(room, someone(a))) },
       { id: 'remove', title: 'Take someone out of the room', args: '<name>', run: (a) => remove(someone(a), true) },
+      { id: 'recalibrate', title: 'Everybody presses in the order they want to play', args: '[done | cancel]', argsOptional: true, run: (a) => {
+        if (a && a !== 'done' && a !== 'cancel') throw new Error('Say nothing to begin, and then done or cancel');
+        if (a && !room.lineup) throw new Error('Nobody is lining up');
+        if (!a && room.phase !== 'choose') throw new Error('Go back to the lobby first');
+        if (!a && !R.canLineUp(room)) throw new Error('That takes two people');
+        if (a === 'done' && !room.lineup!.length) throw new Error('Nobody has pressed yet');
+        setLineup(a === 'done' || a === 'cancel' ? a : 'open');
+      } },
+      { id: 'keyboard', title: 'Play with the keyboard, or half of it', args: '<join | second | leave>', run: (a) => {
+        if (a !== 'join' && a !== 'second' && a !== 'leave') throw new Error('Join, let a second person join, or leave');
+        if (a === 'leave') {
+          const mine = [...ids].filter(([, id]) => halfOfId(id));
+          if (!mine.length) throw new Error('Nobody plays with the keyboard');
+          for (const [n] of mine) remove(n, false);
+          return;
+        }
+        const half = a === 'join' ? 'left' : 'right';
+        if (keyboard.halves.has(half)) throw new Error(`${HALF_NAMES[half]} is in already`);
+        keysIn(half);
+        if (half === 'left' && !keyboard.halves.has('right')) return 'You’re WASD. A second person can join by pressing , (comma).';
+      } },
       { id: 'copy-link', title: 'Copy the link for phones', run: async () => {
         await navigator.clipboard.writeText(joinUrl);
         return 'Link copied. Anyone who has it can join.';
@@ -771,18 +1014,12 @@ export function startLobby(): () => boolean {
       ...checkCommands,
     ],
     {
-      keymap: [{ key: 'escape', run: 'check-stop', when: 'checking' }, { key: 'enter', run: 'check-go', when: 'checking' }, { key: 'Escape', run: 'back', when: 'playing' }],
-      when: (cond) => (cond === 'checking' ? checking() : cond === 'playing' && !checking() && room.phase !== 'choose'),
+      keymap: [{ key: 'escape', run: 'check-stop', when: 'checking' }, { key: 'enter', run: 'check-go', when: 'checking' }, { key: 'escape', run: 'menu close', when: 'menu' }, { key: 'escape', run: 'recalibrate cancel', when: 'lineup' }, { key: 'escape', run: 'back', when: 'playing' }],
+      when: (cond) => (cond === 'checking' ? checking() : cond === 'menu' ? !checking() && menuOpen() : cond === 'lineup' ? !!room.lineup : cond === 'playing' && !checking() && room.phase !== 'choose'),
     },
   );
 
-  for (const event of ['pointerup', 'keydown'])
-    document.addEventListener(event, () => {
-      // Not every key counts: Escape doesn't.
-      if (event === 'keydown' && navigator.userActivation?.hasBeenActive === false) return;
-      unlockSound();
-      playMusic();
-    });
+  for (const event of ['pointerup', 'keydown']) document.addEventListener(event, (e) => allowSound(e.type));
   // An installed app, or a site that is played on a lot, may start by itself.
   // The click that allows it is still going on then, and isn't meant for the music.
   watchSound(() => setTimeout(drawSound, CLICK_MS));
@@ -791,5 +1028,7 @@ export function startLobby(): () => boolean {
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && stayAwake());
   stayAwake();
   draw();
+  // Whoever played with the keyboard before a reload still does.
+  for (const half of HALVES) if ([...ids].some(([n, id]) => id === halfId(half) && R.person(room, n))) keysIn(half);
   return () => room.phase === 'choose';
 }

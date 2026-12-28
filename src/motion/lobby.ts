@@ -46,10 +46,10 @@ export interface LobbyScreen {
   aside(ask: Aside): Promise<AsideResult | null>;
   /** How loud the host wants the big screen, 0 to 1, and whether with music: now, and whenever that changes. */
   onLoudness(set: (loudness: number, music: boolean) => void): void;
-  /** Gamepads at the big screen. None while the lobby itself is listening to them. */
+  /** Gamepads at the big screen, and the keyboard as one or two more. None while the lobby itself is listening to them. */
   pads: PadSource;
-  /** What their buttons do in this game. */
-  padHelp(help: PadGame['help']): void;
+  /** What their buttons do in this game, and whether the stick aims. */
+  padHelp(help: PadGame['help'], gentle: boolean): void;
 }
 
 /** What the lobby gives a game on a phone. */

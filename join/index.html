@@ -44,6 +44,7 @@
         <p id="room-detail"></p>
         <div id="choices" class="choices" role="group" aria-labelledby="room-title"></div>
         <div id="figure" class="figure"></div>
+        <button id="come-in" class="line-button" type="button" data-cmd="here">Stop sitting out</button>
         <div id="room-options" class="options"></div>
         <button id="back" class="line-button" type="button" data-cmd="back">Pick another game</button>
         <button id="menu-button" class="big-button" type="button" data-cmd="menu open">Menu</button>
@@ -53,6 +54,7 @@
       <section class="view" data-for="people">
         <h1>In the room</h1>
         <ul id="people" class="people"></ul>
+        <button id="recalibrate" class="line-button" type="button" data-cmd="recalibrate open">Recalibrate players</button>
         <div id="people-sound" class="options"></div>
         <button class="line-button" type="button" data-cmd="leave">Leave the room</button>
         <button class="big-button" type="button" data-cmd="people">Done</button>
@@ -89,6 +91,16 @@
         </div>
         <ul id="menu-people" class="people"></ul>
         <button class="line-button" type="button" data-cmd="leave">Leave the room</button>
+      </section>
+
+      <section class="view" data-for="lineup">
+        <h1 id="lineup-title" aria-live="polite"></h1>
+        <p id="lineup-detail"></p>
+        <button id="lineup-in" class="big-button lineup-in" type="button" data-cmd="here">I’m in</button>
+        <div id="lineup-host" class="pair-of-buttons">
+          <button id="lineup-done" class="line-button" type="button" data-cmd="recalibrate done">Done</button>
+          <button class="line-button" type="button" data-cmd="recalibrate cancel">Cancel</button>
+        </div>
       </section>
 
       <section class="view" data-for="out">

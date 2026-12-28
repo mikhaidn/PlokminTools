@@ -11,6 +11,7 @@ const REMIND_MS = 200;
 const edge = (v: number) => Math.min(1, Math.max(-1, v));
 
 export const starPad: PadGame = {
+  gentle: true,
   help: [['Left stick', 'aim'], ['A or RT', 'throw']],
   hand: (out) => {
     let [x, y, told] = [0, 0, -Infinity];
