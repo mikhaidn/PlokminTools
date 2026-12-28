@@ -59,7 +59,7 @@ describe('taking something', () => {
   it('or stays there for a while, when nobody can see the fingers', () => {
     const { deeds } = watch({ way: along([0, -0.4, -0.95], [500, -0.7, 0]), until: 2600, hand: 0 });
     expect(deeds).toMatchObject([{ k: 'took', what: 0, hand: 0 }]);
-    expect(deeds[0]!.t).toBeGreaterThan(1500);
+    expect(deeds[0]!.t).toBeGreaterThan(1000);
   });
   it('isn’t passing by, and a hanging hand takes nothing', () => {
     expect(watch({ way: along([0, 0.4, -0.95], [300, 0.7, 0], [600, 0.4, -0.95]), until: 3000, open: () => true }).deeds).toEqual([]);
@@ -68,6 +68,11 @@ describe('taking something', () => {
   it('an open hand puts it back', () => {
     const { deeds } = watch({ way: along([0, 0, -0.1]), until: 1500, open: fist(200, 900) });
     expect(deeds.map((d) => d.k)).toEqual(['took', 'dropped', ]);
+  });
+  it('one wrong look at the fingers doesn’t drop it', () => {
+    const { grab, deeds } = watch({ way: along([0, 0, -0.1]), until: 1500, open: (t) => t < 200 || (t > 800 && t < 950) });
+    expect(deeds.map((d) => d.k)).toEqual(['took']);
+    expect(grab.held).not.toBeNull();
   });
 });
 
@@ -84,8 +89,14 @@ describe('throwing it', () => {
   it('works for whoever doesn’t show their fingers', () => {
     expect(watch({ way: along([0, 0, -0.1], [1700, 0, -0.1], [2100, -0.5, -0.1], [2300, -0.5, -0.1], [2500, 1.1, 0]), until: 3200 }).deeds.map((d) => d.k)).toEqual(['took', 'flung']);
   });
-  it('keeps it in a closed hand, and that was practice', () => {
-    const { deeds, grab } = watch({ way: backhand(), until: 3200, open: fist(650, 9999) });
+  it('a real throw counts at once, whatever the fingers do', () => {
+    const { deeds } = watch({ way: backhand(), until: 3200, open: fist(650, 9999) });
+    expect(deeds.map((d) => d.k)).toEqual(['took', 'flung']);
+    // The arm needs a moment to slow down, and then nobody waits for the hand.
+    expect(deeds[1]!.t).toBeLessThan(2260);
+  });
+  it('a gentle one with a closed hand was practice', () => {
+    const { deeds, grab } = watch({ way: backhand(420), until: 3200, open: fist(650, 9999) });
     expect(deeds.map((d) => d.k)).toEqual(['took', 'kept']);
     expect(grab.held).not.toBeNull();
   });

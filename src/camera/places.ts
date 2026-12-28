@@ -1,4 +1,4 @@
-/** Who is who in front of the camera: the first player on the left, the second on the right, and nobody who only walks past. Pure. */
+/** Who is who in front of the camera: the first player on the left, the second on the right, also after they have changed sides, and nobody who only walks past. Pure. */
 import { apart, between, sizeOf, type Body } from './body.ts';
 
 /** Somebody this much smaller than the largest is in the background. */
@@ -44,6 +44,9 @@ export class Places {
     if (fresh.length === open.length) fresh.forEach((body, i) => (found[open[i]!] = body));
     // The first of two gets the side they stand on.
     else if (fresh[0]) found[x(fresh[0]) < width / 2 ? open[0]! : open.at(-1)!] = fresh[0];
+
+    // Each has a side, so whoever ends up on the left is the first.
+    if (found.every((b) => b !== null)) found.sort((a, b) => x(a!) - x(b!));
 
     found.forEach((body, place) => {
       if (body) this.held[place] = { ...between(body.shoulders), size: sizeOf(body), at };

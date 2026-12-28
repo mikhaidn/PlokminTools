@@ -9,7 +9,9 @@ eyes.ts             the camera, and a worker that looks at its newest picture
 tracker-worker.ts   finds people; tries the graphics card, and changes to the processor if that is faster
 body.ts             33 points -> shoulders, hands and so on, mirrored
 lookouts.ts         finds several people, however close they stand (pure)
-places.ts           who is who: left to right, and it stays that way (pure)
+places.ts           who is who: left to right (pure)
+sides.ts            whether one of two people comes over to the other's side (pure)
+side-guide.ts       shows them their sides, and sends them back
 swipe.ts            hands -> smooth places and swipes, in body lengths (pure)
 bat.ts              hands -> swings of a bat: when, how hard, upwards or down (pure)
 throw.ts            one hand -> throws: how hard, over the top or sidearm (pure)
@@ -73,13 +75,17 @@ This is how far apart two people had to be, between the middles of their chests.
 - An arm held out in front of somebody keeps them from being found until it is gone. Afterwards it doesn't matter.
 - For two people it takes as long as before, and for one it is about a fifth faster, because the second tracker only looks at every third picture.
 
+**Whose hand is it?** When somebody reaches towards the other one, the tracker easily takes the wrong hand for theirs, although it still knows both bodies. So each tracker gets a picture in which the other one's chest is painted over, once they are 0.9 upper bodies apart. With the same photos, arms stretched out, wrong hands went from 128 to 42 of 320 at 1.4 to 2 upper bodies apart, and there were none from 2 on when that was tried first with a slightly wider strip. Closer than 1.4 nothing helps, except to stand further apart.
+
+**Sides.** So while two are playing, `sideGuide(stage)` shows where each of them is on their side of the picture, and an arrow for whoever gets too close to the line between them. It is small until they are on it. The line is halfway between where they stood at the start, and in a small room they may come closer to it. Whoever is on it or over it is `over`: a game should leave their hands alone until they are back. Two who walk past each other change places, because the one on the left is always the first.
+
 ## Open and closed hands
 
-The 33 points of a body say where a hand is, but not what its fingers do. `openGrips(eyes)` cuts the picture around one hand out and looks at that alone, on the processor, a few times a second. It only looks when `Grab` wants to know: when a hand is near something to take, holds something, or has just thrown. The model for it is another 8 MB, which only games that ask for it download.
+The 33 points of a body say where a hand is, but not what its fingers do. `openGrips(eyes)` cuts the picture around one hand out and looks at that alone, on the processor, a few times a second. Open one for each player, or they wait for each other. It only looks when `Grab` wants to know: when a hand is near something to take, holds something, or has just thrown. The model for it is another 8 MB, which only games that ask for it download.
 
 - A hand that holds still is told apart well, also when the upper body is only 55 pixels high in the picture.
 - A hand in the middle of a throw isn't. It is a smear, and mostly not even found. So `Grab` goes by the arm for when something is let go, and asks about the fingers afterwards.
-- A hand it can't make out doesn't stop the game. Staying on something for a second and a half takes it as well, and a throw counts unless the hand is seen closed.
+- A hand it can't make out doesn't stop the game. Staying on something for a second takes it as well, and a throw counts unless the hand is seen closed after a gentle one. A hard one always counts: after a real throw many hands stay half closed.
 
 This was tried with photos of hands, still and blurred, and with drawn people. How fast an arm has to be for a full throw is a guess.
 

@@ -5,6 +5,7 @@ import { checkCamera, checkCommands, checking, openCamera } from '../../src/came
 import type { Eyes } from '../../src/camera/eyes.ts';
 import { cameraLag, measuredLag, MOST_LAG, saveLag } from '../../src/camera/lag.ts';
 import { Places } from '../../src/camera/places.ts';
+import { sideGuide } from '../../src/camera/side-guide.ts';
 import { handsUp } from '../../src/camera/swipe.ts';
 import { Arm } from '../../src/camera/throw.ts';
 import { MOST_DELAY, saveScreenDelay, screenDelay } from '../../src/motion/delay.ts';
@@ -100,6 +101,7 @@ export function startScreen(): void {
 
   let eyes: Eyes | null = null;
   let places = new Places(1);
+  const guide = sideGuide(stage);
   let bats: Bat[] = [];
   let arms: Arm[] = [];
   let figures: ({ figure: Figure; side: 1 | -1; at: number } | null)[] = [];
@@ -118,6 +120,8 @@ export function startScreen(): void {
   function see({ at, people }: Sight): void {
     if (phones.paused || checking()) return;
     const found = places.sort(people, at, eyes!.width);
+    // On the line between two people, one's hand can be taken for the other's.
+    const sides = guide.see(!idle(), found, at, eyes!.width);
     found.forEach((b, seat) => {
       const swung = bats[seat]!.see(b, at);
       const thrown = arms[seat]!.see(b, at);
@@ -126,6 +130,7 @@ export function startScreen(): void {
         const side = swung?.side ?? figures[seat]?.side ?? 1;
         figures[seat] = { figure, side, at: performance.now() };
       }
+      if (sides[seat]?.over) return;
       if (pitching(seat)) {
         if (thrown) toss(seat, { power: thrown.power, lift: thrown.lift, side: thrown.side, wound: true });
       } else if (swung) swing(seat, swung, swung.at - cameraLag(eyes!.name));
@@ -169,6 +174,7 @@ export function startScreen(): void {
     eyes?.close();
     eyes = null;
     figures = [];
+    guide.see(false, [], 0, 1);
   }
 
   // ---------- Starting ----------

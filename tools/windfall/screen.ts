@@ -4,6 +4,7 @@ import { checkCamera, checkCommands, checking, openCamera } from '../../src/came
 import type { Eyes } from '../../src/camera/eyes.ts';
 import { cameraLag, measuredLag, MOST_LAG, saveLag } from '../../src/camera/lag.ts';
 import { Places } from '../../src/camera/places.ts';
+import { sideGuide } from '../../src/camera/side-guide.ts';
 import { handsUp, Swipes } from '../../src/camera/swipe.ts';
 import { screenDelay } from '../../src/motion/delay.ts';
 import { musicCommand } from '../../src/motion/music.ts';
@@ -97,6 +98,7 @@ export function startScreen(): void {
 
   let eyes: Eyes | null = null;
   let places = new Places(1);
+  const guide = sideGuide(stage);
   let hands: Swipes[] = [];
   let figures: ({ figure: Figure; at: number } | null)[] = [];
   let watching = 1;
@@ -114,12 +116,15 @@ export function startScreen(): void {
     if (phones.paused || checking()) return;
     const field = fieldOf(shape(), watching);
     const found = places.sort(people, at, eyes!.width);
+    // On the line between two people, one's hand can be taken for the other's.
+    const sides = guide.see(!idle(), found, at, eyes!.width);
     const seenAt = at - cameraLag(eyes!.name);
     found.forEach((b, seat) => {
       const { spots, swipes } = hands[seat]!.see(b, at);
       const spot = ({ x, y }: Dot): Dot => ({ x: x * field.body, y: y * field.body + field.shoulders });
       if (b) figures[seat] = { figure: figureOf(b, hands[seat]!, field), at: performance.now() };
       spots.forEach((p, side) => p && show(`${seat}:${side}`, seat, spot(p), swipes.some((w) => w.hand === side)));
+      if (sides[seat]?.over) return;
       for (const w of swipes) slash(seat, spot(w.from), spot(w.to), w.at - w.since, seenAt);
     });
     // Across the room from the keyboard, both hands up is the start button. In the lobby the host's phone is.
@@ -161,6 +166,7 @@ export function startScreen(): void {
     eyes?.close();
     eyes = null;
     figures = [];
+    guide.see(false, [], 0, 1);
     trails.clear();
   }
 
