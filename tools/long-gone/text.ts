@@ -1,7 +1,7 @@
 /** What the page and the phones say, and the settings it remembers. Pure. */
 import { playerName } from '../../src/motion/names.ts';
 import type { Seat } from '../../src/motion/seats.ts';
-import { feet, finished, leaders, LEVELS, PITCHES, TICKS_PER_SECOND, type Config, type GameState, type Level, type Play, type Player } from './game.ts';
+import { canThrow, feet, finished, leaders, LEVELS, live, pitcher, PITCHES, TICKS_PER_SECOND, TURN, type Config, type GameState, type Level, type Play, type Player } from './game.ts';
 
 /** What the bat is: bare hands in front of the camera, or a phone, a key or a click. */
 export type By = 'camera' | 'phones';
@@ -11,12 +11,14 @@ export interface Settings {
   level: Level;
   by: By;
   players: 1 | 2;
+  /** Two of them pitch to each other. */
+  duel: boolean;
   /** Most runs alone, by level and pitches: "rookie 10". */
   best: Record<string, number>;
 }
 
 export function readSettings(json: string | null): Settings {
-  let raw: { pitches?: unknown; level?: unknown; by?: unknown; players?: unknown; best?: Record<string, unknown> } = {};
+  let raw: { pitches?: unknown; level?: unknown; by?: unknown; players?: unknown; duel?: unknown; best?: Record<string, unknown> } = {};
   try {
     raw = (JSON.parse(json ?? '{}') as typeof raw | null) ?? {};
   } catch {
@@ -33,6 +35,7 @@ export function readSettings(json: string | null): Settings {
     level: LEVELS.find((l) => l === raw.level) ?? LEVELS[0],
     by: raw.by === 'phones' ? 'phones' : 'camera',
     players: raw.players === 2 ? 2 : 1,
+    duel: raw.duel === true,
     best,
   };
 }
@@ -61,7 +64,7 @@ const TITLES: Record<Play['result'], string> = { foul: 'Foul', caught: 'Caught',
 /** Over one player's park. A swing that missed is called at once, and a hit once it is clear what it is. */
 export function callFor(s: GameState, seat: Seat): Call | null {
   const play = s.players[seat]?.play;
-  if (s.phase !== 'playing' || !play || play.pitch !== s.pitch!.n || !play.settled) return null;
+  if (s.phase !== 'playing' || !play || play.pitch !== live(s)?.n || !play.settled) return null;
   const { result, off, runs, flight } = play;
   const hit = result === 'single' || result === 'double' || result === 'triple' || result === 'homer';
   const title = play.struckOut ? 'Strikeout' : TITLES[result];
@@ -79,12 +82,21 @@ export function shoutFor(s: GameState): string {
   const passed = (s.tick - s.since) / TICKS_PER_SECOND;
   if (s.phase === 'ready') return String(Math.max(1, Math.ceil(3 - passed)));
   if (s.phase === 'over') return 'Game!';
-  if (s.phase !== 'playing' || !s.pitch) return '';
+  if (s.phase !== 'playing') return '';
+  if (s.turn) return !live(s) && !canThrow(s) ? `${playerName(s.turn.bat)} is up` : '';
+  if (!s.pitch) return '';
   const wound = s.tick - s.pitch.since < TICKS_PER_SECOND * 1.1;
   return !wound ? '' : s.pitch.n === 0 ? 'Batter up!' : s.pitch.n === s.config.pitches - 1 ? 'Last one!' : '';
 }
 
-export const pitchText = (s: GameState): string => (s.pitch ? `${s.config.pitches - s.pitch.n}` : `${s.config.pitches}`);
+/** What somebody is there for, when they pitch to each other. */
+export function roleFor(s: GameState, seat: Seat): string {
+  if (!s.turn || s.phase === 'over') return '';
+  if (s.turn.bat === seat) return 'At bat';
+  return canThrow(s) ? 'Throw!' : 'Pitching';
+}
+
+export const pitchText = (s: GameState): string => (s.turn ? `${TURN - s.turn.thrown + (live(s) ? 1 : 0)}` : s.pitch ? `${s.config.pitches - s.pitch.n}` : `${s.config.pitches}`);
 
 export function deeds({ hits, homers, longest }: Player): string {
   if (!hits) return 'no hits';
@@ -119,7 +131,7 @@ export function panelFor(s: GameState, best: Settings['best']): Panel {
   if (s.players.length === 1) return { title: count(s.players[0]!.runs, 'run'), text: `${deeds(s.players[0]!).replace(/^./, (c) => c.toUpperCase())}.${mine}${words}`, late: off };
   const won = leaders(s);
   const lines = s.players.map((p, seat) => `${playerName(seat)}: ${count(p.runs, 'run')}, ${deeds(p)}.`).join(' ');
-  const title = !won.length ? 'The scarecrow wins' : won.length > 1 ? 'A tie' : `${playerName(won[0]!)} wins${s.players.every((p) => p.runs === s.players[0]!.runs) ? ' by the longest hit' : ''}`;
+  const title = !won.length ? (s.turn ? 'Nobody scored' : 'The scarecrow wins') : won.length > 1 ? 'A tie' : `${playerName(won[0]!)} wins${s.players.every((p) => p.runs === s.players[0]!.runs) ? ' by the longest hit' : ''}`;
   return { title, text: lines + words, late: off };
 }
 
@@ -133,6 +145,11 @@ export function phoneStatus(s: GameState, seat: Seat, by: By): { playing: boolea
   if (by === 'camera') return { playing: on, title: 'Put your phone away', detail: 'The big screen’s camera watches your hands.' };
   if (!on) return { playing: false, title: 'Ready', detail: 'Swing as the ball gets to you' };
   if (!p) return { playing: true, title: 'Next game', detail: 'Two are batting already' };
+  if (pitcher(s) === seat) {
+    if (canThrow(s)) return { playing: true, title: 'Throw!', detail: 'Over the top is fast, sidearm curves, underhand is slow. Too hard goes wild.' };
+    const theirs = callFor(s, s.turn!.bat);
+    return { playing: true, title: theirs?.title ?? 'You pitch', detail: theirs?.detail ?? `To ${playerName(s.turn!.bat)}` };
+  }
   const call = callFor(s, seat);
   return call ? { playing: true, title: call.title, detail: call.detail } : { playing: true, title: count(p.runs, 'run'), detail: `${count(p.strikes, 'strike')}, ${p.outs} out` };
 }

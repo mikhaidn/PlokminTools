@@ -1,6 +1,6 @@
 /** Draws a ballpark in a cornfield for each player: from behind the plate, and then after the ball. Reads state, never changes it. */
 import type { Seat } from '../../src/motion/seats.ts';
-import { pitchAt, playing, secs, TICKS_PER_SECOND, type GameState, type Pitch, type Play } from './game.ts';
+import { live, pitchAt, playing, secs, TICKS_PER_SECOND, type GameState, type Pitch, type Play } from './game.ts';
 import { Lens, type Eye, type Frame, type Seen } from './lens.ts';
 import { ballAt, BASES, CROWS, crowAt, fenceAt, FENCE_HIGH, STEPS, ZONE, type Flight, type Spot } from './park.ts';
 
@@ -19,6 +19,7 @@ export interface Figure {
   grip: Dot;
 }
 export interface Batter {
+  seat: Seat;
   /** Null for somebody the camera doesn't show, who is drawn anyway. */
   figure: Figure | null;
   side: 1 | -1;
@@ -31,7 +32,10 @@ export interface Scene {
   part: number;
   /** The page's clock. */
   time: number;
+  /** One for each park. */
   batters: readonly Batter[];
+  /** Who moves the scarecrow's arms, when that is a player. */
+  pitcher: Batter | null;
 }
 
 const COLORS = ['sky', 'sky-mid', 'sky-low', 'sun', 'hill', 'corn', 'corn-dark', 'corn-top', 'grass', 'grass-light', 'dirt', 'line', 'fence', 'fence-top', 'ink', 'straw', 'shirt', 'patch', 'hat', 'crow', 'beak', 'ball', 'seam', 'wild', 'wood', 'barn', 'roof', 'steel', 'lamp', 'pop', 'pop-dark'] as const;
@@ -99,7 +103,7 @@ export class ParkView {
     return Math.min(players - 1, Math.max(0, Math.floor(((clientX - box.left) / box.width) * players)));
   }
 
-  draw({ state: s, part, time, batters }: Scene): void {
+  draw({ state: s, part, time, batters, pitcher }: Scene): void {
     const { canvas, ctx } = this;
     const ratio = Math.min(2, devicePixelRatio || 1);
     const [w, h] = [Math.round(canvas.clientWidth * ratio), Math.round(canvas.clientHeight * ratio)];
@@ -107,15 +111,15 @@ export class ParkView {
     if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
     ctx.lineCap = ctx.lineJoin = 'round';
     const count = batters.length;
-    batters.forEach((batter, seat) => {
-      this.frame = { x: (w * seat) / count, y: 0, w: w / count, h };
+    batters.forEach((batter, n) => {
+      this.frame = { x: (w * n) / count, y: 0, w: w / count, h };
       ctx.save();
       ctx.beginPath();
       ctx.rect(this.frame.x, 0, this.frame.w, h);
       ctx.clip();
-      this.park(s, seat, s.tick + part, time, batter);
+      this.park(s, s.tick + part, time, batter, pitcher);
       ctx.restore();
-      if (seat) {
+      if (n) {
         ctx.fillStyle = this.c.ink;
         ctx.fillRect(this.frame.x - 3 * ratio, 0, 6 * ratio, h);
       }
@@ -130,9 +134,10 @@ export class ParkView {
     return clamp((now - play.at) / TICKS_PER_SECOND, 0, Math.max(0, since) * CATCH_UP);
   }
 
-  private park(s: GameState, seat: Seat, now: number, time: number, batter: Batter): void {
+  private park(s: GameState, now: number, time: number, batter: Batter, pitcher: Batter | null): void {
+    const { seat } = batter;
     const play = s.players[seat]?.play;
-    const { pitch } = s;
+    const pitch = live(s);
     const current = pitch && play?.pitch === pitch.n && playing(s) ? play : null;
     const flight = current?.flight ?? null;
     const t = flight ? this.shown(s, seat, current!, now, time) : 0;
@@ -151,7 +156,7 @@ export class ParkView {
       const at = crowAt(flight, n, t);
       return { z: at.z, draw: () => this.crow(at, n, time, flight?.crow?.n === n && t > 0.3 && t < flight.crow.at) };
     });
-    things.push({ z: 18.4, draw: () => this.scarecrow(pitch, now, time) });
+    things.push({ z: 18.4, draw: () => this.scarecrow(pitch, now, time, pitcher) });
     if (ball && Math.hypot(ball.x, ball.z) <= fenceAt(Math.atan2(ball.x, ball.z))) things.push({ z: ball.z - 0.1, draw: () => this.ball(ball, null, time) });
     if (pitch && !flight && now >= pitch.thrown && playing(s)) this.thrown(pitch, now, things, time);
     things.sort((a, b) => b.z - a.z).forEach((x) => x.draw());
@@ -333,14 +338,17 @@ export class ParkView {
 
   // ---------- Who plays ----------
 
-  private scarecrow(pitch: Pitch | null, now: number, time: number): void {
+  /** With a player for a pitcher it wears their colour, and moves like them if there is a camera. */
+  private scarecrow(pitch: Pitch | null, now: number, time: number, pitcher: Batter | null): void {
     const { ctx, c } = this;
     // 0 at rest, 1 as it lets go, and back again.
-    const part = pitch ? clamp((now - pitch.since - secs(0.25)) / (pitch.thrown - pitch.since - secs(0.25))) : 0;
+    const still = pitch && pitch.thrown - pitch.since > secs(0.3) ? secs(pitcher ? 0.05 : 0.25) : 0;
+    const part = pitch ? clamp((now - pitch.since - still) / (pitch.thrown - pitch.since - still)) : 0;
+    const shirt = pitcher ? this.players[pitcher.seat]! : c.shirt;
     const after = pitch ? clamp((now - pitch.thrown) / secs(0.5)) : 0;
     const back = part < 0.72 ? part / 0.72 : 1 - (part - 0.72) / 0.28;
     const arm = part >= 1 ? mix(-0.9, -2.2, Math.sin(after * Math.PI) ** 0.5) * (1 - after) : part < 0.72 ? mix(0, 2.7, back) : mix(2.7, -0.9, 1 - back);
-    this.stand(flat(0, 18.4), 60, () => {
+    this.stand(flat(0, 18.4), pitcher ? 26 : 60, () => {
       const lean = part < 1 ? -0.16 * back : 0.2 * (1 - after);
       ctx.lineWidth = 0.1;
       ctx.strokeStyle = c.ink;
@@ -351,21 +359,38 @@ export class ParkView {
         ctx.save();
         ctx.translate(side * 0.2, -0.58);
         ctx.rotate(side * angle);
-        for (const [w, color] of [[0.27, c.ink], [0.17, c.shirt]] as const) this.stroke([{ x: 0, y: 0 }, { x: side * 0.52, y: 0.1 }], color, w);
+        for (const [w, color] of [[0.27, c.ink], [0.17, shirt]] as const) this.stroke([{ x: 0, y: 0 }, { x: side * 0.52, y: 0.1 }], color, w);
         for (const k of [-0.35, 0, 0.35]) this.stroke([{ x: side * 0.56, y: 0.11 }, { x: side * 0.76, y: 0.13 + 0.2 * k }], c.straw, 0.05);
         ctx.restore();
       };
-      limb(-0.15 - 0.4 * back, 1);
+      // Seen from the front, so their right is on the left.
+      const arms = (pitcher?.figure?.arms ?? []).map((arm) => {
+        const [shoulder] = arm;
+        const side = shoulder!.x > 0 ? -1 : 1;
+        return arm.map((p) => ({ x: side * 0.2 + 0.62 * (shoulder!.x - p.x), y: -0.58 + 0.62 * (shoulder!.y - p.y) }));
+      });
+      if (!arms.length) limb(-0.15 - 0.4 * back, 1);
       const body = new Path2D('M-.3-.68Q0-.8.3-.68L.36.2Q0 .32-.36.2Z');
       ctx.lineWidth = 0.1;
       ctx.stroke(body);
-      ctx.fillStyle = c.shirt;
+      ctx.fillStyle = shirt;
       ctx.fill(body);
       ctx.fillStyle = c.patch;
       ctx.fillRect(-0.2, -0.22, 0.2, 0.2);
       for (let i = -3; i < 4; i++) this.stroke([{ x: i * 0.1, y: 0.2 }, { x: i * 0.12, y: 0.42 }], c.straw, 0.05);
-      limb(arm, -1);
-      if (pitch && part < 1 && part > 0) this.disc(-0.2 - 0.74 * Math.cos(arm), -0.5 + 0.74 * Math.sin(arm), 0.09, c.ball);
+      for (const points of arms) {
+        this.stroke(points, c.ink, 0.27);
+        this.stroke(points, shirt, 0.17);
+        const [a, b] = [points.at(-2)!, points.at(-1)!];
+        const way = Math.atan2(b.y - a.y, b.x - a.x);
+        for (const k of [-0.4, 0, 0.4]) this.stroke([b, { x: b.x + 0.2 * Math.cos(way + k), y: b.y + 0.2 * Math.sin(way + k) }], c.straw, 0.05);
+      }
+      if (!arms.length) limb(arm, -1);
+      const holds = pitcher ? !pitch || part < 1 : pitch && part < 1 && part > 0;
+      // In the hand they are most likely to throw with: the higher one.
+      const hand = arms.map((points) => points.at(-1)!).sort((a, b) => a.y - b.y)[0];
+      if (holds && hand) this.disc(hand.x, hand.y, 0.1, c.ball);
+      else if (holds) this.disc(-0.2 - 0.74 * Math.cos(arm), -0.5 + 0.74 * Math.sin(arm), 0.09, c.ball);
       this.disc(0, -0.98, 0.31, c.ink);
       this.disc(0, -0.98, 0.26, c.straw);
       for (const x of [-0.1, 0.1]) this.disc(x, -1, 0.04, c.ink);

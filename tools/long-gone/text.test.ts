@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import { initialGame, stepGame, type GameState, type Play, type Player } from './game.ts';
-import { callFor, newBest, panelFor, phoneStatus, readSettings, usuallyLate } from './text.ts';
+import { canThrow, initialGame, stepGame, type GameState, type Play, type Player } from './game.ts';
+import { callFor, newBest, panelFor, phoneStatus, pitchText, readSettings, roleFor, shoutFor, usuallyLate } from './text.ts';
 
-const CONFIG = { pitches: 10, level: 'rookie', reach: 1 } as const;
+const CONFIG = { pitches: 10, level: 'rookie', reach: 1, duel: false } as const;
 const player = (changes: Partial<Player> = {}): Player => ({ runs: 0, hits: 0, homers: 0, longest: 0, strikes: 0, outs: 0, bases: [false, false, false], play: null, offs: [], ...changes });
 const over = (...players: Player[]): GameState => ({ ...initialGame(CONFIG), players });
 
@@ -15,8 +15,8 @@ function called(changes: Partial<Play>): GameState {
 }
 
 it('settings survive anything', () => {
-  expect(readSettings(null)).toEqual({ pitches: 10, level: 'rookie', by: 'camera', players: 1, best: {} });
-  expect(readSettings('{"pitches":15,"level":"star","by":"phones","players":2,"best":{"star 15":4,"star 10":"x","mad 15":3}}')).toEqual({ pitches: 15, level: 'star', by: 'phones', players: 2, best: { 'star 15': 4 } });
+  expect(readSettings(null)).toEqual({ pitches: 10, level: 'rookie', by: 'camera', players: 1, duel: false, best: {} });
+  expect(readSettings('{"pitches":15,"level":"star","by":"phones","players":2,"duel":true,"best":{"star 15":4,"star 10":"x","mad 15":3}}')).toEqual({ pitches: 15, level: 'star', by: 'phones', players: 2, duel: true, best: { 'star 15': 4 } });
   expect(readSettings('nonsense').pitches).toBe(10);
   expect(readSettings('null').level).toBe('rookie');
 });
@@ -56,4 +56,22 @@ it('a phone is a bat, or in the way', () => {
   expect(phoneStatus({ ...s, players: [player({ runs: 2, strikes: 1, outs: 2 })] }, 0, 'phones')).toEqual({ playing: true, title: '2 runs', detail: '1 strike, 2 out' });
   expect(phoneStatus(s, 1, 'phones').title).toBe('Next game');
   expect(phoneStatus(over(player({ runs: 2 }), player()), 0, 'phones').title).toBe('You win!');
+});
+
+it('tells two who pitch to each other whose turn it is to do what', () => {
+  let s = stepGame(initialGame({ ...CONFIG, duel: true }), [{ k: 'start', players: 2, seed: 1 }]);
+  while (s.phase !== 'playing') s = stepGame(s, []);
+  expect(shoutFor(s)).toBe('Player 1 is up');
+  while (!canThrow(s)) s = stepGame(s, []);
+  expect([roleFor(s, 0), roleFor(s, 1), pitchText(s), shoutFor(s)]).toEqual(['At bat', 'Throw!', '5', '']);
+  expect(phoneStatus(s, 1, 'phones').title).toBe('Throw!');
+  s = stepGame(s, [{ k: 'throw', seat: 1, power: 0.5, lift: -1, side: 1, wound: true }]);
+  expect([roleFor(s, 1), pitchText(s)]).toEqual(['Pitching', '5']);
+  expect(phoneStatus(s, 1, 'phones')).toMatchObject({ title: 'You pitch', detail: 'To Player 1' });
+  while (!s.players[0]!.play) s = stepGame(s, []);
+  // Both hear what came of it, until the next throw.
+  expect(phoneStatus(s, 1, 'phones').title).toBe('Strike');
+  while (!canThrow(s)) s = stepGame(s, []);
+  expect([callFor(s, 0), pitchText(s)]).toEqual([null, '4']);
+  expect(panelFor({ ...s, phase: 'idle' }, {}).title).toBe('Nobody scored');
 });

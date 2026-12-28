@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-/** What each of them does: stand still, clap on the beats of the camera check, swing both arms, hold both hands up, or bat at every pitch that isn't wild. */
-export type Doing = 'stand' | 'clap' | 'swing' | 'up' | 'bat';
+/** What each of them does: stand still, clap on the beats of the camera check, swing both arms, hold both hands up, bat at every pitch that isn't wild, or throw whenever the ball is theirs. */
+export type Doing = 'stand' | 'clap' | 'swing' | 'up' | 'bat' | 'throw';
 export interface Mannequin {
   /** Between the shoulders, 0 to 1 across the camera's own picture, and the length of the upper body in its heights. */
   x: number;
@@ -23,6 +23,7 @@ export async function putMannequins(page: Page, people: readonly Mannequin[], { 
       let beats = 0;
       let beatAt = -Infinity;
       let batAt = Infinity;
+      let throwAt = -Infinity;
 
       const SKIN = ['#e8b595', '#d9a282', '#a06a4c'];
       const SHIRTS = [['#d8604c', '#b5402f', '#7c2a1f'], ['#4fae7c', '#2f8a5c', '#1c5a3b']];
@@ -61,6 +62,16 @@ export async function putMannequins(page: Page, people: readonly Mannequin[], { 
           const p = part(batAt - 130, 260) - part(batAt + 900, 700);
           const across = -0.55 + 1.3 * p * p * (3 - 2 * p);
           return [side * across - 0.36, 0.1];
+        }
+        if (doing === 'throw') {
+          if (side < 0) return [0.15, 0.95];
+          // The arm goes up while the ball is theirs, and comes over the top a second later.
+          const theirs = !!document.querySelector<HTMLElement>('.stage')?.dataset.throws;
+          if (theirs && t > throwAt + 1500) throwAt = t + 1100;
+          const part = (from: number, ms: number) => Math.min(1, Math.max(0, (t - from) / ms));
+          const [up, over] = [part(throwAt - 700, 500), part(throwAt - 100, 200)];
+          const p = over * over * (3 - 2 * over);
+          return t > throwAt + 400 ? [0.15, 0.95] : [0.15 + 0.1 * up - 0.5 * p, 0.95 - 1.4 * up + 1.15 * p];
         }
         if (doing === 'clap') {
           const pips = document.querySelectorAll('.check-pips .is-on').length;
@@ -146,5 +157,6 @@ export async function putMannequins(page: Page, people: readonly Mannequin[], { 
   );
 }
 
-export const tell = (page: Page, doing: Doing): Promise<void> =>
-  page.evaluate((doing) => (window as typeof window & { mannequins?: Mannequin[] }).mannequins!.forEach((m) => (m.doing = doing)), doing);
+/** All of them, or only one. */
+export const tell = (page: Page, doing: Doing, who?: number): Promise<void> =>
+  page.evaluate(({ doing, who }) => (window as typeof window & { mannequins?: Mannequin[] }).mannequins!.forEach((m, n) => (who ?? n) === n && (m.doing = doing)), { doing, who });

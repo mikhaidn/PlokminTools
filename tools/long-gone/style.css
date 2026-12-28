@@ -34,7 +34,9 @@
   background: var(--lg-sky);
 }
 .stage[data-by='camera'] .for-phones,
-.stage[data-by='phones'] .for-camera {
+.stage[data-by='phones'] .for-camera,
+.stage:not([data-players='2']) .for-two,
+.stage:not([data-duel]) .for-duel {
   display: none;
 }
 /* Raised hands fill it up. */
@@ -82,7 +84,8 @@
   border-radius: var(--radius-md);
 }
 /* The second park has its card on the far side, clear of the pitches in the middle. */
-.lane + .lane .card {
+.lane + .lane .card,
+.card + .card {
   right: var(--space-3);
   left: auto;
 }
@@ -90,6 +93,25 @@
   grid-area: who;
   font-size: clamp(var(--text-sm), 1.4vw, 1.4rem);
   white-space: nowrap;
+}
+.role {
+  grid-area: role;
+  padding: 0 var(--space-3);
+  font-size: clamp(var(--text-sm), 1.4vw, 1.4rem);
+  font-weight: 600;
+  color: var(--lg-ink);
+  text-align: center;
+  background: var(--stage-on-glass);
+  border-radius: 999px;
+}
+.card.is-throwing .role {
+  background: #ffd23f;
+}
+.card:has(.role) {
+  grid-template-areas: 'who who' 'runs bases' 'counts counts' 'role role';
+}
+.card.is-pitching :is(.bases, .counts) {
+  visibility: hidden;
 }
 .card b {
   grid-area: runs;
