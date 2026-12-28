@@ -8,6 +8,7 @@ Pictures never leave the page. They go to a worker on the same device (MediaPipe
 eyes.ts             the camera, and a worker that looks at its newest picture
 tracker-worker.ts   finds people; tries the graphics card, and changes to the processor if that is faster
 body.ts             33 points -> shoulders, hands and so on, mirrored
+lookouts.ts         finds several people, however close they stand (pure)
 places.ts           who is who: left to right, and it stays that way (pure)
 swipe.ts            hands -> smooth places and swipes, in body lengths (pure)
 bat.ts              hands -> swings of a bat: when, how hard, upwards or down (pure)
@@ -27,7 +28,7 @@ around.ts           how a game in a frame finds that camera
 
 ## The check
 
-Every camera game starts with the same one, about 15 seconds long: step into an outline, then clap along with ten beats. It looks at whether you are in the picture, the light, and how many pictures a second come back with somebody in them. The claps say how late everything is, all in one number: the TV's picture and sound, the camera, and the time it takes to find you.
+Every camera game starts with the same one, about 15 seconds long: get into the picture, then clap along with ten beats. It looks at whether you are in the picture, the light, and how many pictures a second come back with somebody in them. The claps say how late everything is, all in one number: the TV's picture and sound, the camera, and the time it takes to find you.
 
 | | Good to go | Playable, with bigger targets | Try this first |
 | --- | --- | --- | --- |
@@ -36,6 +37,8 @@ Every camera game starts with the same one, about 15 seconds long: step into an 
 | Lag | up to 260 ms | up to 420 ms | more |
 
 These limits are guesses until more people have played in more rooms. Whatever it says, nobody is locked out.
+
+**Where to stand.** Nearly anywhere, because rooms are small. Each player's outline comes to wherever they are, and is green as long as their head and most of their chest are in the picture. Hips and hands may be outside it. Only somebody whose upper body fills most of the picture, or who is more than about five metres away, is asked to move.
 
 Later games only check that everybody is in the picture. `check-camera` does all of it again. Whoever isn't content with the verdict can still play: raise both hands, or press the button.
 
@@ -48,11 +51,27 @@ Turning a camera on takes a few seconds, and it has to be allowed. So [Bare Hand
 A game does nothing for that. `openCamera` and `checkCamera` look for `window.plokminCamera` on the page around them, and when it is there, they use it. The page around sets it to a `CameraKeeper`, which
 
 - turns the camera on when the first game asks, and leaves it on when that game is gone,
-- skips the check when people are standing well already (`already`), or keeps it to a step into the outline,
+- skips the check when people are standing well already (`already`), or keeps it to standing in the picture,
 - shows the check on the page around, over the game,
 - moves the time of every `Sight` to the clock of the game's frame, which started later than the page's.
 
 Call `takeBack()` before the frame goes, and `turnOff()` when nobody needs the camera any more.
+
+## Two people
+
+MediaPipe can look for several people at once, but takes two who stand close together for the same one, and drops either. So there is a tracker for each player instead (`lookouts.ts`). Whoever has found somebody stays with them. Whoever is still looking gets a picture in which the others are painted over, and has to see the newcomer in four whole pictures as well before they count, because a bent leg next to a painted strip can look like a person.
+
+This is how far apart two people had to be, between the middles of their chests. An upper body is about half a metre.
+
+| | One tracker for two | One each |
+| --- | --- | --- |
+| Both found in every picture | from 2.2 upper bodies | from 1.3 |
+| Now and then | at 2 | from 0.8 to 1 |
+
+- It was measured with two photos of people, cut out and put next to each other in a drawn room at different sizes, on the processor. Real rooms may be a little worse.
+- Two who walk past each other are lost for a moment, and found again.
+- An arm held out in front of somebody keeps them from being found until it is gone. Afterwards it doesn't matter.
+- For two people it takes as long as before, and for one it is about a fifth faster, because the second tracker only looks at every third picture.
 
 ## Open and closed hands
 

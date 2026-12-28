@@ -7,7 +7,7 @@ import type { Command } from '../shared/commands.ts';
 import { h } from '../shared/dom.ts';
 import { tone } from '../motion/synth.ts';
 import { cameraAround, type Answer } from './around.ts';
-import { SEEN, type Body, type Pair } from './body.ts';
+import { between, SEEN, sizeOf, type Body, type Pair } from './body.ts';
 import { FITS, fitOf, judge, outlines, rateGrade, rateOf, VERDICTS, type Needs, type Outline, type Verdict } from './check.ts';
 import { BEAT_MS, BEATS, Claps, lateness } from './clap.ts';
 import { openEyes, type Eyes } from './eyes.ts';
@@ -17,6 +17,10 @@ import { handsUp } from './swipe.ts';
 
 /** Everybody has to stand well for this long. */
 const HOLD_MS = 1200;
+/** Somebody who is lost for a picture or two hasn't moved. */
+const LOST_MS = 500;
+/** An outline is most of the way to somebody after this long. */
+const GLIDE_MS = 90;
 /** Time to read what comes next, and to finish the last clap. */
 const LEAD_MS = 1900;
 const TAIL_MS = 900;
@@ -39,8 +43,6 @@ export interface CheckOptions {
   full: boolean;
   /** They have seen the verdict before, so only a bad one is shown. */
   brief: boolean;
-  /** Nobody has to go to the middle of anything, only near or far enough. For when it isn't known yet how many will play. */
-  anywhere?: boolean;
 }
 
 /** The buttons of the check that is on. */
@@ -123,9 +125,9 @@ const LIMBS = (b: Body): Pair[] => [
 ];
 
 /** Covers `into` until it is done. Null when somebody closed it. */
-export function checkCamera(eyes: Eyes, into: HTMLElement, { names, colours, needs, full, brief, anywhere }: CheckOptions): Promise<Verdict | null> {
+export function checkCamera(eyes: Eyes, into: HTMLElement, { names, colours, needs, full, brief }: CheckOptions): Promise<Verdict | null> {
   const around = cameraAround();
-  if (around) return ask(around.check({ names, colours, needs, full, brief, anywhere }));
+  if (around) return ask(around.check({ names, colours, needs, full, brief }));
   act?.stop();
   return new Promise((resolve) => {
     const count = names.length;
@@ -154,6 +156,8 @@ export function checkCamera(eyes: Eyes, into: HTMLElement, { names, colours, nee
     let clapped: number[][] = names.map(() => []);
     let beats: number[] = [];
     let well: number | null = null;
+    /** When everybody last stood well. */
+    let lastWell = -Infinity;
     let verdict: Verdict | null = null;
     /** When each picture with somebody in it came, and how light it was. */
     let seen: { at: number; light: number }[] = [];
@@ -184,11 +188,33 @@ export function checkCamera(eyes: Eyes, into: HTMLElement, { names, colours, nee
       view.querySelector('svg')?.remove();
       view.style.setProperty('--wide', String(width));
       marks = outlines(count, width, needs);
-      const shapes = marks.map((o, i) =>
+      const shapes = marks.map((_, i) =>
         svg('g', { class: 'check-person', style: `--who: ${colours[i]}` },
-          svg('path', { d: PERSON, transform: `translate(${o.x * 100} ${o.y * 100}) scale(${o.size})`, 'vector-effect': 'non-scaling-stroke' }),
-          ...(count > 1 ? [svg('text', { x: o.x * 100, y: 97, 'text-anchor': 'middle' }, document.createTextNode(names[i]!))] : [])));
+          svg('path', { d: PERSON, 'vector-effect': 'non-scaling-stroke' }),
+          ...(count > 1 ? [svg('text', { y: 97, 'text-anchor': 'middle' }, document.createTextNode(names[i]!))] : [])));
       view.append(svg('svg', { viewBox: `0 0 ${width * 100} 100`, 'aria-hidden': 'true' }, ...shapes));
+      place();
+    }
+    function place(): void {
+      view.querySelectorAll('.check-person').forEach((g, i) => {
+        const { x, y, size } = marks[i]!;
+        g.querySelector('path')!.setAttribute('transform', `translate(${x * 100} ${y * 100}) scale(${size})`);
+        g.querySelector('text')?.setAttribute('x', String(x * 100));
+      });
+    }
+    let followed = -Infinity;
+    /** Nobody has to find their outline: it comes to them. */
+    function follow(found: readonly (Body | null)[], at: number): void {
+      const part = 1 - Math.exp((followed - at) / GLIDE_MS);
+      followed = at;
+      marks = marks.map((o, i) => {
+        const b = found[i];
+        if (!b) return o;
+        const { x, y } = between(b.shoulders);
+        const go = (from: number, to: number) => from + part * (to - from);
+        return { x: go(o.x, x), y: go(o.y, y), size: go(o.size, sizeOf(b)) };
+      });
+      place();
     }
 
     /** What the camera makes of them, so that everybody can see it works. */
@@ -224,7 +250,7 @@ export function checkCamera(eyes: Eyes, into: HTMLElement, { names, colours, nee
       const found = places.sort(people, at, eyes.width);
       draw(found);
       if (found.some(Boolean)) seen = [...seen.slice(1 - LIGHT_OVER), { at, light }];
-      if (step === 'stand') stand(found);
+      if (step === 'stand') stand(found, at);
       else if (step === 'clap') {
         found.forEach((b, i) => {
           const clap = claps[i]!.see(b, at);
@@ -241,13 +267,18 @@ export function checkCamera(eyes: Eyes, into: HTMLElement, { names, colours, nee
       }
     });
 
-    function stand(found: readonly (Body | null)[]): void {
+    function stand(found: readonly (Body | null)[], at: number): void {
       const now = performance.now();
-      const fits = found.map((b, i) => fitOf(b, marks[i]!, needs, anywhere));
+      follow(found, at);
+      const fits = found.map((b) => fitOf(b, eyes.width, needs));
       view.querySelectorAll('.check-person').forEach((g, i) => g.classList.toggle('is-in', fits[i] === 'ok'));
       const off = fits.findIndex((f) => f !== 'ok');
       if (off < 0) {
+        // Whoever came first may stand on the right after all.
+        const xs = found.map((b) => between(b!.shoulders).x);
+        if (xs.some((x, i) => i && x < xs[i - 1]!)) places = new Places(count);
         well ??= now;
+        lastWell = now;
         say(FITS.ok, 'That’s it.');
         if (now - well < HOLD_MS) return;
         // Same camera, same screen: nothing to measure again.
@@ -255,10 +286,12 @@ export function checkCamera(eyes: Eyes, into: HTMLElement, { names, colours, nee
         if (settled() || now - well > SETTLE_MS) conclude(measuredLag(eyes.name));
         return;
       }
+      if (well !== null && found.includes(null) && now - lastWell < LOST_MS) return;
       well = null;
       const dark = (seen.at(-1)?.light ?? 1) < 0.1;
-      const hint = needs === 'all' ? 'It has to see all of you, down to your feet.' : 'It has to see you down to your hips, with room for your arms.';
-      say(count > 1 && fits[off] !== 'missing' ? `${names[off]}: ${FITS[fits[off]!].toLowerCase()}` : count > 1 ? 'Step into your outlines' : FITS[fits[off]!], dark ? 'It is dark. A light in front of you helps.' : hint);
+      const hint = needs === 'all' ? 'It has to see all of you, down to your feet.' : 'It has to see your head and your chest. Everything else is up to you.';
+      const all = found.every((b) => !b);
+      say(count === 1 ? FITS[fits[off]!] : all ? 'Step into the picture, all of you' : `${names[off]}: ${FITS[fits[off]!].toLowerCase()}`, dark ? 'It is dark. A light in front of you helps.' : hint);
     }
 
     const rate = () => rateOf(seen.slice(-RATE_OVER).map((s) => s.at));

@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { putMannequins, tell } from './mannequin.ts';
+import { knowLag, putMannequins, tell } from './mannequin.ts';
 
 const PAGE = './tools/windfall/';
 
@@ -79,6 +79,24 @@ test('the camera check measures the lag, and then hands cut the fruit', async ({
   await expect(page.locator('#panel')).toBeVisible();
   await tell(page, 'up');
   await expect(check).toBeVisible({ timeout: 15_000 });
+});
+
+test('two people who stand close together in a small room can both play', async ({ page }) => {
+  test.setTimeout(120_000);
+  // About half a metre apart, and too close to the camera for an outline that would wait somewhere else.
+  await putMannequins(page, [{ x: 0.37, size: 0.38, doing: 'stand' }, { x: 0.63, size: 0.38, doing: 'stand' }]);
+  await knowLag(page);
+  await page.goto(PAGE);
+  await page.locator('#players').selectOption('2');
+  await page.locator('#start').click();
+  const check = page.locator('.camera-check');
+  await expect(check.locator('.check-person.is-in')).toHaveCount(2, { timeout: 60_000 });
+  await expect(check).toHaveAttribute('data-step', 'verdict', { timeout: 30_000 });
+  await page.keyboard.press('Enter');
+  await expect(stage(page)).toHaveAttribute('data-phase', 'playing', { timeout: 15_000 });
+  await tell(page, 'swing');
+  await expect.poll(() => score(page), { timeout: 25_000 }).toBeGreaterThan(1);
+  await expect.poll(() => score(page, 2), { timeout: 25_000 }).toBeGreaterThan(1);
 });
 
 test('a dark room gets a fix instead of a game', async ({ page }) => {

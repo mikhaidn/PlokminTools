@@ -8,7 +8,7 @@ One or two people, for 30, 60 or 90 seconds. Two get the same fruit at the same 
 
 1. Open the page on a computer with a camera, or on a TV with one connected to it. Stand about two metres back, with a light in front of you.
 2. Press **Start** and allow the camera. The pictures stay on the device.
-3. Step into the outline, then clap on the beat. That takes 15 seconds, and says whether the camera is good enough and how far behind it is.
+3. Get into the picture, wherever there is room, then clap on the beat. That takes 15 seconds, and says whether the camera is good enough and how far behind it is.
 4. Swipe. For the next game, raise both hands.
 
 | Cut | Points |

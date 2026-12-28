@@ -94,8 +94,8 @@ export function startRoom(): () => boolean {
       crowd = new Crowd();
       onSince = performance.now();
       eyes.watch(see);
-      // Claps once, unless this camera's lag is known. Then it is only a step into the outline.
-      await camera.check({ names: ['You'], colours, needs: 'arms', full: false, brief: true, anywhere: true });
+      // Claps once, unless this camera's lag is known. Then it only has to see them.
+      await camera.check({ names: ['You'], colours, needs: 'arms', full: false, brief: true });
       if (camera.now) toMenu();
     } catch (e) {
       trouble = e instanceof Error ? e.message : String(e);
@@ -326,7 +326,7 @@ export function startRoom(): () => boolean {
       } },
       { id: 'check-camera', title: 'Check the camera, and measure its lag again', enabled: () => isOn() && !checking(), run: async () => {
         if (view === 'play') return staged?.act('camera');
-        await camera.check({ names: ['You'], colours, needs: 'arms', full: true, brief: false, anywhere: true });
+        await camera.check({ names: ['You'], colours, needs: 'arms', full: true, brief: false });
         hover.renew();
         sound();
       } },

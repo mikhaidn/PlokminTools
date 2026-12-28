@@ -1,6 +1,6 @@
 /** Who is in front of the camera, for a page that isn't told how many people play. Pure. */
 import { between, type Body, type Sight } from '../../src/camera/body.ts';
-import { fitOf, outlines, rateOf, type Fit, type Needs } from '../../src/camera/check.ts';
+import { fitOf, rateOf, type Fit, type Needs } from '../../src/camera/check.ts';
 import { Places } from '../../src/camera/places.ts';
 
 export const MOST = 2;
@@ -65,8 +65,6 @@ export class Crowd {
 
   /** Whether somebody stands well enough for a game. Where exactly makes no difference: games follow them around. */
   fit(person: Person | undefined, needs: Needs = 'arms'): Fit {
-    const body = person && this.known[person.place];
-    if (!body) return 'missing';
-    return fitOf(body, outlines(Math.max(1, this.here.length), this.width, needs)[0]!, needs, true);
+    return fitOf((person && this.known[person.place]) ?? null, this.width, needs);
   }
 }
