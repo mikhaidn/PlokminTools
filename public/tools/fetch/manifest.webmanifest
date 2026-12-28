@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Plokmin Fetch",
+  "short_name": "Fetch",
+  "description": "Frisbee golf with a dog. Grab a disc with your bare hand in front of the camera, and throw it. For one or two.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e0e11",
+  "theme_color": "#1f6b5e",
+  "icons": [
+    { "src": "../../icons/fetch.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "../../icons/fetch-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../../icons/fetch-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

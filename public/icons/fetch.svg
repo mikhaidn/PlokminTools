@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#6fc3e6"/><stop offset="1" stop-color="#fdf1cf"/></linearGradient><clipPath id="b"><rect width="64" height="64" rx="14"/></clipPath></defs>
+  <g clip-path="url(#b)" stroke="#17323a" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="url(#a)" stroke="none" d="M0 0h64v64H0z"/>
+    <path fill="#7cc255" stroke-width="2.500" d="M-3 49Q30 40 67 48V67H-3Z"/>
+    <path fill="#d9853b" stroke-width="3" d="M13 60C11 47 15 40 24 38C22 29 28 24 35 25C41 26 43 30 45 32L52 35C53 39 50 41 45 41L40 42C41 48 40 54 41 60Z"/>
+    <path fill="#9c5524" stroke-width="2.500" d="M27 28C21 27 18 33 21 40C26 40 29 35 29 30Z"/>
+    <circle cx="37" cy="31" r="1.900" fill="#17323a" stroke="none"/><circle cx="51" cy="35.500" r="2.300" fill="#17323a" stroke="none"/>
+    <path d="M24 42Q31 47 40 43" fill="none" stroke="#e8433f" stroke-width="4"/>
+    <g transform="rotate(-14 42 14)"><ellipse cx="42" cy="14" rx="15" ry="6" fill="#ff5d5d" stroke-width="3"/><ellipse cx="42" cy="13.200" rx="9" ry="3" fill="#ffb3a6" stroke="none"/></g>
+    <path d="M17 24 23 21M13 17 21 15" stroke="#fff" stroke-width="2.600"/>
+  </g>
+</svg>

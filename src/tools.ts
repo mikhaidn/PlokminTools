@@ -192,6 +192,14 @@ export const tools: Tool[] = [
     tags: ['baseball', 'bat', 'home run', 'camera', 'body', 'hands', 'kinect', 'game', 'phone', 'gyro', 'swing', 'gamepad', 'party', 'multiplayer'],
     status: 'beta',
   },
+  {
+    slug: 'fetch',
+    name: 'Fetch',
+    description: 'Frisbee golf with a dog who runs after every disc. Close your bare hand on one in front of the camera, whip your arm and let go, or use a phone. For one or two.',
+    icon: '🥏',
+    tags: ['frisbee', 'disc golf', 'golf', 'dog', 'throw', 'grab', 'camera', 'body', 'hands', 'kinect', 'game', 'phone', 'gyro', 'swipe', 'gamepad', 'party', 'multiplayer'],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1f6b5e" />
+    <meta name="description" content="Frisbee golf with a dog. Grab a disc with your bare hand in front of the camera, and throw it." />
+    <title>Fetch · Plokmin Tools</title>
+    <link rel="icon" href="/icons/fetch.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/fetch-192.png" />
+    <link rel="manifest" href="/tools/fetch/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- The screen: the wood, the score and setup. Shown unless the link carries a disc's code. -->
+    <div id="screen" class="app" hidden>
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Fetch</h1>
+        <span class="spacer"></span>
+        <span id="phone-state" class="badge" role="status"></span>
+        <button id="stop" class="btn btn-sm" type="button" data-cmd="stop" hidden>Stop <kbd>Esc</kbd></button>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main stage" data-phase="idle">
+        <canvas id="wood" aria-label="A birch wood in the morning, with a basket to throw at" role="img"></canvas>
+
+        <div id="board" class="board" hidden>
+          <div id="lanes" class="lanes"></div>
+          <p id="head" class="head"></p>
+        </div>
+        <p id="shout" class="shout" role="status" aria-live="polite" hidden></p>
+        <p id="net-stats" class="net-stats" hidden></p>
+
+        <section id="panel" class="panel" aria-labelledby="panel-title">
+          <div class="pair">
+            <canvas id="qr" class="qr" role="img" aria-label="QR code that turns a phone into a disc"></canvas>
+            <p id="pair-text" class="text-sm"></p>
+            <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
+          </div>
+          <div class="setup stack">
+            <h2 id="panel-title"></h2>
+            <p id="panel-text" class="muted"></p>
+            <div class="fields">
+              <label>Throw with
+                <select id="by" class="input" data-cmd="by">
+                  <option value="camera">Bare hands, by camera</option>
+                  <option value="phones">A phone, or the mouse</option>
+                </select>
+              </label>
+              <label>Players
+                <select id="players" class="input" data-cmd="players">
+                  <option value="1">1</option>
+                  <option value="2">2, side by side</option>
+                </select>
+              </label>
+              <label>Holes
+                <select id="holes" class="input" data-cmd="holes">
+                  <option value="3">3</option>
+                  <option value="6">6</option>
+                  <option value="9">9</option>
+                </select>
+              </label>
+            </div>
+            <button class="btn btn-sm for-camera" type="button" data-cmd="check-camera">Check the camera</button>
+            <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Start <kbd>↵</kbd></button>
+            <ul class="tips text-sm muted">
+              <li class="for-camera"><strong>Room.</strong> Stand two metres or so from the camera and face it, with a light in front of you and nothing in reach of your arms. The picture never leaves this device.</li>
+              <li class="for-camera"><strong>Grab.</strong> Reach for a disc and close your hand on it. Open it again to put it back.</li>
+              <li class="for-camera"><strong>Aim.</strong> Lean or step to the side. The line on the grass goes with you.</li>
+              <li class="for-camera"><strong>Throw.</strong> Whip your arm across, outwards or inwards, and open your hand. If it stays closed, that was a practice swing.</li>
+              <li class="for-phones"><strong>Throw.</strong> Your phone is the disc, so hold on tight. Or swipe up on it, or here with the mouse. Or <kbd>←</kbd> <kbd>→</kbd> to aim, and <kbd>Space</kbd> twice.</li>
+              <li><strong>Bend it.</strong> A disc turns to its low side. <span class="for-camera">Let your hand rise or fall on its way to tilt it.</span><span class="for-phones">Swipe in a curve to tilt it.</span></li>
+              <li><strong>Discs.</strong> The driver goes far, the putter goes straight, and the midrange is in between. The one that glows suits the distance.</li>
+              <li><strong>Score.</strong> The fewest throws win. Water costs an extra one, and the dog drops in anything close.</li>
+            </ul>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- The disc: what the phone shows after scanning the code. -->
+    <main id="phone" class="phone" data-step="pickup" hidden>
+      <p id="phone-link" class="phone-link" role="status">Looking for the screen…</p>
+      <section class="phone-away">
+        <h1>Put your phone away</h1>
+        <p>The big screen’s camera watches your hands. Stand where it can see you, reach for a disc and close your hand on it.</p>
+      </section>
+      <section class="phone-step" data-for="pickup">
+        <h1>Your phone is the disc</h1>
+        <p>Grip it tight, and never let go of it. Give yourself room to throw.</p>
+        <button id="phone-pickup" class="btn btn-primary phone-main" type="button" data-cmd="pick-up">Pick up the disc</button>
+      </section>
+      <section class="phone-step" data-for="aim">
+        <h1>Point it at the screen</h1>
+        <p>Aim the top edge of the phone at the basket, then tap.</p>
+        <button class="btn btn-primary phone-main" type="button" data-cmd="centre">It’s pointing at the basket</button>
+      </section>
+      <section class="phone-step phone-play" data-for="play" id="pad">
+        <div class="phone-call" role="status" aria-live="polite">
+          <strong id="phone-title">Ready</strong>
+          <span id="phone-detail"></span>
+        </div>
+        <div class="phone-buttons">
+          <button id="phone-start" class="btn btn-primary phone-main" type="button" data-cmd="start">Start</button>
+          <button class="btn" type="button" data-cmd="disc 1">Another disc</button>
+          <button id="phone-centre" class="btn" type="button" data-cmd="centre">Re-centre</button>
+          <button id="phone-mode" class="btn" type="button" data-cmd="input"></button>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

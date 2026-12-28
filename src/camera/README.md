@@ -1,6 +1,6 @@
 # Playing with your body
 
-`src/camera/` finds people in the big screen's own camera, and tells games where their hands and the rest of them are. It knows no game's rules. [Windfall](../../tools/windfall/) and [Long Gone](../../tools/long-gone/) are the examples.
+`src/camera/` finds people in the big screen's own camera, and tells games where their hands and the rest of them are. It knows no game's rules. [Windfall](../../tools/windfall/), [Long Gone](../../tools/long-gone/) and [Fetch](../../tools/fetch/) are the examples.
 
 Pictures never leave the page. They go to a worker on the same device (MediaPipe's pose landmarker, the light model), which answers with 33 points for each person. The library, the model and nothing else are downloaded, about 10 MB, the first time somebody turns a camera on. The service worker keeps them after that, so it works offline.
 
@@ -12,7 +12,11 @@ places.ts           who is who: left to right, and it stays that way (pure)
 swipe.ts            hands -> smooth places and swipes, in body lengths (pure)
 bat.ts              hands -> swings of a bat: when, how hard, upwards or down (pure)
 throw.ts            one hand -> throws: how hard, over the top or sidearm (pure)
-burst.ts            one quick movement, for both of those (pure)
+grab.ts             one hand takes something and flings it (pure)
+burst.ts            one quick movement, for all of those (pure)
+grips.ts            a closer look at one hand, in a worker of its own
+grip-worker.ts      finds the 21 points of that hand
+fingers.ts          21 points -> open or closed (pure)
 clap.ts             claps on a beat -> how late they were (pure)
 check.ts            where to stand, and the verdict (pure)
 lag.ts              the measured lag, remembered for this camera
@@ -32,6 +36,16 @@ Every camera game starts with the same one, about 15 seconds long: step into an 
 These limits are guesses until more people have played in more rooms. Whatever it says, nobody is locked out.
 
 Later games only check that everybody is in the picture. `check-camera` does all of it again.
+
+## Open and closed hands
+
+The 33 points of a body say where a hand is, but not what its fingers do. `openGrips(eyes)` cuts the picture around one hand out and looks at that alone, on the processor, a few times a second. It only looks when `Grab` wants to know: when a hand is near something to take, holds something, or has just thrown. The model for it is another 8 MB, which only games that ask for it download.
+
+- A hand that holds still is told apart well, also when the upper body is only 55 pixels high in the picture.
+- A hand in the middle of a throw isn't. It is a smear, and mostly not even found. So `Grab` goes by the arm for when something is let go, and asks about the fingers afterwards.
+- A hand it can't make out doesn't stop the game. Staying on something for a second and a half takes it as well, and a throw counts unless the hand is seen closed.
+
+This was tried with photos of hands, still and blurred, and with drawn people. How fast an arm has to be for a full throw is a guess.
 
 ## Use it in a game
 
@@ -55,6 +69,6 @@ A game only gets `Sight`s from `Eyes`. A phone that is propped up under the TV c
 
 ## Testing
 
-`e2e/mannequin.ts` draws people instead of a camera, who stand, clap, swing, bat, throw and put their hands up, as late as you want. `stats` in the palette shows how fast it goes on a real one.
+`e2e/mannequin.ts` draws people instead of a camera, who stand, clap, swing, bat, throw, take a disc and fling it, and put their hands up, as late as you want. `stats` in the palette shows how fast it goes on a real one.
 
-`pose_landmarker_lite.task` is Google's, from [MediaPipe's models](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker#models), under the Apache License 2.0, like the library.
+`pose_landmarker_lite.task` is Google's, from [MediaPipe's models](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker#models), under the Apache License 2.0, like the library. So is `hand_landmarker.task`, from [the same place](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker#models).
