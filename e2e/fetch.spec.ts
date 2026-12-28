@@ -102,6 +102,30 @@ test('a camera check, and then a bare hand takes a disc and throws it', async ({
   await expect(verdict(page)).toContainText(LANDED, { timeout: 40_000 });
 });
 
+test('in practice either hand throws straight, however far they lean for the disc, and it says so', async ({ page }) => {
+  test.setTimeout(150_000);
+  await putMannequins(page, [{ x: 0.5, size: 0.3, doing: 'stand' }]);
+  await knowLag(page);
+  await page.goto(PAGE);
+  await page.getByRole('button', { name: 'Practise first' }).click();
+  await expect(page.locator('.camera-check')).toHaveAttribute('data-step', 'verdict', { timeout: 60_000 });
+  await page.keyboard.press('Enter');
+  await playing(page, 15_000);
+  const coach = page.locator('.coach');
+  await expect(coach).toContainText('Put a hand on one of the circles');
+  await tell(page, 'drive-right');
+  await expect(coach.locator('li.is-now')).toContainText('Aim', { timeout: 20_000 });
+  await expect(verdict(page)).toContainText('Straight', { timeout: 40_000 });
+  await tell(page, 'drive-left');
+  await expect(coach).toContainText('You throw straight', { timeout: 60_000 });
+  expect(Number(await page.evaluate(() => localStorage.getItem('plokmin:fetch:usual')))).toBeGreaterThan(4);
+  await tell(page, 'up');
+  await expect(page.locator('#panel-title')).toHaveText('Practice is over', { timeout: 15_000 });
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Copy the numbers' }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('usual');
+});
+
 test('two people each throw on their side, and whoever comes over is sent back', async ({ page }) => {
   test.setTimeout(150_000);
   // In the mirror the first player is on the left.

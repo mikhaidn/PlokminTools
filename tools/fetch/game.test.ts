@@ -34,7 +34,7 @@ describe('a hole', () => {
     expect(start().phase).toBe('playing');
   });
   it('goes on from where the disc ends up', () => {
-    let s = run(start(), 1, { k: 'fling', seat: 0, ...FLING });
+    let s = run(start(), 1, { k: 'fling', seat: 0, ...FLING, power: 0.2 });
     const { flight } = s.players[0]!.shot!;
     expect(canThrow(s, 0)).toBe(false);
     expect(stepGame(s, [{ k: 'fling', seat: 0, ...FLING }]).players[0]!.shot!.n).toBe(s.players[0]!.shot!.n);
@@ -85,6 +85,20 @@ describe('a game', () => {
     expect(leaders(s)).toEqual([0]);
     const [a, b] = scores(s);
     expect(a! - b!).toBe(total(s.players[1]!) - total(s.players[0]!));
+  });
+  it('can be practice: always from the same place, without a score, until somebody has had enough', () => {
+    let s = run(initialGame({ ...CONFIG, practice: true }), 2, { k: 'start', players: 1, seed: 0 });
+    for (const power of [0.2, 0.5, 0.8]) {
+      s = until(s, (x) => canThrow(x, 0));
+      expect(s.players[0]!.lie).toEqual({ x: 0, z: 0 });
+      s = run(s, 1, { k: 'fling', seat: 0, ...FLING, power });
+      expect(canThrow(s, 0)).toBe(false);
+    }
+    s = until(s, (x) => canThrow(x, 0));
+    expect(s.players[0]).toMatchObject({ throws: 3, done: null, card: [] });
+    s = run(s, 1, { k: 'skip' });
+    expect(finished(s)).toBe(true);
+    expect(toPar(s, s.players[0]!)).toBe(0);
   });
   it('can be stopped', () => {
     expect(run(start(), 1, { k: 'stop' }).phase).toBe('idle');

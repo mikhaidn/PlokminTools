@@ -100,10 +100,12 @@ interface Plan {
   ponds?: readonly Pond[];
   pines?: number;
   clear?: number;
+  /** No trees behind the basket either, so far to each side. */
+  open?: number;
 }
-const build = ({ name, par, line: way, trees = [], ponds = [], pines = 0.25, clear }: Plan, n: number): Hole => {
+const build = ({ name, par, line: way, trees = [], ponds = [], pines = 0.25, clear, open = 0 }: Plan, n: number): Hole => {
   const line = [{ x: 0, z: 0 }, ...way.map(([x, z]) => ({ x, z }))];
-  return { name, par, line, ponds, trees: [...trees, ...wood(77 + 13 * n, line, ponds, pines, clear)] };
+  return { name, par, line, ponds, trees: [...trees, ...wood(77 + 13 * n, line, ponds, pines, clear).filter((t) => Math.abs(t.x) > open)] };
 };
 
 const PLANS: readonly Plan[] = [
@@ -118,3 +120,5 @@ const PLANS: readonly Plan[] = [
   { name: 'Home for Breakfast', par: 3, line: [[4, 72]], trees: [birch(-2, 30, 1.2), birch(8, 46, 1.2)], ponds: [{ x: 16, z: 62, rx: 9, rz: 8 }], pines: 0.3 },
 ];
 export const COURSE: readonly Hole[] = PLANS.map(build);
+/** To practise on: straight ahead, with nothing in the way. */
+export const MEADOW: Hole = build({ name: 'Practice', par: 3, line: [[0, 34]], pines: 0.2, open: 19 }, COURSE.length);

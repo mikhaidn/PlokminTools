@@ -23,6 +23,8 @@ export interface Thrower {
   figure: Figure | null;
   /** -1 (left) to 1. */
   aim: number;
+  /** The arm is drawn back, and the aim stays. */
+  locked: boolean;
   /** The disc in their hand, which hand that is, and how it is tilted. */
   holds: { disc: number; hand: 0 | 1; tilt: number } | null;
   /** Discs that hang in front of them to be taken, from between the shoulders, and the one that is best here. */
@@ -55,8 +57,8 @@ const scatter = (n: number) => Math.abs(Math.sin(n * 127.1 + 11.7) * 43758.5453)
 
 /** Upper body in metres, and how high the shoulders are. */
 const [BODY, SHOULDERS] = [0.54, 1.42];
-/** Where the eye is behind somebody who throws: back, up, and to their right so that they don't hide the basket. */
-const BEHIND = { back: 3.15, up: 2.35, right: 0.7, pitch: -0.16, zoom: 1.95 };
+/** Where the eye is behind somebody who throws: right behind them, or a straight throw wouldn't look straight, and high enough to see the basket over their head. */
+const BEHIND = { back: 3.3, up: 2.75, pitch: -0.2, zoom: 1.95 };
 const [FOLLOW_MS, STAND_MS] = [240, 330];
 /** The dog's own pace, in metres a second, and how long it thinks about it. */
 const DOG = { fast: 17, waits: 0.18 };
@@ -155,7 +157,7 @@ export class WoodView {
 
     this.sky(time);
     this.ground(hole, time);
-    if (can) this.guide(from, heading, thrower.holds?.disc ?? thrower.suits, thrower.pull);
+    if (can) this.guide(from, heading, thrower.holds?.disc ?? thrower.suits, thrower.pull, thrower.locked);
 
     // Furthest first.
     const things: { far: number; draw(): void }[] = [];
@@ -195,7 +197,7 @@ export class WoodView {
       const first = bearing(hole.line[0]!, hole.line[1]!);
       const last = bearing(hole.line.at(-2)!, basket);
       const start = ahead(basket, last, -13);
-      const end = ahead(hole.line[0]!, first, -BEHIND.back, BEHIND.right);
+      const end = ahead(hole.line[0]!, first, -BEHIND.back);
       const swoop = Math.sin(part * Math.PI);
       const corner = hole.line.length > 2 ? hole.line[1]! : { x: (start.x + end.x) / 2, z: (start.z + end.z) / 2 };
       const via = (a: number, b: number, c: number) => (1 - part) ** 2 * a + 2 * part * (1 - part) * b + part ** 2 * c;
@@ -204,8 +206,8 @@ export class WoodView {
     if (!disc) {
       // Turns along with the aim, but not all the way: then the line on the grass moves too.
       const yaw = turnTo(base, heading, 0.55);
-      const eye = ahead(from, yaw, -BEHIND.back, BEHIND.right);
-      return { ...eye, y: BEHIND.up, yaw: yaw - 0.03, pitch: BEHIND.pitch, zoom: BEHIND.zoom };
+      const eye = ahead(from, yaw, -BEHIND.back);
+      return { ...eye, y: BEHIND.up, yaw, pitch: BEHIND.pitch, zoom: BEHIND.zoom };
     }
     const { flight } = shot!;
     const end = flight.path.at(-1)!;
@@ -213,7 +215,7 @@ export class WoodView {
     const before = discAt(flight, Math.max(0, since - 0.35));
     const way = apart(before, disc) > 0.4 ? bearing(before, disc) : bearing(from, end);
     const back = mix(BEHIND.back, 7.5, going);
-    const behind = ahead(disc, turnTo(heading, way, 0.6), -back, 0.4);
+    const behind = ahead(disc, turnTo(heading, way, 0.6), -back);
     const y = Math.max(2.3, disc.y * 0.75 + 2);
     const to = { x: disc.x, z: disc.z };
     return { ...behind, y, yaw: bearing(behind, to), pitch: clamp(Math.atan2(disc.y - y, back) + 0.05, -0.42, 0.2), zoom: 1.9 };
@@ -345,14 +347,14 @@ export class WoodView {
   }
 
   /** Where they throw, and how far that disc goes when it is thrown softly, normally and hard. */
-  private guide(from: Spot, heading: number, disc: number, pull: number | null): void {
+  private guide(from: Spot, heading: number, disc: number, pull: number | null, locked: boolean): void {
     const { ctx, c } = this;
     const color = c[DISCS[disc]!.id];
     const reaches = REACHES[disc]!;
     ctx.globalAlpha = 0.85;
     for (let far = 2.4; far < reaches[2]!; far += 2.6) {
       const wide = 0.1 + far * 0.004;
-      this.lay([[far, -wide], [far + 1.3, -wide], [far + 1.3, wide], [far, wide]].map(([z, x]) => ahead(from, heading, z!, x!)).map((p) => flat(p.x, p.z)), c.white);
+      this.lay([[far, -wide], [far + 1.3, -wide], [far + 1.3, wide], [far, wide]].map(([z, x]) => ahead(from, heading, z!, x!)).map((p) => flat(p.x, p.z)), locked ? c.glow : c.white);
     }
     reaches.forEach((far, n) => {
       const curve = (r: number) => Array.from({ length: 13 }, (_, i) => ahead(from, heading + ((i - 6) / 6) * Math.min(0.3, 4 / far), r)).map((p) => flat(p.x, p.z));

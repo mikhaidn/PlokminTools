@@ -98,14 +98,17 @@ function glide(m: Moving, t: Throw, held: number): Moving {
   };
 }
 
-/** How high it is once it has gone so far, with nothing in its way. Null if it never gets there. */
-function heightAt(from: Spot, heading: number, t: Throw, loft: number, far: number): number | null {
+/** Where it is once it has gone so far, with nothing in its way, or where it comes down before that. */
+function reaches(from: Spot, heading: number, t: Throw, loft: number, far: number): Moving {
   let m = launch(from, heading, t, loft);
-  for (let i = 0; i < LONGEST * STEPS && m.y > 0; i++) {
-    if (apart(m, from) >= far) return m.y;
-    m = glide(m, t, 1);
-  }
-  return null;
+  for (let i = 0; i < LONGEST * STEPS && m.y > 0 && apart(m, from) < far; i++) m = glide(m, t, 1);
+  return m;
+}
+
+/** How far to a side its fade takes a level throw by the time it is at the basket or down, in radians. */
+function driftOf(from: Spot, t: Throw, loft: number, far: number): number {
+  const end = reaches(from, 0, { ...t, bank: 0 }, loft, far);
+  return Math.atan2(end.x - from.x, end.z - from.z);
 }
 
 /** People say how hard and where to. How high is up to the game: at the chains, if it can get there. */
@@ -114,8 +117,8 @@ function loftFor(hole: Hole, from: Spot, heading: number, t: Throw): number {
   const middle = (BASKET.chains + BASKET.band) / 2;
   let best = { loft: LOFT, off: 0.6 };
   for (const loft of LOFTS) {
-    const y = heightAt(from, heading, t, loft, far - 0.2);
-    if (y !== null && Math.abs(y - middle) < best.off) best = { loft, off: Math.abs(y - middle) };
+    const { y } = reaches(from, heading, t, loft, far - 0.2);
+    if (y > 0 && Math.abs(y - middle) < best.off) best = { loft, off: Math.abs(y - middle) };
   }
   return best.loft;
 }
@@ -130,10 +133,14 @@ function passes(a: Spot, b: Spot, p: Spot): number {
   return apart({ x: a.x + part * dx, z: a.z + part * dz }, p);
 }
 
-/** `reach` makes the basket kinder, for a camera that sees badly. */
+/**
+ * `heading` is where a level throw comes to: it leaves a little to the other side of its fade, as
+ * people who play this would. `reach` makes the basket kinder, for a camera that sees badly.
+ */
 export function fly(hole: Hole, from: Spot, heading: number, t: Throw, reach = 1): Flight {
   const basket = basketOf(hole);
-  let m = launch(from, heading, t, loftFor(hole, from, heading, t));
+  const loft = loftFor(hole, from, heading, t);
+  let m = launch(from, heading - driftOf(from, t, loft, apart(from, basket)), t, loft);
   let held = 1;
   let ends: Flight['ends'] = 'down';
   let dry: Spot = from;
@@ -213,6 +220,9 @@ export function fly(hole: Hole, from: Spot, heading: number, t: Throw, reach = 1
   }
   return { path, hits, ends, lie: ends === 'in' ? basket : standBy(hole, dry, from), far: apart(from, ends === 'wet' ? dry : path.at(-1)!), takes: (path.length - 1) / STEPS };
 }
+
+/** How far to the right of straight ahead it was as it came past something this far away, or where it ended before that. */
+export const offAt = (f: Flight, far: number): number => (f.path.find((p) => p.z >= far) ?? f.path.at(-1)!).x;
 
 /** Somewhere to stand near where it ended up: not in a tree or in the water, and not lost in the wood. */
 function standBy(hole: Hole, at: Spot, from: Spot): Spot {
