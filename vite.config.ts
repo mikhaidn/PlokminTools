@@ -41,8 +41,8 @@ function pdfjsAssets(): Plugin {
 }
 
 /**
- * Copies the body tracker for the camera games into dist/vendor. It is large, so it isn't in the
- * precache: the service worker keeps it from the first time somebody plays one.
+ * Copies the body and hand trackers for the camera games into dist/vendor. They are large, so they aren't in the
+ * precache: the service worker keeps them from the first time somebody plays one.
  */
 function poseAssets(): Plugin {
   return {
@@ -54,7 +54,7 @@ function poseAssets(): Plugin {
         const file = `vision_wasm_module_internal.${ext}`;
         cpSync(resolve(root, 'node_modules/@mediapipe/tasks-vision/wasm', file), resolve(out, 'wasm', file));
       }
-      cpSync(resolve(root, 'src/camera/pose_landmarker_lite.task'), resolve(out, 'pose_landmarker_lite.task'));
+      for (const model of ['pose_landmarker_lite.task', 'hand_landmarker.task']) cpSync(resolve(root, 'src/camera', model), resolve(out, model));
     },
   };
 }

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-/** What each of them does: stand still, clap on the beats of the camera check, swing both arms, hold both hands up, bat at every pitch that isn't wild, or throw whenever the ball is theirs. */
-export type Doing = 'stand' | 'clap' | 'swing' | 'up' | 'bat' | 'throw';
+/** What each of them does: stand still, clap on the beats of the camera check, swing both arms, hold both hands up, bat at every pitch that isn't wild, throw whenever the ball is theirs, or take a disc, reach back and fling it. */
+export type Doing = 'stand' | 'clap' | 'swing' | 'up' | 'bat' | 'throw' | 'fling';
 export interface Mannequin {
   /** Between the shoulders, 0 to 1 across the camera's own picture, and the length of the upper body in its heights. */
   x: number;
@@ -24,6 +24,9 @@ export async function putMannequins(page: Page, people: readonly Mannequin[], { 
       let beatAt = -Infinity;
       let batAt = Infinity;
       let throwAt = -Infinity;
+      /** What each of them is doing with a disc, and since when. */
+      const discs: { turn: string; since: number }[] = [];
+      const fists = new Set<number>();
 
       const SKIN = ['#e8b595', '#d9a282', '#a06a4c'];
       const SHIRTS = [['#d8604c', '#b5402f', '#7c2a1f'], ['#4fae7c', '#2f8a5c', '#1c5a3b']];
@@ -46,7 +49,31 @@ export async function putMannequins(page: Page, people: readonly Mannequin[], { 
       };
 
       /** Where a hand is, in upper bodies from its shoulder: outwards and down. */
-      function handAt(doing: string, side: number, t: number): [number, number] {
+      function handAt(doing: string, side: number, t: number, n: number): [number, number] {
+        fists.delete(n);
+        if (doing === 'fling' && side < 0) {
+          // To the disc in the middle, and a moment later the hand closes. Then back past the other shoulder, and out.
+          const turn = document.querySelector<HTMLElement>('.stage')?.dataset.turns?.split(' ')[n] ?? '';
+          const disc = (discs[n] ??= { turn, since: t });
+          const going = disc.turn === 'holds' && t - disc.since < 2600;
+          if (turn !== disc.turn && !(going && turn !== 'holds')) Object.assign(disc, { turn, since: t });
+          const since = t - disc.since;
+          const part = (from: number, ms: number) => {
+            const p = Math.min(1, Math.max(0, (since - from) / ms));
+            return p * p * (3 - 2 * p);
+          };
+          // From between the shoulders: across, and up.
+          const to = (x: number, y: number): [number, number] => [x - 0.36, 0.04 - y];
+          if (disc.turn === 'picks') {
+            if (since > 1000) fists.add(n);
+            return to(0.45 - 0.42 * part(200, 500), -0.95 + 0.67 * part(200, 500));
+          }
+          if (disc.turn === 'holds') {
+            if (since < 1650) fists.add(n);
+            const home = part(2100, 450);
+            return to(0.03 - 0.5 * part(800, 450) + 1.6 * part(1500, 210) - 0.68 * home, -0.28 + 0.16 * part(800, 450) - 0.83 * home);
+          }
+        }
         if (doing === 'up') return [0.1, -0.95];
         if (doing === 'swing') {
           // In the picture: both sweep from side to side and up and down, out of step.
@@ -89,6 +116,38 @@ export async function putMannequins(page: Page, people: readonly Mannequin[], { 
         return [0.15, 0.95];
       }
 
+      /** The back of a hand with its fingers spread, or a fist. The one that looks for fingers has to know them. */
+      function hand(x: number, y: number, to: number, s: number, side: number, closed: boolean): void {
+        c.save();
+        c.translate(x, y);
+        c.rotate(to);
+        c.scale(s, s * side);
+        const g = c.createLinearGradient(0, -0.08, 0, 0.1);
+        SKIN.forEach((f, i) => g.addColorStop(i / 2, f));
+        const finger = (points: [number, number][], w: number) => {
+          for (const [wide, paint] of [[w + 0.012, SKIN[2]!], [w, SKIN[0]!]] as const) {
+            c.beginPath();
+            for (const p of points) c.lineTo(...p);
+            c.lineWidth = wide;
+            c.strokeStyle = paint;
+            c.lineCap = c.lineJoin = 'round';
+            c.stroke();
+          }
+        };
+        c.fillStyle = g;
+        c.beginPath();
+        c.roundRect(-0.03, closed ? -0.085 : -0.075, closed ? 0.17 : 0.18, closed ? 0.17 : 0.15, 0.05);
+        c.fill();
+        if (closed) {
+          for (let k = 0; k < 4; k++) finger([[0.13, -0.062 + k * 0.042], [0.07, -0.062 + k * 0.042]], 0.036);
+          finger([[0.01, -0.08], [0.075, -0.075], [0.105, -0.03]], 0.038);
+        } else {
+          [[0.3, -0.115], [0.335, -0.04], [0.32, 0.035], [0.27, 0.105]].forEach(([fx, fy], k) => finger([[0.14, -0.056 + k * 0.038], [fx!, fy!]], 0.034));
+          finger([[0.02, -0.06], [0.08, -0.13], [0.14, -0.175]], 0.038);
+        }
+        c.restore();
+      }
+
       function person({ x, size, doing }: (typeof people)[number], n: number, t: number): void {
         const s = size * H;
         const px = x * W;
@@ -120,7 +179,7 @@ export async function putMannequins(page: Page, people: readonly Mannequin[], { 
 
         for (const d of [-1, 1]) {
           const [sx, sy] = [px + d * 0.36 * s, py + 0.04 * s];
-          const [out, down] = handAt(doing, d, t);
+          const [out, down] = handAt(doing, d, t, n);
           const [a, b] = [0.55 * s, 0.5 * s];
           const [dx, dy] = [d * out * s, down * s];
           const far = Math.min(a + b - 1, Math.max(Math.abs(a - b) + 1, Math.hypot(dx, dy)));
@@ -132,8 +191,7 @@ export async function putMannequins(page: Page, people: readonly Mannequin[], { 
           const [wx, wy] = [ex + Math.cos(to) * b, ey + Math.sin(to) * b];
           limb(ex, ey, wx, wy, 0.075 * s, 0.05 * s, SKIN);
           limb(sx, sy, ex, ey, 0.115 * s, 0.085 * s, shirt);
-          limb(wx, wy, wx + Math.cos(to) * 0.1 * s, wy + Math.sin(to) * 0.1 * s, 0.055 * s, 0.062 * s, SKIN);
-          for (let k = -1.5; k <= 1.5; k++) limb(wx, wy, wx + Math.cos(to + k * 0.16) * 0.24 * s, wy + Math.sin(to + k * 0.16) * 0.24 * s, 0.018 * s, 0.014 * s, SKIN);
+          hand(wx, wy, to, s, d, d < 0 && fists.has(n));
         }
       }
 

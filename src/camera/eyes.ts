@@ -25,9 +25,10 @@ export interface Eyes {
   close(): void;
 }
 
-const file = (inDev: string, built: string) => new URL(import.meta.env.DEV ? `/${inDev}` : `${import.meta.env.BASE_URL}${__POSE__}/${built}`, location.origin).href;
-const WASM = file('node_modules/@mediapipe/tasks-vision/wasm', 'wasm');
-const MODEL = file('src/camera/pose_landmarker_lite.task', 'pose_landmarker_lite.task');
+/** Where a file is that the workers need. */
+export const cameraFile = (inDev: string, built: string) => new URL(import.meta.env.DEV ? `/${inDev}` : `${import.meta.env.BASE_URL}${__POSE__}/${built}`, location.origin).href;
+export const WASM = cameraFile('node_modules/@mediapipe/tasks-vision/wasm', 'wasm');
+const MODEL = cameraFile('src/camera/pose_landmarker_lite.task', 'pose_landmarker_lite.task');
 /** The tracker makes pictures smaller than this anyway. */
 const HEIGHT = 360;
 /** Many pictures a second matter more than sharp ones, and a wide one has room for two. */

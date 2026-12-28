@@ -132,7 +132,7 @@ test('gamepads at the big screen throw, pick, and play what comes between', asyn
   await expect(page.locator('.person')).toHaveCount(2);
   // It hangs last, so it is one step back from the first.
   const front = page.locator('.world.is-ahead');
-  for (let i = 0; i < 14 && !(await front.textContent())!.includes('Lamplighters'); i++) await press(page, 'right');
+  for (let i = 0; i < 20 && !(await front.textContent())!.includes('Lamplighters'); i++) await press(page, 'right');
   await expect(front).toContainText('Lamplighters');
   await press(page, 'a');
   // Each says when they have read what the buttons do.

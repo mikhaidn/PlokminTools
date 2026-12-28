@@ -4,6 +4,7 @@ import cards from './art/cards.webp';
 import crossed from './art/crossed-lines.webp';
 import drawing from './art/drawing.webp';
 import exit from './art/exit-pursued.webp';
+import fetch from './art/fetch.webp';
 import fishing from './art/fishing.webp';
 import freecell from './art/freecell.webp';
 import holdem from './art/holdem.webp';
@@ -20,7 +21,7 @@ import topping from './art/topping-out.webp';
 import windfall from './art/windfall.webp';
 
 /** What a figure waiting for this game holds. */
-export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp' | 'rack' | 'apple' | 'bat';
+export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp' | 'rack' | 'apple' | 'bat' | 'disc';
 
 /** Something the host can choose about a game. The game gets it in `play`. */
 export interface Option {
@@ -149,6 +150,15 @@ export const GAMES: readonly Game[] = [
     ],
     handsFree: { by: 'camera' },
     actions: [{ id: 'camera', name: 'Check the camera' }],
+  },
+  {
+    slug: 'fetch', name: 'Fetch', about: 'Frisbee golf with a dog, by camera', fewest: 1, seats: 2, hash: 'disc', thing: 'disc', prop: 'disc', art: fetch, focus: '60%',
+    options: [
+      { id: 'by', name: 'Discs', values: [{ value: 'camera', name: 'Bare hands, by camera' }, { value: 'phones', name: 'Phones' }], usual: 'camera' },
+      { id: 'holes', name: 'Holes', values: [{ value: '3', name: '3' }, { value: '6', name: '6' }, { value: '9', name: '9' }], usual: '3' },
+    ],
+    handsFree: { by: 'camera' },
+    actions: [{ id: 'skip', name: 'Go on to the next hole' }, { id: 'camera', name: 'Check the camera' }],
   },
   {
     slug: 'topping-out', name: 'Topping Out', about: 'Knock them off the slab', fewest: 1, seats: 8, hash: 'pad', thing: 'controller', prop: 'spanner', art: topping, focus: '54%',
