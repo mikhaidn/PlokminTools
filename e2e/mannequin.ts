@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-/** What each of them does: stand still, clap on the beats of the camera check, swing both arms, hold both hands up, bat at every pitch that isn't wild, throw whenever the ball is theirs, take a disc, reach back and fling it, or hold one hand out to that side of the screen. */
-export type Doing = 'stand' | 'clap' | 'swing' | 'up' | 'bat' | 'throw' | 'fling' | 'left' | 'right';
+/** What each of them does: stand still, clap on the beats of the camera check, swing both arms, hold both hands up, bat at every pitch that isn't wild, throw whenever the ball is theirs, take the disc in the middle, reach back and fling it, or the one at their right or left with that hand, with all of their body in it, or hold one hand out to that side of the screen. */
+export type Doing = 'stand' | 'clap' | 'swing' | 'up' | 'bat' | 'throw' | 'fling' | 'drive-right' | 'drive-left' | 'left' | 'right';
 export interface Mannequin {
   /** Between the shoulders, 0 to 1 across the camera's own picture, and the length of the upper body in its heights. */
   x: number;
@@ -49,30 +49,52 @@ export async function putMannequins(page: Page, people: readonly Mannequin[], { 
         c.fill();
       };
 
+      /** Whose hand takes a disc, on which side of the picture that is, and where the disc hangs. */
+      const THROWS: Record<string, { side: number; from: [number, number]; leans: number }> = {
+        fling: { side: -1, from: [0.03, -0.28], leans: 0 },
+        'drive-right': { side: -1, from: [0.75, 0], leans: 0.2 },
+        'drive-left': { side: 1, from: [0.75, 0], leans: 0.2 },
+      };
+      /** How far somebody is with a disc: to take it, and then to draw back past the other shoulder and throw. */
+      function discOf(n: number, t: number) {
+        const turn = document.querySelector<HTMLElement>('.stage')?.dataset.turns?.split(' ')[n] ?? '';
+        const disc = (discs[n] ??= { turn, since: t });
+        const going = disc.turn === 'holds' && t - disc.since < 2600;
+        if (turn !== disc.turn && !(going && turn !== 'holds')) Object.assign(disc, { turn, since: t });
+        const since = t - disc.since;
+        const part = (from: number, ms: number) => {
+          const p = Math.min(1, Math.max(0, (since - from) / ms));
+          return p * p * (3 - 2 * p);
+        };
+        return { turn: disc.turn, since, part };
+      }
+      /** The body goes along to the disc, and back with the arm. */
+      function leanOf(doing: string, n: number, t: number): number {
+        const throwing = THROWS[doing];
+        if (!throwing?.leans) return 0;
+        const { turn, part } = discOf(n, t);
+        const out = turn === 'picks' ? part(200, 500) : turn === 'holds' ? 1 - part(300, 400) - part(850, 400) + part(1500, 300) : 0;
+        return throwing.side * throwing.leans * out;
+      }
+
       /** Where a hand is, in upper bodies from its shoulder: outwards and down. */
       function handAt(doing: string, side: number, t: number, n: number): [number, number] {
         fists.delete(n);
-        if (doing === 'fling' && side < 0) {
-          // To the disc in the middle, and a moment later the hand closes. Then back past the other shoulder, and out.
-          const turn = document.querySelector<HTMLElement>('.stage')?.dataset.turns?.split(' ')[n] ?? '';
-          const disc = (discs[n] ??= { turn, since: t });
-          const going = disc.turn === 'holds' && t - disc.since < 2600;
-          if (turn !== disc.turn && !(going && turn !== 'holds')) Object.assign(disc, { turn, since: t });
-          const since = t - disc.since;
-          const part = (from: number, ms: number) => {
-            const p = Math.min(1, Math.max(0, (since - from) / ms));
-            return p * p * (3 - 2 * p);
-          };
+        const throwing = THROWS[doing];
+        if (throwing && side === throwing.side) {
+          const { turn, part, since } = discOf(n, t);
           // From between the shoulders: across, and up.
           const to = (x: number, y: number): [number, number] => [x - 0.36, 0.04 - y];
-          if (disc.turn === 'picks') {
+          const [x, y] = throwing.from;
+          if (turn === 'picks') {
             if (since > 1000) fists.add(n);
-            return to(0.45 - 0.42 * part(200, 500), -0.95 + 0.67 * part(200, 500));
+            return to(0.45 + (x - 0.45) * part(200, 500), -0.95 + (y + 0.95) * part(200, 500));
           }
-          if (disc.turn === 'holds') {
+          if (turn === 'holds') {
+            const [front, home] = [part(300, 400), part(2100, 450)];
             if (since < 1650) fists.add(n);
-            const home = part(2100, 450);
-            return to(0.03 - 0.5 * part(800, 450) + 1.6 * part(1500, 210) - 0.68 * home, -0.28 + 0.16 * part(800, 450) - 0.83 * home);
+            const [holdX, holdY] = [x + (Math.min(x, 0.2) - x) * front, y + (-0.28 - y) * front];
+            return to(holdX - (holdX + 0.47) * part(800, 450) + 1.6 * part(1500, 210) - 0.68 * home, holdY + (-0.12 - holdY) * part(800, 450) - 0.83 * home);
           }
         }
         if (doing === 'up') return [0.1, -0.95];
@@ -152,7 +174,7 @@ export async function putMannequins(page: Page, people: readonly Mannequin[], { 
 
       function person({ x, size, doing }: (typeof people)[number], n: number, t: number): void {
         const s = size * H;
-        const px = x * W;
+        const px = x * W + leanOf(doing, n, t) * s;
         const py = H * (0.97 - size * 1.15) + 0;
         const shirt = SHIRTS[n % 2]!;
         for (const d of [-1, 1]) {
@@ -193,7 +215,7 @@ export async function putMannequins(page: Page, people: readonly Mannequin[], { 
           const [wx, wy] = [ex + Math.cos(to) * b, ey + Math.sin(to) * b];
           limb(ex, ey, wx, wy, 0.075 * s, 0.05 * s, SKIN);
           limb(sx, sy, ex, ey, 0.115 * s, 0.085 * s, shirt);
-          hand(wx, wy, to, s, d, d < 0 && fists.has(n));
+          hand(wx, wy, to, s, d, d === (THROWS[doing]?.side ?? -1) && fists.has(n));
         }
       }
 

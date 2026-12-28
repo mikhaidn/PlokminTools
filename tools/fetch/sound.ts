@@ -14,7 +14,7 @@ const chains = (hard: number) => {
   });
 };
 
-export function play(sound: GameEvent['kind'] | 'took' | 'dropped' | 'kept'): void {
+export function play(sound: GameEvent['kind'] | 'took' | 'dropped'): void {
   switch (sound) {
     case 'tee':
       return run([392, 523, 659], 130, 0.18);
@@ -23,8 +23,6 @@ export function play(sound: GameEvent['kind'] | 'took' | 'dropped' | 'kept'): vo
       return tone(520, 780, 0.09, 0.22, 'triangle');
     case 'dropped':
       return tone(520, 330, 0.12, 0.16, 'triangle');
-    case 'kept':
-      return noise(600, 0.2, 0.35);
     case 'fling':
       noise(900, 0.35, 0.9);
       return later(170, bark);

@@ -30,9 +30,8 @@ it('has the right words for a score', () => {
 
 it('says what is next, and how a throw went', () => {
   expect(shoutFor(on(1))).toEqual({ title: 'Good Morning', lines: ['Hole 1, par 3, 42 m'] });
-  expect(hintFor(on(), 0, false, false)).toContain('close your hand');
-  expect(hintFor(on(), 0, true, false)).toContain('Lean to aim');
-  expect(hintFor(on(), 0, true, true)).toContain('Practice');
+  expect(hintFor(on(), 0, false)).toContain('close your hand');
+  expect(hintFor(on(), 0, true)).toContain('Lean to aim');
   const call = callFor(thrown(0.4, 1), 0)!;
   expect(call.title).toMatch(/^\d+ m$/);
   expect(call.detail).toMatch(/m to go$/);

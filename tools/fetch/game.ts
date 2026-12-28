@@ -4,7 +4,7 @@
  * goes is worked out when it is thrown (disc.ts).
  */
 import type { Seat } from '../../src/motion/seats.ts';
-import { apart, basketOf, bearing, COURSE, targetFrom, type Hole, type Spot } from './course.ts';
+import { apart, basketOf, bearing, COURSE, MEADOW, targetFrom, type Hole, type Spot } from './course.ts';
 import { discFor, DISCS, fly, type Flight } from './disc.ts';
 
 export const TICKS_PER_SECOND = 120;
@@ -18,6 +18,8 @@ export interface Config {
   holes: (typeof HOLES)[number];
   /** 1, or more for a camera that needs a kinder basket. */
   reach: number;
+  /** One throw after the other from the same place, and nobody counts. */
+  practice?: boolean;
 }
 
 export interface Fling {
@@ -111,7 +113,7 @@ const newPlayer = (tick: number, card: readonly number[] = [], longest = 0): Pla
 export const initialGame = (config: Config): GameState => ({ tick: 0, config, phase: 'idle', since: 0, game: 0, first: 0, hole: 0, players: [], events: [] });
 export const playing = (s: GameState): boolean => s.phase !== 'idle';
 export const finished = (s: GameState): boolean => s.phase === 'idle' && s.players.length > 0;
-export const holeOf = (s: GameState): Hole => COURSE[(s.first + s.hole) % COURSE.length]!;
+export const holeOf = (s: GameState): Hole => (s.config.practice ? MEADOW : COURSE[(s.first + s.hole) % COURSE.length]!);
 export const holeNumber = (s: GameState): number => ((s.first + s.hole) % COURSE.length) + 1;
 
 export const spread = (far: number): number => NARROW + (WIDE - NARROW) * Math.min(1, Math.max(0, (far - 8) / 45));
@@ -159,6 +161,7 @@ function applyInput(s: GameState, i: Input): GameState {
     case 'start': {
       const players = Array.from({ length: Math.min(MOST_PLAYERS, Math.max(1, i.players)) }, () => newPlayer(s.tick));
       // Short games start at the first, the fourth or the seventh, so that all of the course gets played.
+      if (s.config.practice) return { ...clean(s.config), game: s.game + 1, phase: 'playing', since: s.tick, players };
       const first = s.config.holes === 9 ? 0 : 3 * (i.seed % 3);
       return teeOff({ ...clean(s.config), game: s.game + 1, first, players }, 0);
     }
@@ -168,6 +171,8 @@ function applyInput(s: GameState, i: Input): GameState {
       return clean(i.config);
     case 'skip':
       if (s.phase !== 'playing') return s;
+      // There is no next hole, so practice is over.
+      if (s.config.practice) return { ...s, phase: 'idle' };
       s.players.forEach((p, seat) => p.done === null && (s = lift(s, seat)));
       return s;
     case 'fling':
@@ -187,7 +192,7 @@ function fling(s: GameState, i: Extract<Input, { k: 'fling' }>): GameState {
   const n = (p.shot?.n ?? 0) + 1 + (p.shot ? 0 : 100 * s.hole);
   const shot: Shot = {
     n, at: s.tick, from: p.lie, heading, disc, fades: i.fades, flight, settles: s.tick + secs(flight.takes), settled: false,
-    gimme: flight.ends === 'down' && apart(flight.lie, basketOf(h)) < GIMME,
+    gimme: !s.config.practice && flight.ends === 'down' && apart(flight.lie, basketOf(h)) < GIMME,
   };
   return emit(change(s, i.seat, { shot }), 'fling', i.seat, n);
 }
@@ -212,6 +217,7 @@ function follow(s: GameState, seat: Seat): GameState {
 
   const h = holeOf(s);
   const settled = { ...shot, settled: true };
+  if (s.config.practice) return emit(change(s, seat, { shot: settled, throws: p.throws + 1, ready: s.tick + REST }), flight.ends === 'in' ? 'in' : 'fetched', seat, n);
   const inside = flight.ends === 'in';
   const throws = p.throws + 1 + (flight.ends === 'wet' || shot.gimme ? 1 : 0);
   if (inside || shot.gimme) {
