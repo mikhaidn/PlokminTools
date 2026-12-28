@@ -11,7 +11,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | [Return Machine](tools/return-machine/) | Return serves, or hit against a wall, alone or with a friend, with your phones as the rackets. Scan a code to pair; swings travel over WebRTC and land at the right moment thanks to rollback. |
 | [Kendo](tools/kendo/) | A sword duel for two on one screen, both moving at once, with your phones as the swords. Alone, spar with a practice opponent or time your reactions in Quick cuts. |
 | [Bowling](tools/bowling/) | Ten-pin bowling for up to eight phones at once on a lane each, or taking turns on one. Swing your phone underarm and the ball leaves by itself. |
-| [Mini Golf](tools/mini-golf/) | Nine holes for up to eight, taking turns or all at once, with slopes, a windmill, a pond and a volcano. Your phone is the putter: point it, let it hang, and swing. |
+| [Mini Golf](tools/mini-golf/) | Nine holes for up to eight, taking turns or all at once, with slopes, a windmill, a pond and a volcano. Your phone is the putter: point it, let it hang, and swing. One or two can also putt with bare hands in front of a camera. |
 | [Shuriken](tools/shuriken/) | Up to eight phones throw stars at the same targets against the clock. Point the phone to aim, swipe up on it to throw, and mind the cat. |
 | [Fishing](tools/fishing/) | One lake, one pier and up to eight rods at once. Cast by flicking your phone, pull it up when a fish bites, and wind the reel with your finger. The most kilos wins. |
 | [Texas Hold’em](tools/holdem/) | No-limit poker with play chips for up to eight. The table is on the big screen, and each player's cards are on their own phone. |
@@ -23,7 +23,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | [Exit, Pursued](tools/exit-pursued/) | A fencing tug-of-war for two across a paper theatre: touch the other, then run for your exit. With phones, a shared keyboard or gamepads, or with an understudy alone. |
 | [6 Ball Monty](tools/six-ball-monty/) | A puzzle battle for up to eight in a pool hall. Drop balls three at a time on a hex table: six of a colour are gone, and a triangle, line or hexagon sends eight-balls to somebody else. Alone, you play Monty. Two phones can play without a big screen. |
 | [Lamplighters](tools/lamplighters/) | A board game for one to eight in the Game Lobby, with computer players for the empty places. Throw a die, light the town in your colour, and win the matches for it in short rounds of the other games between turns. |
-| [Bare Hands](tools/bare-hands/) | Every camera game in one room: Windfall, Long Gone and Fetch. The camera goes on once, your shadow is on the wall, and you choose, start and leave the games by holding a hand over them. |
+| [Bare Hands](tools/bare-hands/) | Every camera game in one room: Windfall, Long Gone, Fetch and Mini Golf. The camera goes on once, your shadow is on the wall, and you choose, start and leave the games by holding a hand over them. |
 | [Windfall](tools/windfall/) | The wind throws fruit at your washing, and your bare hands cut it. One or two people in front of the computer's camera, whose pictures stay on the device. Without a camera, swipe with a finger, the mouse or a phone. |
 | [Long Gone](tools/long-gone/) | Baseball in a cornfield: a scarecrow pitches, crows field, and home runs pop the corn. One or two people swing their bare hands in front of the computer's camera, whose pictures stay on the device, or their phones. Two can also pitch to each other. |
 | [Fetch](tools/fetch/) | Frisbee golf in a birch wood, with a dog that runs after every disc. One or two people take a disc out of the air with their bare hands and throw it, in front of the computer's camera, whose pictures stay on the device, or with their phones. |
@@ -96,7 +96,7 @@ That copies `scripts/template/` to `tools/color-picker/` and registers it in `sr
 
 ## Add a camera game
 
-`src/camera/` finds people in the camera, checks whether it is good enough, and measures how far behind it is. [The notes](src/camera/README.md) say how to use it, and [Windfall](tools/windfall/), [Long Gone](tools/long-gone/) and [Fetch](tools/fetch/) are the examples. Put it in the lobby with `handsFree`, and [Bare Hands](tools/bare-hands/README.md#add-a-game) has it too.
+`src/camera/` finds people in the camera, checks whether it is good enough, and measures how far behind it is. [The notes](src/camera/README.md) say how to use it, and [Windfall](tools/windfall/), [Long Gone](tools/long-gone/), [Fetch](tools/fetch/) and [Mini Golf](tools/mini-golf/) are the examples. Put it in the lobby with `handsFree`, and [Bare Hands](tools/bare-hands/README.md#add-a-game) has it too.
 
 ## Add a Dojo challenge
 

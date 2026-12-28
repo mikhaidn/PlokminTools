@@ -1,6 +1,6 @@
 # Playing with your body
 
-`src/camera/` finds people in the big screen's own camera, and tells games where their hands and the rest of them are. It knows no game's rules. [Windfall](../../tools/windfall/), [Long Gone](../../tools/long-gone/) and [Fetch](../../tools/fetch/) are the examples, and [Bare Hands](../../tools/bare-hands/) is the room they are all played in.
+`src/camera/` finds people in the big screen's own camera, and tells games where their hands and the rest of them are. It knows no game's rules. [Windfall](../../tools/windfall/), [Long Gone](../../tools/long-gone/), [Fetch](../../tools/fetch/) and [Mini Golf](../../tools/mini-golf/) are the examples, and [Bare Hands](../../tools/bare-hands/) is the room they are all played in.
 
 Pictures never leave the page. They go to a worker on the same device (MediaPipe's pose landmarker, the light model), which answers with 33 points for each person. The library, the model and nothing else are downloaded, about 10 MB, the first time somebody turns a camera on. The service worker keeps them after that, so it works offline.
 
@@ -15,6 +15,7 @@ side-guide.ts       shows them their sides, and sends them back
 swipe.ts            hands -> smooth places and swipes, in body lengths (pure)
 bat.ts              hands -> swings of a bat: when, how hard, upwards or down (pure)
 throw.ts            one hand -> throws: how hard, over the top or sidearm (pure)
+pendulum.ts         both hands around something that hangs, and swings back and through (pure)
 grab.ts             one hand takes something and flings it (pure)
 burst.ts            one quick movement, for all of those (pure)
 grips.ts            a closer look at one hand, in a worker of its own
@@ -89,6 +90,12 @@ The 33 points of a body say where a hand is, but not what its fingers do. `openG
 
 This was tried with photos of hands, still and blurred, and with drawn people. How fast an arm has to be for a full throw is a guess.
 
+## Hands that hold something together
+
+`Pendulum` is for a putter, or anything else that hangs from both hands. It says how far back it has swung while it does, and when it came through.
+
+The tracker mixes up two hands that only hang there. It puts one where the other is, or somewhere in between, and every picture says something else. With drawn people that looked like hands held together about half the time. Hands that really hold something stay in the same place, in the middle, so it takes four such pictures in a row. After every `square()` they have to do that again.
+
 ## Use it in a game
 
 ```ts
@@ -111,6 +118,6 @@ A game only gets `Sight`s from `Eyes`. A phone that is propped up under the TV c
 
 ## Testing
 
-`e2e/mannequin.ts` draws people instead of a camera, who stand, clap, swing, bat, throw, take a disc and fling it, hold a hand out to one side, and put their hands up, as late as you want. `stats` in the palette shows how fast it goes on a real one.
+`e2e/mannequin.ts` draws people instead of a camera, who stand, clap, swing, bat, throw, take a disc and fling it, putt, hold a hand out to one side, and put their hands up, as late as you want. `stats` in the palette shows how fast it goes on a real one.
 
 `pose_landmarker_lite.task` is Google's, from [MediaPipe's models](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker#models), under the Apache License 2.0, like the library. So is `hand_landmarker.task`, from [the same place](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker#models).

@@ -104,6 +104,24 @@ test('whoever stands there plays, and a hand can change that', async ({ page }) 
   await shows(page, 'menu');
 });
 
+test('mini golf is there too, putted with both hands', async ({ page }) => {
+  test.setTimeout(120_000);
+  await putMannequins(page, [player()]);
+  await knowLag(page);
+  await turnOn(page);
+  await tell(page, 'right');
+  await shows(page, 'ready');
+  await expect(page.locator('.middle h2')).toHaveText('Mini Golf');
+  await tell(page, 'stand');
+  // Alone there are no turns to take.
+  await expect(page.locator('.setting')).toHaveCount(2);
+  await shows(page, 'play', 30_000);
+  await expect(game(page).locator('#hint-1')).toContainText('Put your hands together', { timeout: 20_000 });
+  await tell(page, 'putt');
+  await expect(game(page).locator('.putts')).toHaveText('1', { timeout: 30_000 });
+  expect(await asked(page)).toBe(1);
+});
+
 test('without a camera it says so, and where to play instead', async ({ page }) => {
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('', 'NotFoundError'));

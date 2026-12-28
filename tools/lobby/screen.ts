@@ -390,7 +390,7 @@ export function startLobby(): () => boolean {
   }
 
   function putOn(): void {
-    const bare = handsFree(gameBy(room.pick), room.options[room.pick]);
+    const bare = handsFree(gameBy(room.pick), room.seats.length, room.options[room.pick]);
     // Nobody wants to be watched while they play cards.
     if (!bare) camera.turnOff();
     game = run();

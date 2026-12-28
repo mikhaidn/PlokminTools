@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { gameBy } from '../lobby/games.ts';
-import { BARE, bestKey, endingOf, menuLine, nextAfter, nextValue, optionsFor, readKept, settingsHere } from './text.ts';
+import { gameBy, settingsFor } from '../lobby/games.ts';
+import { aboutHere, BARE, bestKey, endingOf, menuLine, nextAfter, nextValue, optionsFor, readKept, settingsHere } from './text.ts';
 
 const [windfall, longGone] = [gameBy('windfall'), gameBy('long-gone')];
 const none = readKept(null);
@@ -10,10 +10,15 @@ describe('games', () => {
     expect(BARE).toContain(windfall);
     expect(BARE).toContain(longGone);
     expect(BARE).not.toContain(gameBy('bowling'));
+    expect(BARE.at(-1)).toBe(gameBy('mini-golf'));
+    expect(aboutHere(gameBy('mini-golf'))).not.toContain('phone');
     expect(nextAfter(BARE.at(-1)!)).toBe(BARE[0]);
   });
-  it('each say what to do and fit two at most', () => {
-    for (const g of BARE) expect(g.seats).toBe(2);
+  it('each say what to do, and fit two', () => {
+    for (const g of BARE) {
+      expect(g.moves, g.slug).toBeTruthy();
+      expect(settingsFor(g, 2).some(({ option }) => option.id in g.handsFree!), g.slug).toBe(true);
+    }
   });
 });
 

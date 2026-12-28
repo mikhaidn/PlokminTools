@@ -32,6 +32,14 @@
   --mg-aim: #fffdf6;
   background: var(--mg-garden);
 }
+.stage[data-by='camera'] :is(.for-motion, .for-touch, .for-phones, .tip-pad),
+.stage[data-by='phones'] .for-camera {
+  display: none;
+}
+/* Raised hands fill it up. */
+#start {
+  background-image: linear-gradient(90deg, #12875a calc(var(--yes, 0) * 100%), transparent 0);
+}
 .no-picture {
   position: absolute;
   inset: 0;
@@ -165,6 +173,10 @@
   background: var(--stage-glass);
   border-radius: var(--radius-sm);
   transform: translateX(-50%);
+}
+/* Above the map of who stands where. */
+.stage:has(> .side-guide) .pane-hint {
+  bottom: 44px;
 }
 /* Played with a finger: buttons either side of the hint, in reach of the thumbs. */
 .pane-turns {
@@ -383,6 +395,23 @@
 }
 
 /* ---------- The phone: a putter to hold ---------- */
+/* While the camera does the work. */
+.phone-away {
+  display: none;
+}
+.phone[data-away] .phone-away {
+  display: grid;
+  gap: var(--space-4);
+  margin: auto 0;
+  font-size: var(--text-lg);
+  color: var(--text-muted);
+}
+.phone[data-away] .phone-away h1 {
+  color: var(--text);
+}
+.phone[data-away] .phone-step[data-for] {
+  display: none;
+}
 .phone-buttons {
   margin-top: var(--space-4);
 }

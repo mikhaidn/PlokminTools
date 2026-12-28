@@ -53,7 +53,7 @@ export interface Card {
 export function cardFor(r: Room): Card | null {
   const game = gameBy(r.pick);
   if (r.phase === 'over' && r.outer) return { title: wins(r) || 'Good game', detail: `Back to ${gameBy(r.outer.pick).name}` };
-  if (r.phase === 'ready' && !r.paused && handsFree(game, r.options[r.pick])) return { title: 'Put your phones away', detail: 'The camera will watch your hands' };
+  if (r.phase === 'ready' && !r.paused && handsFree(game, r.seats.length, r.options[r.pick])) return { title: 'Put your phones away', detail: 'The camera will watch your hands' };
   if (r.phase === 'ready') return { title: `Pick up your ${game.thing}${r.seats.length > 1 && !game.thing.endsWith('s') ? 's' : ''}`, detail: r.paused ? `${hostName(r)} has the menu open` : 'It starts when everyone is ready' };
   if (r.paused) return { title: 'Paused', detail: `${hostName(r)} has the menu open` };
   if (r.phase !== 'over') return null;

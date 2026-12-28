@@ -1,14 +1,14 @@
 /** What the wall says, and what it remembers. Pure. */
 import type { Fit } from '../../src/camera/check.ts';
-import { GAMES, settingsFor, type Game, type Option } from '../lobby/games.ts';
+import { GAMES, handsFree, settingsFor, type Game, type Option } from '../lobby/games.ts';
 
-/** Whatever can be played without holding anything. A new camera game is here as soon as the lobby has it. */
-export const BARE: readonly Game[] = GAMES.filter((g) => g.handsFree);
+/** Whatever can be played without holding anything, and first what was made for it. A new camera game is here as soon as the lobby has it. */
+export const BARE: readonly Game[] = GAMES.filter((g) => g.handsFree).sort((a, b) => Number(handsFree(b, 1)) - Number(handsFree(a, 1)));
 
 export const nextAfter = (game: Game): Game => BARE[(BARE.indexOf(game) + 1) % BARE.length]!;
 
 /** Here everything is by camera. */
-export const aboutHere = (game: Game): string => game.about.replace(/, by camera$/, '');
+export const aboutHere = (game: Game): string => game.aboutHands ?? game.about.replace(/, by camera$/, '');
 
 // ---------- What it remembers ----------
 

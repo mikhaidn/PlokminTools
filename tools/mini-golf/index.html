@@ -48,6 +48,12 @@
             <p id="panel-text" class="muted"></p>
             <div id="final"></div>
             <div class="fields">
+              <label>Putt with
+                <select id="by" class="input" data-cmd="by">
+                  <option value="phones">Phones, or this screen</option>
+                  <option value="camera">Bare hands, by camera</option>
+                </select>
+              </label>
               <label>Holes
                 <select id="holes" class="input" data-cmd="holes">
                   <option value="3">3, a quick one</option>
@@ -68,8 +74,14 @@
                 </select>
               </label>
             </div>
+            <button class="btn btn-sm for-camera" type="button" data-cmd="check-camera">Check the camera</button>
             <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Start <kbd>↵</kbd></button>
             <ul class="tips text-sm muted">
+              <li class="for-camera"><strong>Room.</strong> Stand two metres or so from the camera and face it, so that it sees your hands when they hang down, with a light in front of you. The picture never leaves this device.</li>
+              <li class="for-camera"><strong>Hold.</strong> Put your hands together, as if they held a putter, and let them hang.</li>
+              <li class="for-camera"><strong>Aim.</strong> Lean or step a little to the side, and the line goes with you. Lean far for a moment to walk around the ball.</li>
+              <li class="for-camera"><strong>Putt.</strong> Swing your hands to one side, and then through. How far back is how hard, and the dots show how far that rolls. Too far? Put them back slowly, and it doesn’t count.</li>
+              <li class="for-camera"><strong>Two of you.</strong> Stand a good step apart, each on your side.</li>
               <li class="for-touch"><strong>Putt.</strong> Pull back anywhere on the green and let go. The further you pull, the harder it rolls, and the dots show how far that is on the flat.</li>
               <li class="for-touch"><strong>Turn.</strong> ↺ and ↻ walk you around the ball.</li>
               <li class="for-motion"><strong>Aim.</strong> Let the phone hang like a putter. The club on the screen goes where it goes, so turn around to turn the line.</li>
@@ -78,7 +90,7 @@
               <li class="for-motion"><strong>Slopes.</strong> The arrows on the green point downhill.</li>
               <li class="for-motion"><strong>No phone?</strong> <kbd>←</kbd> <kbd>→</kbd> aim, <kbd>Q</kbd> <kbd>E</kbd> turn, <kbd>Space</kbd> swings back and <kbd>Space</kbd> again putts. Or pull back on the green with the mouse.</li>
             </ul>
-            <div class="row">
+            <div class="row for-phones">
               <button class="btn btn-sm" type="button" data-cmd="check-delay">Check this TV’s delay</button>
               <span id="delay-text" class="text-sm muted"></span>
             </div>
@@ -90,6 +102,10 @@
     <!-- The putter: what the phone shows after scanning the code. -->
     <main id="phone" class="phone" data-step="pickup" hidden>
       <p id="phone-link" class="phone-link" role="status">Looking for the screen…</p>
+      <section class="phone-away">
+        <h1>Put your phone away</h1>
+        <p>The big screen’s camera watches your hands. Stand where it can see you, and put them together as if they held a putter.</p>
+      </section>
       <section class="phone-step" data-for="pickup">
         <h1>Your phone is the putter</h1>
         <p>Wrap your whole hand around the bottom half and never let go. The top edge is the end of the club. Leave a little room around you.</p>

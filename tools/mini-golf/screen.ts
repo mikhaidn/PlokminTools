@@ -1,10 +1,18 @@
 /** The big screen: runs the simulation, draws it, and listens to phones and keys. */
+import type { Sight } from '../../src/camera/body.ts';
+import { checkCamera, checkCommands, checking, openCamera } from '../../src/camera/camera-check.ts';
+import type { Eyes } from '../../src/camera/eyes.ts';
+import { cameraLag } from '../../src/camera/lag.ts';
+import { Places } from '../../src/camera/places.ts';
+import { sideGuide } from '../../src/camera/side-guide.ts';
+import { handsUp } from '../../src/camera/swipe.ts';
 import { delayCheck } from '../../src/motion/delay-check.ts';
 import { screenDelay } from '../../src/motion/delay.ts';
 import { musicCommand } from '../../src/motion/music.ts';
 import { Phones } from '../../src/motion/phones.ts';
 import type { CueKind } from '../../src/motion/protocol.ts';
 import { Rollback } from '../../src/motion/rollback.ts';
+import { playerName as seatName } from '../../src/motion/names.ts';
 import { MOST_SEATS, type Seat } from '../../src/motion/seats.ts';
 import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
 import { handheld, playOn } from '../../src/motion/touch.ts';
@@ -14,11 +22,12 @@ import { HOLES } from './course.ts';
 import { AIM_FULL, finished, holeNumber, holeOf, initialGame, LENGTHS, loudest, mayPutt, MODES, MOST_PUTTS, MS_PER_TICK, overPar, PLAYERS, stepGame, totalOf, type Config, type GameEvent, type GameState, type Input } from './game.ts';
 import { Follower } from './follow.ts';
 import { METER_MS, putterPad } from './gamepad.ts';
+import { BareHands } from './hands.ts';
 import { gridFor } from './layout.ts';
 import { TUNE } from './music.ts';
 import { pullFrom, readClub, type Club } from './putter.ts';
 import { fanfare, feel, murmur, play } from './sound.ts';
-import { against, callFor, hintFor, introFor, leaders, panelFor, phoneStatus, playerName, readSettings, type Hand } from './text.ts';
+import { against, callFor, hintFor, introFor, leaders, MOST_BY_CAMERA, panelFor, phoneStatus, playerName, readSettings, scores, watchedHint, type By, type Hand } from './text.ts';
 import { CourseView, type Look } from './view.ts';
 
 const SETTINGS_KEY = 'plokmin:mini-golf';
@@ -34,6 +43,8 @@ const FULL_BACK = 1;
 const PRACTICE_MS = 3000;
 /** One press of an arrow. */
 const AIM_STEP = Math.PI / 180 / AIM_FULL;
+/** Both hands up for this long starts a game. */
+const YES_MS = 900;
 
 /** How somebody holds their putter: a real one as `club`, otherwise how far it has been pulled back. */
 interface Hold {
@@ -49,6 +60,8 @@ export function startScreen(): void {
   $('#screen').hidden = false;
   const settings = readSettings(localStorage.getItem(SETTINGS_KEY), handheld);
   const save = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  /** What putts now. In the lobby that is the host's choice, and nothing to remember here. */
+  let by: By = settings.by;
 
   // ---------- Simulation and clock ----------
 
@@ -86,8 +99,11 @@ export function startScreen(): void {
     return own && sim.state.up !== seat ? null : sim.state.up;
   }
 
+  /** The same, for what a phone does. With the camera on, one in a pocket stays out of it. */
+  const byPhone = (seat: Seat): number | null => (by === 'phones' ? playerOf(seat) : null);
+
   /** Played by pulling back on this very screen. */
-  const pulling = () => handheld && !phones.taken.length;
+  const pulling = () => handheld && by === 'phones' && !phones.taken.length;
   /** Fingers may putt for anyone without a phone of their own. */
   const forFingers = (who: number) => !together() || !phones.taken.includes(who);
 
@@ -121,16 +137,136 @@ export function startScreen(): void {
     calm(who);
   }
 
+  // ---------- The camera ----------
+
+  let eyes: Eyes | null = null;
+  let places = new Places(1);
+  let bare: BareHands[] = [];
+  const guide = sideGuide($('.stage'));
+  /** The putt each of them has been told to get ready for. */
+  const readied: (string | null)[] = [];
+  /** How long somebody has said yes. */
+  let yes: number | null = null;
+  let starting = false;
+  /** Names one putt, or null while it isn't theirs to make. */
+  const turnOf = (s: GameState, who: number | null) => (who !== null && mayPutt(s, who) ? `${s.game}:${s.hole}:${who}:${s.golfers[who]!.putts}` : null);
+
+  function watchFor(people: number): void {
+    places = new Places(people);
+    bare = Array.from({ length: people }, () => new BareHands());
+    readied.length = 0;
+  }
+
+  function see({ at, people }: Sight): void {
+    if (phones.paused || checking()) return;
+    const found = places.sort(people, at, eyes!.width);
+    // On the line between two people, one's hand can be taken for the other's.
+    const sides = guide.see(!idle(), found, at, eyes!.width);
+    found.forEach((body, who) => {
+      if (sides[who]?.over) return;
+      const s = sim.state;
+      const hands = bare[who]!;
+      const turn = turnOf(s, who);
+      if (turn !== (readied[who] ?? null)) {
+        readied[who] = turn;
+        if (turn) hands.square();
+      }
+      const did = hands.see(body, at);
+      if (did && turn) {
+        // Only the windmill asks for good timing. Elsewhere the ball would only seem to jump ahead.
+        const when = holeOf(s).mill ? at - cameraLag(eyes!.name) : performance.now();
+        if (did.k === 'putt') return putt(who, 'camera', inputs++, when, did.power, did.aim);
+        move('camera', inputs++, performance.now(), { k: 'turn', who, way: did.way });
+      }
+      const { club } = hands;
+      followers[who]!.hear({ ...club, at });
+      Object.assign(looks[who]!, { aim: club.aim / AIM_FULL, club, back: 0, pull: false });
+    });
+    // Across the room from the keyboard, both hands up is the start button. In the lobby the host's phone is.
+    const up = idle() && !phones.inLobby && found.some(handsUp);
+    yes = up ? (yes ?? at) : null;
+    $('#start').style.setProperty('--yes', String(yes === null ? 0 : Math.min(1, (at - yes) / YES_MS)));
+    if (yes !== null && at - yes > YES_MS) {
+      yes = null;
+      void palette.exec('start');
+    }
+  }
+
+  /** Has the camera on, and everybody in the right place. False when somebody would rather not. */
+  async function ready(players: number, full = false): Promise<boolean> {
+    const before = eyes !== null;
+    if (!eyes) {
+      const opened = await openCamera(players, stage);
+      if (!opened) return false;
+      eyes = opened;
+      eyes.watch(see);
+      eyes.ended = () => {
+        toast('The camera stopped.', 5000);
+        closeEyes();
+        if (!idle()) void palette.exec('stop');
+      };
+    }
+    eyes.expect(players);
+    watchFor(players);
+    phones.hush(true);
+    const colours = [1, 2].map((n) => getComputedStyle(stage).getPropertyValue(`--player-${n}`).trim());
+    const names = Array.from({ length: players }, (_, seat) => seatName(seat));
+    const verdict = await checkCamera(eyes, stage, { names, colours, needs: 'arms', full, brief: before && !full });
+    phones.hush(false);
+    return verdict !== null;
+  }
+
+  function closeEyes(): void {
+    eyes?.close();
+    eyes = null;
+    guide.see(false, [], 0, 1);
+    bare = [];
+    looks.forEach((look) => (look.club = null));
+  }
+
+  function begin(): void {
+    looks.forEach((_, who) => calm(who));
+    now({ k: 'config', config: settings.config });
+    now({ k: 'start' });
+  }
+
+  /** In the lobby everybody is waiting, and they all have a phone in their hand. */
+  function phonesInstead(why: string): void {
+    toast(`${why}. Your phones are the putters instead.`, 6000);
+    closeEyes();
+    by = 'phones';
+    showSettings();
+    begin();
+  }
+
+  async function start(): Promise<void> {
+    if (starting || !idle()) return;
+    if (latecomers) makeRoom();
+    unlockSound();
+    if (by === 'phones') return begin();
+    starting = true;
+    try {
+      if (await ready(settings.config.players)) begin();
+      else if (phones.inLobby) phonesInstead('No camera then');
+    } catch (e) {
+      if (!phones.inLobby) throw e;
+      phonesInstead((e instanceof Error ? e.message : String(e)).split('. ')[0]!);
+    } finally {
+      starting = false;
+    }
+  }
+
   // ---------- Phones ----------
 
   const phoneState = $('#phone-state');
   function showPhones(): void {
     const n = phones.taken.length;
     stage.toggleAttribute('data-touch', pulling());
-    phoneState.textContent = phones.crew ?? ([pulling() ? 'Pull to play' : 'No phone yet', '1 phone connected'][n] ?? `${n} phones connected`);
+    stage.dataset.by = by;
+    phoneState.textContent = phones.crew ?? ([pulling() ? 'Pull to play' : by === 'camera' ? 'Hands-free' : 'No phone yet', '1 phone connected'][n] ?? `${n} phones connected`);
     phoneState.classList.toggle('badge-accent', n > 0);
     const { players } = settings.config;
-    $('#pair-text').textContent = pulling() ? 'You can play right here. Other phones can scan this to become the putters.' : n < players ? (players === 1 ? 'Scan this with your phone. It becomes the putter. More people can scan it too, up to 8.' : 'Everyone scans this same code, up to 8 phones.') : players === 1 ? 'You’re in.' : `All ${players} are in.`;
+    $('#pair-text').textContent = by === 'camera' ? 'You don’t need a phone with the camera. Without one, scan this and your phone is the putter.' : pulling() ? 'You can play right here. Other phones can scan this to become the putters.' : n < players ? (players === 1 ? 'Scan this with your phone. It becomes the putter. More people can scan it too, up to 8.' : 'Everyone scans this same code, up to 8 phones.') : players === 1 ? 'You’re in.' : `All ${players} are in.`;
     $('#joined').replaceChildren(...Array.from({ length: players }, (_, i) => h('li', { className: phones.taken.includes(i) ? 'is-here' : '', dataset: { player: String(i + 1) } }, String(i + 1))));
   }
 
@@ -139,12 +275,13 @@ export function startScreen(): void {
   /** Adds players until everyone with a phone has a place. Taking someone out again is left to people. */
   function makeRoom(): void {
     latecomers = false;
+    if (by === 'camera') return;
     const wanted = PLAYERS.find((n) => n > (phones.taken.at(-1) ?? 0));
     if (wanted && wanted > settings.config.players) configure({ players: wanted });
   }
 
   /** The turn each phone has been told about, so it beeps once for each. */
-  const told: (string | null | undefined)[] = [];
+  const told: (string | undefined)[] = [];
 
   const stage = $('.stage');
   const phones = new Phones({
@@ -163,23 +300,23 @@ export function startScreen(): void {
     },
     left: (seat) => {
       const who = playerOf(seat);
-      if (who !== null) looks[who]!.club = null;
+      if (who !== null && by === 'phones') looks[who]!.club = null;
       showPhones();
       if (!idle()) toast(phones.dropText(seat));
     },
     aim: (seat, x, y) => {
-      const who = playerOf(seat);
+      const who = byPhone(seat);
       if (who !== null && mayPutt(sim.state, who)) Object.assign(looks[who]!, { aim: x, back: -y, pull: y < 0, club: null });
     },
     game: (seat, data) => {
       const club = readClub(data);
-      const who = playerOf(seat);
+      const who = byPhone(seat);
       if (!club || who === null || !followers[who]!.hear(club)) return;
       Object.assign(looks[who]!, { aim: club.aim / AIM_FULL, club, back: 0, pull: false }, club.locked ? { practice: null } : {});
     },
     press: (button) => void palette.exec(button),
     move: (seat, source, msg) => {
-      const who = playerOf(seat);
+      const who = byPhone(seat);
       if (who === null || msg.t !== 'act') return;
       const { name, seq, at, aim, power } = msg;
       // Only the windmill asks for good timing, and somebody waiting for it goes by the picture.
@@ -189,17 +326,20 @@ export function startScreen(): void {
       else if (name === 'practice' && mayPutt(sim.state, who)) looks[who]!.practice = { power, until: performance.now() + PRACTICE_MS };
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
-    play: async (players, { mode, holes }) => {
+    play: async (players, { mode, holes, by: putters }) => {
+      by = putters === 'camera' && players <= MOST_BY_CAMERA ? 'camera' : 'phones';
+      if (by === 'phones') closeEyes();
       configure({ mode: MODES.find((m) => m === mode) ?? settings.config.mode, players: PLAYERS.find((n) => n === players) ?? 1, holes: LENGTHS.find((n) => String(n) === holes) ?? settings.config.holes });
       await palette.exec('start');
     },
-    action: (id) => void palette.exec(id === 'delay' ? 'check-delay' : 'skip'),
+    action: (id) => void palette.exec({ delay: 'check-delay', camera: 'check-camera' }[id] ?? 'skip'),
   });
   const delay = delayCheck(phones);
 
   // ---------- Commands ----------
 
   const idle = () => sim.state.phase === 'idle';
+  const free = () => idle() && !starting;
   function configure(change: Partial<Config>): void {
     settings.config = { ...settings.config, ...change };
     now({ k: 'config', config: settings.config });
@@ -211,10 +351,11 @@ export function startScreen(): void {
       id,
       title,
       args: `<${options.join(' | ')}>`,
-      enabled: idle,
+      enabled: free,
       run: (a: string) => {
         const value = options.find((o) => String(o) === a.toLowerCase());
         if (value === undefined) throw new Error(`Choose ${options.join(', ')}`);
+        if (id === 'players' && by === 'camera' && Number(value) > MOST_BY_CAMERA) throw new Error('The camera watches two of you at most. With phones there can be eight.');
         configure({ [id]: value });
       },
     };
@@ -229,14 +370,7 @@ export function startScreen(): void {
 
   const palette = installPalette(
     [
-      { id: 'start', title: 'Start playing', enabled: idle, run: () => {
-        if (!idle()) return;
-        if (latecomers) makeRoom();
-        unlockSound();
-        looks.forEach((_, who) => calm(who));
-        now({ k: 'config', config: settings.config });
-        now({ k: 'start' });
-      } },
+      { id: 'start', title: 'Start playing', enabled: free, run: start },
       { id: 'stop', title: 'Stop playing', enabled: () => !idle(), run: () => {
         meter = null;
         now({ k: 'stop' });
@@ -271,6 +405,14 @@ export function startScreen(): void {
         move('keys', inputs++, performance.now(), { k: 'turn', who, way });
       } },
       { id: 'skip', title: 'Don’t wait: whoever is up picks up the ball for this hole', enabled: () => !idle(), run: () => void now({ k: 'skip' }) },
+      { id: 'by', title: 'What putts: phones, or your bare hands in front of the camera', args: '<phones | camera>', enabled: free, run: (a) => {
+        if (a !== 'phones' && a !== 'camera') throw new Error('Choose phones or camera');
+        by = a;
+        if (!phones.inLobby) settings.by = a;
+        if (a === 'phones') closeEyes();
+        looks.forEach((_, who) => calm(who));
+        configure(a === 'camera' && settings.config.players > MOST_BY_CAMERA ? { players: MOST_BY_CAMERA } : {});
+      } },
       choice('mode', 'Take turns, or play every hole all at once', MODES),
       choice('players', 'How many play', PLAYERS),
       choice('holes', 'How many holes a game has', LENGTHS),
@@ -279,6 +421,16 @@ export function startScreen(): void {
         if (!Number.isInteger(n) || n < 1 || n > HOLES.length) throw new Error(`Give a hole from 1 to ${HOLES.length}`);
         configure({ from: n - 1 });
       } },
+      { id: 'check-camera', title: 'Check the camera again', enabled: () => by === 'camera' && !starting && !checking(), run: async () => {
+        unlockSound();
+        starting = true;
+        try {
+          await ready(settings.config.players, true);
+        } finally {
+          starting = false;
+        }
+      } },
+      ...checkCommands,
       ...delay.commands,
       { id: 'lag', title: 'Pretend the network is slow (to see rollback work)', args: '<ms>', run: (a) => {
         const n = Number(a.replace(/\s*ms$/, ''));
@@ -295,8 +447,10 @@ export function startScreen(): void {
       } },
     ],
     {
-      when: (c) => (c === 'playing') === !idle(),
+      when: (c) => (c === 'checking' ? checking() : !checking() && (c === 'playing') === !idle()),
       keymap: [
+        { key: 'escape', run: 'check-stop', when: 'checking' },
+        { key: 'enter', run: 'check-go', when: 'checking' },
         { key: 'space', run: 'putt', when: 'playing' },
         { key: 'left', run: 'aim left', when: 'playing' },
         { key: 'right', run: 'aim right', when: 'playing' },
@@ -340,6 +494,8 @@ export function startScreen(): void {
   function showSettings(): void {
     const { mode, players, holes } = settings.config;
     for (const b of document.querySelectorAll<HTMLElement>('[data-mode-choice]')) b.ariaPressed = String(b.dataset.modeChoice === mode);
+    $<HTMLSelectElement>('#by').value = by;
+    for (const o of $<HTMLSelectElement>('#players').options) o.disabled = by === 'camera' && Number(o.value) > MOST_BY_CAMERA;
     $<HTMLSelectElement>('#players').value = String(players);
     $<HTMLSelectElement>('#holes').value = String(holes);
     showPhones();
@@ -350,11 +506,13 @@ export function startScreen(): void {
     const s = sim.state;
     for (const seat of phones.taken) {
       const who = playerOf(seat);
-      phones.send(seat, { t: 'status', ...phoneStatus(s, seat, who, who === null ? undefined : handOf(who)) });
-      const turn = who !== null && mayPutt(s, who) ? `${s.game}:${s.hole}:${who}:${s.golfers[who]!.putts}` : null;
-      if (told[seat] === turn) continue;
-      told[seat] = turn;
-      phones.tell(seat, { turn });
+      phones.send(seat, { t: 'status', ...phoneStatus(s, seat, who, who === null || by === 'camera' ? undefined : handOf(who)) });
+      // Before a game a phone can still press Start, except in the lobby, which has its own.
+      const news = { turn: by === 'camera' ? null : turnOf(s, who), away: by === 'camera' && (phones.inLobby || !idle()) };
+      const key = JSON.stringify(news);
+      if (told[seat] === key) continue;
+      told[seat] = key;
+      phones.tell(seat, news);
     }
   }
 
@@ -391,13 +549,13 @@ export function startScreen(): void {
     const keys = playing ? keyboardPlayer() : null;
     const view = s.phase === 'playing' ? panes(s).map((who) => {
       const seat = phones.taken.find((n) => playerOf(n) === who) ?? phones.taken.find((n) => !together() || n === who);
-      return { who, call: callFor(s, who), hint: hintFor(s, who, seat !== undefined ? (phones.isPad(seat) ? 'pad' : 'phone') : pulling() ? 'touch' : keys === who ? 'keys' : 'later', meter?.who === who, handOf(who)), ready: mayPutt(s, who) };
+      return { who, call: callFor(s, who), hint: by === 'camera' && bare[who] && meter?.who !== who ? watchedHint(s, who, bare[who].are, bare[who].power) : hintFor(s, who, seat !== undefined ? (phones.isPad(seat) ? 'pad' : 'phone') : pulling() ? 'touch' : keys === who ? 'keys' : 'later', meter?.who === who, handOf(who)), ready: mayPutt(s, who) };
     }) : [];
     const { cols, rows } = gridFor(Math.max(1, view.length), stage.clientWidth, stage.clientHeight);
-    const key = JSON.stringify([cols, rows, s.phase, s.cards, s.config, s.hole, s.up, view, s.golfers.map((g, who) => [g.phase, g.putts, handOf(who)]), phones.taken]);
+    const key = JSON.stringify([cols, rows, s.phase, s.cards, s.config, s.hole, s.up, view, s.golfers.map((g, who) => [g.phase, g.putts, handOf(who)]), phones.taken, by]);
     if (key === shown) return;
     shown = key;
-    phones.report(playing, finished(s) ? leaders(s) : []);
+    phones.report(playing, finished(s) ? leaders(s) : [], scores(s));
     stage.dataset.phase = s.phase;
     stage.dataset.mode = s.config.mode;
     $('#panel').hidden = playing;
@@ -478,7 +636,7 @@ export function startScreen(): void {
   function lookOf(who: number, time: number): Look {
     const { aim, back, pull, club } = looks[who]!;
     if (meter?.who === who) return { aim, swing: -FULL_BACK * meterPower(time), across: 0, ready: true, live: false, power: meterPower(time) };
-    if (club) return { aim, ...swings[who]!, ready: club.locked, live: true, power: handOf(who).practice };
+    if (club) return { aim, ...swings[who]!, ready: club.locked, live: true, power: by === 'camera' ? (bare[who]?.power ?? null) : handOf(who).practice };
     const anyone = pulling() || keyboardPlayer() === who || phones.taken.some((seat) => playerOf(seat) === who);
     return { aim: anyone ? aim : null, swing: -FULL_BACK * back, across: 0, ready: true, live: false, power: pull ? back : null };
   }
@@ -487,7 +645,7 @@ export function startScreen(): void {
     const time = performance.now();
     const elapsed = time - lastFrame;
     lastFrame = time;
-    if (phones.paused || delay.checking) {
+    if (phones.paused || delay.checking || checking()) {
       murmur(0);
       return void requestAnimationFrame(frame);
     }
@@ -510,7 +668,7 @@ export function startScreen(): void {
     murmur(s.phase === 'playing' ? loudest(s) : 0);
     showGame(s);
     const stats = $('#net-stats');
-    if (!stats.hidden) stats.textContent = [`tick ${s.tick}`, `${sim.replayed} ticks replayed in total`, simulatedLag ? `+${simulatedLag} ms pretend lag` : '', lastMove].filter(Boolean).join('\n');
+    if (!stats.hidden) stats.textContent = [`tick ${s.tick}`, eyes?.stats ?? '', `${sim.replayed} ticks replayed in total`, simulatedLag ? `+${simulatedLag} ms pretend lag` : '', lastMove].filter(Boolean).join('\n');
     requestAnimationFrame(frame);
   }
 

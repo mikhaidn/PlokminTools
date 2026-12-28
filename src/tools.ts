@@ -85,9 +85,9 @@ export const tools: Tool[] = [
   {
     slug: 'mini-golf',
     name: 'Mini Golf',
-    description: 'Nine holes for up to eight, taking turns or all at once. Your phone is the putter: point it, let it hang and swing, or pull back with a finger on just one.',
+    description: 'Nine holes for up to eight, taking turns or all at once. Your phone is the putter: point it, let it hang and swing, or pull back with a finger on just one. One or two can putt with bare hands in front of the camera.',
     icon: '⛳',
-    tags: ['golf', 'putting', 'game', 'phone', 'gyro', 'multiplayer', 'party', 'relaxing'],
+    tags: ['golf', 'camera', 'putting', 'game', 'phone', 'gyro', 'multiplayer', 'party', 'relaxing'],
     status: 'beta',
   },
   {
