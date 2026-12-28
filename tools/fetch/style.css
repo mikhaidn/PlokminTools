@@ -243,3 +243,111 @@
 .phone[data-away] .phone-step[data-for] {
   display: none;
 }
+
+/* ---------- Practice ---------- */
+.coaches {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  pointer-events: none;
+}
+.coaches[hidden],
+.stage[data-practice] .card {
+  display: none;
+}
+.stage[data-practice] .head {
+  right: var(--space-3);
+  left: auto;
+  transform: none;
+}
+.coach {
+  --coach-dark: #14262c;
+  --coach-shade: rgb(10 30 36 / 0.32);
+  --coach-line: #fffdf5;
+  --coach-home: rgb(255 255 255 / 0.28);
+  --coach-good: #7ef29a;
+  --coach-locked: #ffd23f;
+  align-self: start;
+  display: grid;
+  gap: var(--space-3);
+  width: clamp(15rem, 27vw, 30rem);
+  max-width: 94%;
+  margin: var(--space-3);
+  padding: var(--space-3);
+  color: var(--stage-on-glass);
+  background: var(--stage-glass);
+  border-bottom: 6px solid var(--who);
+  border-radius: var(--radius-md);
+}
+/* Two people: along the outer edges, so nobody's thrower is behind one. */
+.coach:not(:only-child) {
+  gap: var(--space-2);
+  width: clamp(11rem, 16.5vw, 24rem);
+  padding: var(--space-2);
+}
+.coach:nth-child(2) {
+  justify-self: end;
+}
+.stage[data-practice]:has(.coach:nth-child(2)) .head {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.coach canvas {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-sm);
+}
+.coach ol {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.coach li {
+  display: grid;
+  grid-template-columns: 4.2em 1fr;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  font-size: clamp(var(--text-sm), 1.15vw, 1.25rem);
+  border-left: 4px solid transparent;
+  opacity: 0.85;
+}
+.coach li.is-now {
+  border-color: var(--coach-good);
+  opacity: 1;
+}
+.coach li canvas,
+.coach-meter {
+  grid-column: 1 / -1;
+}
+.coach-meter {
+  position: relative;
+  height: 0.6rem;
+  background: rgb(255 255 255 / 0.18);
+  border-radius: 999px;
+}
+.coach-meter b {
+  position: absolute;
+  inset-block: 0;
+  background: var(--coach-good);
+  border-radius: 999px;
+  opacity: 0.55;
+}
+.coach-meter i {
+  position: absolute;
+  top: 50%;
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-left: -0.45rem;
+  background: var(--coach-line);
+  border-radius: 50%;
+  transform: translateY(-50%);
+}
+.coach-advice {
+  margin: 0;
+  font-size: clamp(var(--text-sm), 1.15vw, 1.25rem);
+}

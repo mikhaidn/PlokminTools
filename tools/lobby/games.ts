@@ -176,9 +176,9 @@ export const GAMES: readonly Game[] = [
     slug: 'fetch', name: 'Fetch', about: 'Frisbee golf with a dog, by camera', fewest: 1, seats: 2, hash: 'disc', thing: 'disc', prop: 'disc', art: fetch, focus: '60%',
     options: [
       { id: 'by', name: 'Discs', values: [{ value: 'camera', name: 'Bare hands, by camera' }, { value: 'phones', name: 'Phones' }], usual: 'camera' },
-      { id: 'holes', name: 'Holes', values: [{ value: '3', name: '3' }, { value: '6', name: '6' }, { value: '9', name: '9' }], usual: '3' },
+      { id: 'holes', name: 'Holes', values: [{ value: '3', name: '3' }, { value: '6', name: '6' }, { value: '9', name: '9' }, { value: 'practice', name: 'Practice' }], usual: '3' },
     ],
-    handsFree: { by: 'camera' }, moves: 'Close your hand on a disc. Lean to aim, whip your arm and let go.',
+    handsFree: { by: 'camera' }, moves: 'Close your hand on a disc. Lean to aim, draw your arm back, and whip it across.',
     // It counts throws under par, so that more is better.
     scoreText: underPar,
     actions: [{ id: 'skip', name: 'Go on to the next hole' }, { id: 'camera', name: 'Check the camera' }],

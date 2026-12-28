@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { apart, inWater, type Hole, type Tree } from './course.ts';
-import { discAt, discFor, fly, REACHES, type Throw } from './disc.ts';
+import { discAt, discFor, fly, offAt, REACHES, type Throw } from './disc.ts';
 
 const TEE = { x: 0, z: 0 };
 const hole = (far: number, changes: Partial<Hole> = {}): Hole => ({ name: '', par: 3, line: [TEE, { x: 0, z: far }], trees: [], ponds: [], ...changes });
@@ -21,10 +21,20 @@ describe('a disc', () => {
     expect(end({ bank: -1 }).x).toBeLessThan(-3);
     expect(end({ bank: 1 }).x).toBeGreaterThan(3);
   });
-  it('falls off to the side its spin says, and a driver most', () => {
-    expect(end({ disc: 0, power: 1 }).x).toBeLessThan(-4);
-    expect(end({ disc: 0, power: 1, fades: 1 }).x).toBeGreaterThan(4);
-    expect(Math.abs(end({ disc: 2, power: 1 }).x)).toBeLessThan(1);
+  it('falls off to the side its spin says, a driver most, and a level throw still ends where it was aimed', () => {
+    const bow = (t: Partial<Throw>) => fly(hole(500), TEE, 0, { ...FLAT, power: 1, ...t }).path.reduce((far, p) => (Math.abs(p.x) > Math.abs(far) ? p.x : far), 0);
+    expect(bow({ disc: 0 })).toBeGreaterThan(1);
+    expect(bow({ disc: 0, fades: 1 })).toBeLessThan(-1);
+    expect(Math.abs(bow({ disc: 2 }))).toBeLessThan(0.5);
+    for (const disc of [0, 1, 2]) for (const power of [0.1, 0.5, 1]) for (const fades of [-1, 1] as const) {
+      const { x, z } = end({ disc, power, fades });
+      expect(Math.abs(x) / z).toBeLessThan(0.015);
+    }
+  });
+  it('that goes too far has still come past the basket on the line', () => {
+    const f = fly(hole(34), TEE, 0, { ...FLAT, disc: 0, power: 1 });
+    expect(f.far).toBeGreaterThan(60);
+    expect(Math.abs(offAt(f, 34))).toBeLessThan(0.3);
   });
   it('is chosen by how far it has to go', () => {
     expect([10, 28, 60].map(discFor)).toEqual([2, 1, 0]);

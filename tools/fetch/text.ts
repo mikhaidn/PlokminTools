@@ -1,7 +1,9 @@
 /** What the page and the phones say, and the settings it remembers. Pure. */
 import { playerName } from '../../src/motion/names.ts';
 import type { Seat } from '../../src/motion/seats.ts';
+import { offText } from './coach.ts';
 import { apart, basketOf, lengthOf } from './course.ts';
+import { offAt } from './disc.ts';
 import { canThrow, finished, holeNumber, holeOf, HOLES, leaders, playing, secs, toPar, total, type Config, type GameState, type Player } from './game.ts';
 
 /** How discs are thrown: with bare hands in front of the camera, or with a phone, a finger or a key. */
@@ -31,7 +33,7 @@ export function readSettings(json: string | null): Settings {
 }
 
 export function newBest(s: GameState, best: Settings['best']): number | null {
-  if (!finished(s) || s.players.length > 1) return null;
+  if (!finished(s) || s.config.practice || s.players.length > 1) return null;
   const over = toPar(s, s.players[0]!);
   return over < (best[s.config.holes] ?? Infinity) ? over : null;
 }
@@ -65,6 +67,7 @@ export function callFor(s: GameState, seat: Seat): Call | null {
   }
   if (!shot?.settled || s.tick > shot.settles + CALLED) return null;
   const { flight } = shot;
+  if (s.config.practice) return { title: flight.ends === 'in' ? 'In!' : metres(flight.far), detail: offText(offAt(flight, basketOf(h).z)), tone: flight.ends === 'in' ? 'great' : 'plain' };
   const left = `${metres(apart(p.lie, basketOf(h)))} to go`;
   if (flight.ends === 'wet') return { title: 'Splash!', detail: `One extra throw, ${left}`, tone: 'bad' };
   const what = flight.hits.map((x) => x.what);
@@ -87,19 +90,18 @@ export function shoutFor(s: GameState): Shout | null {
   return null;
 }
 
-export const headText = (s: GameState): string => `Hole ${holeNumber(s)} · Par ${holeOf(s).par}`;
+export const headText = (s: GameState): string => (s.config.practice ? 'Practice. Raise both hands when you have had enough' : `Hole ${holeNumber(s)} · Par ${holeOf(s).par}`);
 export const togo = (s: GameState, seat: Seat): string => {
   const p = s.players[seat]!;
   return p.done !== null ? 'In' : metres(apart(p.lie, basketOf(holeOf(s))));
 };
 
 /** What to do next, for whoever stands in front of the camera and has just started, or hesitates. */
-export function hintFor(s: GameState, seat: Seat, holds: boolean, kept: boolean): string {
+export function hintFor(s: GameState, seat: Seat, holds: boolean): string {
   const p = s.players[seat];
   if (!p || !canThrow(s, seat)) return '';
-  if (kept) return 'Practice swing. Open your hand to let go';
-  if (p.card.length || p.throws > 1) return s.tick - p.ready < secs(8) ? '' : holds ? 'Whip your arm and let go' : 'Close your hand on a disc';
-  return holds ? 'Lean to aim. Then whip your arm and let go' : 'Reach for a disc and close your hand on it';
+  if (p.card.length || p.throws > 1) return s.tick - p.ready < secs(8) ? '' : holds ? 'Draw your arm back, and whip it across' : 'Close your hand on a disc';
+  return holds ? 'Lean to aim. Then draw your arm back, and whip it across' : 'Reach for a disc and close your hand on it';
 }
 
 export interface Panel {
@@ -110,6 +112,7 @@ const cardOf = (p: Player): string => `${count(total(p), 'throw')} (${p.card.joi
 export function panelFor(s: GameState, best: Settings['best']): Panel {
   const record = best[s.config.holes];
   const mine = record === undefined ? '' : ` Your best is ${parText(record)}.`;
+  if (finished(s) && s.config.practice) return { title: 'Practice is over', text: `${count(s.players.reduce((sum, p) => sum + p.throws, 0), 'throw')}. Now play, or practise some more.` };
   if (!finished(s)) return { title: 'Frisbee golf, with a dog', text: `${s.config.holes} holes.${mine}` };
   if (s.players.length === 1) return { title: parText(toPar(s, s.players[0]!)).replace(/^./, (c) => c.toUpperCase()), text: `${cardOf(s.players[0]!)}.${longestOf(s.players[0]!)}${mine}` };
   const won = leaders(s);

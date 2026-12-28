@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { isOpen, stretch, type Joint } from './fingers.ts';
+import { opened, stretchOf, type Joint } from './fingers.ts';
 
 /** A hand with its wrist at 0, knuckles 9 cm up, and fingertips this many times as far. */
 const hand = (tips: number): Joint[] =>
@@ -11,9 +11,9 @@ const hand = (tips: number): Joint[] =>
   });
 
 it('tells an open hand from a fist, and says nothing about one in between', () => {
-  expect(stretch(hand(1.8))).toBeCloseTo(1.8);
-  expect(isOpen(hand(1.8))).toBe(true);
-  expect(isOpen(hand(0.85))).toBe(false);
-  expect(isOpen(hand(1.4))).toBeNull();
-  expect(isOpen([])).toBeNull();
+  expect(stretchOf(hand(1.8))).toBeCloseTo(1.8);
+  expect(opened(1.8)).toBe(true);
+  expect(opened(0.85)).toBe(false);
+  expect(opened(1.4)).toBeNull();
+  expect(stretchOf([])).toBeNull();
 });

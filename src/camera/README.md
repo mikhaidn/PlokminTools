@@ -20,7 +20,7 @@ grab.ts             one hand takes something and flings it (pure)
 burst.ts            one quick movement, for all of those (pure)
 grips.ts            a closer look at one hand, in a worker of its own
 grip-worker.ts      finds the 21 points of that hand
-fingers.ts          21 points -> open or closed (pure)
+fingers.ts          21 points -> how far the fingers are stretched, open or closed (pure)
 clap.ts             claps on a beat -> how late they were (pure)
 check.ts            where to stand, and the verdict (pure)
 lag.ts              the measured lag, remembered for this camera
@@ -85,10 +85,14 @@ This is how far apart two people had to be, between the middles of their chests.
 The 33 points of a body say where a hand is, but not what its fingers do. `openGrips(eyes)` cuts the picture around one hand out and looks at that alone, on the processor, a few times a second. Open one for each player, or they wait for each other. It only looks when `Grab` wants to know: when a hand is near something to take, holds something, or has just thrown. The model for it is another 8 MB, which only games that ask for it download.
 
 - A hand that holds still is told apart well, also when the upper body is only 55 pixels high in the picture.
-- A hand in the middle of a throw isn't. It is a smear, and mostly not even found. So `Grab` goes by the arm for when something is let go, and asks about the fingers afterwards.
-- A hand it can't make out doesn't stop the game. Staying on something for a second takes it as well, and a throw counts unless the hand is seen closed after a gentle one. A hard one always counts: after a real throw many hands stay half closed.
+- A hand in the middle of a throw isn't. It is a smear, and mostly not even found. So `Grab` goes by the arm alone for when something is let go.
+- Few people make a fist around something that isn't there. Fingers that curl a good deal within a moment take it too, and so does staying at it for 0.7 seconds.
 
-This was tried with photos of hands, still and blurred, and with drawn people. How fast an arm has to be for a full throw is a guess.
+**Aiming with the body.** `lean` is how far the body is from where it stood before it reached for anything. Somebody who reaches to the side leans over there, and somebody who draws an arm back leans the other way. Both used to count, and sent everything to one side. So it only counts while the hand is in front of the body, and is `locked` from when it is drawn back.
+
+**How hard is hard?** This was measured on 50 clips of people throwing discs, from a [public collection](https://github.com/cvdfoundation/kinetics-dataset), with this tracker. The middle half of their fastest throws had a peak of 11 to 21 upper bodies a second, on a field with a real disc. A living room is softer, so `usual` starts at 9, and a game can set it to somebody's own. Whether a hand rises or falls on its way was mostly noise (from 28° down to 36° up for eight in ten who threw outwards), so nothing goes by it.
+
+Taking and letting go was tried with photos of hands, still and blurred, and with drawn people.
 
 ## Hands that hold something together
 
@@ -118,6 +122,6 @@ A game only gets `Sight`s from `Eyes`. A phone that is propped up under the TV c
 
 ## Testing
 
-`e2e/mannequin.ts` draws people instead of a camera, who stand, clap, swing, bat, throw, take a disc and fling it, putt, hold a hand out to one side, and put their hands up, as late as you want. `stats` in the palette shows how fast it goes on a real one.
+`e2e/mannequin.ts` draws people instead of a camera, who stand, clap, swing, bat, throw, take a disc and fling it with either hand, lean over to it, putt, hold a hand out to one side, and put their hands up, as late as you want. `stats` in the palette shows how fast it goes on a real one.
 
 `pose_landmarker_lite.task` is Google's, from [MediaPipe's models](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker#models), under the Apache License 2.0, like the library. So is `hand_landmarker.task`, from [the same place](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker#models).

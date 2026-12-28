@@ -58,7 +58,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | Bare Hands | `turn-on`, `turn-off`, `play <game>`, `start`, `again`, `pause`, `resume`, `games`, `change <players\|setting>`, `option <setting> <value>`, `check-camera`, `stats`, `mute`, `music` |
 | Windfall | `start`, `stop`, `by <camera\|fingers>`, `players <1\|2>`, `seconds <30\|60\|90>`, `swipe <x y x y>`, `check-camera`, `camera-lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
 | Long Gone | `start`, `stop`, `by <camera\|phones>`, `players <1\|2>`, `versus <side\|duel>`, `pitches <10\|15\|20>`, `level <rookie\|regular\|star>`, `swing [1\|2]`, `pitch <fast\|curve\|slow>`, `check-camera`, `camera-lag <ms>`, `screen-delay <ms>`, `stats`, `mute`, `music`, `copy-link` |
-| Fetch | `start`, `stop`, `skip`, `by <camera\|phones>`, `players <1\|2>`, `holes <3\|6\|9>`, `throw [power]`, `aim <left\|right>`, `disc <driver\|midrange\|putter>`, `check-camera`, `camera-lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
+| Fetch | `start`, `practice`, `stop`, `skip`, `by <camera\|phones>`, `players <1\|2>`, `holes <3\|6\|9>`, `throw [power]`, `aim <left\|right>`, `disc <driver\|midrange\|putter>`, `forget-throw`, `copy-report`, `check-camera`, `camera-lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
 | Dojo | `run`, `hint`, `next`, `levels`, `challenge <name>`, `line <n>`, `copy`, `start-over`, `bring-back` |
 
 Tools register theirs with `installPalette([...])`. See `src/shared/commands.ts`.

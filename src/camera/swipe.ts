@@ -77,6 +77,11 @@ export class Swipes {
     return { spots, swipes };
   }
 
+  /** Between the shoulders and how long the upper body is, in heights of the picture: what everything is measured from. */
+  get measure(): { readonly x: number; readonly y: number; readonly size: number } | null {
+    return this.frame;
+  }
+
   /** Any point of the body in the same measure, to draw it. */
   place(p: { x: number; y: number }): Spot {
     const { x, y, size } = this.frame!;

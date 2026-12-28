@@ -1,6 +1,6 @@
 /** Finds the fingers in a small picture of one hand. In a worker of its own, so it never holds up the one that follows bodies. */
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
-import { isOpen } from './fingers.ts';
+import { stretchOf } from './fingers.ts';
 import type { FromGrip, ToGrip } from './grips.ts';
 
 // The library writes everything it has to say as an error.
@@ -22,12 +22,12 @@ async function load({ wasm, model }: Extract<ToGrip, { t: 'load' }>): Promise<vo
 
 onmessage = ({ data }: MessageEvent<ToGrip>) => {
   if (data.t === 'load') return void load(data).catch((e: unknown) => say({ t: 'failed', why: String(e) }));
-  let open: boolean | null = null;
+  let stretch: number | null = null;
   try {
-    open = isOpen(finder!.detect(data.picture).worldLandmarks[0] ?? []);
+    stretch = stretchOf(finder!.detect(data.picture).worldLandmarks[0] ?? []);
   } catch (e) {
     console.info('A hand was lost:', e);
   }
   data.picture.close();
-  say({ t: 'felt', open });
+  say({ t: 'felt', stretch });
 };

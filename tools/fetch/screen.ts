@@ -2,7 +2,7 @@
 import { SEEN, type Body, type Sight } from '../../src/camera/body.ts';
 import { checkCamera, checkCommands, checking, openCamera } from '../../src/camera/camera-check.ts';
 import type { Eyes } from '../../src/camera/eyes.ts';
-import { Grab, type Deed } from '../../src/camera/grab.ts';
+import { Grab, USUAL, type Deed } from '../../src/camera/grab.ts';
 import { openGrips, type Grips } from '../../src/camera/grips.ts';
 import { Places } from '../../src/camera/places.ts';
 import { sideGuide } from '../../src/camera/side-guide.ts';
@@ -17,16 +17,22 @@ import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
 import { handheld, playOn } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
-import { DISCS } from './disc.ts';
+import { aimOf, usualOf, type Thrown } from './coach.ts';
+import { basketOf, MEADOW } from './course.ts';
+import { DISCS, offAt } from './disc.ts';
 import { flickFrom } from './flick.ts';
 import { canThrow, finished, holeOf, HOLES, initialGame, leaders, MOST_PLAYERS, MS_PER_TICK, playing, scores, stepGame, suits, toPar, type Fling, type GameEvent, type GameState, type Input } from './game.ts';
 import { discPad, PULL_MS } from './gamepad.ts';
 import { TUNE } from './music.ts';
+import { Coach } from './practice.ts';
+import { Recorder } from './recorder.ts';
 import { play } from './sound.ts';
 import { callFor, headText, hintFor, newBest, panelFor, parShort, phoneStatus, readSettings, shoutFor, togo, type By } from './text.ts';
 import { WoodView, type Dot, type Figure, type Thrower } from './view.ts';
 
 const SETTINGS_KEY = 'plokmin:fetch';
+/** How fast a normal throw is here, learned in practice. */
+const USUAL_KEY = 'plokmin:fetch:usual';
 /** Nothing here is judged in the past, so a little history will do. */
 const WINDOW = 12;
 /** After a pause longer than this the game resumes where it was instead of catching up. */
@@ -38,20 +44,13 @@ const LOST_MS = 600;
 /** What a phone feels of it. */
 const CUES: Partial<Record<GameEvent['kind'], CueKind>> = { chains: 'hit', tree: 'miss', clang: 'miss', splash: 'miss', leaves: 'miss' };
 /** Where the discs hang, in the order of DISCS: a right hand gets the driver without crossing over. */
-const OFFERS: readonly Dot[] = [{ x: 0.86, y: -0.08 }, { x: 0, y: -0.3 }, { x: -0.86, y: -0.08 }];
+const OFFERS: readonly Dot[] = [{ x: 0.78, y: 0 }, { x: 0, y: -0.36 }, { x: -0.78, y: 0 }];
 /** Two people next to each other shouldn't have to reach across. */
 const OFFERS_BESIDE: readonly Dot[] = [{ x: 0.7, y: 0.1 }, { x: 0, y: -0.4 }, { x: -0.7, y: 0.1 }];
-/** Leaning this far, in upper bodies, aims all the way to the side. */
-const LEAN = 0.75;
-/** Every arm rises or falls a little as it comes round. That much isn't meant to tilt the disc. */
-const LEVEL = 0.2;
-const KEPT_MS = 1600;
 /** Of the way to the side, for a key. */
 const NUDGE = 0.12;
 
 const clamp = (v: number, lo = -1, hi = 1) => Math.min(hi, Math.max(lo, v));
-/** The disc tilts the way the hand went, and turns to its low side: a hand that rises to the right leaves the left side low. */
-const bankOf = (way: number, climb: number): number => (-way * Math.sign(climb) * Math.max(0, Math.abs(climb) - LEVEL)) / (1 - LEVEL) || 0;
 
 function figureOf(b: Body, grab: Grab): Figure {
   const limb = (...points: Body['wrists'][number][]) => points.filter((p) => p.seen >= SEEN).map((p) => grab.place(p));
@@ -80,7 +79,8 @@ export function startScreen(): void {
   const settings = readSettings(localStorage.getItem(SETTINGS_KEY));
   const save = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   let reach = 1;
-  const config = () => ({ holes: settings.holes, reach });
+  let practising = false;
+  const config = () => ({ holes: settings.holes, reach, practice: practising });
 
   // ---------- Simulation and clock ----------
 
@@ -110,28 +110,58 @@ export function startScreen(): void {
   const guide = sideGuide(stage);
   let grabs: Grab[] = [];
   let figures: ({ figure: Figure; at: number } | null)[] = [];
-  const keptAt: number[] = [];
   let watching = 1;
   const offers = () => (watching > 1 ? OFFERS_BESIDE : OFFERS);
+  // ---------- Practice ----------
+
+  let coaches: Coach[] = [];
+  let thrown: Thrown[][] = [];
+  /** Of each player. Nobody else's throw is remembered than that of somebody who practised alone. */
+  let usuals: number[] = [];
+  const known = Number(localStorage.getItem(USUAL_KEY)) || USUAL;
+  let remembered = known;
+  const recorder = new Recorder();
+
+  function coach(players: number): void {
+    coaches = practising ? Array.from({ length: players }, (_, seat) => new Coach(seat)) : [];
+    thrown = coaches.map(() => []);
+    $('#coaches').replaceChildren(...coaches.map((c) => c.el));
+  }
+  /** What the arm did, until the game knows where that goes. */
+  const thrownNow: (Pick<Thrown, 'lean' | 'power' | 'peak'> | null)[] = [];
+  function learn(seat: Seat): void {
+    const flight = sim.state.players[seat]?.shot?.flight;
+    const [list, arm] = [thrown[seat], thrownNow[seat]];
+    thrownNow[seat] = null;
+    if (!flight || !list || !arm) return;
+    list.push({ ...arm, far: flight.far, off: offAt(flight, basketOf(MEADOW).z) });
+    const usual = usualOf(list.map((t) => t.peak));
+    if (usual === null) return;
+    usuals[seat] = grabs[seat]!.usual = usual;
+    if (watching > 1) return;
+    remembered = usual;
+    localStorage.setItem(USUAL_KEY, usual.toFixed(1));
+  }
+
   /** How long somebody has said yes. */
   let yes: number | null = null;
 
   function watchFor(people: number): void {
     watching = people;
     places = new Places(people);
-    grabs = Array.from({ length: people }, () => Object.assign(new Grab(), { reach }));
+    grabs = Array.from({ length: people }, (_, seat) => Object.assign(new Grab(), { reach, usual: usuals[seat] ?? remembered }));
     figures = [];
   }
 
   function done(seat: Seat, deed: Deed | null): void {
     if (!deed) return;
-    if (deed.k !== 'flung') {
-      play(deed.k);
-      keptAt[seat] = deed.k === 'kept' ? performance.now() : -Infinity;
-      return;
-    }
-    const { power, way, climb } = deed;
-    fling(seat, { disc: readyOf(seat).disc, power, aim: clamp(grabs[seat]!.lean / LEAN), bank: bankOf(way, climb), fades: way > 0 ? -1 : 1 });
+    if (seat === 0) recorder.did(deed, performance.now());
+    if (deed.k !== 'flung') return play(deed.k);
+    const { power, way, peak, at } = deed;
+    const { lean } = grabs[seat]!;
+    fling(seat, { disc: readyOf(seat).disc, power, aim: aimOf(lean), bank: 0, fades: way > 0 ? -1 : 1 });
+    coaches[seat]?.flung(at);
+    thrownNow[seat] = { lean, power, peak };
   }
 
   function see({ at, people }: Sight): void {
@@ -142,7 +172,6 @@ export function startScreen(): void {
     found.forEach((b, seat) => {
       const grab = grabs[seat]!;
       const can = canThrow(sim.state, seat);
-      grab.feels = !!grips[seat];
       grab.offers = can && !grab.held ? offers() : [];
       if (!can && grab.held) grab.letGo();
       if (!sides[seat]?.over) {
@@ -152,14 +181,17 @@ export function startScreen(): void {
         feel(seat, at);
       }
       if (b) figures[seat] = { figure: figureOf(b, grab), at: performance.now() };
+      if (seat === 0) recorder.see(b, at, grab.now.stretches[grab.held?.hand ?? grab.nearing?.hand ?? 1]!);
+      if (b) coaches[seat]?.see(at, { grab, offers: grab.offers, eyes: eyes!, throws: thrown[seat]!, can });
     });
     // Across the room from the keyboard, both hands up is the start button. In the lobby the host's phone is.
-    const up = idle() && !phones.inLobby && found.some(handsUp);
+    const through = !idle() && practising;
+    const up = (through || (idle() && !phones.inLobby)) && found.some(handsUp);
     yes = up ? (yes ?? at) : null;
     $('#start').style.setProperty('--yes', String(yes === null ? 0 : Math.min(1, (at - yes) / YES_MS)));
     if (yes !== null && at - yes > YES_MS) {
       yes = null;
-      void palette.exec('start');
+      void palette.exec(through ? 'skip' : 'start');
     }
   }
 
@@ -168,12 +200,12 @@ export function startScreen(): void {
     const grab = grabs[seat]!;
     const { wants } = grab;
     if (!wants) return;
-    grips[seat]?.look(wants.point, wants.size, (open) => {
+    grips[seat]?.look(wants.point, wants.size, (stretch) => {
       if (grabs[seat] !== grab || phones.paused) return;
-      const deed = grab.felt(wants.hand, open, at);
+      const deed = grab.felt(wants.hand, stretch, at);
       if (grab.held) readyOf(seat).disc = grab.held.what;
       done(seat, deed);
-      fingers[seat] = open === null ? 'no hand found' : open ? 'an open hand' : 'a closed hand';
+      fingers[seat] = stretch === null ? 'no hand found' : `stretched ${stretch.toFixed(2)}`;
     });
   }
   const fingers: string[] = [];
@@ -235,6 +267,7 @@ export function startScreen(): void {
 
   function begin(players: number): void {
     readied.length = 0;
+    coach(players);
     now({ k: 'config', config: config() });
     now({ k: 'start', players, seed: Math.floor(Math.random() * 2 ** 31) });
   }
@@ -245,12 +278,14 @@ export function startScreen(): void {
     closeEyes();
     settings.by = 'phones';
     reach = 1;
+    practising = false;
     showPhones();
     begin(players);
   }
 
-  async function start(players: number): Promise<void> {
+  async function start(players: number, practice = false): Promise<void> {
     if (starting || !idle()) return;
+    practising = practice;
     unlockSound();
     if (settings.by === 'phones') {
       reach = 1;
@@ -325,7 +360,8 @@ export function startScreen(): void {
       settings.by = options.by === 'phones' ? 'phones' : 'camera';
       told.length = 0;
       showPhones();
-      void start(players);
+      // Only bare hands need it.
+      void start(players, options.holes === 'practice' && settings.by === 'camera');
     },
   });
 
@@ -360,8 +396,12 @@ export function startScreen(): void {
   const palette = installPalette(
     [
       { id: 'start', title: 'Start playing', enabled: free, run: () => start(playersNow()) },
+      { id: 'practice', title: 'Practise with bare hands, and see what the camera sees', enabled: free, run: () => {
+        if (settings.by !== 'camera') choose('by', () => (settings.by = 'camera'));
+        return start(playersNow(), true);
+      } },
       { id: 'stop', title: 'Stop playing', enabled: () => !idle(), run: () => void now({ k: 'stop' }) },
-      { id: 'skip', title: 'Go on to the next hole', enabled: () => sim.state.phase === 'playing', run: () => void now({ k: 'skip' }) },
+      { id: 'skip', title: 'Go on to the next hole, or end the practice', enabled: () => sim.state.phase === 'playing', run: () => void now({ k: 'skip' }) },
       { id: 'by', title: 'How discs are thrown', args: '<camera | phones>', enabled: free, run: (a) => {
         if (a !== 'camera' && a !== 'phones') throw new Error('Choose camera or phones');
         choose('by', () => (settings.by = a satisfies By));
@@ -410,6 +450,17 @@ export function startScreen(): void {
       { id: 'stats', title: 'Show or hide camera numbers', run: () => void ($('#net-stats').hidden = !$('#net-stats').hidden) },
       { id: 'mute', title: 'Sound on or off', run: () => (toggleMute() ? 'Sound off' : 'Sound on') },
       musicCommand,
+      { id: 'forget-throw', title: 'Forget how hard a normal throw is here', run: () => {
+        localStorage.removeItem(USUAL_KEY);
+        usuals = [];
+        remembered = USUAL;
+        for (const grab of grabs) grab.usual = USUAL;
+        return 'Forgotten. Practise to teach it again.';
+      } },
+      { id: 'copy-report', title: 'Copy the last 20 seconds of what the camera found, as numbers', enabled: () => eyes !== null, run: async () => {
+        await navigator.clipboard.writeText(recorder.text({ reach, usual: grabs[0]?.usual, camera: eyes?.stats, wide: eyes?.width, offers: offers() }));
+        return 'Copied, as numbers. There is no picture in it.';
+      } },
       { id: 'copy-link', title: 'Copy the link that turns a phone into a disc', run: async () => {
         await navigator.clipboard.writeText(phones.url);
         return 'Link copied. Open it on your phone.';
@@ -464,17 +515,20 @@ export function startScreen(): void {
   function showGame(s: GameState): void {
     const on = playing(s);
     const shout = shoutFor(s);
-    const time = performance.now();
-    const hints = s.players.map((_, seat) => (settings.by === 'camera' ? hintFor(s, seat, !!grabs[seat]?.held, time - (keptAt[seat] ?? -Infinity) < KEPT_MS) : ''));
+    const hints = s.players.map((_, seat) => (settings.by === 'camera' ? hintFor(s, seat, !!grabs[seat]?.held) : ''));
     const key = JSON.stringify([s.phase, s.game, s.hole, shout, s.config, settings.by, phones.taken, hints, s.players.map((p, n) => [playerName(n), p.throws, p.done, p.card, p.lie, callFor(s, n), canThrow(s, n), !!grabs[n]?.held])]);
     if (key === shown) return;
     shown = key;
-    phones.report(on, finished(s) ? leaders(s) : [], scores(s));
+    // Practice has no winner, and nothing to beat the next time.
+    if (s.config.practice) phones.report(on, finished(s) && s.players.length === 1 ? [0] : [], []);
+    else phones.report(on, finished(s) ? leaders(s) : [], scores(s));
     stage.dataset.phase = s.phase;
     // For whoever plays by script: who can take a disc, and who has one.
     stage.dataset.turns = s.players.map((_, n) => (!canThrow(s, n) ? 'waits' : grabs[n]?.held ? 'holds' : 'picks')).join(' ');
     $('#panel').hidden = on;
     $('#stop').hidden = !on;
+    stage.toggleAttribute('data-practice', on && !!s.config.practice);
+    $('#coaches').hidden = !on;
     $('#board').hidden = !on;
     $('#head').textContent = on ? headText(s) : '';
     $('#head').hidden = s.phase !== 'playing';
@@ -489,6 +543,7 @@ export function startScreen(): void {
       settings.best = { ...settings.best, [s.config.holes]: best };
       save();
     }
+    $('#copy-report').hidden = !(finished(s) && s.config.practice && eyes);
     const panel = panelFor(s, settings.best);
     $('#panel-title').textContent = panel.title;
     $('#panel-text').textContent = panel.text;
@@ -502,6 +557,7 @@ export function startScreen(): void {
     if (heard.has(id)) return;
     heard.add(id);
     play(kind);
+    if (kind === 'fling' && seat !== null) learn(seat);
     const cue = CUES[kind];
     if (cue && seat !== null) phones.send(seat, { t: 'cue', kind: cue, force: kind === 'leaves' ? 0.4 : 1 });
   }
@@ -513,11 +569,11 @@ export function startScreen(): void {
     const best = p ? suits(holeOf(s), p.lie) : 0;
     const figure = f && time - f.at < LOST_MS ? f.figure : null;
     if (settings.by === 'camera') {
-      const aim = clamp((grab?.lean ?? 0) / LEAN);
-      return { figure, aim, holds: grab?.held ? { disc: grab.held.what, hand: grab.held.hand, tilt: aim * 0.25 } : null, offers: offers(), suits: best, nearing: grab?.nearing ?? null, pull: null };
+      const aim = aimOf(grab?.lean ?? 0);
+      return { figure, aim, locked: !!grab?.held && grab.locked, holds: grab?.held ? { disc: grab.held.what, hand: grab.held.hand, tilt: aim * 0.25 } : null, offers: offers(), suits: best, nearing: grab?.nearing ?? null, pull: null };
     }
     const { aim, disc, pull: by } = readyOf(seat);
-    return { figure, aim, holds: { disc: disc ?? best, hand: 1, tilt: aim * 0.25 }, offers: [], suits: best, nearing: null, pull: by ?? (seat ? null : pull()) };
+    return { figure, aim, locked: false, holds: { disc: disc ?? best, hand: 1, tilt: aim * 0.25 }, offers: [], suits: best, nearing: null, pull: by ?? (seat ? null : pull()) };
   }
 
   function frame(): void {
