@@ -1,8 +1,8 @@
 /**
  * A bare hand that takes something, holds it, and flings it away. Closing the hand takes it, and so
  * does staying at it for a while. Letting go in the middle of a throw is too fast for any camera, so
- * the arm says when it left, and the hand says afterwards whether it did: one that is still closed
- * was only practising. Pure: it sees bodies, and is told what the fingers do (grips.ts).
+ * the arm says when it left. After a gentle swing the hand is asked whether it did: one that is still
+ * closed was only practising. Nobody whips their arm like that to keep something. Pure: it sees bodies, and is told what the fingers do (grips.ts).
  */
 import { between, SEEN, sizeOf, type Body, type Point } from './body.ts';
 import { Burst, type Dash } from './burst.ts';
@@ -32,7 +32,7 @@ export type Deed =
 const NEAR = 0.36;
 /** A hand this close is looked at, to see it close. */
 const NEARLY = 0.6;
-const DWELL_MS = 1500;
+const DWELL_MS = 1000;
 /** Fingers can't be seen on a hand that is faster than this. */
 const BLUR = 2.6;
 const [STARTS, LEAST] = [3.2, 4];
@@ -46,6 +46,11 @@ const [INSIDE, OUTSIDE] = [0.5, 0.65];
 /** How long the fingers have to say that it is still there, and the arm to follow a wind-up with the real one. */
 const WAIT_MS = 300;
 const WAIT_UNFELT_MS = 180;
+/** From this power on it is a throw, whatever the fingers say. They often stay half closed. */
+const MEANT = 0.35;
+const WAIT_MEANT_MS = 60;
+/** A hand has to be open for this long to put something back. A single look can be wrong. */
+const OPEN_MS = 300;
 /** The aim holds still while the arm moves, and for this long after. */
 const CALM = 1.3;
 const CALM_MS = 420;
@@ -87,9 +92,9 @@ export class Grab {
   private from = 0;
   private busyAt = -Infinity;
   private seenAt = 0;
-  /** The hand was seen closed since it took it, and then open this many times in a row. */
+  /** The hand was seen closed since it took it, and then only open since. */
   private closed = false;
-  private opened = 0;
+  private openSince: number | null = null;
   /** Looks that didn't find a hand after a throw. */
   private blind = 0;
 
@@ -132,7 +137,9 @@ export class Grab {
         this.blind = 0;
       }
     } else if (spots[hand]) this.burst.lose();
-    return this.pending && this.burst.quiet && at - this.pending.known > (this.feels ? WAIT_MS : WAIT_UNFELT_MS) ? this.fling() : null;
+    if (!this.pending || !this.burst.quiet) return null;
+    const wait = this.meant ? WAIT_MEANT_MS : this.feels ? WAIT_MS : WAIT_UNFELT_MS;
+    return at - this.pending.known > wait ? this.fling() : null;
   }
 
   /** The hand that is worth a closer look now, or null. */
@@ -162,6 +169,7 @@ export class Grab {
     if (this.pending) {
       if (at < this.pending.known) return null;
       if (open === false) {
+        if (this.meant) return null;
         this.pending = null;
         this.closed = true;
         return { k: 'kept' };
@@ -169,14 +177,18 @@ export class Grab {
       return open || ++this.blind > 1 ? this.fling() : null;
     }
     if (open === false) this.closed = true;
-    this.opened = open ? this.opened + 1 : 0;
+    this.openSince = open ? (this.openSince ?? at) : null;
     // Whoever never closed it goes on holding it like that.
-    if (!this.closed || this.opened < 2) return null;
+    if (!this.closed || this.openSince === null || at - this.openSince < OPEN_MS) return null;
     this.letGo();
     return { k: 'dropped' };
   }
 
   // ---------- Inside ----------
+
+  private get meant(): boolean {
+    return this.pending !== null && this.pending.fling.power >= MEANT;
+  }
 
   private stand(body: Body, at: number): void {
     const hips = body.hips.every((p) => p.seen >= SEEN) ? between(body.hips) : between(body.shoulders);
@@ -223,7 +235,7 @@ export class Grab {
     this.letGo();
     this.held = { hand, what };
     this.closed = closed;
-    this.opened = 0;
+    this.openSince = null;
     this.from = this.middle!.x;
     return { k: 'took', what, hand };
   }

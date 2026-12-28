@@ -16,9 +16,11 @@ One or two people, for 3, 6 or 9 holes. Two play the same hole at the same time,
 | --- | --- |
 | Faster | Further |
 | Hand rising or falling on the way | The disc is tilted, and turns to its low side |
-| Hand still closed afterwards | A practice swing. You still have the disc |
+| Hand still closed after a gentle swing | A practice swing. You still have the disc |
 | Open your hand while it is still | Puts the disc back |
-| Hold your hand on a disc for a second and a half | Takes it as well, for when the camera can't make out your fingers |
+| Hold your hand on a disc for a second | Takes it as well, for when the camera can't make out your fingers |
+
+**Two of you?** Stand a good step apart, each on your side. The small map at the bottom shows where you are. Whoever gets too close to the middle sees an arrow, and on the line itself their hands don't count, because the camera can't tell whose is whose there.
 
 | Disc | |
 | --- | --- |
@@ -46,4 +48,4 @@ gamepad.ts      a gamepad, as a disc
 
 You say how hard and where to, and the game picks how high, so that the disc comes in at the chains if it can get there. Where it goes is worked out once, when it is thrown.
 
-**Letting go.** A camera can see that a hand which holds still is closed, but not when it opens in the middle of a throw: at that speed it is a smear. So the disc leaves when the arm is at its fastest, and the fingers are looked at just after. If they are still closed, it never left. `src/camera/grab.ts` has the rules, and [the notes there](../../src/camera/README.md) the rest.
+**Letting go.** A camera can see that a hand which holds still is closed, but not when it opens in the middle of a throw: at that speed it is a smear. So the disc leaves when the arm is at its fastest. After a gentle swing the fingers are looked at too, and if they are still closed, it never left. A hard one is always a throw. `src/camera/grab.ts` has the rules, and [the notes there](../../src/camera/README.md) the rest.

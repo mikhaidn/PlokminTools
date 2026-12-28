@@ -5,6 +5,7 @@ import type { Eyes } from '../../src/camera/eyes.ts';
 import { Grab, type Deed } from '../../src/camera/grab.ts';
 import { openGrips, type Grips } from '../../src/camera/grips.ts';
 import { Places } from '../../src/camera/places.ts';
+import { sideGuide } from '../../src/camera/side-guide.ts';
 import { handsUp } from '../../src/camera/swipe.ts';
 import { musicCommand } from '../../src/motion/music.ts';
 import { playerName } from '../../src/motion/names.ts';
@@ -38,6 +39,8 @@ const LOST_MS = 600;
 const CUES: Partial<Record<GameEvent['kind'], CueKind>> = { chains: 'hit', tree: 'miss', clang: 'miss', splash: 'miss', leaves: 'miss' };
 /** Where the discs hang, in the order of DISCS: a right hand gets the driver without crossing over. */
 const OFFERS: readonly Dot[] = [{ x: 0.86, y: -0.08 }, { x: 0, y: -0.3 }, { x: -0.86, y: -0.08 }];
+/** Two people next to each other shouldn't have to reach across. */
+const OFFERS_BESIDE: readonly Dot[] = [{ x: 0.7, y: 0.1 }, { x: 0, y: -0.4 }, { x: -0.7, y: 0.1 }];
 /** Leaning this far, in upper bodies, aims all the way to the side. */
 const LEAN = 0.75;
 /** Every arm rises or falls a little as it comes round. That much isn't meant to tilt the disc. */
@@ -101,14 +104,15 @@ export function startScreen(): void {
   // ---------- The camera ----------
 
   let eyes: Eyes | null = null;
-  let grips: Grips | null = null;
+  /** One for each player, so that nobody waits for the other one's hand. */
+  let grips: (Grips | undefined)[] = [];
   let places = new Places(1);
+  const guide = sideGuide(stage);
   let grabs: Grab[] = [];
   let figures: ({ figure: Figure; at: number } | null)[] = [];
   const keptAt: number[] = [];
   let watching = 1;
-  /** Whose hand was looked at last, so that they take turns. */
-  let looked = 0;
+  const offers = () => (watching > 1 ? OFFERS_BESIDE : OFFERS);
   /** How long somebody has said yes. */
   let yes: number | null = null;
 
@@ -133,18 +137,22 @@ export function startScreen(): void {
   function see({ at, people }: Sight): void {
     if (phones.paused || checking()) return;
     const found = places.sort(people, at, eyes!.width);
+    // On the line between two people, one's hand can be taken for the other's.
+    const sides = guide.see(!idle(), found, at, eyes!.width);
     found.forEach((b, seat) => {
       const grab = grabs[seat]!;
       const can = canThrow(sim.state, seat);
-      grab.feels = grips !== null;
-      grab.offers = can && !grab.held ? OFFERS : [];
+      grab.feels = !!grips[seat];
+      grab.offers = can && !grab.held ? offers() : [];
       if (!can && grab.held) grab.letGo();
-      const deed = grab.see(b, at);
-      if (grab.held) readyOf(seat).disc = grab.held.what;
-      done(seat, deed);
+      if (!sides[seat]?.over) {
+        const deed = grab.see(b, at);
+        if (grab.held) readyOf(seat).disc = grab.held.what;
+        done(seat, deed);
+        feel(seat, at);
+      }
       if (b) figures[seat] = { figure: figureOf(b, grab), at: performance.now() };
     });
-    feel(at);
     // Across the room from the keyboard, both hands up is the start button. In the lobby the host's phone is.
     const up = idle() && !phones.inLobby && found.some(handsUp);
     yes = up ? (yes ?? at) : null;
@@ -155,25 +163,33 @@ export function startScreen(): void {
     }
   }
 
-  /** A closer look at one hand, of whoever is next. */
-  function feel(at: number): void {
-    if (!grips || grips.busy) return;
-    for (let i = 1; i <= grabs.length; i++) {
-      const seat = (looked + i) % grabs.length;
-      const grab = grabs[seat]!;
-      const { wants } = grab;
-      if (!wants) continue;
-      looked = seat;
-      return grips.look(wants.point, wants.size, (open) => {
-        if (grabs[seat] !== grab || phones.paused) return;
-        const deed = grab.felt(wants.hand, open, at);
-        if (grab.held) readyOf(seat).disc = grab.held.what;
-        done(seat, deed);
-        fingers = open === null ? 'no hand found' : open ? 'an open hand' : 'a closed hand';
-      });
+  /** A closer look at the hand that matters now. */
+  function feel(seat: Seat, at: number): void {
+    const grab = grabs[seat]!;
+    const { wants } = grab;
+    if (!wants) return;
+    grips[seat]?.look(wants.point, wants.size, (open) => {
+      if (grabs[seat] !== grab || phones.paused) return;
+      const deed = grab.felt(wants.hand, open, at);
+      if (grab.held) readyOf(seat).disc = grab.held.what;
+      done(seat, deed);
+      fingers[seat] = open === null ? 'no hand found' : open ? 'an open hand' : 'a closed hand';
+    });
+  }
+  const fingers: string[] = [];
+
+  /** Meanwhile, or without it, holding a hand still at a disc takes it. */
+  function openGripsFor(players: number): void {
+    const of = eyes!;
+    for (let seat = 0; seat < players; seat++) {
+      if (seat in grips) continue;
+      grips[seat] = undefined;
+      openGrips(of).then(
+        (made) => (eyes === of ? void (grips[seat] = made) : made.close()),
+        (e: unknown) => console.info('No fingers:', e),
+      );
     }
   }
-  let fingers = '';
 
   /** Has the camera on, and everybody in the right place. False when somebody would rather not. */
   async function ready(players: number, full = false): Promise<boolean> {
@@ -188,12 +204,8 @@ export function startScreen(): void {
         closeEyes();
         if (!idle()) void palette.exec('stop');
       };
-      // Meanwhile, or without it, holding a hand still at a disc takes it.
-      openGrips(opened).then(
-        (made) => (eyes === opened ? (grips = made) : made.close()),
-        (e: unknown) => console.info('No fingers:', e),
-      );
     }
+    openGripsFor(players);
     eyes.expect(players);
     watchFor(players);
     phones.hush(true);
@@ -208,8 +220,10 @@ export function startScreen(): void {
 
   function closeEyes(): void {
     eyes?.close();
-    grips?.close();
-    eyes = grips = null;
+    grips.forEach((g) => g?.close());
+    grips = [];
+    eyes = null;
+    guide.see(false, [], 0, 1);
     grabs = [];
     figures = [];
   }
@@ -500,7 +514,7 @@ export function startScreen(): void {
     const figure = f && time - f.at < LOST_MS ? f.figure : null;
     if (settings.by === 'camera') {
       const aim = clamp((grab?.lean ?? 0) / LEAN);
-      return { figure, aim, holds: grab?.held ? { disc: grab.held.what, hand: grab.held.hand, tilt: aim * 0.25 } : null, offers: OFFERS, suits: best, nearing: grab?.nearing ?? null, pull: null };
+      return { figure, aim, holds: grab?.held ? { disc: grab.held.what, hand: grab.held.hand, tilt: aim * 0.25 } : null, offers: offers(), suits: best, nearing: grab?.nearing ?? null, pull: null };
     }
     const { aim, disc, pull: by } = readyOf(seat);
     return { figure, aim, holds: { disc: disc ?? best, hand: 1, tilt: aim * 0.25 }, offers: [], suits: best, nearing: null, pull: by ?? (seat ? null : pull()) };
@@ -522,7 +536,7 @@ export function startScreen(): void {
     showGame(s);
     tellPhones(s);
     const stats = $('#net-stats');
-    if (!stats.hidden) stats.textContent = [`tick ${s.tick}`, eyes?.stats ?? 'no camera', grips ? `fingers: ${fingers || 'not looked yet'}` : 'fingers can’t be seen', `basket × ${reach}`, lastThrow].filter(Boolean).join('\n');
+    if (!stats.hidden) stats.textContent = [`tick ${s.tick}`, eyes?.stats ?? 'no camera', grips.length ? `fingers: ${fingers.join(', ') || 'not looked yet'}` : 'fingers can’t be seen', `basket × ${reach}`, lastThrow].filter(Boolean).join('\n');
   }
 
   if (handheld && !localStorage.getItem(SETTINGS_KEY)) settings.by = 'phones';

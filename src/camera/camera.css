@@ -220,3 +220,102 @@ body > .camera-eye {
     rotate: 1turn;
   }
 }
+
+/* ---------- Two people, each on their side ---------- */
+.side-guide {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.side-guide [data-player='1'] {
+  --who: var(--player-1);
+}
+.side-guide [data-player='2'] {
+  --who: var(--player-2);
+}
+.side-map {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  width: clamp(110px, 12%, 200px);
+  height: 20px;
+  background: rgb(16 19 28 / 0.6);
+  border-radius: 10px;
+  transform: translateX(-50%);
+}
+.side-map::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: #fff;
+}
+.side-map i {
+  position: absolute;
+  top: 4px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: var(--who);
+  border-radius: 50%;
+}
+.side-map i.is-close {
+  outline: 2px solid #fff;
+}
+.side-nudge {
+  position: absolute;
+  top: 27%;
+  left: 25%;
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
+  width: max-content;
+  max-width: 46%;
+  margin: 0;
+  padding: 0.35em 0.8em 0.4em;
+  font-size: clamp(16px, 2.1cqw, 34px);
+  font-weight: 800;
+  line-height: 1.15;
+  color: #10131c;
+  background: #fff;
+  border: 0.14em solid var(--who);
+  border-radius: 0.6em;
+  transform: translate(-50%, -50%);
+}
+.side-nudge[data-player='2'] {
+  left: 75%;
+}
+/* What they do doesn't count now, so it may be in the way. */
+.side-nudge.is-over {
+  top: 52%;
+  font-size: clamp(20px, 3.4cqw, 52px);
+}
+.side-nudge[hidden] {
+  display: none;
+}
+.side-nudge b {
+  font-size: 1.5em;
+  line-height: 0.8;
+}
+.side-nudge[data-step='right'] b {
+  order: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .side-nudge b {
+    animation: side-step 0.7s ease-in-out infinite alternate;
+  }
+  .side-nudge[data-step='left'] b {
+    --to: -0.25em;
+  }
+  .side-nudge[data-step='right'] b {
+    --to: 0.25em;
+  }
+}
+@keyframes side-step {
+  to {
+    transform: translateX(var(--to));
+  }
+}

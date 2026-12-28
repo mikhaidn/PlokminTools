@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Lookouts, spotOf, type Lookout } from './lookouts.ts';
+import { Lookouts, spotOf, type Lookout, type Strip } from './lookouts.ts';
 import type { Mark } from './tracker.ts';
 
 const WIDE = 16 / 9;
@@ -23,12 +23,14 @@ function marksOf({ x, size, knee = [0.1, 0.8] }: Someone, y = 0.4): Mark[] {
 }
 
 /** A tracker as it behaves: it stays with whoever it has found, and otherwise takes the largest it can see. */
-function tracker(room: { people: Someone[] }): Lookout & { looks: number } {
+function tracker(room: { people: Someone[] }): Lookout & { looks: number; hidden: readonly Strip[] } {
   let on: Someone | null = null;
   return {
     looks: 0,
+    hidden: [],
     look(hidden) {
       this.looks++;
+      this.hidden = hidden;
       const seen = room.people.filter((p) => (!p.phantom || hidden.length) && !hidden.some(([from, to]) => p.x / WIDE > from && p.x / WIDE < to));
       if (!on || !seen.includes(on)) on = seen.sort((a, b) => b.size - a.size)[0] ?? null;
       return on && marksOf(on);
@@ -82,6 +84,17 @@ describe('looking for several people', () => {
     expect(watch([leg, { x: 0.7 - 0.9 * 0.3, size: 0.25 }]).see()).toEqual([0.7]);
     expect(watch([{ x: 0.7, size: 0.3 }, { x: 1.3, size: 0.25, phantom: true }]).see()).toEqual([0.7]);
     expect(watch([{ x: 0.7, size: 0.3 }, { x: 1.3, size: 0.1 }]).see()).toEqual([0.7]);
+  });
+
+  it('paints over the chest of the other one, unless that would hide who it follows', () => {
+    const { room, trackers, see } = watch([{ x: 0.6, size: 0.3 }, { x: 1.1, size: 0.3 }]);
+    see();
+    const chests = trackers.map(({ hidden }) => hidden.map((strip) => strip.map((v) => (v * WIDE).toFixed(1))));
+    expect(chests).toEqual([[['1.0', '1.2']], [['0.5', '0.7']]]);
+    // They come closer.
+    room.people[1]!.x = 0.82;
+    see(2);
+    expect(trackers.flatMap((t) => t.hidden)).toEqual([]);
   });
 
   it('looks less often for a second one while there is a first', () => {

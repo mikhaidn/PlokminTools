@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyOf, sizeOf } from './body.ts';
+import { between, bodyOf, sizeOf } from './body.ts';
 import { fitOf, judge, outlines, rateOf } from './check.ts';
 import { BEAT_MS, BEATS, Claps, lateness } from './clap.ts';
 import { Places } from './places.ts';
@@ -33,6 +33,14 @@ describe('places', () => {
     for (let i = 1; i <= 20; i++) last = places.sort([body({ x: 1.3 - i * 0.03 })], i * 33, WIDE);
     expect(last[0]).toBeNull();
     expect(last[1]).not.toBeNull();
+  });
+
+  it('each has a side, so they change places when they walk past each other', () => {
+    const places = new Places(2);
+    places.sort([ana, ben], 0, WIDE);
+    let last: ReturnType<Places['sort']> = [];
+    for (let i = 1; i <= 30; i++) last = places.sort([body({ x: 0.45 + i * 0.03 }), body({ x: 1.3 - i * 0.03 })], i * 33, WIDE);
+    expect(last.map((b) => between(b!.shoulders).x.toFixed(2))).toEqual(['0.40', '1.35']);
   });
 
   it('are not for somebody who walks past in the background', () => {

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { putMannequins, tell } from './mannequin.ts';
+import { knowLag, putMannequins, tell } from './mannequin.ts';
 
 const PAGE = './tools/fetch/';
 
@@ -100,6 +100,34 @@ test('a camera check, and then a bare hand takes a disc and throws it', async ({
   await tell(page, 'fling');
   await expect(stage(page)).toHaveAttribute('data-turns', 'holds', { timeout: 30_000 });
   await expect(verdict(page)).toContainText(LANDED, { timeout: 40_000 });
+});
+
+test('two people each throw on their side, and whoever comes over is sent back', async ({ page }) => {
+  test.setTimeout(150_000);
+  // In the mirror the first player is on the left.
+  await putMannequins(page, [{ x: 0.7, size: 0.25, doing: 'stand' }, { x: 0.3, size: 0.25, doing: 'stand' }]);
+  await knowLag(page);
+  await page.goto(PAGE);
+  await page.locator('#players').selectOption('2');
+  await page.locator('#start').click();
+  await expect(page.locator('.camera-check')).toHaveAttribute('data-step', 'verdict', { timeout: 60_000 });
+  await page.keyboard.press('Enter');
+  await playing(page, 15_000);
+  const nudge = page.locator('.side-nudge[data-player="2"]');
+  const go = (x: number) => page.evaluate((x) => ((window as typeof window & { mannequins?: { x: number }[] }).mannequins![1]!.x = x), x);
+  await expect(page.locator('.side-map i:visible')).toHaveCount(2);
+  await expect(nudge).toBeHidden();
+  await go(0.46);
+  await expect(nudge).toContainText('A step to your right', { timeout: 15_000 });
+  await expect(page.locator('.side-nudge[data-player="1"]')).toBeHidden();
+  await go(0.3);
+  await expect(nudge).toBeHidden({ timeout: 15_000 });
+
+  await tell(page, 'fling');
+  await expect(page.locator('#score-1')).toContainText(/Throws\s*[1-9]/, { timeout: 40_000 });
+  await expect(page.locator('#score-2')).toContainText(/Throws\s*[1-9]/, { timeout: 40_000 });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.side-guide')).toHaveCount(0);
 });
 
 test('without a camera it says so, and what to do instead', async ({ page }) => {

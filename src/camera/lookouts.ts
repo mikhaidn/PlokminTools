@@ -17,8 +17,12 @@ export interface Spot {
   size: number;
 }
 
-/** How far to either side of somebody is painted over, in their size: their shoulders, not their arms. */
+/** How far to either side of somebody is painted over for whoever is still looking, in their size: their shoulders, not their arms. */
 const COVER = 0.5;
+/** Less for whoever follows somebody already. It keeps them from taking the other one's hand for theirs, and any more would hide an arm. */
+const COVER_CHEST = 0.35;
+/** Closer than this, painting over one of two would hide the other. */
+const BESIDE = 0.9;
 /** Two that are closer than this are the same person, found twice. */
 const SAME = 0.4;
 /** Somebody this much smaller than who is there already is more likely their arm, or a picture on the wall. */
@@ -79,6 +83,7 @@ export class Lookouts {
 
   /** Everybody in this picture, for up to so many. `width` is the picture's, in its own heights. */
   see(people: number, width: number): Mark[][] {
+    const strip = ({ x, size }: Spot, cover: number): Strip => [(x - cover * size) / width, (x + cover * size) / width];
     // Whoever follows somebody goes first. With fewer to look for, the others rest.
     const posts = [...this.posts].sort((a, b) => Number(!a.spot) - Number(!b.spot));
     for (const post of posts.slice(people)) {
@@ -91,10 +96,15 @@ export class Lookouts {
     for (const post of posts.slice(0, people)) {
       const looking = !post.spot;
       if (looking && there.length && this.turn % REST) continue;
-      const hidden = looking ? there.map(({ spot: { x, size } }): Strip => [(x - COVER * size) / width, (x + COVER * size) / width]) : [];
+      const mine = post.spot;
+      const hidden = !mine
+        ? there.map(({ spot }) => strip(spot, COVER))
+        : post.doubt
+          ? [] // It has to be there in the whole picture.
+          : posts.flatMap(({ spot, doubt }) => (spot && spot !== mine && !doubt && Math.abs(spot.x - mine.x) > BESIDE * Math.max(spot.size, mine.size) ? [strip(spot, COVER_CHEST)] : []));
       const marks = post.lookout.look(hidden);
       const spot = marks && marks[11]!.visibility >= SEEN && marks[12]!.visibility >= SEEN ? spotOf(marks, width) : null;
-      if (hidden.length) post.doubt = SURE;
+      if (looking && hidden.length) post.doubt = SURE;
       const wrong = (s: Spot) => there.some(({ spot: other, marks }) =>
         Math.hypot(s.x - other.x, s.y - other.y) < SAME * Math.max(s.size, other.size) || s.size < SMALLEST * other.size || (post.doubt > 0 && toLimb(s, marks, width) < LIMB * other.size));
       if (!spot || wrong(spot)) {
@@ -105,7 +115,7 @@ export class Lookouts {
       }
       post.spot = spot;
       there.push({ spot, marks: marks! });
-      if (!hidden.length && post.doubt) post.doubt--;
+      if (!looking && post.doubt) post.doubt--;
       if (!post.doubt) found.push(marks!);
     }
     return found;
