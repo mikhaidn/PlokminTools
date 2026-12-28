@@ -55,7 +55,7 @@ describe('Crowd', () => {
     };
     expect(fitOf(body({ x: 0.4, size: 0.3 }))).toBe('ok');
     expect(fitOf(body({ size: 0.07 }))).toBe('closer');
-    expect(fitOf(body({ size: 0.6 }))).toBe('back');
+    expect(fitOf(body({ size: 0.7 }))).toBe('back');
     expect(crowd.fit(undefined)).toBe('missing');
   });
 

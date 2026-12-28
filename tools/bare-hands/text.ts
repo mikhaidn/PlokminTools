@@ -68,7 +68,7 @@ export const DARK = 0.1;
 export function menuLine(people: number, fit: Fit, light: number): string {
   if (people && light < DARK) return 'It is dark in here. A light in front of you helps.';
   if (!people || fit === 'missing') return 'Stand where the camera sees you, about two metres back';
-  if (fit === 'back') return 'Step back a little, until it sees you down to your hips';
+  if (fit === 'back') return 'Step back a little, until it sees your head and your chest';
   if (fit === 'closer') return 'Come a little closer';
   return people > 1 ? 'Two of you. Hold a hand over a game to play it.' : 'Hold a hand over a game to play it';
 }

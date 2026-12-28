@@ -7,16 +7,17 @@ export type Fit = 'missing' | 'closer' | 'back' | 'left' | 'right' | 'ok';
 /** How much of somebody a game wants to see. */
 export type Needs = 'arms' | 'all';
 
-/** The outline somebody steps into: between the shoulders, and the length of the upper body, in heights of the picture. */
+/** The outline of somebody: between the shoulders, and the length of the upper body, in heights of the picture. */
 export interface Outline {
   x: number;
   y: number;
   size: number;
 }
 
-/** Room for both arms on either side, and above the head. */
-const ROOM = { side: 1.75, up: 1.45, arms: 1.15, all: 3.1 };
+/** Room for the arms on either side, and above the head. Two people may reach into each other's. */
+const ROOM = { side: 1.25, up: 1.45, arms: 1.15, all: 3.1 };
 
+/** Where people could stand, until they are seen. Then it is where they stand. */
 export function outlines(count: number, width: number, needs: Needs): Outline[] {
   const own = width / count;
   const size = Math.min(own / 2 / ROOM.side, 1 / (ROOM.up + ROOM[needs])) * 0.88;
@@ -25,16 +26,19 @@ export function outlines(count: number, width: number, needs: Needs): Outline[] 
   return Array.from({ length: count }, (_, i) => ({ x: own * (i + 0.5), y, size }));
 }
 
-/** Which way they should go, as they see themselves. Fairly loose: the game follows them around. With `anywhere`, only how far away they are matters. */
-export function fitOf(b: Body | null, o: Outline, needs: Needs, anywhere = false): Fit {
+/** Further away than this, or closer, the tracker isn't sure enough. */
+const SIZE = { least: 0.11, most: 0.62 };
+/** So much of the upper body has to be in the picture, from the shoulders down. */
+const CHEST = 0.6;
+
+/** What is wrong with where somebody stands, as they see themselves. Rooms are small, so nearly anywhere is fine: the game follows them around. */
+export function fitOf(b: Body | null, width: number, needs: Needs): Fit {
   if (!b || b.shoulders.some((s) => s.seen < SEEN)) return 'missing';
+  const { x, y } = between(b.shoulders);
   const size = sizeOf(b);
-  const lowest = needs === 'all' ? b.ankles : b.hips;
-  if (size > o.size * 1.35 || lowest.every((p) => p.seen < SEEN || p.y > 1.02)) return 'back';
-  if (size < o.size * 0.55) return 'closer';
-  if (anywhere) return 'ok';
-  const off = (between(b.shoulders).x - o.x) / o.size;
-  return off < -0.6 ? 'right' : off > 0.6 ? 'left' : 'ok';
+  if (size > SIZE.most || y < 0 || (needs === 'all' ? b.ankles.every((p) => p.seen < SEEN || p.y > 1.02) : y + CHEST * size > 1)) return 'back';
+  if (size < SIZE.least) return 'closer';
+  return x < 0.25 * size ? 'right' : x > width - 0.25 * size ? 'left' : 'ok';
 }
 
 // ---------- The verdict ----------
@@ -98,4 +102,4 @@ export function judge({ rate, light, lag }: Readings): Verdict {
 
 export const VERDICTS: Record<Grade, string> = { good: 'Good to go', fair: 'Playable, with bigger targets', poor: 'Try this first' };
 
-export const FITS: Record<Fit, string> = { missing: 'Step into the outline', closer: 'Come closer', back: 'Step back', left: 'A step to your left', right: 'A step to your right', ok: 'Stay there' };
+export const FITS: Record<Fit, string> = { missing: 'Step into the picture', closer: 'Come closer', back: 'Step back', left: 'A step to your left', right: 'A step to your right', ok: 'Stay there' };

@@ -134,26 +134,33 @@ describe('clapping along', () => {
   });
 });
 
-describe('the outline', () => {
-  it.each([1, 2])('has room for the arms of %i, and somebody in it fits', (count) => {
+describe('where to stand', () => {
+  it.each([1, 2])('the outlines leave room for %i, and somebody in one fits', (count) => {
     for (const needs of ['arms', 'all'] as const) {
       for (const o of outlines(count, WIDE, needs)) {
-        expect(o.x - 1.7 * o.size).toBeGreaterThanOrEqual(0);
+        expect(o.x - 1.2 * o.size).toBeGreaterThanOrEqual(0);
         expect(o.y - 1.4 * o.size).toBeGreaterThanOrEqual(0);
         const b = body(o);
         expect(sizeOf(b)).toBeCloseTo(o.size);
-        expect(fitOf(b, o, needs)).toBe('ok');
+        expect(fitOf(b, WIDE, needs)).toBe('ok');
       }
     }
   });
 
+  it('nearly anywhere is fine, as long as the head and the chest are in the picture', () => {
+    // In a small room: side by side, and too close for their hips.
+    for (const x of [0.6, 1.2]) expect(fitOf(body({ x, y: 0.6, size: 0.5 }), WIDE, 'arms')).toBe('ok');
+    expect(fitOf(body({ x: 0.2, size: 0.15 }), WIDE, 'arms')).toBe('ok');
+  });
+
   it('says which way to go', () => {
-    const o = outlines(1, WIDE, 'arms')[0]!;
-    expect(fitOf(null, o, 'arms')).toBe('missing');
-    expect(fitOf(body({ ...o, size: o.size * 2 }), o, 'arms')).toBe('back');
-    expect(fitOf(body({ ...o, size: o.size * 0.4 }), o, 'arms')).toBe('closer');
-    expect(fitOf(body({ ...o, x: o.x + o.size }), o, 'arms')).toBe('left');
-    expect(fitOf(body({ ...o, x: o.x - o.size }), o, 'arms')).toBe('right');
+    expect(fitOf(null, WIDE, 'arms')).toBe('missing');
+    expect(fitOf(body({ size: 0.7 }), WIDE, 'arms')).toBe('back');
+    expect(fitOf(body({ y: 0.8, size: 0.5 }), WIDE, 'arms')).toBe('back');
+    expect(fitOf(body({ y: 0.6, size: 0.4 }), WIDE, 'all')).toBe('back');
+    expect(fitOf(body({ size: 0.08 }), WIDE, 'arms')).toBe('closer');
+    expect(fitOf(body({ x: WIDE }), WIDE, 'arms')).toBe('left');
+    expect(fitOf(body({ x: 0 }), WIDE, 'arms')).toBe('right');
   });
 });
 
@@ -172,12 +179,4 @@ it('pictures a second don’t suffer from a slow start', () => {
   const steady = Array.from({ length: 20 }, (_, i) => 3000 + i * 40);
   expect(rateOf([0, 1500, ...steady])).toBeCloseTo(25);
   expect(rateOf([0])).toBe(0);
-});
-
-it('with room for anybody, only the distance matters', () => {
-  const [outline] = outlines(1, WIDE, 'arms');
-  const aside = body({ x: 0.4, size: outline!.size });
-  expect(fitOf(aside, outline!, 'arms')).toBe('right');
-  expect(fitOf(aside, outline!, 'arms', true)).toBe('ok');
-  expect(fitOf(body({ x: 0.4, size: 0.05 }), outline!, 'arms', true)).toBe('closer');
 });

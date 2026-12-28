@@ -4,8 +4,8 @@ One room for every game that is played in front of a camera. The camera goes on 
 
 ## Play
 
-1. Open the page on a computer with a camera, or on a TV with one connected to it, and press **Turn the camera on**. Stand about two metres back, with a light in front of you.
-2. Clap along once. The next time you come, that camera is known already, and stepping into the outline is enough.
+1. Open the page on a computer with a camera, or on a TV with one connected to it, and press **Turn the camera on**. Stand where it sees your head and your chest, with a light in front of you. About two metres back is best, but less works too.
+2. Clap along once. The next time you come, that camera is known already, and standing in the picture is enough.
 3. Hold a hand over a poster until it is full, for about a second.
 4. The game says what to do and counts down from six. Hold a hand over a setting to change it, and the countdown waits for you. Whoever stands there plays, one or two.
 5. Afterwards there is **Again** on the left, the next game on the right, and **All games** below.
