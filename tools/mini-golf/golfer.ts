@@ -79,7 +79,8 @@ export function startGolfer(secret: string): void {
     ],
     cue: feel,
     message: (data) => {
-      const to = (data as { turn?: unknown } | null)?.turn;
+      const { turn: to, away } = (data ?? {}) as { turn?: unknown; away?: unknown };
+      root.toggleAttribute('data-away', away === true);
       const next = typeof to === 'string' ? to : null;
       if (next === turn) return;
       turn = next;

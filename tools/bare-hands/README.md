@@ -41,4 +41,6 @@ A game runs in a frame, with its own page, unchanged. It believes it is in the l
 
 Any game in `tools/lobby/games.ts` with `handsFree` is here by itself, on a poster of its own. Give it `moves`, a sentence on what to do, and `scoreText`, which says a score in words. In `src/tools.ts` say `within: 'bare-hands'`, so that the list of tools has it only when somebody searches for it.
 
+A game that is usually played with phones, like Mini Golf, can be here as well. It keeps its own poster in the lobby, comes last here, and says in `aboutHands` what it is without a phone.
+
 Up to four posters fit in a row on a wide screen. With more of them, look at the menu again: every one should be easy to hit with an arm that shakes.

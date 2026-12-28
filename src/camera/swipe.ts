@@ -35,7 +35,7 @@ const BRIDGE_MS = 220;
 const BODY_MS = 350;
 
 /** Takes the shiver out of a hand that is held still, and leaves a fast one alone. After the "one euro" filter by Casiez, Roussel and Vogel. */
-class Calm {
+export class Calm {
   private last: { v: number; speed: number } | null = null;
 
   next(v: number, seconds: number): number {

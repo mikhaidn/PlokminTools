@@ -2,16 +2,23 @@
 import { playerName as seatName } from '../../src/motion/names.ts';
 import { reachOf } from './ball.ts';
 import { HOLES } from './course.ts';
+import type { HandsAre } from './hands.ts';
 import { finished, holeNumber, holeOf, LENGTHS, mayPutt, MODES, MOST_PUTTS, overPar, PLAYERS, totalOf, type Config, type GameState } from './game.ts';
 import { STANDARD_PUTTER, type PutterFeel } from './putter.ts';
 
+/** What putts: phones, or bare hands in front of the camera. */
+export type By = 'phones' | 'camera';
+/** As many as it can tell apart. */
+export const MOST_BY_CAMERA = 2;
+
 export interface Settings {
+  by: By;
   config: Config;
 }
 
 /** Playing on a phone by itself usually means alone, or passing it around, so that is where `handheld` starts. */
 export function readSettings(json: string | null, handheld = false): Settings {
-  let raw: { config?: Partial<Config> } = {};
+  let raw: { by?: unknown; config?: Partial<Config> } = {};
   try {
     raw = (JSON.parse(json ?? '{}') as typeof raw | null) ?? {};
   } catch {
@@ -19,6 +26,7 @@ export function readSettings(json: string | null, handheld = false): Settings {
   }
   const { mode, players, holes, from } = raw.config ?? {};
   return {
+    by: raw.by === 'camera' ? 'camera' : 'phones',
     config: {
       mode: MODES.find((m) => m === mode) ?? 'turns',
       players: PLAYERS.find((n) => n === players) ?? (handheld ? 1 : 2),
@@ -99,6 +107,23 @@ export function hintFor(s: GameState, who: number, by: 'phone' | 'pad' | 'touch'
   return `${name}Turn to aim, swing to practise. Tap the phone to lock the line`;
 }
 
+/** The same for somebody in front of the camera. `power` is how hard it would be, once they have swung back. */
+export function watchedHint(s: GameState, who: number, hands: HandsAre, power: number | null): string {
+  if (!mayPutt(s, who)) return '';
+  const name = s.config.mode === 'turns' && s.config.players > 1 ? `${playerName(s, who)}: ` : '';
+  // Half metres are exact enough, and easier to read while they change.
+  if (power !== null) return `${name}${(Math.round(2 * reachOf(power)) / 2).toFixed(1)} m on the flat. Swing through`;
+  return name + {
+    gone: 'Stand where the camera sees you',
+    unseen: 'Step back a little, until it sees your hands',
+    apart: 'Put your hands together, as if they held a putter',
+    restless: 'Let your hands hang still for a moment',
+    slow: 'Too slow to count. Swing through the ball',
+    ready: 'Lean to aim. Swing back to one side, then through',
+    back: 'Swing through',
+  }[hands];
+}
+
 export interface Panel {
   title: string;
   text: string;
@@ -118,6 +143,9 @@ export function leaders(s: GameState): number[] {
   const totals = s.cards.map((_, who) => totalOf(s, who));
   return totals.flatMap((n, who) => (n === Math.min(...totals) ? [who] : []));
 }
+
+/** Putts under par, so that more is better. */
+export const scores = (s: GameState): number[] => s.cards.map((_, who) => -overPar(s, who));
 
 function resultPanel(s: GameState): Panel {
   const scores = s.cards.map((_, who) => ({ who, total: totalOf(s, who) })).sort((a, b) => a.total - b.total);

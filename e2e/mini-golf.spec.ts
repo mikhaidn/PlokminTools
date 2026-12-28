@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { knowLag, putMannequins, tell } from './mannequin.ts';
 
 const PAGE = './tools/mini-golf/';
 
@@ -172,4 +173,31 @@ test('all at once, everybody has a view, and the next round starts where this on
   await expect(page.getByRole('heading', { name: 'Round in 21' })).toBeVisible({ timeout: 10_000 });
   await page.keyboard.press('Enter');
   await expect(page.locator('#intro')).toContainText('The Windmill');
+});
+
+test('two people putt with their bare hands, one after the other', async ({ page }) => {
+  test.setTimeout(150_000);
+  // In the mirror the first player is on the left.
+  await putMannequins(page, [{ x: 0.72, size: 0.25, doing: 'stand' }, { x: 0.28, size: 0.25, doing: 'stand' }]);
+  await knowLag(page);
+  await page.goto(PAGE);
+  await page.getByLabel('Putt with').selectOption('camera');
+  await expect(page.getByLabel('Players').locator('option', { hasText: '8' })).toHaveAttribute('disabled', '');
+  await page.locator('#start').click();
+  await expect(page.locator('.camera-check')).toHaveAttribute('data-step', 'verdict', { timeout: 60_000 });
+  await page.keyboard.press('Enter');
+  const hint = page.locator('#hint-1');
+  await expect(hint).toHaveText('Player 1: Put your hands together, as if they held a putter', { timeout: 20_000 });
+
+  // Whoever isn't up can swing as much as they like.
+  await tell(page, 'putt', 1);
+  await page.waitForTimeout(5000);
+  await expect(putts(page, 1)).toHaveText('0');
+  await expect(putts(page, 2)).toHaveText('0');
+  await tell(page, 'putt');
+  await expect(putts(page, 1)).toHaveText('1', { timeout: 20_000 });
+  await expect(putts(page, 2)).toHaveText('1', { timeout: 30_000 });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#panel')).toBeVisible();
+  await expect(page.locator('.side-guide')).toHaveCount(0);
 });

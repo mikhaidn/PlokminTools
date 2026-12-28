@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-/** What each of them does: stand still, clap on the beats of the camera check, swing both arms, hold both hands up, bat at every pitch that isn't wild, throw whenever the ball is theirs, take the disc in the middle, reach back and fling it, or the one at their right or left with that hand, with all of their body in it, or hold one hand out to that side of the screen. */
-export type Doing = 'stand' | 'clap' | 'swing' | 'up' | 'bat' | 'throw' | 'fling' | 'drive-right' | 'drive-left' | 'left' | 'right';
+/** What each of them does: stand still, clap on the beats of the camera check, swing both arms, hold both hands up, bat at every pitch that isn't wild, throw whenever the ball is theirs, take the disc in the middle, reach back and fling it, or the one at their right or left with that hand, with all of their body in it, putt every few seconds with both hands together, or hold one hand out to that side of the screen. */
+export type Doing = 'stand' | 'clap' | 'swing' | 'up' | 'bat' | 'throw' | 'fling' | 'drive-right' | 'drive-left' | 'putt' | 'left' | 'right';
 export interface Mannequin {
   /** Between the shoulders, 0 to 1 across the camera's own picture, and the length of the upper body in its heights. */
   x: number;
@@ -96,6 +96,16 @@ export async function putMannequins(page: Page, people: readonly Mannequin[], { 
             const [holdX, holdY] = [x + (Math.min(x, 0.2) - x) * front, y + (-0.28 - y) * front];
             return to(holdX - (holdX + 0.47) * part(800, 450) + 1.6 * part(1500, 210) - 0.68 * home, holdY + (-0.12 - holdY) * part(800, 450) - 0.83 * home);
           }
+        }
+        if (doing === 'putt') {
+          // They hang, go back to one side for a moment, and come through.
+          const since = t % 4200;
+          const part = (from: number, ms: number) => {
+            const p = Math.min(1, Math.max(0, (since - from) / ms));
+            return p * p * (3 - 2 * p);
+          };
+          const angle = 0.6 * part(1800, 600) - 0.85 * part(2700, 330) + 0.25 * part(3400, 500);
+          return [side * (0.85 * Math.sin(angle)) + 0.07 - 0.36, 0.85 * Math.cos(angle)];
         }
         if (doing === 'up') return [0.1, -0.95];
         if (doing === 'left' || doing === 'right') return (doing === 'left') === side > 0 ? [0.8, 0] : [0.15, 0.95];

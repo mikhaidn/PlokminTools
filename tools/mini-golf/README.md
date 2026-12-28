@@ -1,6 +1,6 @@
 # Mini Golf
 
-Nine holes with phones as the putters, for up to eight. **Take turns:** one putt each, round and round until everybody is in, with a phone each or one to pass around. **All at once:** everybody plays the hole at the same time, each in their own view, and nobody waits. A round is 3, 6 or 9 holes, and the next one goes on where the last one stopped. Fewest putts wins.
+Nine holes with phones as the putters, for up to eight, or with bare hands in front of a camera, for one or two. **Take turns:** one putt each, round and round until everybody is in, with a phone each or one to pass around. **All at once:** everybody plays the hole at the same time, each in their own view, and nobody waits. A round is 3, 6 or 9 holes, and the next one goes on where the last one stopped. Fewest putts wins.
 
 ## Play
 
@@ -22,6 +22,17 @@ Nine holes with phones as the putters, for up to eight. **Take turns:** one putt
 - **Gamepad?** The left stick or the cross aims, a little for a hair’s breadth, and <kbd>LB</kbd> and <kbd>RB</kbd> turn you around the ball. Hold <kbd>A</kbd> to swing back, let go to putt. <kbd>B</kbd> lets the putter hang again.
 - Somebody slow, or gone? `skip` picks up for whoever is up, and the lobby's host has it in the menu.
 
+## With bare hands
+
+In [Bare Hands](../bare-hands/), or here with **Putt with** set to bare hands. In the Game Lobby it is the host's setting **Putters**, which is there for one or two people.
+
+1. Stand about two metres back and face the screen, so that the camera sees your hands when they hang down.
+2. Put your hands together, as if they held a putter, and let them hang still for a moment. The club turns solid.
+3. **Aim:** lean or step a little to the side, and the line goes with you. Where you stood when the club turned solid is straight ahead. Lean far and stay there to walk around the ball, one step at a time.
+4. **Putt:** swing your hands to one side, either one, and then through. How far back is how hard, and the dots show how far that rolls. Too far? Bring them closer again, or put them back slowly, and it doesn't count.
+
+Two take turns or play all at once, each on their side.
+
 ## How it fits together
 
 ```
@@ -29,6 +40,7 @@ course.ts              the nine holes: a kerb, a height for every place, and wha
 ball.ts                a ball on a green: slopes, kerbs, posts, sand, water, the cup
 game.ts                pure rules: (state, inputs) -> state at 120 Hz; whose turn, the card
 putter.ts              the live club, locking the line, and swings -> { power, aim }; pulling back on glass
+hands.ts               bare hands -> the same: leaning aims, how far back is how hard
 follow.ts              draws a live club where the hand is by now
 gamepad.ts             the same from a gamepad
 layout.ts, text.ts     how views share the screen; every word on the screen and the phones
@@ -36,7 +48,7 @@ gl.ts, view.ts         a small WebGL painter, and the course drawn with it
 screen.ts, golfer.ts   the two pages; main.ts picks one from the link
 ```
 
-Phones, clock and rollback come from [src/motion](../../src/motion/README.md).
+Phones, clock and rollback come from [src/motion](../../src/motion/README.md), and the camera from [src/camera](../../src/camera/README.md).
 
 **The ball.** It rolls the way a real one does: a steady drag from the felt, five sevenths of gravity down a slope, so twice the speed goes four times as far. The cup is a hole and not a zone: a ball falls while it crosses, and drops in if it has fallen far enough by the other side. Otherwise it has to climb out over the edge, which bends it or spins it round the rim. Ball and cup are nearly twice real size, to be seen from a sofa. There is no chance in it, which rollback needs.
 
@@ -52,6 +64,8 @@ Phones, clock and rollback come from [src/motion](../../src/motion/README.md).
 
 **Power** comes from the gyroscope, averaged over the last twentieth of a second. It grows a little slower than the swing (`FORGIVING`), because a ball rolls as far as the square of its speed and hands aren't that exact.
 
+**Bare hands** set how hard by how far back they were, and not by how fast they came, because a camera sees places well and speeds badly. That can also be shown before it counts. A swing with a phone is the other way around.
+
 **The tests** in `putter.test.ts` have a made-up player with trembling hands, rolling wrists and uneven sensors. If something feels wrong on a real phone, teach it to that player first.
 
 **The windmill** is the only hole where timing matters. A blade fills the gate for about a third of the time. Putts allow for a slow TV (`screenDelay()`).
@@ -63,5 +77,6 @@ Add it to `HOLES` in `course.ts`. The drawing, the physics and the kerbs come fr
 ## Limits
 
 - Until somebody tunes it, their putt is read by `STANDARD_PUTTER` in `putter.ts`, whose speed is an estimate.
+- With bare hands, how far to lean and how far back is a full putt are guesses in `hands.ts`. They were only tried with drawn people so far.
 - It needs WebGL 2, which every current browser has.
 - One screen for everyone, as in the other games.

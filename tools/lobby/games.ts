@@ -35,6 +35,8 @@ export interface Option {
   alone?: true;
   /** Only matters with somebody to play with. */
   company?: true;
+  /** Can't be chosen with more people than this. */
+  most?: number;
 }
 
 /** For a game that is better with more people: how many the computer plays for, and how well. */
@@ -75,9 +77,11 @@ export interface Game {
   handsFree?: Readonly<Record<string, string>>;
   /** For a game that can be played like that: what people do, in a sentence. */
   moves?: string;
+  /** What it is then, if `about` is about phones. */
+  aboutHands?: string;
   /** Says a score as it is reported to the lobby: "12 points". */
   scoreText?(score: number): string;
-  /** Shares a poster with the others of its kind (KINDS). One that can be played hands-free is of the kind "camera" by itself. */
+  /** Shares a poster with the others of its kind (KINDS). One that is played hands-free unless somebody changes that is of the kind "camera" by itself. */
   kind?: string;
   options: readonly Option[];
   /** Anything else the host can do while it is played. The game gets the id in `action`. */
@@ -97,8 +101,9 @@ const KINDS: readonly Pick<Game, 'slug' | 'name' | 'prop' | 'art' | 'focus'>[] =
   { slug: 'cards', name: 'Cards', prop: 'cards', art: cards, focus: '50%' },
   { slug: 'camera', name: 'Bare Hands', prop: 'hands', art: bare, focus: '42%' },
 ];
-const kindOf = (game: Game): string | undefined => game.kind ?? (game.handsFree && 'camera');
+const kindOf = (game: Game): string | undefined => game.kind ?? (handsFree(game, 1) ? 'camera' : undefined);
 
+const underPar = (n: number): string => (n ? `${Math.abs(n)} ${n > 0 ? 'under' : 'over'} par` : 'On par');
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /** For games where people answer what they see. The game's page runs its `check-delay`. */
@@ -128,9 +133,13 @@ export const GAMES: readonly Game[] = [
   {
     slug: 'mini-golf', name: 'Mini Golf', about: 'Your phone is a putter', fewest: 1, seats: 8, hash: 'putter', thing: 'putter', prop: 'putter', art: golf, focus: '36%',
     options: [
+      { id: 'by', name: 'Putters', values: [{ value: 'phones', name: 'Phones' }, { value: 'camera', name: 'Bare hands, by camera' }], usual: 'phones', most: 2 },
       { id: 'holes', name: 'Holes', values: [{ value: '3', name: '3' }, { value: '6', name: '6' }, { value: '9', name: '9' }], usual: '3' },
-      { id: 'mode', name: 'Play', values: [{ value: 'turns', name: 'In turns' }, { value: 'together', name: 'All at once' }], usual: 'turns' },
+      { id: 'mode', name: 'Play', values: [{ value: 'turns', name: 'In turns' }, { value: 'together', name: 'All at once' }], usual: 'turns', company: true },
     ],
+    handsFree: { by: 'camera' }, moves: 'Put your hands together like on a putter. Lean to aim, and swing back and through.', aboutHands: 'Putt without a putter',
+    // It counts putts under par, so that more is better.
+    scoreText: underPar,
     actions: [{ id: 'skip', name: 'Pick up for a slow player' }, DELAY],
   },
   {
@@ -171,7 +180,7 @@ export const GAMES: readonly Game[] = [
     ],
     handsFree: { by: 'camera' }, moves: 'Close your hand on a disc. Lean to aim, draw your arm back, and whip it across.',
     // It counts throws under par, so that more is better.
-    scoreText: (n) => (n ? `${Math.abs(n)} ${n > 0 ? 'under' : 'over'} par` : 'On par'),
+    scoreText: underPar,
     actions: [{ id: 'skip', name: 'Go on to the next hole' }, { id: 'camera', name: 'Check the camera' }],
   },
   {
@@ -270,8 +279,11 @@ export const gameBy = (slug: string): Game => GAMES.find((g) => g.slug === slug)
 
 /** What the host can choose for a game with this many players, and what it is set to. */
 export function settingsFor(game: Game, players: number, chosen: Readonly<Record<string, string>> = {}): { option: Option; value: string }[] {
-  return game.options.filter((o) => (players < 2 ? !o.company : !o.alone)).map((option) => ({ option, value: option.values.some((v) => v.value === chosen[option.id]) ? chosen[option.id]! : option.usual }));
+  return game.options.filter((o) => (players < 2 ? !o.company : !o.alone) && players <= (o.most ?? Infinity)).map((option) => ({ option, value: option.values.some((v) => v.value === chosen[option.id]) ? chosen[option.id]! : option.usual }));
 }
 
-export const handsFree = (game: Game, chosen?: Readonly<Record<string, string>>): boolean =>
-  !!game.handsFree && settingsFor(game, game.seats, chosen).every(({ option, value }) => (game.handsFree![option.id] ?? value) === value);
+/** Whether this many people play it without holding anything, as it is set. */
+export function handsFree(game: Game, players: number, chosen?: Readonly<Record<string, string>>): boolean {
+  const settings = settingsFor(game, players, chosen);
+  return !!game.handsFree && Object.entries(game.handsFree).every(([id, value]) => settings.some((s) => s.option.id === id && s.value === value));
+}
