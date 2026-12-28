@@ -67,6 +67,31 @@ test('two bat on one keyboard, and the one who leaves it alone strikes out', asy
   await expect(page.locator('#panel')).toBeVisible();
 });
 
+test('two pitch to each other with keys, and change places after five', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto(PAGE);
+  await expect(page.locator('#versus')).toBeHidden();
+  await page.locator('#by').selectOption('phones');
+  await page.locator('#players').selectOption('2');
+  await page.locator('#versus').selectOption('duel');
+  await page.locator('#start').click();
+  await expect(page.locator('#score-2 .role')).toHaveText('Throw!', { timeout: 15_000 });
+  await batWith(page, 'Space');
+  // It is theirs to throw, so nothing comes until they do. The batter's own key is no help.
+  await page.keyboard.press('Space');
+  await expect(page.locator('#left')).toHaveText('5');
+  await page.keyboard.press('f');
+  await expect(page.locator('#score-2 .role')).toHaveText('Pitching');
+  await expect(verdict(page)).toContainText(TOUCHED, { timeout: 15_000 });
+  for (const key of ['c', 's', 'Enter', 'f']) {
+    await expect(stage(page)).toHaveAttribute('data-throws', /[12]/, { timeout: 15_000 });
+    await page.keyboard.press(key);
+    await expect(stage(page)).toHaveAttribute('data-throws', '');
+  }
+  await expect(page.locator('#score-1 .role')).toHaveText('Throw!', { timeout: 20_000 });
+  await expect(page.locator('#score-2 .role')).toHaveText('At bat');
+});
+
 test('a phone is the bat', async ({ page, context }) => {
   test.setTimeout(90_000);
   await context.grantPermissions(['accelerometer', 'gyroscope']);
@@ -102,6 +127,25 @@ test('a camera check, and then bare hands hit the ball', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(stage(page)).toHaveAttribute('data-phase', 'playing', { timeout: 15_000 });
   await expect(verdict(page)).toContainText(HIT, { timeout: 40_000 });
+});
+
+test('in front of the camera one throws and the other hits it', async ({ page }) => {
+  test.setTimeout(150_000);
+  // Player 1 is on the left of the mirror, so on the right of the picture.
+  await putMannequins(page, [{ x: 0.26, size: 0.22, doing: 'clap' }, { x: 0.74, size: 0.22, doing: 'clap' }], { clapsLate: 150 });
+  await page.goto(PAGE);
+  await page.locator('#players').selectOption('2');
+  await page.locator('#versus').selectOption('duel');
+  await page.locator('#start').click();
+  const check = page.locator('.camera-check');
+  await expect(check).toHaveAttribute('data-step', 'verdict', { timeout: 90_000 });
+  await tell(page, 'throw', 0);
+  await tell(page, 'bat', 1);
+  await page.keyboard.press('Enter');
+  // The scarecrow would only throw after nine seconds.
+  await expect(stage(page)).toHaveAttribute('data-throws', '2', { timeout: 20_000 });
+  await expect(stage(page)).toHaveAttribute('data-throws', '', { timeout: 7000 });
+  await expect(verdict(page)).toContainText(TOUCHED, { timeout: 40_000 });
 });
 
 test('without a camera it says so, and what to do instead', async ({ page }) => {

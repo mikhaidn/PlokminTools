@@ -6,6 +6,7 @@ import type { Eyes } from '../../src/camera/eyes.ts';
 import { cameraLag, measuredLag, MOST_LAG, saveLag } from '../../src/camera/lag.ts';
 import { Places } from '../../src/camera/places.ts';
 import { handsUp } from '../../src/camera/swipe.ts';
+import { Arm } from '../../src/camera/throw.ts';
 import { MOST_DELAY, saveScreenDelay, screenDelay } from '../../src/motion/delay.ts';
 import { musicCommand } from '../../src/motion/music.ts';
 import { playerName } from '../../src/motion/names.ts';
@@ -18,11 +19,11 @@ import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
 import { handheld, playOn } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
-import { finished, initialGame, leaders, LEVELS, MOST_PLAYERS, MS_PER_TICK, PITCHES, playing, scores, stepGame, type GameEvent, type GameState, type Input, type Swing } from './game.ts';
+import { canThrow, finished, initialGame, leaders, LEVELS, live, MOST_PLAYERS, MS_PER_TICK, pitcher, PITCHES, playing, scores, stepGame, type GameEvent, type GameState, type Input, type Swing, type Toss } from './game.ts';
 import { batPad } from './gamepad.ts';
 import { TUNE } from './music.ts';
 import { play } from './sound.ts';
-import { bestKey, callFor, newBest, panelFor, phoneStatus, pitchText, readSettings, shoutFor, type By } from './text.ts';
+import { bestKey, callFor, newBest, panelFor, phoneStatus, pitchText, readSettings, roleFor, shoutFor, type By } from './text.ts';
 import { ParkView, type Batter, type Dot, type Figure } from './view.ts';
 
 const SETTINGS_KEY = 'plokmin:long-gone';
@@ -32,12 +33,18 @@ const WINDOW = 130;
 const MAX_CATCH_UP = 30;
 /** Both hands up for this long starts a game. */
 const YES_MS = 900;
+/** A phone that goes up may be going back for a throw, which then comes this soon. */
+const REACH_BACK_MS = 380;
 /** Somebody the camera has lost is drawn like this for a moment, and then as anybody. */
 const LOST_MS = 600;
 /** What a phone feels of it. */
 const CUES: Partial<Record<GameEvent['kind'], CueKind>> = { crack: 'hit', tick: 'hit', whiff: 'miss' };
 
 const PLAIN: Swing = { power: 0.6, lift: 0, side: 1 };
+/** What a button throws. */
+const TOSSES = { fast: { power: 0.62, lift: -1 }, curve: { power: 0.5, lift: 0 }, slow: { power: 0.4, lift: 1 } } as const;
+const either = () => (Math.random() < 0.5 ? 1 : -1);
+const anything = (): Toss => ({ ...Object.values(TOSSES)[Math.floor(Math.random() * 3)]!, side: either(), wound: false });
 
 function figureOf(b: Body, bat: Bat): Figure {
   const at = (p: Dot): Dot => bat.place(p);
@@ -58,7 +65,7 @@ export function startScreen(): void {
   const settings = readSettings(localStorage.getItem(SETTINGS_KEY));
   const save = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   let reach = 1;
-  const config = () => ({ pitches: settings.pitches, level: settings.level, reach });
+  const config = () => ({ pitches: settings.pitches, level: settings.level, reach, duel: settings.duel });
 
   // ---------- Simulation and clock ----------
 
@@ -80,11 +87,21 @@ export function startScreen(): void {
   }
   const swungAt: number[] = [];
 
+  let underhand = 0;
+  const pitching = (seat: Seat) => pitcher(sim.state) === seat;
+  /** The ball leaves when it is known that it does. Everybody sees the arm go round as late as that. */
+  function toss(seat: Seat, t: Toss): void {
+    if (!canThrow(sim.state)) return;
+    now({ k: 'throw', seat, ...t });
+    lastSwing = `last throw power ${t.power.toFixed(2)}, lift ${t.lift.toFixed(2)}`;
+  }
+
   // ---------- The camera ----------
 
   let eyes: Eyes | null = null;
   let places = new Places(1);
   let bats: Bat[] = [];
+  let arms: Arm[] = [];
   let figures: ({ figure: Figure; side: 1 | -1; at: number } | null)[] = [];
   let watching = 1;
   /** How long somebody has said yes. */
@@ -94,6 +111,7 @@ export function startScreen(): void {
     watching = people;
     places = new Places(people);
     bats = Array.from({ length: people }, () => new Bat());
+    arms = Array.from({ length: people }, () => new Arm());
     figures = [];
   }
 
@@ -102,12 +120,15 @@ export function startScreen(): void {
     const found = places.sort(people, at, eyes!.width);
     found.forEach((b, seat) => {
       const swung = bats[seat]!.see(b, at);
+      const thrown = arms[seat]!.see(b, at);
       if (b) {
         const figure = figureOf(b, bats[seat]!);
         const side = swung?.side ?? figures[seat]?.side ?? 1;
         figures[seat] = { figure, side, at: performance.now() };
       }
-      if (swung) swing(seat, swung, swung.at - cameraLag(eyes!.name));
+      if (pitching(seat)) {
+        if (thrown) toss(seat, { power: thrown.power, lift: thrown.lift, side: thrown.side, wound: true });
+      } else if (swung) swing(seat, swung, swung.at - cameraLag(eyes!.name));
     });
     // Across the room from the keyboard, both hands up is the start button. In the lobby the host's phone is.
     const up = idle() && !phones.inLobby && found.some(handsUp);
@@ -202,6 +223,8 @@ export function startScreen(): void {
     phoneState.textContent = n ? `${n} ${n === 1 ? 'phone' : 'phones'} connected` : settings.by === 'camera' ? 'Hands-free' : 'No phone yet';
     phoneState.classList.toggle('badge-accent', n > 0);
     stage.dataset.by = settings.by;
+    stage.dataset.players = String(playersNow());
+    stage.toggleAttribute('data-duel', settings.duel && playersNow() === 2);
     $('#pair-text').textContent = settings.by === 'camera' ? 'You don’t need a phone with the camera. Without one, scan this and your phone is the bat.' : 'Scan this with your phone. It becomes the bat. Up to 2 of you can play.';
     $<HTMLSelectElement>('#by').value = settings.by;
     $<HTMLSelectElement>('#players').value = String(playersNow());
@@ -224,7 +247,14 @@ export function startScreen(): void {
     move: (seat, source, msg) => {
       // With the camera on, a phone in a pocket stays out of it.
       if (msg.t !== 'swing' || settings.by !== 'phones') return;
-      swing(seat, { power: msg.power, lift: msg.lift, side: 1 }, msg.at - screenDelay(), source, msg.seq);
+      if (pitching(seat)) {
+        const thrown: Toss = { power: msg.power, lift: msg.lift, side: either(), wound: !phones.isPad(seat) };
+        clearTimeout(underhand);
+        // Upwards is underhand, unless it was only the arm going back.
+        if (thrown.lift > 0.4 && thrown.wound) underhand = window.setTimeout(() => pitching(seat) && toss(seat, thrown), REACH_BACK_MS);
+        else toss(seat, thrown);
+      }
+      else swing(seat, { power: msg.power, lift: msg.lift, side: 1 }, msg.at - screenDelay(), source, msg.seq);
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
     action: (id) => id === 'camera' && void palette.exec('check-camera'),
@@ -232,6 +262,7 @@ export function startScreen(): void {
       settings.pitches = PITCHES.find((n) => String(n) === options.pitches) ?? settings.pitches;
       settings.level = LEVELS.find((l) => l === options.level) ?? settings.level;
       settings.by = options.by === 'phones' ? 'phones' : 'camera';
+      settings.duel = options.versus === 'duel';
       told.length = 0;
       showPhones();
       void start(players);
@@ -253,11 +284,11 @@ export function startScreen(): void {
 
   // ---------- Commands ----------
 
-  const choose = (id: 'pitches' | 'level' | 'by' | 'players', change: () => void) => {
+  const choose = (change: () => void) => {
     change();
     // In the lobby these are the host's, and nothing to remember here.
     if (!phones.inLobby) save();
-    $<HTMLSelectElement>(`#${id}`).value = String(settings[id]);
+    showChoices();
     now({ k: 'config', config: config() });
     showPhones();
   };
@@ -269,28 +300,37 @@ export function startScreen(): void {
       { id: 'stop', title: 'Stop playing', enabled: () => !idle(), run: () => void now({ k: 'stop' }) },
       { id: 'by', title: 'What the bat is', args: '<camera | phones>', enabled: free, run: (a) => {
         if (a !== 'camera' && a !== 'phones') throw new Error('Choose camera or phones');
-        choose('by', () => (settings.by = a satisfies By));
+        choose(() => (settings.by = a satisfies By));
         if (a === 'phones') closeEyes();
       } },
       { id: 'players', title: 'How many bat', args: '<1 | 2>', enabled: free, run: (a) => {
         if (a !== '1' && a !== '2') throw new Error('Choose 1 or 2');
-        choose('players', () => (settings.players = a === '2' ? 2 : 1));
+        choose(() => (settings.players = a === '2' ? 2 : 1));
+      } },
+      { id: 'versus', title: 'What two players do: bat side by side, or pitch to each other', args: '<side | duel>', enabled: free, run: (a) => {
+        if (a !== 'side' && a !== 'duel') throw new Error('Choose side or duel');
+        choose(() => (settings.duel = a === 'duel'));
       } },
       { id: 'pitches', title: 'How many pitches a game has', args: `<${PITCHES.join(' | ')}>`, enabled: free, run: (a) => {
         const pitches = PITCHES.find((n) => String(n) === a);
         if (!pitches) throw new Error(`Choose ${PITCHES.join(', ')}`);
-        choose('pitches', () => (settings.pitches = pitches));
+        choose(() => (settings.pitches = pitches));
       } },
       { id: 'level', title: 'How hard the scarecrow throws', args: `<${LEVELS.join(' | ')}>`, enabled: free, run: (a) => {
         const level = LEVELS.find((l) => l === a);
         if (!level) throw new Error(`Choose ${LEVELS.join(', ')}`);
-        choose('level', () => (settings.level = level));
+        choose(() => (settings.level = level));
       } },
       { id: 'swing', title: 'Swing the bat', args: '[1 | 2]', enabled: () => !idle(), run: (a) => {
         if (a && a !== '1' && a !== '2') throw new Error('Say whose bat: 1 or 2');
         const seat = a === '2' ? 1 : 0;
         // The second key is for a second person, and only then.
-        if (seat < sim.state.players.length) swing(seat, PLAIN, performance.now() - screenDelay());
+        if (pitching(seat)) toss(seat, anything());
+        else if (seat < sim.state.players.length) swing(seat, PLAIN, performance.now() - screenDelay());
+      } },
+      { id: 'pitch', title: 'Throw the ball, for whoever pitches', args: `<${Object.keys(TOSSES).join(' | ')}>`, enabled: () => pitcher(sim.state) !== null, run: (a) => {
+        if (!Object.hasOwn(TOSSES, a)) throw new Error(`Choose ${Object.keys(TOSSES).join(', ')}`);
+        toss(pitcher(sim.state)!, { ...TOSSES[a as keyof typeof TOSSES], side: either(), wound: false });
       } },
       { id: 'check-camera', title: 'Check the camera, and measure its lag again', enabled: () => (settings.by === 'camera' || phones.inLobby) && !starting && !checking(), run: async () => {
         unlockSound();
@@ -326,13 +366,16 @@ export function startScreen(): void {
       } },
     ],
     {
-      when: (c) => (c === 'checking' ? checking() : !checking() && (c === 'playing') === !idle()),
+      when: (c) => (c === 'checking' ? checking() : c === 'pitching' ? pitcher(sim.state) !== null : !checking() && (c === 'playing') === !idle()),
       keymap: [
         { key: 'escape', run: 'check-stop', when: 'checking' },
         { key: 'enter', run: 'check-go', when: 'checking' },
         { key: 'escape', run: 'stop', when: 'playing' },
         { key: 'space', run: 'swing 1', when: 'playing' },
         { key: 'enter', run: 'swing 2', when: 'playing' },
+        { key: 'f', run: 'pitch fast', when: 'pitching' },
+        { key: 'c', run: 'pitch curve', when: 'pitching' },
+        { key: 's', run: 'pitch slow', when: 'pitching' },
         { key: 'enter', run: 'start', when: 'idle' },
       ],
     },
@@ -353,30 +396,44 @@ export function startScreen(): void {
     stroke: (points, done) => {
       if (!done) return;
       const size = Math.min(park.clientWidth, park.clientHeight);
-      const seat = view.seatAt(points[0]!.x, sim.state.players.length);
+      const { turn } = sim.state;
+      // One park: the pitcher is at the top of it, and the batter at the bottom.
+      const seat = !turn ? view.seatAt(points[0]!.x, sim.state.players.length) : points[0]!.y < park.getBoundingClientRect().top + 0.45 * park.clientHeight ? 1 - turn.bat : turn.bat;
       const swiped = swingFromSwipe(points, size);
       const tapped = tapFrom(points, size);
-      if (swiped) swing(seat, { power: swiped.power, lift: swiped.lift, side: 1 }, swiped.t - screenDelay());
+      if (pitching(seat)) {
+        if (swiped) toss(seat, { power: swiped.power, lift: swiped.lift, side: points.at(-1)!.x > points[0]!.x ? 1 : -1, wound: false });
+        else if (tapped !== null) toss(seat, anything());
+      } else if (swiped) swing(seat, { power: swiped.power, lift: swiped.lift, side: 1 }, swiped.t - screenDelay());
       else if (tapped !== null) swing(seat, PLAIN, tapped - screenDelay());
     },
   });
 
   // ---------- Words and numbers ----------
 
-  $<HTMLSelectElement>('#pitches').value = String(settings.pitches);
-  $<HTMLSelectElement>('#level').value = settings.level;
+  function showChoices(): void {
+    $<HTMLSelectElement>('#pitches').value = String(settings.pitches);
+    $<HTMLSelectElement>('#level').value = settings.level;
+    $<HTMLSelectElement>('#versus').value = settings.duel ? 'duel' : 'side';
+  }
+  showChoices();
 
   const lamps = (n: number, of: number, name: string) => h('span', { className: `lamps is-${name}`, ariaLabel: `${n} ${name}`, role: 'img' }, ...Array.from({ length: of }, (_, i) => h('i', { className: i < n ? 'is-on' : '' })));
 
-  function lane(s: GameState, seat: Seat): HTMLElement {
+  function card(s: GameState, seat: Seat): HTMLElement {
     const p = s.players[seat]!;
-    const call = callFor(s, seat);
-    return h('section', { className: 'lane', dataset: { player: String(seat + 1) } },
-      h('div', { className: 'card', id: `score-${seat + 1}` },
+    const role = roleFor(s, seat);
+    return h('div', { className: `card${pitcher(s) === seat ? ' is-pitching' : ''}${role && canThrow(s) && pitcher(s) === seat ? ' is-throwing' : ''}`, id: `score-${seat + 1}`, dataset: { player: String(seat + 1) } },
         h('span', { className: 'who' }, playerName(seat)),
         h('b', { ariaLabel: `${p.runs} runs` }, String(p.runs)),
         h('span', { className: 'bases', role: 'img', ariaLabel: `On base: ${p.bases.flatMap((on, i) => (on ? [i + 1] : [])).join(', ') || 'nobody'}` }, ...p.bases.map((on) => h('i', { className: on ? 'is-on' : '' }))),
-        h('span', { className: 'counts' }, lamps(p.strikes, 2, 'strikes'), lamps(p.outs, 2, 'outs'))),
+        h('span', { className: 'counts' }, lamps(p.strikes, 2, 'strikes'), lamps(p.outs, 2, 'outs')),
+        role && h('span', { className: 'role' }, role));
+  }
+  /** A park, with whoever plays in it. `seat` is the batter. */
+  function lane(s: GameState, seat: Seat, cards: readonly Seat[]): HTMLElement {
+    const call = callFor(s, seat);
+    return h('section', { className: 'lane' }, ...cards.map((n) => card(s, n)),
       h('p', { className: 'verdict', role: 'status', hidden: !call, dataset: { tone: call?.tone ?? '' } }, h('strong', {}, call?.title ?? ''), h('span', {}, call?.detail ?? '')));
   }
 
@@ -384,19 +441,21 @@ export function startScreen(): void {
   function showGame(s: GameState): void {
     const on = playing(s);
     const shout = shoutFor(s);
-    const key = JSON.stringify([s.phase, s.game, shout, s.config, settings.by, phones.taken, s.pitch?.n, s.players.map((p, n) => [playerName(n), p.runs, p.strikes, p.outs, p.bases, callFor(s, n)])]);
+    const key = JSON.stringify([s.phase, s.game, shout, s.config, settings.by, phones.taken, live(s)?.n, pitchText(s), s.players.map((p, n) => [playerName(n), p.runs, p.strikes, p.outs, p.bases, callFor(s, n), roleFor(s, n)])]);
     if (key === shown) return;
     shown = key;
     phones.report(on, finished(s) ? leaders(s) : [], scores(s));
     stage.dataset.phase = s.phase;
     // For whoever plays by script: when the ball is over the plate, on the page's clock.
-    stage.dataset.arrives = s.pitch && on ? String(Math.round(origin + s.pitch.arrives * MS_PER_TICK)) : '';
-    stage.toggleAttribute('data-wild', s.pitch?.kind === 'wild');
+    const pitch = live(s);
+    stage.dataset.arrives = pitch && on ? String(Math.round(origin + pitch.arrives * MS_PER_TICK)) : '';
+    stage.toggleAttribute('data-wild', pitch?.kind === 'wild');
+    stage.dataset.throws = canThrow(s) ? String(pitcher(s)! + 1) : '';
     $('#panel').hidden = on;
     $('#stop').hidden = !on;
     $('#board').hidden = !on;
     $('#left').textContent = pitchText(s);
-    $('#lanes').replaceChildren(...s.players.map((_, seat) => lane(s, seat)));
+    $('#lanes').replaceChildren(...(s.turn ? [lane(s, s.turn.bat, [0, 1])] : s.players.map((_, seat) => lane(s, seat, [seat]))));
     $('#shout').hidden = !shout;
     if ($('#shout').textContent !== shout) $('#shout').textContent = shout;
     if (on) return;
@@ -432,7 +491,7 @@ export function startScreen(): void {
 
   function batter(seat: Seat, time: number): Batter {
     const f = figures[seat];
-    return { figure: f && time - f.at < LOST_MS ? f.figure : null, side: f?.side ?? 1, swungAt: swungAt[seat] ?? -Infinity };
+    return { seat, figure: f && time - f.at < LOST_MS ? f.figure : null, side: f?.side ?? 1, swungAt: swungAt[seat] ?? -Infinity };
   }
 
   function frame(): void {
@@ -445,7 +504,9 @@ export function startScreen(): void {
 
     const s = sim.state;
     const players = s.players.length || playersNow();
-    view.draw({ state: s, part: Math.min(1, Math.max(0, tickAt(time) - s.tick)), time, batters: Array.from({ length: players }, (_, seat) => batter(seat, time)) });
+    const duel = s.turn ?? (idle() && settings.duel && players === 2 ? { bat: 0 } : null);
+    const batters = duel ? [batter(duel.bat, time)] : Array.from({ length: players }, (_, seat) => batter(seat, time));
+    view.draw({ state: s, part: Math.min(1, Math.max(0, tickAt(time) - s.tick)), time, batters, pitcher: duel && batter(1 - duel.bat, time) });
     s.events.forEach(hear);
     showGame(s);
     tellPhones(s);

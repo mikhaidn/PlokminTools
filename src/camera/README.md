@@ -11,6 +11,8 @@ body.ts             33 points -> shoulders, hands and so on, mirrored
 places.ts           who is who: left to right, and it stays that way (pure)
 swipe.ts            hands -> smooth places and swipes, in body lengths (pure)
 bat.ts              hands -> swings of a bat: when, how hard, upwards or down (pure)
+throw.ts            one hand -> throws: how hard, over the top or sidearm (pure)
+burst.ts            one quick movement, for both of those (pure)
 clap.ts             claps on a beat -> how late they were (pure)
 check.ts            where to stand, and the verdict (pure)
 lag.ts              the measured lag, remembered for this camera
@@ -53,6 +55,6 @@ A game only gets `Sight`s from `Eyes`. A phone that is propped up under the TV c
 
 ## Testing
 
-`e2e/mannequin.ts` draws people instead of a camera, who stand, clap, swing, bat and put their hands up, as late as you want. `stats` in the palette shows how fast it goes on a real one.
+`e2e/mannequin.ts` draws people instead of a camera, who stand, clap, swing, bat, throw and put their hands up, as late as you want. `stats` in the palette shows how fast it goes on a real one.
 
 `pose_landmarker_lite.task` is Google's, from [MediaPipe's models](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker#models), under the Apache License 2.0, like the library.

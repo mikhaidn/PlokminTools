@@ -143,7 +143,8 @@ export const GAMES: readonly Game[] = [
     slug: 'long-gone', name: 'Long Gone', about: 'Hit it into the corn, by camera', fewest: 1, seats: 2, hash: 'bat', thing: 'bat', prop: 'bat', art: longGone, focus: '45%',
     options: [
       { id: 'by', name: 'Bats', values: [{ value: 'camera', name: 'Bare hands, by camera' }, { value: 'phones', name: 'Phones' }], usual: 'camera' },
-      { id: 'level', name: 'Scarecrow', values: [{ value: 'rookie', name: 'Rookie' }, { value: 'regular', name: 'Regular' }, { value: 'star', name: 'Star' }], usual: 'rookie' },
+      { id: 'versus', name: 'With two', values: [{ value: 'side', name: 'Side by side' }, { value: 'duel', name: 'Pitch to each other' }], usual: 'side' },
+      { id: 'level', name: 'Pitching', values: [{ value: 'rookie', name: 'Rookie' }, { value: 'regular', name: 'Regular' }, { value: 'star', name: 'Star' }], usual: 'rookie' },
       { id: 'pitches', name: 'Pitches', values: [{ value: '10', name: '10' }, { value: '15', name: '15' }, { value: '20', name: '20' }], usual: '10' },
     ],
     handsFree: { by: 'camera' },

@@ -1,6 +1,6 @@
 /**
- * The game: a scarecrow pitches, crows field, and every player gets the same pitches in a park of
- * their own. Pure: `stepGame` makes a new state and never changes the old one, so a swing that the
+ * The game: crows field, and either a scarecrow pitches the same to every player, in a park of their
+ * own, or two players take turns at pitching to each other. Pure: `stepGame` makes a new state and never changes the old one, so a swing that the
  * camera or a phone reported late still meets the ball that was there when it was made.
  */
 import { random } from '../../src/motion/random.ts';
@@ -21,6 +21,8 @@ export interface Config {
   level: Level;
   /** 1, or more for a camera that needs a bigger bat. */
   reach: number;
+  /** Two players pitch to each other instead of the scarecrow to both. */
+  duel: boolean;
 }
 
 /** How long a fastball takes, and how early or late a swing still touches the ball, in seconds. */
@@ -43,6 +45,18 @@ export interface Pitch {
   bend: { x: number; y: number };
 }
 
+/** What a player throws. */
+export interface Toss {
+  /** 0 to 1. The hardest ones are fast, and often wild. */
+  power: number;
+  /** -1 for over the top, which is straight, 0 for sidearm, which curves, and 1 for underhand, which is slow. */
+  lift: number;
+  /** Which way it curves: 1 is to the right as the batter sees it. */
+  side: 1 | -1;
+  /** Everybody saw the arm go round. A button needs a moment for that. */
+  wound: boolean;
+}
+
 export interface Swing {
   /** 0 to 1. */
   power: number;
@@ -56,7 +70,8 @@ export type Input =
   | { k: 'start'; players: number; seed: number }
   | { k: 'stop' }
   | { k: 'config'; config: Config }
-  | ({ k: 'swing'; seat: Seat } & Swing);
+  | ({ k: 'swing'; seat: Seat } & Swing)
+  | ({ k: 'throw'; seat: Seat } & Toss);
 
 export type Result = Exclude<Outcome, 'homer'> | 'homer' | 'strike' | 'looking' | 'walk';
 
@@ -97,8 +112,19 @@ export interface Player {
 export interface GameEvent {
   /** The same event keeps its id when history is replayed, so it is heard once. */
   id: string;
-  kind: 'count' | 'windup' | 'pitch' | 'whiff' | 'crack' | 'tick' | 'mitt' | 'walk' | 'safe' | 'caught' | 'homer' | 'run' | 'retired' | 'last' | 'end';
+  kind: 'count' | 'windup' | 'pitch' | 'whiff' | 'crack' | 'tick' | 'mitt' | 'walk' | 'safe' | 'caught' | 'homer' | 'run' | 'retired' | 'swap' | 'last' | 'end';
   seat: Seat | null;
+}
+
+/** Who does what, when players pitch to each other. */
+export interface Turn {
+  bat: Seat;
+  /** Turns before this one. */
+  n: number;
+  /** Pitches thrown in it. */
+  thrown: number;
+  /** From when the pitcher may throw. Null while a pitch is on its way or in play. */
+  waits: number | null;
 }
 
 export interface GameState {
@@ -111,6 +137,8 @@ export interface GameState {
   rng: number;
   players: readonly Player[];
   pitch: Pitch | null;
+  /** Null when the scarecrow pitches. */
+  turn: Turn | null;
   events: readonly GameEvent[];
 }
 
@@ -124,16 +152,29 @@ const TOO_LATE = secs(0.4);
 const CALL = secs(0.62);
 /** Between the last call and the next windup. */
 const BREATH = secs(1.15);
+/** How many pitches somebody bats for, unless three outs come first. Then they change places. */
+export const TURN = 5;
+const CHANGE = secs(2);
+/** Between a call and the next throw. */
+const BACK = secs(0.7);
+/** Nobody waits for a pitcher for longer than this. */
+const PATIENCE = secs(9);
 /** A twitch before the ball is there isn't a swing. */
 const TWITCH = 0.12;
 const FT = 3.28084;
 
 const NEW_PLAYER: Player = { runs: 0, hits: 0, homers: 0, longest: 0, strikes: 0, outs: 0, bases: [false, false, false], play: null, offs: [] };
 
-export const initialGame = (config: Config): GameState => ({ tick: 0, config, phase: 'idle', since: 0, game: 0, rng: 0, players: [], pitch: null, events: [] });
+export const initialGame = (config: Config): GameState => ({ tick: 0, config, phase: 'idle', since: 0, game: 0, rng: 0, players: [], pitch: null, turn: null, events: [] });
 export const playing = (s: GameState): boolean => s.phase !== 'idle';
 /** A game has been played to the end and its result is up. */
 export const finished = (s: GameState): boolean => s.phase === 'idle' && s.players.length > 0;
+/** Who throws the next one, or null when that is the scarecrow. */
+export const pitcher = (s: GameState): Seat | null => (s.phase === 'playing' && s.turn ? 1 - s.turn.bat : null);
+/** The pitcher has the ball and can throw it. */
+export const canThrow = (s: GameState): boolean => s.phase === 'playing' && s.turn?.waits != null && s.tick >= s.turn.waits;
+/** The pitch that is on its way or in play. */
+export const live = (s: GameState): Pitch | null => (s.turn?.waits == null ? s.pitch : null);
 /** How early or late a swing still touches the ball, in seconds. */
 export const touchFor = ({ level, reach }: Config): number => LEVEL[level].touch * reach;
 export const feet = (metres: number): number => Math.round(metres * FT);
@@ -154,13 +195,23 @@ export function stepGame(prev: GameState, inputs: readonly Input[]): GameState {
   if (s.phase === 'idle') return s;
   const passed = s.tick - s.since;
   if (s.phase === 'ready') {
-    if (passed >= READY) return throwNext({ ...s, phase: 'playing', since: s.tick });
+    if (passed >= READY) {
+      s = { ...s, phase: 'playing', since: s.tick };
+      return s.turn ? { ...s, turn: { ...s.turn, waits: s.tick + CHANGE } } : throwNext(s);
+    }
     return passed % secs(1) === 1 ? emit(s, 'count', null, passed) : s;
   }
   if (s.phase === 'over') return passed > OVER ? { ...s, phase: 'idle' } : s;
 
+  if (s.turn?.waits != null) return s.tick < s.turn.waits + PATIENCE ? s : bored(s);
+
   const pitch = s.pitch!;
   if (s.tick === pitch.thrown) s = emit(s, 'pitch', null, pitch.n);
+  if (s.turn) {
+    s = settle(s, s.turn.bat);
+    const { play } = s.players[s.turn!.bat]!;
+    return play?.pitch === pitch.n && play.settled && s.tick >= play.settles + BACK ? nextThrow(s) : s;
+  }
   s.players.forEach((_, seat) => (s = settle(s, seat)));
   const done = s.players.map((p) => (p.play?.pitch === pitch.n && p.play.settled ? p.play.settles : Infinity));
   if (s.tick < Math.max(...done) + BREATH) return s;
@@ -177,7 +228,8 @@ function applyInput(s: GameState, i: Input): GameState {
   switch (i.k) {
     case 'start': {
       const players = Array.from({ length: Math.min(MOST_PLAYERS, Math.max(1, i.players)) }, () => NEW_PLAYER);
-      return { ...clean(s.config), phase: 'ready', since: s.tick, game: s.game + 1, rng: i.seed, players };
+      const turn = s.config.duel && players.length === 2 ? { bat: 0, n: 0, thrown: 0, waits: 0 } : null;
+      return { ...clean(s.config), phase: 'ready', since: s.tick, game: s.game + 1, rng: i.seed, players, turn };
     }
     case 'stop':
       return clean(s.config);
@@ -185,6 +237,8 @@ function applyInput(s: GameState, i: Input): GameState {
       return clean(i.config);
     case 'swing':
       return swing(s, i);
+    case 'throw':
+      return canThrow(s) && i.seat === pitcher(s) ? toss(s, i) : s;
   }
 }
 
@@ -215,12 +269,60 @@ function throwNext(s: GameState): GameState {
   return last ? emit(s, 'last') : s;
 }
 
+// ---------- Pitching to each other ----------
+
+/** Above this a throw may get away, and the hardest does so this often. */
+const SAFE = 0.72;
+const ASTRAY = 0.5;
+
+/** What it is depends on the arm, how fast on the power, and where exactly it goes on luck. */
+function toss(s: GameState, { power, lift, side, wound }: Toss): GameState {
+  let { rng } = s;
+  const roll = (lo = 0, hi = 1) => {
+    const { value, next } = random(rng);
+    rng = next;
+    return lo + (hi - lo) * value;
+  };
+  const aimed: Kind = lift > 0.4 || power < 0.12 ? 'slow' : lift < -0.4 ? 'straight' : 'curve';
+  const [soft, hard] = { straight: [1.35, 0.78], curve: [1.4, 0.95], slow: [1.8, 1.45] }[aimed] as [number, number];
+  const wild = roll() < (ASTRAY * (power - SAFE)) / (1 - SAFE);
+  const wide = roll() < 0.5 ? -1 : 1;
+  const thrown = s.tick + secs(wound ? 0.08 : 0.55);
+  const pitch: Pitch = {
+    n: s.pitch ? s.pitch.n + 1 : 0, kind: wild ? 'wild' : aimed, since: s.tick, thrown,
+    arrives: thrown + secs(LEVEL[s.config.level].takes * (soft + (hard - soft) * power)),
+    to: wild ? { x: wide * roll(0.85, 1.1), y: roll(0.7, 1.5) } : { x: roll(-0.7, 0.7) * ZONE.w, y: ZONE.y + roll(-0.7, 0.7) * ZONE.h },
+    bend: { x: aimed === 'curve' ? side * roll(0.4, 0.65) : 0, y: aimed === 'curve' ? 0.45 : aimed === 'slow' ? 0.9 : 0.12 },
+  };
+  return emit({ ...s, rng, pitch, turn: { ...s.turn!, thrown: s.turn!.thrown + 1, waits: null } }, 'windup', null, pitch.n);
+}
+
+/** A pitcher who doesn't throw has gone for a drink, and the scarecrow knows what to do. */
+function bored(s: GameState): GameState {
+  const { value, next } = random(s.rng);
+  return toss({ ...s, rng: next }, { power: 0.4, lift: Math.floor(value * 3) - 1, side: value < 0.5 ? 1 : -1, wound: false });
+}
+
+/** The same two again, or the other way round, or it is over. */
+function nextThrow(s: GameState): GameState {
+  const turn = s.turn!;
+  const [mine, theirs] = [s.players[turn.bat]!, s.players[1 - turn.bat]!];
+  const last = (2 * s.config.pitches) / TURN - 1;
+  const over = () => emit({ ...s, phase: 'over', since: s.tick }, 'end');
+  // In the last turn it is enough to be ahead.
+  if (turn.n === last && mine.runs > theirs.runs) return over();
+  if (turn.thrown < TURN && !mine.play!.retired) return { ...s, turn: { ...turn, waits: s.tick } };
+  if (turn.n === last || (turn.n === last - 1 && theirs.runs > mine.runs)) return over();
+  s = change(s, turn.bat, { strikes: 0, outs: 0, bases: [false, false, false] });
+  return emit({ ...s, turn: { bat: 1 - turn.bat, n: turn.n + 1, thrown: 0, waits: s.tick + CHANGE } }, turn.n + 1 === last ? 'last' : 'swap', null, turn.n);
+}
+
 // ---------- The bat ----------
 
 function swing(s: GameState, i: Extract<Input, { k: 'swing' }>): GameState {
   const p = s.players[i.seat];
   const { pitch } = s;
-  if (s.phase !== 'playing' || !p || !pitch || p.play?.pitch === pitch.n) return s;
+  if (s.phase !== 'playing' || !p || !pitch || p.play?.pitch === pitch.n || (s.turn && s.turn.bat !== i.seat) || !live(s)) return s;
   const off = s.tick - pitch.arrives;
   if (off < -TOO_EARLY || off > TOO_LATE) return s;
   const touch = secs(touchFor(s.config));

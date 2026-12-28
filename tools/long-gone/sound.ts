@@ -41,6 +41,8 @@ export function play(sound: GameEvent['kind']): void {
       return run([784, 1047], 90, 0.18);
     case 'retired':
       return run([392, 330, 262], 150, 0.2);
+    case 'swap':
+      return run([392, 494, 587], 110, 0.16);
     case 'last':
       return run([392, 494, 587, 784], 110, 0.16, 'square');
     case 'end':
