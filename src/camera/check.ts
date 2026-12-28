@@ -25,13 +25,14 @@ export function outlines(count: number, width: number, needs: Needs): Outline[] 
   return Array.from({ length: count }, (_, i) => ({ x: own * (i + 0.5), y, size }));
 }
 
-/** Which way they should go, as they see themselves. Fairly loose: the game follows them around. */
-export function fitOf(b: Body | null, o: Outline, needs: Needs): Fit {
+/** Which way they should go, as they see themselves. Fairly loose: the game follows them around. With `anywhere`, only how far away they are matters. */
+export function fitOf(b: Body | null, o: Outline, needs: Needs, anywhere = false): Fit {
   if (!b || b.shoulders.some((s) => s.seen < SEEN)) return 'missing';
   const size = sizeOf(b);
   const lowest = needs === 'all' ? b.ankles : b.hips;
   if (size > o.size * 1.35 || lowest.every((p) => p.seen < SEEN || p.y > 1.02)) return 'back';
   if (size < o.size * 0.55) return 'closer';
+  if (anywhere) return 'ok';
   const off = (between(b.shoulders).x - o.x) / o.size;
   return off < -0.6 ? 'right' : off > 0.6 ? 'left' : 'ok';
 }
@@ -45,6 +46,13 @@ export interface Readings {
   light: number;
   /** Null when the claps didn't say. */
   lag: number | null;
+}
+
+/** Pictures a second, from when each came. The middle one of the gaps counts, because the first pictures after turning a camera on take far longer. */
+export function rateOf(times: readonly number[]): number {
+  const gaps = times.slice(1).map((t, i) => t - times[i]!).sort((a, b) => a - b);
+  const gap = gaps[gaps.length >> 1];
+  return gap ? 1000 / gap : 0;
 }
 
 /** `good` as it is, `fair` with bigger targets, `poor` better after doing something about it. */
@@ -72,9 +80,11 @@ const LAG = { good: 260, fair: 420 };
 
 const atLeast = (v: number, { good, fair }: { good: number; fair: number }): Grade => (v >= good ? 'good' : v >= fair ? 'fair' : 'poor');
 
+export const rateGrade = (rate: number): Grade => atLeast(rate, RATE);
+
 export function judge({ rate, light, lag }: Readings): Verdict {
   const bright = atLeast(light, LIGHT);
-  const quick = atLeast(rate, RATE);
+  const quick = rateGrade(rate);
   // Without claps it is played with a guess, which is usually close.
   const late: Grade = lag === null ? 'fair' : lag <= LAG.good ? 'good' : lag <= LAG.fair ? 'fair' : 'poor';
   const findings: Finding[] = [

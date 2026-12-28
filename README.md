@@ -23,6 +23,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | [Exit, Pursued](tools/exit-pursued/) | A fencing tug-of-war for two across a paper theatre: touch the other, then run for your exit. With phones, a shared keyboard or gamepads, or with an understudy alone. |
 | [6 Ball Monty](tools/six-ball-monty/) | A puzzle battle for up to eight in a pool hall. Drop balls three at a time on a hex table: six of a colour are gone, and a triangle, line or hexagon sends eight-balls to somebody else. Alone, you play Monty. Two phones can play without a big screen. |
 | [Lamplighters](tools/lamplighters/) | A board game for one to eight in the Game Lobby, with computer players for the empty places. Throw a die, light the town in your colour, and win the matches for it in short rounds of the other games between turns. |
+| [Bare Hands](tools/bare-hands/) | Every camera game in one room: Windfall, Long Gone and Fetch. The camera goes on once, your shadow is on the wall, and you choose, start and leave the games by holding a hand over them. |
 | [Windfall](tools/windfall/) | The wind throws fruit at your washing, and your bare hands cut it. One or two people in front of the computer's camera, whose pictures stay on the device. Without a camera, swipe with a finger, the mouse or a phone. |
 | [Long Gone](tools/long-gone/) | Baseball in a cornfield: a scarecrow pitches, crows field, and home runs pop the corn. One or two people swing their bare hands in front of the computer's camera, whose pictures stay on the device, or their phones. Two can also pitch to each other. |
 | [Fetch](tools/fetch/) | Frisbee golf in a birch wood, with a dog that runs after every disc. One or two people take a disc out of the air with their bare hands and throw it, in front of the computer's camera, whose pictures stay on the device, or with their phones. |
@@ -54,6 +55,7 @@ Small, offline-friendly browser tools behind one launcher. Static site on GitHub
 | Exit, Pursued | `start`, `stop`, `length <3\|5\|7>`, `level <calm\|keen\|fierce>`, `leave <1\|2>`, `check-delay`, `screen-delay <ms>`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
 | 6 Ball Monty | `start`, `stop`, `mode <monty\|practice>`, `level <calm\|keen\|fierce>`, `pace <easy\|normal\|quick>`, `leave <1-8>`, `play-here-too`, `lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
 | Lamplighters | `throw <player>`, `pick <player> <number>`, `go-on`, `mute`, `music`. On a phone: `throw`, `pick <number>` |
+| Bare Hands | `turn-on`, `turn-off`, `play <game>`, `start`, `again`, `pause`, `resume`, `games`, `change <players\|setting>`, `option <setting> <value>`, `check-camera`, `stats`, `mute`, `music` |
 | Windfall | `start`, `stop`, `by <camera\|fingers>`, `players <1\|2>`, `seconds <30\|60\|90>`, `swipe <x y x y>`, `check-camera`, `camera-lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
 | Long Gone | `start`, `stop`, `by <camera\|phones>`, `players <1\|2>`, `versus <side\|duel>`, `pitches <10\|15\|20>`, `level <rookie\|regular\|star>`, `swing [1\|2]`, `pitch <fast\|curve\|slow>`, `check-camera`, `camera-lag <ms>`, `screen-delay <ms>`, `stats`, `mute`, `music`, `copy-link` |
 | Fetch | `start`, `stop`, `skip`, `by <camera\|phones>`, `players <1\|2>`, `holes <3\|6\|9>`, `throw [power]`, `aim <left\|right>`, `disc <driver\|midrange\|putter>`, `check-camera`, `camera-lag <ms>`, `stats`, `mute`, `music`, `copy-link` |
@@ -94,7 +96,7 @@ That copies `scripts/template/` to `tools/color-picker/` and registers it in `sr
 
 ## Add a camera game
 
-`src/camera/` finds people in the camera, checks whether it is good enough, and measures how far behind it is. [The notes](src/camera/README.md) say how to use it, and [Windfall](tools/windfall/), [Long Gone](tools/long-gone/) and [Fetch](tools/fetch/) are the examples.
+`src/camera/` finds people in the camera, checks whether it is good enough, and measures how far behind it is. [The notes](src/camera/README.md) say how to use it, and [Windfall](tools/windfall/), [Long Gone](tools/long-gone/) and [Fetch](tools/fetch/) are the examples. Put it in the lobby with `handsFree`, and [Bare Hands](tools/bare-hands/README.md#add-a-game) has it too.
 
 ## Add a Dojo challenge
 

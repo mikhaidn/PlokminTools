@@ -17,6 +17,11 @@ describe('filterTools', () => {
   it('returns everything for an empty query', () => {
     expect(filterTools(list, '  ').map((x) => x.slug)).toEqual(['a', 'b', 'c']);
   });
+  it('lists a tool within another one only when somebody looks for it', () => {
+    const inner = { ...t('d', 'Fruit', ['camera']), within: 'a' };
+    expect(filterTools([...list, inner], '').map((x) => x.slug)).toEqual(['a', 'b', 'c']);
+    expect(filterTools([...list, inner], 'fruit').map((x) => x.slug)).toEqual(['d']);
+  });
   it('ranks name matches above description matches', () => {
     expect(filterTools(list, 'pdf').map((x) => x.slug)).toEqual(['b', 'c']);
   });

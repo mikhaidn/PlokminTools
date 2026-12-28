@@ -6,12 +6,14 @@
 import type { Command } from '../shared/commands.ts';
 import { h } from '../shared/dom.ts';
 import { tone } from '../motion/synth.ts';
+import { cameraAround, type Answer } from './around.ts';
 import { SEEN, type Body, type Pair } from './body.ts';
-import { FITS, fitOf, judge, outlines, VERDICTS, type Needs, type Outline, type Verdict } from './check.ts';
+import { FITS, fitOf, judge, outlines, rateGrade, rateOf, VERDICTS, type Needs, type Outline, type Verdict } from './check.ts';
 import { BEAT_MS, BEATS, Claps, lateness } from './clap.ts';
 import { openEyes, type Eyes } from './eyes.ts';
 import { measuredLag, saveLag } from './lag.ts';
 import { Places } from './places.ts';
+import { handsUp } from './swipe.ts';
 
 /** Everybody has to stand well for this long. */
 const HOLD_MS = 1200;
@@ -20,8 +22,13 @@ const LEAD_MS = 1900;
 const TAIL_MS = 900;
 /** How long the verdict stays up before the game starts by itself. A bad one waits for somebody. */
 const VERDICT_MS = 3200;
-/** Pictures a second are counted over the last this many. */
-const RATE_OVER = 30;
+/** Or for both hands up, this long. */
+const YES_MS = 900;
+/** Light is looked at over the last this many pictures, and pictures a second over fewer, because the first ones are slow. */
+const LIGHT_OVER = 30;
+const RATE_OVER = 12;
+/** Without the claps the tracker is still finding its feet. It gets this long to become fast enough. */
+const SETTLE_MS = 8000;
 
 export interface CheckOptions {
   /** By place, from left to right. */
@@ -32,20 +39,44 @@ export interface CheckOptions {
   full: boolean;
   /** They have seen the verdict before, so only a bad one is shown. */
   brief: boolean;
+  /** Nobody has to go to the middle of anything, only near or far enough. For when it isn't known yet how many will play. */
+  anywhere?: boolean;
 }
 
 /** The buttons of the check that is on. */
 let act: { go(): void; again(): void; stop(): void } | null = null;
 
+/** The page around this one is doing it. */
+let elsewhere = false;
+
+export const checking = (): boolean => act !== null || elsewhere;
+export function answerCheck(answer: Answer): void {
+  if (act) act[answer]();
+  else if (elsewhere) cameraAround()?.answer(answer);
+}
+
 export const checkCommands: readonly Command[] = [
-  { id: 'check-go', title: 'Play after the camera check', enabled: () => act !== null, run: () => act?.go() },
-  { id: 'check-again', title: 'Do the camera check again', enabled: () => act !== null, run: () => act?.again() },
-  { id: 'check-stop', title: 'Close the camera check', enabled: () => act !== null, run: () => act?.stop() },
+  { id: 'check-go', title: 'Play after the camera check', enabled: checking, run: () => answerCheck('go') },
+  { id: 'check-again', title: 'Do the camera check again', enabled: checking, run: () => answerCheck('again') },
+  { id: 'check-stop', title: 'Close the camera check', enabled: checking, run: () => answerCheck('stop') },
 ];
-export const checking = (): boolean => act !== null;
+
+/** Asks the page around this one. What goes wrong there is told in an error of this page, because `instanceof` wouldn't know the other. */
+async function ask<T>(asked: Promise<T>): Promise<T> {
+  elsewhere = true;
+  try {
+    return await asked;
+  } catch (e) {
+    throw new Error((e as Error).message);
+  } finally {
+    elsewhere = false;
+  }
+}
 
 /** Covers `into` while the browser asks for the camera and the tracker loads. Null when somebody closed it; rejects with what is wrong. */
 export function openCamera(people: number, into: HTMLElement): Promise<Eyes | null> {
+  const around = cameraAround();
+  if (around) return ask(around.open(people, performance.now()));
   act?.stop();
   const page = h('section', { className: 'camera-check', ariaLabel: 'Camera check' },
     h('header', {}, h('h2', {}, 'Let this page use the camera'), h('p', { role: 'status' }, 'The picture stays on this device. Body tracking loads once, about 10 MB.')),
@@ -92,7 +123,9 @@ const LIMBS = (b: Body): Pair[] => [
 ];
 
 /** Covers `into` until it is done. Null when somebody closed it. */
-export function checkCamera(eyes: Eyes, into: HTMLElement, { names, colours, needs, full, brief }: CheckOptions): Promise<Verdict | null> {
+export function checkCamera(eyes: Eyes, into: HTMLElement, { names, colours, needs, full, brief, anywhere }: CheckOptions): Promise<Verdict | null> {
+  const around = cameraAround();
+  if (around) return ask(around.check({ names, colours, needs, full, brief, anywhere }));
   act?.stop();
   return new Promise((resolve) => {
     const count = names.length;
@@ -126,6 +159,8 @@ export function checkCamera(eyes: Eyes, into: HTMLElement, { names, colours, nee
     let seen: { at: number; light: number }[] = [];
     let marks: Outline[] = [];
     let drawnFor = 0;
+    /** Since when somebody has had both hands up. */
+    let yes: number | null = null;
 
     function enter(to: Step): void {
       step = page.dataset.step = to;
@@ -133,7 +168,8 @@ export function checkCamera(eyes: Eyes, into: HTMLElement, { names, colours, nee
       if (to === 'stand') {
         well = verdict = null;
         go.textContent = 'Play anyway';
-      } else if (to === 'clap') {
+      } else if (to === 'verdict') yes = null;
+      else if (to === 'clap') {
         beats = [];
         claps = names.map(() => new Claps());
         clapped = names.map(() => []);
@@ -187,7 +223,7 @@ export function checkCamera(eyes: Eyes, into: HTMLElement, { names, colours, nee
       outline(eyes.width);
       const found = places.sort(people, at, eyes.width);
       draw(found);
-      if (found.some(Boolean)) seen = [...seen.slice(1 - RATE_OVER), { at, light }];
+      if (found.some(Boolean)) seen = [...seen.slice(1 - LIGHT_OVER), { at, light }];
       if (step === 'stand') stand(found);
       else if (step === 'clap') {
         found.forEach((b, i) => {
@@ -198,12 +234,16 @@ export function checkCamera(eyes: Eyes, into: HTMLElement, { names, colours, nee
           // Everybody left. Whoever comes back starts at the outline.
           if (at - (seen.at(-1)?.at ?? 0) > 2500) enter('stand');
         }
+      } else {
+        // Whoever would play anyway shouldn't have to walk to the computer for it.
+        yes = found.some(handsUp) ? (yes ?? at) : null;
+        if (yes !== null && at - yes > YES_MS) act?.go();
       }
     });
 
     function stand(found: readonly (Body | null)[]): void {
       const now = performance.now();
-      const fits = found.map((b, i) => fitOf(b, marks[i]!, needs));
+      const fits = found.map((b, i) => fitOf(b, marks[i]!, needs, anywhere));
       view.querySelectorAll('.check-person').forEach((g, i) => g.classList.toggle('is-in', fits[i] === 'ok'));
       const off = fits.findIndex((f) => f !== 'ok');
       if (off < 0) {
@@ -211,8 +251,8 @@ export function checkCamera(eyes: Eyes, into: HTMLElement, { names, colours, nee
         say(FITS.ok, 'That’s it.');
         if (now - well < HOLD_MS) return;
         // Same camera, same screen: nothing to measure again.
-        if (!full && measuredLag(eyes.name) !== null) conclude(measuredLag(eyes.name));
-        else enter('clap');
+        if (full || measuredLag(eyes.name) === null) return enter('clap');
+        if (settled() || now - well > SETTLE_MS) conclude(measuredLag(eyes.name));
         return;
       }
       well = null;
@@ -221,18 +261,20 @@ export function checkCamera(eyes: Eyes, into: HTMLElement, { names, colours, nee
       say(count > 1 && fits[off] !== 'missing' ? `${names[off]}: ${FITS[fits[off]!].toLowerCase()}` : count > 1 ? 'Step into your outlines' : FITS[fits[off]!], dark ? 'It is dark. A light in front of you helps.' : hint);
     }
 
+    const rate = () => rateOf(seen.slice(-RATE_OVER).map((s) => s.at));
+    const settled = () => (seen.length >= RATE_OVER && rateGrade(rate()) === 'good') || seen.length >= LIGHT_OVER;
+
     function conclude(lag: number | null): void {
-      const span = seen.length > 1 ? seen.at(-1)!.at - seen[0]!.at : 0;
-      const rate = span ? ((seen.length - 1) * 1000) / span : 0;
+      const pace = rate();
       const light = seen.reduce((sum, s) => sum + s.light, 0) / (seen.length || 1);
       if (lag !== null) saveLag(eyes.name, lag);
-      verdict = judge({ rate, light, lag });
+      verdict = judge({ rate: pace, light, lag });
       findings.replaceChildren(...verdict.findings.map((f) => h('li', { dataset: { grade: f.grade } }, h('strong', {}, f.text), ...(f.tip ? [h('span', {}, f.tip)] : []))));
       enter('verdict');
       if (brief && verdict.grade !== 'poor') return finish(verdict);
       page.dataset.grade = verdict.grade;
       go.textContent = verdict.grade === 'poor' ? 'Play anyway' : 'Play';
-      say(VERDICTS[verdict.grade], verdict.grade === 'poor' ? 'Then check again. You can also play anyway, with much bigger targets.' : 'Here we go.');
+      say(VERDICTS[verdict.grade], verdict.grade === 'poor' ? 'Then check again. Or raise both hands to play anyway, with much bigger targets.' : 'Here we go.');
       if (verdict.grade === 'poor') tone(330, 250, 0.4, 0.2, 'triangle');
       else [660, 880].forEach((f, i) => setTimeout(() => tone(f, f, 0.2, 0.2, 'triangle'), i * 120));
     }

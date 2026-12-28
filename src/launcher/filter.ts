@@ -3,10 +3,11 @@ import type { Tool } from '../tools.ts';
 /**
  * Ranks tools against a free-text query. Every whitespace-separated term must match
  * somewhere (name, tags, description, slug). Name matches rank above tag/description matches.
+ * Without a query, tools that are opened from another one are left out.
  */
 export function filterTools(list: readonly Tool[], query: string): Tool[] {
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  if (terms.length === 0) return [...list];
+  if (terms.length === 0) return list.filter((t) => !t.within);
 
   const scored: { tool: Tool; score: number; i: number }[] = [];
   list.forEach((tool, i) => {

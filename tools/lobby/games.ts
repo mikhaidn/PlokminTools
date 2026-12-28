@@ -1,4 +1,5 @@
 /** The games the lobby offers. A game appears here once it can be played in a frame (src/motion/lobby.ts). */
+import bare from './art/bare-hands.webp';
 import bowling from './art/bowling.webp';
 import cards from './art/cards.webp';
 import crossed from './art/crossed-lines.webp';
@@ -21,7 +22,7 @@ import topping from './art/topping-out.webp';
 import windfall from './art/windfall.webp';
 
 /** What a figure waiting for this game holds. */
-export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp' | 'rack' | 'apple' | 'bat' | 'disc';
+export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp' | 'rack' | 'apple' | 'bat' | 'disc' | 'hands';
 
 /** Something the host can choose about a game. The game gets it in `play`. */
 export interface Option {
@@ -32,6 +33,8 @@ export interface Option {
   usual: string;
   /** Only matters to somebody playing alone. */
   alone?: true;
+  /** Only matters with somebody to play with. */
+  company?: true;
 }
 
 /** For a game that is better with more people: how many the computer plays for, and how well. */
@@ -70,7 +73,11 @@ export interface Game {
   phoneOnly?: true;
   /** Set like this, nobody holds anything, so it doesn't wait for people to pick up their phones. */
   handsFree?: Readonly<Record<string, string>>;
-  /** Shares a poster with the others of its kind (KINDS). */
+  /** For a game that can be played like that: what people do, in a sentence. */
+  moves?: string;
+  /** Says a score as it is reported to the lobby: "12 points". */
+  scoreText?(score: number): string;
+  /** Shares a poster with the others of its kind (KINDS). One that can be played hands-free is of the kind "camera" by itself. */
   kind?: string;
   options: readonly Option[];
   /** Anything else the host can do while it is played. The game gets the id in `action`. */
@@ -88,7 +95,11 @@ export interface Poster extends Pick<Game, 'slug' | 'name' | 'about' | 'prop' | 
 const KINDS: readonly Pick<Game, 'slug' | 'name' | 'prop' | 'art' | 'focus'>[] = [
   { slug: 'drawing', name: 'Drawing', prop: 'pencil', art: drawing, focus: '50%' },
   { slug: 'cards', name: 'Cards', prop: 'cards', art: cards, focus: '50%' },
+  { slug: 'camera', name: 'Bare Hands', prop: 'hands', art: bare, focus: '42%' },
 ];
+const kindOf = (game: Game): string | undefined => game.kind ?? (game.handsFree && 'camera');
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /** For games where people answer what they see. The game's page runs its `check-delay`. */
 const DELAY = { id: 'delay', name: 'Check the TV’s delay' };
@@ -137,18 +148,19 @@ export const GAMES: readonly Game[] = [
       { id: 'by', name: 'Blades', values: [{ value: 'camera', name: 'Hands, by camera' }, { value: 'fingers', name: 'Swipe on phones' }], usual: 'camera' },
       { id: 'seconds', name: 'Seconds', values: [{ value: '30', name: '30' }, { value: '60', name: '60' }, { value: '90', name: '90' }], usual: '60' },
     ],
-    handsFree: { by: 'camera' },
+    handsFree: { by: 'camera' }, moves: 'Swipe your hands through the fruit. Leave the wasps alone.', scoreText: (n) => plural(n, 'point'),
     actions: [{ id: 'camera', name: 'Check the camera' }],
   },
   {
     slug: 'long-gone', name: 'Long Gone', about: 'Hit it into the corn, by camera', fewest: 1, seats: 2, hash: 'bat', thing: 'bat', prop: 'bat', art: longGone, focus: '45%',
     options: [
       { id: 'by', name: 'Bats', values: [{ value: 'camera', name: 'Bare hands, by camera' }, { value: 'phones', name: 'Phones' }], usual: 'camera' },
-      { id: 'versus', name: 'With two', values: [{ value: 'side', name: 'Side by side' }, { value: 'duel', name: 'Pitch to each other' }], usual: 'side' },
+      { id: 'versus', name: 'With two', values: [{ value: 'side', name: 'Side by side' }, { value: 'duel', name: 'Pitch to each other' }], usual: 'side', company: true },
       { id: 'level', name: 'Pitching', values: [{ value: 'rookie', name: 'Rookie' }, { value: 'regular', name: 'Regular' }, { value: 'star', name: 'Star' }], usual: 'rookie' },
       { id: 'pitches', name: 'Pitches', values: [{ value: '10', name: '10' }, { value: '15', name: '15' }, { value: '20', name: '20' }], usual: '10' },
     ],
-    handsFree: { by: 'camera' },
+    // A tie goes to whoever hit it furthest, which is in the score as a fraction.
+    handsFree: { by: 'camera' }, moves: 'Hold a bat that isn’t there, and swing when the ball arrives.', scoreText: (n) => plural(Math.floor(n), 'run'),
     actions: [{ id: 'camera', name: 'Check the camera' }],
   },
   {
@@ -157,7 +169,9 @@ export const GAMES: readonly Game[] = [
       { id: 'by', name: 'Discs', values: [{ value: 'camera', name: 'Bare hands, by camera' }, { value: 'phones', name: 'Phones' }], usual: 'camera' },
       { id: 'holes', name: 'Holes', values: [{ value: '3', name: '3' }, { value: '6', name: '6' }, { value: '9', name: '9' }], usual: '3' },
     ],
-    handsFree: { by: 'camera' },
+    handsFree: { by: 'camera' }, moves: 'Close your hand on a disc. Lean to aim, whip your arm and let go.',
+    // It counts throws under par, so that more is better.
+    scoreText: (n) => (n ? `${Math.abs(n)} ${n > 0 ? 'under' : 'over'} par` : 'On par'),
     actions: [{ id: 'skip', name: 'Go on to the next hole' }, { id: 'camera', name: 'Check the camera' }],
   },
   {
@@ -227,10 +241,10 @@ export const GAMES: readonly Game[] = [
 
 /** In the order of the games. A kind hangs where its first game is. */
 export const POSTERS: readonly Poster[] = GAMES.flatMap((game, i): Poster[] => {
-  const kind = KINDS.find((k) => k.slug === game.kind);
+  const kind = KINDS.find((k) => k.slug === kindOf(game));
   if (!kind) return [{ ...game, games: [game] }];
-  if (GAMES.findIndex((g) => g.kind === kind.slug) < i) return [];
-  const games = GAMES.filter((g) => g.kind === kind.slug);
+  if (GAMES.findIndex((g) => kindOf(g) === kind.slug) < i) return [];
+  const games = GAMES.filter((g) => kindOf(g) === kind.slug);
   return [{ ...kind, about: games.map((g) => g.name).join(', '), games, which: { id: 'game', name: 'Game', values: games.map((g) => ({ value: g.slug, name: g.name })), usual: game.slug } }];
 });
 
@@ -256,7 +270,7 @@ export const gameBy = (slug: string): Game => GAMES.find((g) => g.slug === slug)
 
 /** What the host can choose for a game with this many players, and what it is set to. */
 export function settingsFor(game: Game, players: number, chosen: Readonly<Record<string, string>> = {}): { option: Option; value: string }[] {
-  return game.options.filter((o) => !o.alone || players < 2).map((option) => ({ option, value: option.values.some((v) => v.value === chosen[option.id]) ? chosen[option.id]! : option.usual }));
+  return game.options.filter((o) => (players < 2 ? !o.company : !o.alone)).map((option) => ({ option, value: option.values.some((v) => v.value === chosen[option.id]) ? chosen[option.id]! : option.usual }));
 }
 
 export const handsFree = (game: Game, chosen?: Readonly<Record<string, string>>): boolean =>

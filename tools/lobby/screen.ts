@@ -1,4 +1,6 @@
 /** The big screen: keeps everybody's connection, shows the room, and puts the games on. */
+import { checkCommands, checking } from '../../src/camera/camera-check.ts';
+import { CameraKeeper } from '../../src/camera/keeper.ts';
 import { answerCode, isCode, newCode } from '../../src/motion/code.ts';
 import { comId, isComId, SKILLS } from '../../src/motion/com.ts';
 import { helpLine, isPadId, ownPads, padId, Steps, watchPads, type PadGame, type PadMoment } from '../../src/motion/gamepad.ts';
@@ -49,6 +51,8 @@ const CLICK_MS = 400;
 const NOTE_MS = 6000;
 /** Buttons that were still being hammered when a game ended don't start the next one. */
 const CALM_MS = 1500;
+/** Between games the camera waits this long for another one that wants it. */
+const CAMERA_MS = 2 * 60_000;
 
 interface Saved {
   secret: string;
@@ -221,6 +225,10 @@ export function startLobby(): () => boolean {
   /** Who has played what with a gamepad. */
   const knows = new Set<string>();
   const padsPlaying = () => room.seats.flatMap((n) => (R.person(room, n)?.pad ? [R.person(room, n)!] : []));
+  /** On from the first camera game to the last, so that people go through the check once. */
+  const camera = new CameraKeeper({ into: () => $(behind ? '#aside' : '#frame') });
+  window.plokminCamera = camera;
+  let cameraRest: ReturnType<typeof setTimeout> | undefined;
   /** Said on the big screen when a game's page doesn't open. */
   let trouble = '';
 
@@ -336,6 +344,7 @@ export function startLobby(): () => boolean {
         over = true;
         on = null;
         delete window.plokminLobby;
+        camera.takeBack();
         place.replaceChildren();
       },
     };
@@ -381,10 +390,13 @@ export function startLobby(): () => boolean {
   }
 
   function putOn(): void {
+    const bare = handsFree(gameBy(room.pick), room.options[room.pick]);
+    // Nobody wants to be watched while they play cards.
+    if (!bare) camera.turnOff();
     game = run();
     // Whoever has played it knows the buttons already.
     const known = padsPlaying().filter(({ n }) => knows.has(`${n} ${room.pick}`)).map(({ n }) => n);
-    set((handsFree(gameBy(room.pick), room.options[room.pick]) ? room.seats : known).reduce(R.setReady, room));
+    set((bare ? room.seats : known).reduce(R.setReady, room));
   }
 
   /** What the buttons of gamepads do in this game, for a while. */
@@ -621,7 +633,18 @@ export function startLobby(): () => boolean {
     tune(room.phase === 'play' ? 'off' : room.phase === 'ready' ? 'held' : 'on');
   }
 
+  function restCamera(): void {
+    const idle = camera.now !== null && !R.running(room);
+    if (!idle) clearTimeout(cameraRest);
+    if (!idle) cameraRest = undefined;
+    else cameraRest ??= setTimeout(() => {
+      cameraRest = undefined;
+      camera.turnOff();
+    }, CAMERA_MS);
+  }
+
   function draw(): void {
+    restCamera();
     playMusic();
     drawSound();
     const lobby = $('#lobby');
@@ -745,8 +768,12 @@ export function startLobby(): () => boolean {
         return 'Link copied. Anyone who has it can join.';
       } },
       { id: 'sound', title: 'Allow the games to make sound', gesture: true, run: unlockSound },
+      ...checkCommands,
     ],
-    { keymap: [{ key: 'Escape', run: 'back', when: 'playing' }], when: (cond) => cond === 'playing' && room.phase !== 'choose' },
+    {
+      keymap: [{ key: 'escape', run: 'check-stop', when: 'checking' }, { key: 'enter', run: 'check-go', when: 'checking' }, { key: 'Escape', run: 'back', when: 'playing' }],
+      when: (cond) => (cond === 'checking' ? checking() : cond === 'playing' && !checking() && room.phase !== 'choose'),
+    },
   );
 
   for (const event of ['pointerup', 'keydown'])

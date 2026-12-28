@@ -1,6 +1,6 @@
 # Playing with your body
 
-`src/camera/` finds people in the big screen's own camera, and tells games where their hands and the rest of them are. It knows no game's rules. [Windfall](../../tools/windfall/), [Long Gone](../../tools/long-gone/) and [Fetch](../../tools/fetch/) are the examples.
+`src/camera/` finds people in the big screen's own camera, and tells games where their hands and the rest of them are. It knows no game's rules. [Windfall](../../tools/windfall/), [Long Gone](../../tools/long-gone/) and [Fetch](../../tools/fetch/) are the examples, and [Bare Hands](../../tools/bare-hands/) is the room they are all played in.
 
 Pictures never leave the page. They go to a worker on the same device (MediaPipe's pose landmarker, the light model), which answers with 33 points for each person. The library, the model and nothing else are downloaded, about 10 MB, the first time somebody turns a camera on. The service worker keeps them after that, so it works offline.
 
@@ -21,6 +21,8 @@ clap.ts             claps on a beat -> how late they were (pure)
 check.ts            where to stand, and the verdict (pure)
 lag.ts              the measured lag, remembered for this camera
 camera-check.ts     the check itself, on the stage
+keeper.ts           one camera for all the games in a page's frames
+around.ts           how a game in a frame finds that camera
 ```
 
 ## The check
@@ -35,7 +37,22 @@ Every camera game starts with the same one, about 15 seconds long: step into an 
 
 These limits are guesses until more people have played in more rooms. Whatever it says, nobody is locked out.
 
-Later games only check that everybody is in the picture. `check-camera` does all of it again.
+Later games only check that everybody is in the picture. `check-camera` does all of it again. Whoever isn't content with the verdict can still play: raise both hands, or press the button.
+
+The tracker is slow for its first seconds. When there is nothing to clap because the lag is known, the check waits up to eight seconds for it before it calls a camera too slow.
+
+## Sharing one camera
+
+Turning a camera on takes a few seconds, and it has to be allowed. So [Bare Hands](../../tools/bare-hands/) and the [Game Lobby](../../tools/lobby/) do it once, and lend the same one to every game they show in a frame.
+
+A game does nothing for that. `openCamera` and `checkCamera` look for `window.plokminCamera` on the page around them, and when it is there, they use it. The page around sets it to a `CameraKeeper`, which
+
+- turns the camera on when the first game asks, and leaves it on when that game is gone,
+- skips the check when people are standing well already (`already`), or keeps it to a step into the outline,
+- shows the check on the page around, over the game,
+- moves the time of every `Sight` to the clock of the game's frame, which started later than the page's.
+
+Call `takeBack()` before the frame goes, and `turnOff()` when nobody needs the camera any more.
 
 ## Open and closed hands
 
@@ -63,12 +80,12 @@ eyes.watch(({ at, people }) => {
 2. File what a hand did at `at - cameraLag(eyes.name)`, in a `Rollback` with enough history. Then a hit counts by what the player saw, even when their picture on the TV trails behind.
 3. Put `checkCommands` in the palette, and stand still while `checking()`.
 4. Take `needs: 'all'` if you want to see their feet.
-5. In the lobby, don't let a camera that fails stop the evening: give people something to do on their phones. `handsFree` in `tools/lobby/games.ts` starts the game without waiting for anybody to pick one up.
+5. In the lobby, don't let a camera that fails stop the evening: give people something to do on their phones. `handsFree` in `tools/lobby/games.ts` starts the game without waiting for anybody to pick one up. It also puts the game on the wall in Bare Hands, with nothing else to do: see [Add a game](../../tools/bare-hands/README.md#add-a-game).
 
 A game only gets `Sight`s from `Eyes`. A phone that is propped up under the TV could send the same ones.
 
 ## Testing
 
-`e2e/mannequin.ts` draws people instead of a camera, who stand, clap, swing, bat, throw, take a disc and fling it, and put their hands up, as late as you want. `stats` in the palette shows how fast it goes on a real one.
+`e2e/mannequin.ts` draws people instead of a camera, who stand, clap, swing, bat, throw, take a disc and fling it, hold a hand out to one side, and put their hands up, as late as you want. `stats` in the palette shows how fast it goes on a real one.
 
 `pose_landmarker_lite.task` is Google's, from [MediaPipe's models](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker#models), under the Apache License 2.0, like the library. So is `hand_landmarker.task`, from [the same place](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker#models).
