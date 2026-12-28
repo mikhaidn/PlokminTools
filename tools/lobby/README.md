@@ -2,11 +2,13 @@
 
 One room for every phone game. Open it on a TV or a computer. Everybody joins once, by scanning the code or by opening `/join` and typing four letters, and stays in for the evening.
 
-**The host.** Whoever joins first. Their phone picks the game and starts it, or lets everyone vote: people hold what the game they want is played with, and their heads show on its poster. The host's own vote settles a tie. The host can hand over to somebody else, or take someone out. If they leave, whoever has been there longest takes over. If their phone is only quiet for eight seconds, that person stands in, and the role goes back as soon as the phone does. The big screen can do all of it too, with a click or from the command palette.
+**The host.** Whoever joins first. Their phone picks the game and starts it, or lets everyone vote: people hold what the game they want is played with, and their heads show on its poster. The host's own vote settles a tie. The host can hand over to somebody else, or take someone out. If they leave, whoever has been there longest takes over. If their phone is only quiet for eight seconds, that person stands in, and the role goes back as soon as the phone does. The big screen can do all of it too, with a mouse or from the command palette.
 
 **Posters.** They hang in a grid of up to three rows, with four or five in each. The one in front is larger. Every game has a poster, except that all card games share one, and so do the two drawing games and everything that is played in front of a camera ([Bare Hands](../bare-hands/README.md)). People vote for a poster. Which game on it is played is up to the host, on their phone, also while the vote is open. Until they say, it is the first one that enough people are here for.
 
-**The menu.** The host's phone has the same one in every game, so the big screen never needs a mouse. Opening it holds the game still for everybody. It has the game's settings, how loud the big screen is and whether with music, whatever only this game can do, starting over, picking another game, and the people. While a game is on between turns of Lamplighters, it can also skip that one.
+**The menu.** The host's phone has the same one in every game, so the big screen can do without a mouse. Opening it holds the game still for everybody. It has the game's settings, how loud the big screen is and whether with music, whatever only this game can do, starting over, picking another game, and the people. While a game is on between turns of Lamplighters, it can also skip that one.
+
+**The mouse.** Whoever has one at the big screen can do what the host can, without being the host or anybody in the room. A click picks a poster, also before anybody has joined. Once the mouse has moved, the lower left corner has buttons to start, to hold a vote, and for the settings and the people. During a game, moving it brings up **Menu** in the lower right corner for three seconds, which holds the game still like the host's. When the host has a gamepad, the lower left corner is for whichever of the two was used last.
 
 **Coming in late.** Whoever joins while phones are being picked up plays too, if there is room. Jigsaw, FreeCell, Shuriken, Fishing, Hold'em, Lamplighters and Paperweight also take people in the middle of a game: they play at once, at the poker table from the next hand, and in Paperweight they vote. The others would be spoiled by it, so there people wait for the next game, or for the host to start over.
 
@@ -26,6 +28,7 @@ text.ts       what the screen and the phones say about it (pure)
 pads.ts       what somebody with a gamepad at the big screen can do (pure)
 layout.ts     where the posters hang and everybody stands (pure)
 protocol.ts   what a phone and the lobby say to each other
+controls.ts   buttons that the host's phone and the big screen both have
 games.ts      the games on offer
 screen.ts     the big screen: everybody's connection, and the game in a frame
 phone.ts      the phone, served at /join

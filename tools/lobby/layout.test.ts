@@ -53,3 +53,11 @@ it('every side of a poster leads to the one that hangs there', () => {
   expect(go('j')).toBe('fjia');
   expect(go('a')).toBe('adjb');
 });
+
+it('makes room for the mouse’s buttons, and shows it what is picked before anybody is in', () => {
+  expect(arrange(R.emptyRoom('a'), games(12), true).ahead).toBe('a');
+  const xs = [...arrange(full, games(9), true).folk.values()].map((s) => s.x);
+  // The buttons end at 400, and somebody is 170 wide.
+  expect(Math.min(...xs)).toBeGreaterThanOrEqual(485);
+  expect(Math.max(...xs)).toBeLessThan(1530);
+});

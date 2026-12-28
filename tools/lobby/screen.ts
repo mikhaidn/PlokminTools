@@ -13,6 +13,7 @@ import { setLoudness, soundAllowed, tone, unlockSound, watchSound } from '../../
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { COLOURS, inkOn } from './colours.ts';
+import { drawOptions, drawPeople } from './controls.ts';
 import { CROWN, drawFigure, drawHeads } from './figure.ts';
 import { openGame } from './frame.ts';
 import { ANY_GAME, gameBy, GAMES, handsFree, LOUDNESS, optionOf, posterBy, POSTERS, settingsFor, SKILL, SOUND } from './games.ts';
@@ -21,7 +22,7 @@ import { TUNE } from './music.ts';
 import { keyTexts, padMenu, stepIn, type PadMenu } from './pads.ts';
 import { readRoom, readToLobby, type FromLobby, type ToLobby } from './protocol.ts';
 import * as R from './room.ts';
-import { alwaysNow, cardFor, floorText, menuFor, musicNow, optionsNow, pictureOf, shortOf, SKIP, soundNow, waitingText, winsText, worldText } from './text.ts';
+import { alwaysNow, cardFor, floorText, menuFor, mouseKeys, musicNow, optionsNow, pictureOf, shortOf, SKIP, soundNow, waitingText, winsText, worldText } from './text.ts';
 
 /** What can be picked: a poster, or one of several games on it. */
 const CHOICES = POSTERS.flatMap((p) => (p.which ? [p, ...p.games] : [p]));
@@ -51,6 +52,8 @@ const CLICK_MS = 400;
 const NOTE_MS = 6000;
 /** Buttons that were still being hammered when a game ended don't start the next one. */
 const CALM_MS = 1500;
+/** During a game, the button for the mouse is gone this long after it last moved. */
+const MOUSE_MS = 3000;
 /** Between games the camera waits this long for another one that wants it. */
 const CAMERA_MS = 2 * 60_000;
 
@@ -229,6 +232,12 @@ export function startLobby(): () => boolean {
   const camera = new CameraKeeper({ into: () => $(behind ? '#aside' : '#frame') });
   window.plokminCamera = camera;
   let cameraRest: ReturnType<typeof setTimeout> | undefined;
+  /** Somebody uses the mouse at this screen, or touches it. They may be nobody in the room. */
+  let mouse = false;
+  let mouseRest: ReturnType<typeof setTimeout> | undefined;
+  /** Where they have opened the menu. It closes by itself once it is for something else. */
+  let menuIn: 'lobby' | 'game' | null = null;
+  const menuOpen = () => (menuIn === 'lobby' ? room.phase === 'choose' : menuIn === 'game' && R.running(room) && room.paused);
   /** Said on the big screen when a game's page doesn't open. */
   let trouble = '';
 
@@ -264,6 +273,9 @@ export function startLobby(): () => boolean {
     const screen: LobbyScreen = {
       colours,
       host(handlers) {
+        // The mouse over a game is the game's, so its page has to say that it moves.
+        const page = place.querySelector('iframe')?.contentWindow;
+        if (page) watchMouse(page);
         // After the game's page has finished setting up.
         queueMicrotask(() => {
           if (over) return;
@@ -444,6 +456,15 @@ export function startLobby(): () => boolean {
     game?.act(id);
   }
 
+  function setMenu(open: boolean): void {
+    const running = R.running(room);
+    if (open && room.phase === 'over') throw new Error('The game is over. Start another one, or go back to the lobby.');
+    menuIn = open ? (running ? 'game' : 'lobby') : null;
+    if (running) setPaused(open);
+    draw();
+    if (open) $('#menu-close').focus();
+  }
+
   function setOption(slug: string, id: string, value: string): void {
     const option = optionOf(slug, id);
     if (!option) throw new Error(`${posterBy(slug)?.name ?? slug} has no option called ${id}`);
@@ -513,6 +534,30 @@ export function startLobby(): () => boolean {
       else game?.message(n, data);
     },
   };
+  // ---------- The mouse at this screen ----------
+
+  function watchMouse(at: Window): void {
+    let last = '';
+    const seen = (e: PointerEvent) => {
+      const spot = `${e.screenX} ${e.screenY}`;
+      // Browsers also say that it moves when the page moves under it.
+      const moved = e.type === 'pointerdown' || (last !== '' && last !== spot);
+      last = spot;
+      if (moved) mouseMoved();
+    };
+    for (const type of ['pointermove', 'pointerdown'] as const) at.addEventListener(type, seen, { capture: true, passive: true });
+  }
+  watchMouse(window);
+
+  function mouseMoved(): void {
+    $('#mouse-menu').classList.add('is-awake');
+    clearTimeout(mouseRest);
+    mouseRest = setTimeout(() => $('#mouse-menu').classList.remove('is-awake'), MOUSE_MS);
+    if (mouse) return;
+    mouse = true;
+    draw();
+  }
+
   // ---------- Gamepads at this screen ----------
 
   watchPads(ownPads, {
@@ -538,6 +583,11 @@ export function startLobby(): () => boolean {
   }
 
   function padMoment(n: number, m: PadMoment): void {
+    // What a host's gamepad can do and the buttons for the mouse are in the same place, for whichever was used last.
+    if (mouse && n === room.host && m.down.size) {
+      mouse = false;
+      draw();
+    }
     if (!steps.has(n)) steps.set(n, new Steps());
     const way = steps.get(n)!.feed(m);
     const menu = padMenu(room, n, settingsOf === n);
@@ -616,6 +666,50 @@ export function startLobby(): () => boolean {
     );
   }
 
+  /** The menu for the mouse: what the host's phone has, and in the lobby what can be chosen before a game. */
+  function drawMenu(): void {
+    const open = menuOpen();
+    if (!open) menuIn = null;
+    $('#menu').hidden = !open;
+    $('#lobby').inert = $('#game').inert = open;
+    if (!open) return;
+    const menu = menuFor(room, room.host);
+    $('#menu-title').textContent = menu?.title ?? 'Settings';
+    $('#menu-close').textContent = menu?.close ?? 'Done';
+    $('#menu-start').hidden = !menu?.start;
+    $('#menu-start').textContent = menu?.start ?? '';
+    $('#menu-actions').hidden = !menu?.actions.length;
+    $('#menu-actions').replaceChildren(...(menu?.actions ?? []).map((a) => h('button', { type: 'button', className: 'line-button', dataset: { cmd: `do ${a.id}` } }, a.name)));
+    drawOptions($('#menu-options'), optionsNow(room), ({ option }, value) => `option ${option.id} ${value}`);
+    drawOptions($('#menu-sound'), alwaysNow(room), ({ option }, value) => `option ${option.id} ${value}`);
+    $('#menu-note').hidden = !menu?.note;
+    $('#menu-note').textContent = menu?.note ?? '';
+    $('#menu-ends').hidden = !menu;
+    $('#menu-ends').classList.toggle('is-one', !menu?.again);
+    $('#menu-again').hidden = !menu?.again;
+    $('#menu-again').textContent = menu?.again?.text ?? '';
+    $<HTMLButtonElement>('#menu-again').disabled = !menu?.again?.enabled;
+    $('#menu-back').textContent = menu?.back ?? '';
+    $('#menu-nobody').hidden = room.people.length > 0;
+    drawPeople($('#menu-people'), room, room.people, { may: true, cmd: (does, p) => `${does} #${p.n + 1}` });
+  }
+
+  function drawMouse(): void {
+    const { start, vote, back } = mouseKeys(room);
+    $('#lobby').classList.toggle('has-mouse', mouse);
+    $('#mouse-keys').hidden = !mouse;
+    $('#card-mouse').hidden = !mouse || !back;
+    for (const id of ['#mouse-start', '#card-start']) {
+      $(id).hidden = !start;
+      $(id).textContent = start?.text ?? '';
+      $<HTMLButtonElement>(id).disabled = !start?.enabled;
+    }
+    $('#mouse-vote').hidden = !vote;
+    $('#mouse-vote').textContent = vote === 'close' ? 'End the vote' : 'Hold a vote';
+    $('#mouse-vote').dataset.cmd = `vote ${vote === 'close' ? 'off' : 'on'}`;
+    $('#mouse-menu').hidden = !R.running(room);
+  }
+
   /** Most browsers keep a page silent until somebody has touched it, and here everybody is holding a phone instead. After that the same button is for the music. */
   function drawSound(): void {
     const button = $('#sound');
@@ -657,7 +751,7 @@ export function startLobby(): () => boolean {
     $('#aside').inert = room.phase !== 'play';
     lobby.toggleAttribute('data-voting', room.voting);
 
-    const places = arrange(room, POSTERS);
+    const places = arrange(room, POSTERS, mouse);
     for (const [slug, { poster, el, img, about, voters }] of worlds) {
       const box = places.worlds.get(slug)!;
       el.style.setProperty('--x', String(box.x));
@@ -690,7 +784,9 @@ export function startLobby(): () => boolean {
     }
     $('#floor').textContent = floorText(room);
 
-    const card = cardFor(room);
+    drawMouse();
+    drawMenu();
+    const card = menuOpen() ? null : cardFor(room);
     $('#card').hidden = !card;
     // A game without a winner has an ending of its own to look at, so this stays out of its way.
     $('#card').classList.toggle('is-strip', room.phase === 'over' && !room.winners.length);
@@ -699,10 +795,10 @@ export function startLobby(): () => boolean {
     $('#card-detail').textContent = (room.phase === 'ready' && trouble) || card?.detail || '';
     const hostPad = R.person(room, room.host)?.pad ? room.host : null;
     const menu = hostPad === null ? null : padMenu(room, hostPad, settingsOf === hostPad);
-    drawPadMenu($('#pad-menu'), choosing ? menu : null);
+    drawPadMenu($('#pad-menu'), choosing && !mouse ? menu : null);
     // Anybody with a gamepad says when they are ready, with the same button as the host.
     const unready = room.phase === 'ready' && !room.paused ? padsPlaying().find((p) => !room.ready.includes(p.n)) : undefined;
-    drawPadMenu($('#card-pads'), unready ? padMenu(room, unready.n) : card ? menu : null, hostPad === null ? '' : menuFor(room, hostPad)?.note);
+    drawPadMenu($('#card-pads'), unready ? padMenu(room, unready.n) : card && !(mouse && room.phase === 'over') ? menu : null, hostPad === null ? '' : menuFor(room, hostPad)?.note);
     const help = padsPlaying().length > 0 && (room.phase === 'ready' || (room.phase === 'play' && (room.paused || performance.now() < helpUntil)));
     $('#pad-help').hidden = !help || !padHelp.length;
     $('#pad-help').textContent = `${helpLine(padHelp)}${hostPad !== null && room.phase === 'play' ? ' · Start: menu' : ''}`;
@@ -726,8 +822,10 @@ export function startLobby(): () => boolean {
 
   // ---------- Commands ----------
 
+  /** By name, or as "#2" by place, since two people can have the same name. */
   function someone(name: string): number {
-    const found = room.people.find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
+    const who = name.trim().toLowerCase();
+    const found = room.people.find((p) => who === `#${p.n + 1}`) ?? room.people.find((p) => p.name.toLowerCase() === who);
     if (!found) throw new Error(room.people.length ? `Nobody here is called that. In the room: ${room.people.map((p) => p.name).join(', ')}` : 'Nobody has joined yet');
     return found.n;
   }
@@ -750,6 +848,10 @@ export function startLobby(): () => boolean {
         if (room.phase === 'ready') playNow();
         else begin();
       } },
+      { id: 'menu', title: 'Open the menu for the mouse, which holds a game still', args: '<open | close>', run: (a) => {
+        if (a !== 'open' && a !== 'close') throw new Error('Open or close the menu');
+        setMenu(a === 'open');
+      } },
       { id: 'pause', title: 'Hold the game still, or let it go on', enabled: () => R.running(room), run: () => setPaused(!room.paused) },
       { id: 'start-over', title: 'Start the game over', enabled: () => R.running(room), run: startOver },
       { id: 'do', title: 'Do something only this game has', args: '<action>', enabled: () => !!behind || (room.phase === 'play' && !!gameBy(room.pick).actions), run: (a) => doAction(a.trim()) },
@@ -771,8 +873,8 @@ export function startLobby(): () => boolean {
       ...checkCommands,
     ],
     {
-      keymap: [{ key: 'escape', run: 'check-stop', when: 'checking' }, { key: 'enter', run: 'check-go', when: 'checking' }, { key: 'Escape', run: 'back', when: 'playing' }],
-      when: (cond) => (cond === 'checking' ? checking() : cond === 'playing' && !checking() && room.phase !== 'choose'),
+      keymap: [{ key: 'escape', run: 'check-stop', when: 'checking' }, { key: 'enter', run: 'check-go', when: 'checking' }, { key: 'escape', run: 'menu close', when: 'menu' }, { key: 'escape', run: 'back', when: 'playing' }],
+      when: (cond) => (cond === 'checking' ? checking() : cond === 'menu' ? !checking() && menuOpen() : cond === 'playing' && !checking() && room.phase !== 'choose'),
     },
   );
 

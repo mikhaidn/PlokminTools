@@ -13,11 +13,12 @@ import { $, h } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
 import { registerServiceWorker } from '../../src/shared/pwa.ts';
 import { COLOURS, inkOn } from './colours.ts';
+import { drawOptions, drawPeople } from './controls.ts';
 import { drawFigure } from './figure.ts';
 import { openGame } from './frame.ts';
 import { ANY_GAME, gameBy, optionOf, posterBy, POSTERS, posterSlug, SOUND } from './games.ts';
 import { readFromLobby, type ToLobby } from './protocol.ts';
-import { person, running, type Room } from './room.ts';
+import { person, running, type Person, type Room } from './room.ts';
 import { alwaysNow, menuFor, optionsNow, phoneScreen, pictureOf, SKIP, soundNow, troubleText, winsText, type Setting } from './text.ts';
 
 /** Per tab, so two tabs can be two people, and in this browser, for when a new tab wants its old place. */
@@ -232,48 +233,19 @@ function draw(): void {
   $('#menu-actions').replaceChildren(...(menu?.actions ?? []).map((a) => h('button', { type: 'button', className: 'line-button', dataset: { cmd: `do ${a.id}` } }, a.name)));
   $('#menu-note').hidden = !menu?.note;
   $('#menu-note').textContent = menu?.note ?? '';
-  drawOptions($('#menu-sound'), menu && alwaysNow(now));
-  drawOptions($('#people-sound'), host ? alwaysNow(now) : null);
-  drawOptions($('#menu-options'), menu && optionsNow(now));
+  drawOptions($('#menu-sound'), menu && alwaysNow(now), optionLine);
+  drawOptions($('#people-sound'), host ? alwaysNow(now) : null, optionLine);
+  drawOptions($('#menu-options'), menu && optionsNow(now), optionLine);
   // During a game they are in the menu.
-  drawOptions($('#room-options'), host && !running(now) ? optionsNow(now) : null);
+  drawOptions($('#room-options'), host && !running(now) ? optionsNow(now) : null, optionLine);
   $('#bar-name').textContent = mine?.name ?? me.name;
 
-  $('#people').replaceChildren(...peopleRows(now, host));
-  $('#menu-people').replaceChildren(...peopleRows({ ...now, people: now.people.filter((p) => p.n !== place) }, host));
+  drawPeople($('#people'), now, now.people, { me: place, may: host, cmd: personLine });
+  drawPeople($('#menu-people'), now, now.people.filter((p) => p.n !== place), { me: place, may: host, cmd: personLine });
 }
 
-/** What the host can choose, with a button for every choice. Only redrawn when it changes, so a button keeps its focus. */
-function drawOptions(into: HTMLElement, found: readonly Setting[] | null): void {
-  const key = JSON.stringify(found?.map((o) => [o.of, o.option.id, o.value]) ?? null);
-  if (into.dataset.shown === key) return;
-  into.dataset.shown = key;
-  into.hidden = !found?.length;
-  const focused = (into.contains(document.activeElement) && (document.activeElement as HTMLElement).dataset.cmd) || null;
-  into.replaceChildren(
-    ...(found ?? []).map(({ of, option, value }) =>
-      h('div', { className: 'option', role: 'group', ariaLabel: option.name }, h('span', {}, option.name), h('div', { className: 'values' }, ...option.values.map((v) => h('button', { type: 'button', ariaPressed: String(v.value === value), dataset: { cmd: `option ${of} ${option.id} ${v.value}` } }, v.name)))),
-    ),
-  );
-  if (focused) into.querySelector<HTMLElement>(`[data-cmd="${focused}"]`)?.focus();
-}
-
-function peopleRows(now: Room, host: boolean): HTMLElement[] {
-  return now.people.map((p) =>
-      h(
-        'li',
-        { className: p.here ? '' : 'is-away' },
-        h('span', { className: 'dot', style: `background: ${COLOURS[p.n]}` }),
-        h('span', { className: 'who-text' }, h('strong', {}, p.name), h('span', {}, [p.n === place ? 'You' : '', p.pad ? 'Gamepad' : '', p.com ? 'Computer' : '', p.n === now.host ? 'Host' : '', p.here ? '' : 'Away', winsText(p.wins)].filter(Boolean).join(', '))),
-        ...(host && p.n !== place
-          ? [
-              h('button', { type: 'button', className: 'line-button', disabled: !p.here || !!p.com, dataset: { cmd: `host ${p.n + 1}` }, ariaLabel: `Make ${p.name} the host` }, 'Make host'),
-              h('button', { type: 'button', className: 'line-button', dataset: { cmd: `remove ${p.n + 1}` }, ariaLabel: `Remove ${p.name}` }, 'Remove'),
-            ]
-          : []),
-      ),
-  );
-}
+const optionLine = ({ of, option }: Setting, value: string) => `option ${of} ${option.id} ${value}`;
+const personLine = (does: 'host' | 'remove', p: Person) => `${does} ${p.n + 1}`;
 
 // ---------- Coming and going ----------
 

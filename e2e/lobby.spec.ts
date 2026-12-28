@@ -467,7 +467,7 @@ test('a wrong code says so, and the big screen runs from the command palette', a
   await expect(page.locator('.palette').getByRole('status')).toHaveText('Nobody has joined yet');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Bowling' }).click();
-  await expect(page.locator('.world.is-ahead')).toHaveCount(0);
+  await expect(page.locator('.world.is-ahead')).toContainText('Bowling');
   await joinWith(context, code, 'Ana');
   await expect(page.locator('.world.is-ahead')).toContainText('Bowling');
   await page.bringToFront();
@@ -476,4 +476,63 @@ test('a wrong code says so, and the big screen runs from the command palette', a
   await expect(page.locator('.palette')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(page.locator('#lobby')).toBeVisible();
+});
+
+test('the mouse runs the big screen, without being one of the players', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const code = await openLobby(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  // Nothing extra on a TV without a mouse.
+  await expect(page.locator('#mouse-keys')).toBeHidden();
+  await page.mouse.move(700, 500);
+  await page.mouse.move(720, 520);
+  await expect(button('Needs 1 more person')).toBeDisabled();
+  await page.getByRole('button', { name: 'Kendo' }).click();
+  await expect(page.locator('.world.is-ahead')).toContainText('Kendo');
+  await expect(page.locator('.person')).toHaveCount(0);
+
+  const ana = await joinWith(context, code, 'Ana');
+  const ben = await joinWith(context, code, 'Ben');
+  await page.bringToFront();
+  await button('Hold a vote').click();
+  await expect(ben.getByRole('heading', { name: 'What should we play?' })).toBeVisible();
+  await button('End the vote').click();
+  await page.getByRole('button', { name: 'Bowling' }).click();
+  await button('Settings and people').click();
+  const menu = page.getByRole('dialog', { name: 'Settings' });
+  await menu.getByRole('button', { name: '5', exact: true }).click();
+  await menu.getByRole('button', { name: 'Make Ben the host' }).click();
+  await expect(person(page, 'Ben')).toHaveClass(/is-host/);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await button('Start Bowling').click();
+  await Promise.all([pickUp(ana), pickUp(ben)]);
+  await expect(page.locator('#card')).toBeHidden({ timeout: 10_000 });
+  await expect(game(page).locator('#sheet-1 td')).toHaveCount(6);
+
+  // The mouse is over the game now, and its button goes away again.
+  await page.bringToFront();
+  const menuButton = page.locator('#mouse-menu');
+  await expect(menuButton).toHaveCSS('opacity', '0', { timeout: 10_000 });
+  await page.mouse.move(500, 300);
+  await page.mouse.move(520, 320);
+  await expect(menuButton).toHaveCSS('opacity', '1');
+  await menuButton.click();
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
+  await expect(ana.locator('#held-text')).toHaveText('Ben has the menu open');
+  await button('Carry on').click();
+  await expect(ana.locator('#held')).toBeHidden();
+
+  // The host's phone closes what the mouse opened.
+  await page.mouse.move(500, 300);
+  await menuButton.click();
+  await ben.getByRole('button', { name: 'Carry on' }).click();
+  await expect(page.locator('#menu')).toBeHidden();
+  await page.mouse.move(520, 320);
+  await menuButton.click();
+  await page.getByRole('button', { name: 'Remove Ana' }).click();
+  await expect(ana.getByRole('heading', { name: 'You’re out of the room' })).toBeVisible();
+  await button('Pick another game').click();
+  await expect(page.locator('#lobby')).toBeVisible();
+  await expect(page.locator('#menu')).toBeHidden();
 });

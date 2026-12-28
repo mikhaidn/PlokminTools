@@ -25,6 +25,11 @@
         <div id="worlds"></div>
         <div id="folk"></div>
         <div id="pad-menu" class="pad-menu" aria-label="With the gamepad" hidden></div>
+        <div id="mouse-keys" class="mouse-keys" role="group" aria-label="With the mouse" hidden>
+          <button id="mouse-start" class="big-button" type="button" data-cmd="start"></button>
+          <button class="line-button" type="button" data-cmd="menu open">Settings and people</button>
+          <button id="mouse-vote" class="line-button" type="button"></button>
+        </div>
         <p id="floor" class="floor-text" role="status"></p>
       </div>
     </main>
@@ -37,6 +42,10 @@
         <ul id="card-people"></ul>
         <span id="card-detail"></span>
         <div id="card-pads" class="pad-menu" hidden></div>
+        <div id="card-mouse" class="card-mouse" hidden>
+          <button id="card-start" class="big-button" type="button" data-cmd="start"></button>
+          <button class="line-button" type="button" data-cmd="back">Pick another game</button>
+        </div>
       </div>
       <p id="pad-help" class="pill pad-help" hidden></p>
       <p id="next" class="pill next" hidden></p>
@@ -44,6 +53,30 @@
         <canvas id="join-qr" role="img" aria-label="QR code for joining this room"></canvas>
         <strong id="join-code"></strong>
         <span id="join-address"></span>
+      </div>
+      <button id="mouse-menu" class="big-button mouse-menu" type="button" data-cmd="menu open" hidden>Menu</button>
+    </section>
+
+    <section id="menu" class="menu" role="dialog" aria-labelledby="menu-title" hidden>
+      <div class="menu-page">
+        <div class="menu-side">
+          <h2 id="menu-title"></h2>
+          <button id="menu-close" class="big-button" type="button" data-cmd="menu close"></button>
+          <button id="menu-start" class="line-button" type="button" data-cmd="start"></button>
+          <div id="menu-actions" class="options"></div>
+          <div id="menu-options" class="options"></div>
+          <div id="menu-sound" class="options"></div>
+          <p id="menu-note"></p>
+          <div id="menu-ends" class="pair-of-buttons">
+            <button id="menu-again" class="line-button" type="button" data-cmd="start-over"></button>
+            <button id="menu-back" class="line-button" type="button" data-cmd="back"></button>
+          </div>
+        </div>
+        <div class="menu-side">
+          <h2>In the room</h2>
+          <p id="menu-nobody">Nobody has joined yet.</p>
+          <ul id="menu-people" class="people"></ul>
+        </div>
       </div>
     </section>
 

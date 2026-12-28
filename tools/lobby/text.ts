@@ -66,6 +66,22 @@ export function waitingText(r: Room): string {
   return next.length ? `Next up: ${names(r, next)}` : '';
 }
 
+/** The buttons for the mouse at the big screen, which can do what the host can without being anybody in the room. */
+export interface MouseKeys {
+  start: { text: string; enabled: boolean } | null;
+  vote: 'open' | 'close' | null;
+  back: boolean;
+}
+
+export function mouseKeys(r: Room): MouseKeys {
+  if (running(r) || r.outer) return { start: null, vote: null, back: false };
+  const slug = ahead(r);
+  const over = r.phase === 'over';
+  const short = slug ? shortOf(r, gameBy(slug)) : leading(r).length ? 'It’s a tie' : 'Waiting for votes';
+  const does = !over ? `Start ${slug && gameBy(slug).name}` : nextUp(r, gameBy(r.pick).seats).length ? 'Start the next game' : 'Play again';
+  return { start: { text: short || does, enabled: !short }, vote: over || !present(r).length ? null : r.voting ? 'close' : 'open', back: over };
+}
+
 // ---------- A phone ----------
 
 export type View = 'choose' | 'wait' | 'game';
@@ -105,8 +121,8 @@ export interface Menu {
 /** Among a game's actions while it is a part of another one: back to that one. */
 export const SKIP = 'skip-game';
 
-/** The host's menu, the same in every game. Null while it is closed. */
-export function menuFor(r: Room, me: number): Menu | null {
+/** The host's menu, the same in every game. Null while it is closed. With nobody left there is no host, and the big screen still has it. */
+export function menuFor(r: Room, me: number | null): Menu | null {
   if (r.host !== me || !r.paused || !running(r)) return null;
   const game = gameBy(r.pick);
   const back = r.outer ? `End ${gameBy(r.outer.pick).name}` : 'Pick another game';

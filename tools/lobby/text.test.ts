@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import * as R from './room.ts';
 import { ANY_GAME, gameBy, optionOf, posterBy } from './games.ts';
-import { cardFor, floorText, menuFor, musicNow, SKIP, optionsNow, phoneScreen, pictureOf, shortOf, soundNow, troubleText, waitingText, worldText } from './text.ts';
+import { cardFor, floorText, menuFor, mouseKeys, musicNow, SKIP, optionsNow, phoneScreen, pictureOf, shortOf, soundNow, troubleText, waitingText, worldText } from './text.ts';
 
 const three = ['Ana', 'Ben', 'Cleo'].reduce((r, name, n) => R.enter(r, n, name), R.emptyRoom('kendo'));
 
@@ -153,4 +153,24 @@ it('says how many computer players come along', () => {
   const without = R.setOption(alone, 'lamplighters', 'coms', '0');
   expect(phoneScreen(without, 0).start).toEqual({ text: 'Needs 1 more person', enabled: false });
   expect(worldText(R.pick(three, 'lamplighters'), lamps)).toBe('Ana can press Start');
+});
+
+it('gives the mouse at the big screen what the host can do, also with nobody in', () => {
+  const nobody = R.pick(R.emptyRoom('kendo'), 'bowling');
+  expect(mouseKeys(nobody)).toEqual({ start: { text: 'Needs 1 more person', enabled: false }, vote: null, back: false });
+  expect(mouseKeys(R.pick(three, 'bowling'))).toEqual({ start: { text: 'Start Bowling', enabled: true }, vote: 'open', back: false });
+
+  const vote = R.setVoting(three, true);
+  expect(mouseKeys(vote)).toMatchObject({ start: { text: 'Waiting for votes', enabled: false }, vote: 'close' });
+  expect(mouseKeys(R.choose(R.choose(vote, 1, 'kendo'), 2, 'bowling')).start).toEqual({ text: 'It’s a tie', enabled: false });
+
+  const playing = R.play(R.start(R.pick(three, 'kendo'), 2));
+  expect(mouseKeys(playing)).toEqual({ start: null, vote: null, back: false });
+  expect(mouseKeys(R.finish(playing, [0]))).toEqual({ start: { text: 'Start the next game', enabled: true }, vote: null, back: true });
+  expect(mouseKeys(R.finish(R.play(R.start(R.pick(three, 'bowling'), 8)), [0])).start?.text).toBe('Play again');
+
+  // Everybody has left in the middle of a game. The big screen can still end it.
+  const left = R.pause([0, 1, 2].reduce(R.leave, playing), true);
+  expect(left.host).toBeNull();
+  expect(menuFor(left, left.host)).toMatchObject({ title: 'Paused', back: 'Pick another game', again: { enabled: false } });
 });

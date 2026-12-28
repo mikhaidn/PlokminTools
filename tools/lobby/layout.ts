@@ -13,7 +13,7 @@ const ROWS = 3;
 const AHEAD = 1.35;
 /** People stand this far apart, so eight fit side by side. */
 const ELBOW = 170;
-/** The middle of the floor, and what is left of it beside the menu of a host with a gamepad. */
+/** The middle of the floor, and what is left of it beside the menu of a host with a gamepad, or the buttons for the mouse. */
 const FLOOR = { middle: 800, width: 8 * ELBOW };
 const BESIDE = { middle: 1000, width: 1120 };
 
@@ -63,8 +63,9 @@ export function beside(posters: readonly string[], slug: string, way: Way): stri
   return to.reduce((a, b) => (Math.abs(along(to, b) - from) < Math.abs(along(to, a) - from) ? b : a));
 }
 
-export function arrange(r: Room, posters: readonly Pick<Poster, 'slug'>[]): Places {
-  const next = r.people.length ? ahead(r) : null;
+/** `mouse` is whether somebody uses one at the big screen. They can pick a game before anybody is in. */
+export function arrange(r: Room, posters: readonly Pick<Poster, 'slug'>[], mouse = false): Places {
+  const next = r.people.length || mouse ? ahead(r) : null;
   const front = next && posterSlug(next);
   const share = (slug: string) => (slug === front ? AHEAD : 1);
   const rows = rowsOf(posters.map((p) => p.slug));
@@ -75,7 +76,7 @@ export function arrange(r: Room, posters: readonly Pick<Poster, 'slug'>[]): Plac
     shareOut(row.map(share), WALL.x, WALL.width).forEach(({ at: x, size: width }, j) => worlds.set(row[j]!, { x, y, width, height }));
   });
 
-  const floor = person(r, r.host)?.pad ? BESIDE : FLOOR;
+  const floor = mouse || person(r, r.host)?.pad ? BESIDE : FLOOR;
   const elbow = Math.min(ELBOW, floor.width / r.people.length);
   const first = floor.middle - ((r.people.length - 1) * elbow) / 2;
   const folk = new Map(r.people.map((p, i) => [p.n, { x: first + i * elbow, at: r.voting ? (person(r, p.n)?.vote ?? null) : posterSlug(r.pick) }]));
