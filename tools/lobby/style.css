@@ -392,6 +392,13 @@ body.hand {
   text-align: center;
 }
 
+.pad-help span {
+  display: block;
+}
+.pad-help strong {
+  color: var(--lb-ground);
+}
+
 /* The menu of somebody with a gamepad, who has no phone to look at. */
 .pad-menu {
   display: grid;
@@ -493,10 +500,26 @@ body.hand {
 .mouse-keys {
   position: absolute;
   left: calc(56 * var(--u));
-  top: calc(640 * var(--u));
+  top: calc(622 * var(--u));
   display: grid;
   gap: calc(10 * var(--u));
   width: calc(344 * var(--u));
+}
+.mouse-keys p {
+  margin: 0;
+  font-size: calc(22 * var(--u));
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+}
+.mouse-keys kbd {
+  padding: 0 calc(8 * var(--u));
+  font: inherit;
+  font-weight: 800;
+  color: var(--lb-cream);
+  background: var(--lb-ink);
+  border: 0;
+  border-radius: calc(6 * var(--u));
 }
 .has-mouse .floor-text {
   left: calc(420 * var(--u));

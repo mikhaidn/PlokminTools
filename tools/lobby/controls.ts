@@ -32,7 +32,7 @@ export function drawPeople(into: HTMLElement, r: Room, people: readonly Person[]
         'li',
         { className: p.here ? '' : 'is-away' },
         h('span', { className: 'dot', style: `background: ${COLOURS[p.n]}` }),
-        h('span', { className: 'who-text' }, h('strong', {}, p.name), h('span', {}, [p.n === me ? 'You' : '', p.pad ? 'Gamepad' : '', p.com ? 'Computer' : '', p.n === r.host ? 'Host' : '', p.here ? '' : 'Away', winsText(p.wins)].filter(Boolean).join(', '))),
+        h('span', { className: 'who-text' }, h('strong', {}, p.name), h('span', {}, [p.n === me ? 'You' : '', p.keys ? 'Keyboard' : p.pad ? 'Gamepad' : '', p.com ? 'Computer' : '', p.n === r.host ? 'Host' : '', p.here ? '' : 'Away', winsText(p.wins)].filter(Boolean).join(', '))),
         ...(may && p.n !== me
           ? [
               h('button', { type: 'button', className: 'line-button', disabled: !p.here || !!p.com || p.n === r.host, dataset: { cmd: cmd('host', p) }, ariaLabel: `Make ${p.name} the host` }, 'Make host'),

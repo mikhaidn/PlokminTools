@@ -232,7 +232,7 @@ export function startScreen(): void {
     const pad = phones.isPad(seat);
     if (t.phase === 'plan') {
       if (choice?.k === 'throw' && phones.isCom(seat)) return 'Thinking';
-      if (choice?.k === 'throw') return pad ? 'A: throw' : 'Your throw';
+      if (choice?.k === 'throw') return pad ? phones.words(seat, 'A: throw') : 'Your throw';
       if (choice?.k === 'take') return pad ? `◂ ${choice.ways[markOf(seat, choice)]!.title} ▸` : 'Picks a way';
       return 'Ready';
     }

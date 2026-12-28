@@ -2,6 +2,7 @@
  * What the lobby and a phone say to each other. A game's own messages travel over the same
  * connection, and are told apart by having no `r`.
  */
+import { HALVES } from '../../src/motion/keyboard.ts';
 import { tidyName } from '../../src/motion/protocol.ts';
 import { MOST_SEATS } from '../../src/motion/seats.ts';
 import type { Chosen, Outer, Person, Phase, Room } from './room.ts';
@@ -88,7 +89,7 @@ function readPerson(v: unknown): Person | null {
   const p = v as Person | null;
   if (typeof p !== 'object' || p === null || !place(p.n) || typeof p.name !== 'string' || typeof p.here !== 'boolean') return null;
   if (!Number.isInteger(p.wins) || !(p.vote === null || slug(p.vote))) return null;
-  return { n: p.n, name: tidyName(p.name), here: p.here, wins: p.wins, vote: p.vote, ...(p.pad === true && { pad: true as const }), ...(p.com === true && { com: true as const }) };
+  return { n: p.n, name: tidyName(p.name), here: p.here, wins: p.wins, vote: p.vote, ...(p.pad === true && { pad: true as const }), ...(HALVES.includes(p.keys!) && { keys: p.keys! }), ...(p.com === true && { com: true as const }) };
 }
 
 /** A page from before a game had options has none to tell. */

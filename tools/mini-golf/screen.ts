@@ -549,7 +549,7 @@ export function startScreen(): void {
     const keys = playing ? keyboardPlayer() : null;
     const view = s.phase === 'playing' ? panes(s).map((who) => {
       const seat = phones.taken.find((n) => playerOf(n) === who) ?? phones.taken.find((n) => !together() || n === who);
-      return { who, call: callFor(s, who), hint: by === 'camera' && bare[who] && meter?.who !== who ? watchedHint(s, who, bare[who].are, bare[who].power) : hintFor(s, who, seat !== undefined ? (phones.isPad(seat) ? 'pad' : 'phone') : pulling() ? 'touch' : keys === who ? 'keys' : 'later', meter?.who === who, handOf(who)), ready: mayPutt(s, who) };
+      return { who, call: callFor(s, who), hint: by === 'camera' && bare[who] && meter?.who !== who ? watchedHint(s, who, bare[who].are, bare[who].power) : hintFor(s, who, seat !== undefined ? (phones.isPad(seat) ? 'pad' : 'phone') : pulling() ? 'touch' : keys === who ? 'keys' : 'later', meter?.who === who, handOf(who), (text) => (seat === undefined ? text : phones.words(seat, text))), ready: mayPutt(s, who) };
     }) : [];
     const { cols, rows } = gridFor(Math.max(1, view.length), stage.clientWidth, stage.clientHeight);
     const key = JSON.stringify([cols, rows, s.phase, s.cards, s.config, s.hole, s.up, view, s.golfers.map((g, who) => [g.phase, g.putts, handOf(who)]), phones.taken, by]);

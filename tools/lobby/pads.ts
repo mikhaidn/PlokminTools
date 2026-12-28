@@ -1,5 +1,6 @@
 /** What a gamepad at the big screen does in the lobby. It says the same things as a phone, so everything a host can do works. Pure. */
 import type { PadKey, Way } from '../../src/motion/gamepad.ts';
+import { keyWords, type Half } from '../../src/motion/keyboard.ts';
 import { gameBy, POSTERS, posterSlug } from './games.ts';
 import { beside } from './layout.ts';
 import type { ToLobby } from './protocol.ts';
@@ -27,11 +28,14 @@ export interface PadMenu {
 }
 
 const LETTERS: Partial<Record<PadKey, string>> = { a: 'A', b: 'B', x: 'X', y: 'Y', start: 'Start' };
-/** "A: Start". When a second key does the same, it goes without saying. */
-export const keyTexts = ({ poster, keys }: PadMenu): string[] => [
-  ...(poster === undefined ? [] : ['Stick: Pick a game']),
-  ...keys.filter(({ does }, i) => keys.findIndex((k) => k.does === does) === i).map(({ key, does }) => `${LETTERS[key] ?? key}: ${does}`),
-];
+/** "A: Start". When a second key does the same, it goes without saying. `half` is for somebody at the keyboard, where Esc opens the menu. */
+export function keyTexts({ poster, keys }: PadMenu, half?: Half): string[] {
+  const words = (button: string) => (!half ? button : button === 'Start' ? 'Esc' : keyWords(half, button));
+  return [
+    ...(poster === undefined ? [] : [`${words('Stick')}: Pick a game`]),
+    ...keys.filter(({ does }, i) => keys.findIndex((k) => k.does === does) === i).map(({ key, does }) => `${words(LETTERS[key] ?? key)}: ${does}`),
+  ];
+}
 
 /** The one `by` places further, and round again at the end. */
 const next = <T>(list: readonly T[], now: number, by: number): T => list[(now + by + list.length) % list.length]!;

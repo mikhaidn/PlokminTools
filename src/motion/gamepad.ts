@@ -156,6 +156,8 @@ export interface PadHand {
 export interface PadGame {
   /** `seat` is whose it is, where that is known: a gamepad at the big screen. */
   hand(out: PadOut, seat: () => number | null): PadHand;
+  /** The stick aims, so a key in its place pushes it gently at first. */
+  gentle?: true;
   /** What the buttons do, in a few words each. */
   help: readonly (readonly [button: string, does: string])[];
 }

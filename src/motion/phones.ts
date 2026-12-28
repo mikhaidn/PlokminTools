@@ -4,6 +4,7 @@
  */
 import { comSkill, isComId, type ComGame, type ComHand } from './com.ts';
 import { helpLine, isPadId, ownPads, padId, padNumber, padOut, rumble, watchPads, type PadGame, type PadHand, type PadMoment, type PadSource } from './gamepad.ts';
+import { halfOfId, keyWords } from './keyboard.ts';
 import { host, type Link, type LinkHandlers } from './link.ts';
 import { lobbyScreen, type Aside, type AsideResult, type GameOptions } from './lobby.ts';
 import { music, setMusic, type Mood } from './music.ts';
@@ -205,7 +206,7 @@ export class Phones {
         on.pause?.(held);
       });
       if (on.pad) {
-        this.lobby.padHelp(on.pad.help);
+        this.lobby.padHelp(on.pad.help, on.pad.gentle ?? false);
         watchPads(this.lobby.pads, { moment: (index, m) => this.padAt(index)?.moment(m) });
       }
       if (on.com) this.letComsPlay();
@@ -278,9 +279,15 @@ export class Phones {
     return this.lobby !== null;
   }
 
-  /** Whether this player holds a gamepad at this screen, rather than a phone. */
+  /** Whether this player holds a gamepad at this screen, or plays with half its keyboard, rather than with a phone. */
   isPad(seat: Seat): boolean {
     return isPadId(this.seats.ids[seat] ?? '');
+  }
+
+  /** Something about a gamepad's buttons, in the words of whoever has this seat: keys, if they play with half a keyboard. */
+  words(seat: Seat, text: string): string {
+    const half = halfOfId(this.seats.ids[seat] ?? '');
+    return half ? keyWords(half, text) : text;
   }
 
   /** Whether the computer plays for this seat. */

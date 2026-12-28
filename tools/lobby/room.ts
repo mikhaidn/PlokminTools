@@ -1,4 +1,5 @@
 /** Who is in the room, who decides, and who plays next. Pure: every change returns a new room. */
+import type { Half } from '../../src/motion/keyboard.ts';
 import { MOST_SEATS } from '../../src/motion/seats.ts';
 import { COMPANY, COMS, gameBy, posterBy, posterSlug, type Game } from './games.ts';
 
@@ -12,6 +13,8 @@ export interface Person {
   vote: string | null;
   /** They have a gamepad at the big screen, and no phone. */
   pad?: true;
+  /** That gamepad is really this half of the keyboard. */
+  keys?: Half;
   /** The computer plays for them. They are only here for a game that the host wanted them in. */
   com?: true;
 }
@@ -114,10 +117,10 @@ export const isPlaying = (r: Room, n: number): boolean => r.seats.includes(n) ||
 export const comingBack = (r: Room, name: string): number | null => r.people.find((p) => !p.here && !p.pad && p.name.toLowerCase() === name.toLowerCase())?.n ?? null;
 
 /** Somebody new. */
-export function enter(r: Room, n: number, name: string, pad = false): Room {
+export function enter(r: Room, n: number, name: string, pad = false, keys: Half | null = null): Room {
   // They take over from whoever that was, so nobody has said yet that they are ready.
   const ready = r.ready.filter((x) => x !== n);
-  const people = [...r.people.filter((p) => p.n !== n), { n, name, here: true, wins: 0, vote: null, ...(pad && { pad }) }];
+  const people = [...r.people.filter((p) => p.n !== n), { n, name, here: true, wins: 0, vote: null, ...(pad && { pad }), ...(keys && { keys }) }];
   return passHost({ ...r, people, ready, line: [...r.line.filter((x) => x !== n), n] });
 }
 

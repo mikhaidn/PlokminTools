@@ -3,7 +3,8 @@ import { checkCommands, checking } from '../../src/camera/camera-check.ts';
 import { CameraKeeper } from '../../src/camera/keeper.ts';
 import { answerCode, isCode, newCode } from '../../src/motion/code.ts';
 import { comId, isComId, SKILLS } from '../../src/motion/com.ts';
-import { helpLine, isPadId, ownPads, padId, Steps, watchPads, type PadGame, type PadMoment } from '../../src/motion/gamepad.ts';
+import { helpLine, isPadId, ownPads, padId, Steps, watchPads, type PadGame, type PadMoment, type PadSource } from '../../src/motion/gamepad.ts';
+import { HALF_NAMES, HALVES, halfId, halfNumber, halfOfId, Keyboard, keyHelp, type Half } from '../../src/motion/keyboard.ts';
 import { host, type Link, type LinkHandlers } from '../../src/motion/link.ts';
 import type { Aside, AsideResult, GameOptions, LobbyScreen } from '../../src/motion/lobby.ts';
 import { music, setMusic } from '../../src/motion/music.ts';
@@ -153,7 +154,7 @@ export function startLobby(): () => boolean {
     ids.set(n, id);
     quietSince.delete(n);
     if (before && before !== link) part(before, { r: 'out', why: 'moved' });
-    const next = known === undefined ? R.enter(room, n, name, pad) : R.setHere(room, n, true);
+    const next = known === undefined ? R.enter(room, n, name, pad, halfOfId(id)) : R.setHere(room, n, true);
     // The same room again is news to a phone that has just come back.
     if (next === room) send(link, { r: 'room', me: n, room });
     else set(R.joinIn(next, n));
@@ -176,6 +177,8 @@ export function startLobby(): () => boolean {
 
   function remove(n: number, tell: boolean): void {
     const link = links.get(n);
+    const half = halfOfId(ids.get(n) ?? '');
+    if (half) keyboard.leave(half);
     links.delete(n);
     ids.delete(n);
     quietSince.delete(n);
@@ -213,7 +216,7 @@ export function startLobby(): () => boolean {
   }
   let game: Running | null = null;
   /** The game that has put another one on, and waits for it. */
-  let behind: { game: Running; options: GameOptions; help: PadGame['help']; done(result: AsideResult | null): void } | null = null;
+  let behind: { game: Running; options: GameOptions; pad: typeof padGame; done(result: AsideResult | null): void } | null = null;
 
   /** What each gamepad's connection would be, if it needed one, by its number. */
   const padLinks = new Map<number, Link>();
@@ -222,7 +225,10 @@ export function startLobby(): () => boolean {
   let row = 0;
   /** Which host has the settings open in the lobby, with a gamepad. */
   let settingsOf: number | null = null;
-  let padHelp: PadGame['help'] = [];
+  let padGame: Pick<PadGame, 'help' | 'gentle'> = { help: [] };
+  const keyboard = new Keyboard();
+  /** The keyboard counts as one or two of them. */
+  const allPads: PadSource = () => [...ownPads(), ...keyboard.pads(performance.now())];
   let helpUntil = 0;
   let calmAt = 0;
   /** Who has played what with a gamepad. */
@@ -273,9 +279,10 @@ export function startLobby(): () => boolean {
     const screen: LobbyScreen = {
       colours,
       host(handlers) {
-        // The mouse over a game is the game's, so its page has to say that it moves.
+        // The mouse over a game is the game's, so its page has to say that it moves. So are the keys.
         const page = place.querySelector('iframe')?.contentWindow;
         if (page) watchMouse(page);
+        if (page) watchKeys(page);
         // After the game's page has finished setting up.
         queueMicrotask(() => {
           if (over) return;
@@ -312,15 +319,15 @@ export function startLobby(): () => boolean {
         setTimeout(() => game === running && endAside(result), ASIDE_MS);
       },
       aside: (ask) => (game === running ? putAside(ask, chairs) : Promise.resolve(null)),
-      pads: () => (!over && room.phase === 'play' && !room.paused ? ownPads() : []),
-      padHelp(help) {
+      pads: () => (!over && room.phase === 'play' && !room.paused ? allPads() : []),
+      padHelp(help, gentle) {
         if (over) return;
-        padHelp = help;
+        padGame = { help, ...(gentle && { gentle }) };
         draw();
       },
     };
     window.plokminLobby = { screen };
-    padHelp = [];
+    padGame = { help: [] };
     trouble = '';
     openGame(place, gameBy(room.pick), {
       answered: () => on !== null,
@@ -369,7 +376,7 @@ export function startLobby(): () => boolean {
     if (next === room || !game) return Promise.resolve(null);
     const from = game;
     return new Promise((done) => {
-      behind = { game: from, options: ask.options, help: padHelp, done };
+      behind = { game: from, options: ask.options, pad: padGame, done };
       game = null;
       set(next);
       putOn();
@@ -378,11 +385,11 @@ export function startLobby(): () => boolean {
 
   function endAside(result: AsideResult | null): void {
     if (!behind) return;
-    const { game: outer, help, done } = behind;
+    const { game: outer, pad, done } = behind;
     behind = null;
     game?.close();
     game = outer;
-    padHelp = help;
+    padGame = pad;
     trouble = '';
     set(R.resume(room));
     // Phones open the game's page again and introduce themselves. Gamepads have no page.
@@ -560,7 +567,7 @@ export function startLobby(): () => boolean {
 
   // ---------- Gamepads at this screen ----------
 
-  watchPads(ownPads, {
+  watchPads(allPads, {
     moment(index, m) {
       const link = padLinks.get(index);
       const n = link && placeOf(link);
@@ -583,13 +590,13 @@ export function startLobby(): () => boolean {
   }
 
   function padMoment(n: number, m: PadMoment): void {
+    if (!steps.has(n)) steps.set(n, new Steps());
+    const way = steps.get(n)!.feed(m);
     // What a host's gamepad can do and the buttons for the mouse are in the same place, for whichever was used last.
-    if (mouse && n === room.host && m.down.size) {
+    if (mouse && n === room.host && (m.down.size || way)) {
       mouse = false;
       draw();
     }
-    if (!steps.has(n)) steps.set(n, new Steps());
-    const way = steps.get(n)!.feed(m);
     const menu = padMenu(room, n, settingsOf === n);
     if (room.phase === 'over' && m.t < calmAt) return;
     const key = menu.keys.find((k) => m.pressed(k.key));
@@ -604,6 +611,52 @@ export function startLobby(): () => boolean {
     if (say) heard(n, say);
     draw();
   }
+
+  // ---------- The keyboard at this screen, which is one gamepad or two ----------
+
+  function keysIn(half: Half): void {
+    const link: Link = { ...SILENT };
+    keyboard.join(half);
+    padLinks.set(halfNumber(half), link);
+    enter(link, halfId(half), HALF_NAMES[half]);
+    if (placeOf(link) !== null) return;
+    padLinks.delete(halfNumber(half));
+    keyboard.leave(half);
+    throw new Error('The room is full');
+  }
+
+  /** Whether keys are for something else now: a menu, a box to type in, a question. */
+  const keysElsewhere = (e: KeyboardEvent, at: Window) => {
+    const target = e.target as Element | null;
+    return e.ctrlKey || e.metaKey || e.altKey || menuOpen() || checking() || !!target?.closest?.('input, select, textarea, [contenteditable]') || !!document.querySelector('dialog[open]') || !!at.document.querySelector('dialog[open]');
+  };
+
+  /** Before anything on the page hears of them, so that Space doesn't press a button as well. */
+  function watchKeys(at: Window): void {
+    const mine = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    at.addEventListener('keydown', (e) => {
+      if (!keyboard.halves.size || keysElsewhere(e, at)) return;
+      if (e.code === 'Escape' && R.running(room)) {
+        mine(e);
+        return setMenu(true);
+      }
+      const joins = keyboard.invites(e.code) && room.phase === 'choose' && R.placeFor(room) !== null;
+      if (!joins && !keyboard.has(e.code)) return;
+      mine(e);
+      allowSound();
+      if (joins) keysIn('right');
+      else if (!e.repeat) keyboard.press(e.code, performance.now());
+    }, true);
+    at.addEventListener('keyup', (e) => {
+      if (keyboard.has(e.code) && !keysElsewhere(e, at)) mine(e);
+      keyboard.release(e.code, performance.now());
+    }, true);
+    at.addEventListener('blur', () => keyboard.clear());
+  }
+  watchKeys(window);
 
   const wayIn = $('#way-in').textContent;
   let offline: ReturnType<typeof setTimeout> | undefined;
@@ -655,14 +708,14 @@ export function startLobby(): () => boolean {
   }
 
   /** The menu of whoever holds a gamepad, on the big screen because they have no other. */
-  function drawPadMenu(into: HTMLElement, menu: PadMenu | null, note = ''): void {
+  function drawPadMenu(into: HTMLElement, menu: PadMenu | null, half?: Half, note = ''): void {
     into.hidden = !menu?.keys.length && !menu?.rows.length;
     if (!menu || into.hidden) return into.replaceChildren();
     const at = menu.poster === undefined ? Math.min(row, menu.rows.length - 1) : -1;
     into.replaceChildren(
       ...(menu.rows.length ? [h('ul', {}, ...menu.rows.map((r, i) => h('li', { className: i === at ? 'is-marked' : '' }, h('span', {}, r.name), h('strong', {}, r.value))))] : []),
       ...(note ? [h('p', {}, note)] : []),
-      h('p', { className: 'pad-keys' }, ...keyTexts(menu).map((text) => h('span', {}, text))),
+      h('p', { className: 'pad-keys' }, ...keyTexts(menu, half).map((text) => h('span', {}, text))),
     );
   }
 
@@ -707,7 +760,24 @@ export function startLobby(): () => boolean {
     $('#mouse-vote').hidden = !vote;
     $('#mouse-vote').textContent = vote === 'close' ? 'End the vote' : 'Hold a vote';
     $('#mouse-vote').dataset.cmd = `vote ${vote === 'close' ? 'off' : 'on'}`;
+    $('#mouse-keyboard').hidden = keyboard.halves.has('left') || R.placeFor(room) === null;
+    $('#mouse-second').hidden = !keyboard.halves.has('left') || keyboard.halves.has('right') || R.placeFor(room) === null;
     $('#mouse-menu').hidden = !R.running(room);
+  }
+
+  /** One line for everybody who has a gamepad, and one for each half of the keyboard. */
+  function drawPadHelp(hosted: boolean): void {
+    const playing = padsPlaying();
+    const kinds = [...(playing.some((p) => !p.keys) ? [null] : []), ...playing.flatMap((p) => p.keys ?? [])];
+    const menu = hosted && room.phase === 'play';
+    $('#pad-help').replaceChildren(
+      ...kinds.map((half) => {
+        const line = [helpLine(half ? keyHelp(half, padGame.help) : padGame.help), ...(half || menu ? [`${half ? 'Esc' : 'Start'}: menu`] : [])].join(' · ');
+        const who = half ? HALF_NAMES[half] : 'Gamepad';
+        // "WASD: aim" says whose line it is already.
+        return h('span', {}, ...(kinds.length < 2 ? [line] : [h('strong', {}, who), line.startsWith(who) ? line.slice(who.length) : ` ${line}`]));
+      }),
+    );
   }
 
   /** Most browsers keep a page silent until somebody has touched it, and here everybody is holding a phone instead. After that the same button is for the music. */
@@ -716,6 +786,14 @@ export function startLobby(): () => boolean {
     button.hidden = !loudness();
     button.textContent = !soundAllowed() ? 'Click for sound' : withMusic() ? 'Stop music' : 'Play music';
     button.dataset.cmd = !soundAllowed() ? 'sound' : `option music ${withMusic() ? 'off' : 'on'}`;
+  }
+
+  /** Somebody has clicked, or pressed a key. */
+  function allowSound(by = 'keydown'): void {
+    // Not every key counts: Escape doesn't.
+    if (by === 'keydown' && navigator.userActivation?.hasBeenActive === false) return;
+    unlockSound();
+    playMusic();
   }
 
   /** Music from the start, softer while phones are being picked up. Then the game has its own. */
@@ -738,6 +816,7 @@ export function startLobby(): () => boolean {
   }
 
   function draw(): void {
+    keyboard.gentle = room.phase === 'play' && !!padGame.gentle;
     restCamera();
     playMusic();
     drawSound();
@@ -793,15 +872,16 @@ export function startLobby(): () => boolean {
     $('#card').classList.toggle('is-paused', room.phase === 'play');
     $('#card-title').textContent = card?.title ?? '';
     $('#card-detail').textContent = (room.phase === 'ready' && trouble) || card?.detail || '';
+    const hostKeys = R.person(room, room.host)?.keys;
     const hostPad = R.person(room, room.host)?.pad ? room.host : null;
     const menu = hostPad === null ? null : padMenu(room, hostPad, settingsOf === hostPad);
-    drawPadMenu($('#pad-menu'), choosing && !mouse ? menu : null);
+    drawPadMenu($('#pad-menu'), choosing && !mouse ? menu : null, hostKeys);
     // Anybody with a gamepad says when they are ready, with the same button as the host.
     const unready = room.phase === 'ready' && !room.paused ? padsPlaying().find((p) => !room.ready.includes(p.n)) : undefined;
-    drawPadMenu($('#card-pads'), unready ? padMenu(room, unready.n) : card && !(mouse && room.phase === 'over') ? menu : null, hostPad === null ? '' : menuFor(room, hostPad)?.note);
+    drawPadMenu($('#card-pads'), unready ? padMenu(room, unready.n) : card && !(mouse && room.phase === 'over') ? menu : null, unready ? unready.keys : hostKeys, hostPad === null ? '' : menuFor(room, hostPad)?.note);
     const help = padsPlaying().length > 0 && (room.phase === 'ready' || (room.phase === 'play' && (room.paused || performance.now() < helpUntil)));
-    $('#pad-help').hidden = !help || !padHelp.length;
-    $('#pad-help').textContent = `${helpLine(padHelp)}${hostPad !== null && room.phase === 'play' ? ' · Start: menu' : ''}`;
+    $('#pad-help').hidden = !help || !padGame.help.length;
+    if (help) drawPadHelp(hostPad !== null);
     const shown = room.phase === 'ready' ? room.seats : [];
     $('#card-people').replaceChildren(
       ...shown.flatMap((n) => {
@@ -865,6 +945,19 @@ export function startLobby(): () => boolean {
       { id: 'back', title: 'Back to the lobby', enabled: () => room.phase !== 'choose', run: goBack },
       { id: 'host', title: 'Make someone the host', args: '<name>', run: (a) => set(R.makeHost(room, someone(a))) },
       { id: 'remove', title: 'Take someone out of the room', args: '<name>', run: (a) => remove(someone(a), true) },
+      { id: 'keyboard', title: 'Play with the keyboard, or half of it', args: '<join | second | leave>', run: (a) => {
+        if (a !== 'join' && a !== 'second' && a !== 'leave') throw new Error('Join, let a second person join, or leave');
+        if (a === 'leave') {
+          const mine = [...ids].filter(([, id]) => halfOfId(id));
+          if (!mine.length) throw new Error('Nobody plays with the keyboard');
+          for (const [n] of mine) remove(n, false);
+          return;
+        }
+        const half = a === 'join' ? 'left' : 'right';
+        if (keyboard.halves.has(half)) throw new Error(`${HALF_NAMES[half]} is in already`);
+        keysIn(half);
+        if (half === 'left' && !keyboard.halves.has('right')) return 'You’re WASD. A second person can join by pressing , (comma).';
+      } },
       { id: 'copy-link', title: 'Copy the link for phones', run: async () => {
         await navigator.clipboard.writeText(joinUrl);
         return 'Link copied. Anyone who has it can join.';
@@ -878,13 +971,7 @@ export function startLobby(): () => boolean {
     },
   );
 
-  for (const event of ['pointerup', 'keydown'])
-    document.addEventListener(event, () => {
-      // Not every key counts: Escape doesn't.
-      if (event === 'keydown' && navigator.userActivation?.hasBeenActive === false) return;
-      unlockSound();
-      playMusic();
-    });
+  for (const event of ['pointerup', 'keydown']) document.addEventListener(event, (e) => allowSound(e.type));
   // An installed app, or a site that is played on a lot, may start by itself.
   // The click that allows it is still going on then, and isn't meant for the music.
   watchSound(() => setTimeout(drawSound, CLICK_MS));
@@ -893,5 +980,7 @@ export function startLobby(): () => boolean {
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && stayAwake());
   stayAwake();
   draw();
+  // Whoever played with the keyboard before a reload still does.
+  for (const half of HALVES) if ([...ids].some(([n, id]) => id === halfId(half) && R.person(room, n))) keysIn(half);
   return () => room.phase === 'choose';
 }

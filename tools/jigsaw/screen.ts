@@ -62,6 +62,7 @@ export function startScreen(): void {
     },
     pad: {
       help: HELP,
+      gentle: true,
       hand: (_, seat) => ({
         moment: (m) => {
           const hand = seat();

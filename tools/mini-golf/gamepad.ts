@@ -8,6 +8,7 @@ const TURNING = 0.7;
 const GENTLEST = 0.03;
 
 export const putterPad: PadGame = {
+  gentle: true,
   help: [['Left stick', 'aim'], ['LB, RB', 'turn around the ball'], ['Hold A', 'swing back, let go to putt'], ['B', 'cancel']],
   hand: (out) => {
     const windup = new Windup(METER_MS);

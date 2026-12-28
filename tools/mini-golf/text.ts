@@ -94,12 +94,12 @@ export interface Hand {
 const EMPTY: Hand = { locked: false, practice: null };
 const rolls = (power: number) => `about ${reachOf(power).toFixed(1)} m on the flat`;
 
-/** One line under a ball that is waiting: what to do, for whoever putts it. */
-export function hintFor(s: GameState, who: number, by: 'phone' | 'pad' | 'touch' | 'keys' | 'later', meter: boolean, hand: Hand = EMPTY): string {
+/** One line under a ball that is waiting: what to do, for whoever putts it. `words` has what a gamepad's buttons are called. */
+export function hintFor(s: GameState, who: number, by: 'phone' | 'pad' | 'touch' | 'keys' | 'later', meter: boolean, hand: Hand = EMPTY, words = (text: string) => text): string {
   if (!mayPutt(s, who)) return '';
   const name = s.config.mode === 'turns' && s.config.players > 1 ? `${playerName(s, who)}: ` : '';
   if (by === 'later') return 'Up next';
-  if (by === 'pad') return `${name}Stick to aim, LB RB turn, hold A and let go to putt`;
+  if (by === 'pad') return name + words('Stick to aim, LB RB turn, hold A and let go to putt');
   if (by === 'touch') return `${name}Pull back anywhere and let go`;
   if (by === 'keys') return name + (meter ? 'Space to putt' : '← → aim, Q E turn, Space to swing');
   if (hand.locked) return `${name}Line locked. Swing back and through`;
