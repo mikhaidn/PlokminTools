@@ -18,8 +18,8 @@ import { drawFigure } from './figure.ts';
 import { openGame } from './frame.ts';
 import { ANY_GAME, gameBy, optionOf, posterBy, POSTERS, posterSlug, SOUND } from './games.ts';
 import { readFromLobby, type ToLobby } from './protocol.ts';
-import { person, running, type Person, type Room } from './room.ts';
-import { alwaysNow, menuFor, optionsNow, phoneScreen, pictureOf, SKIP, soundNow, troubleText, winsText, type Setting } from './text.ts';
+import { canLineUp, person, running, type Person, type Room } from './room.ts';
+import { alwaysNow, menuFor, optionsNow, phoneLineup, phoneScreen, pictureOf, SKIP, soundNow, troubleText, winsText, type Setting } from './text.ts';
 
 /** Per tab, so two tabs can be two people, and in this browser, for when a new tab wants its old place. */
 const ME_KEY = 'plokmin:lobby:me';
@@ -34,7 +34,7 @@ interface Me {
   id: string;
   name: string;
 }
-type View = 'join' | 'wait' | 'room' | 'people' | 'menu' | 'game' | 'out';
+type View = 'join' | 'wait' | 'room' | 'people' | 'lineup' | 'menu' | 'game' | 'out';
 
 function readMe(store: Storage): Me | null {
   try {
@@ -171,7 +171,10 @@ function draw(): void {
   if (screen.view === 'game') openRound(now);
   else closeRound();
   const menu = menuFor(now, place);
-  show(menu ? 'menu' : showPeople ? 'people' : screen.view === 'game' ? 'game' : 'room');
+  const lineup = phoneLineup(now, place);
+  // Whoever comes back from it wants to see the lobby.
+  if (lineup) showPeople = false;
+  show(lineup ? 'lineup' : menu ? 'menu' : showPeople ? 'people' : screen.view === 'game' ? 'game' : 'room');
   page.dataset.screen = screen.view;
   // The game stays where it is under the menu, so it keeps its sensors.
   page.toggleAttribute('data-in-game', screen.view === 'game');
@@ -219,6 +222,13 @@ function draw(): void {
     $<HTMLButtonElement>(id).disabled = !screen.start?.enabled;
   }
   $('#back').hidden = !screen.back;
+  $('#come-in').hidden = !mine?.out;
+  $('#recalibrate').hidden = !host || !canLineUp(now);
+  $('#lineup-title').textContent = lineup?.title ?? '';
+  $('#lineup-detail').textContent = lineup?.detail ?? '';
+  $('#lineup-in').hidden = !lineup?.press;
+  $('#lineup-host').hidden = !host;
+  $<HTMLButtonElement>('#lineup-done').disabled = !lineup?.done;
   $('#menu-button').hidden = $('#bar-menu').hidden = !screen.menu;
   $('#bar-people').hidden = screen.menu;
   $('#menu-title').textContent = menu?.title ?? '';
@@ -439,6 +449,11 @@ const palette = installPalette([
     draw();
   } },
   { id: 'remove', title: 'Take someone out of the room', args: '<number>', enabled: hosting, run: (a) => say({ r: 'remove', n: number(a) }) },
+  { id: 'here', title: 'Be the next player, or stop sitting out', enabled: inRoom, run: () => say({ r: 'here' }) },
+  { id: 'recalibrate', title: 'Everybody presses in the order they want to play', args: '<open | done | cancel>', enabled: hosting, run: (a) => {
+    if (a !== 'open' && a !== 'done' && a !== 'cancel') throw new Error('Open it, or say that it is done, or cancel it');
+    say({ r: 'lineup', to: a });
+  } },
   { id: 'leave', title: 'Leave the room', enabled: inRoom, run: () => {
     say({ r: 'leave' });
     sessionStorage.removeItem(ME_KEY);

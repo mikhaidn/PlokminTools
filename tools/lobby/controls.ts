@@ -1,7 +1,7 @@
 /** What a host chooses with, on their phone and on the big screen alike. `cmd` is the command that a button runs there. */
 import { h } from '../../src/shared/dom.ts';
 import { COLOURS } from './colours.ts';
-import type { Person, Room } from './room.ts';
+import { playerNumber, type Person, type Room } from './room.ts';
 import { winsText, type Setting } from './text.ts';
 
 /** Only when `key` changes, so that a button keeps its focus, and isn't gone in the middle of a click. */
@@ -26,13 +26,13 @@ export function drawOptions(into: HTMLElement, found: readonly Setting[] | null,
 
 /** Everybody in `people`, with buttons to hand over the host's role and to take somebody out. `me` is on their own phone, and `may` is whether they are the host. */
 export function drawPeople(into: HTMLElement, r: Room, people: readonly Person[], { me = null, may, cmd }: { me?: number | null; may: boolean; cmd(does: 'host' | 'remove', p: Person): string }): void {
-  redraw(into, JSON.stringify([people, r.host, may]), () =>
+  redraw(into, JSON.stringify([people.map((p) => [p, playerNumber(r, p.n)]), r.host, may]), () =>
     people.map((p) =>
       h(
         'li',
         { className: p.here ? '' : 'is-away' },
         h('span', { className: 'dot', style: `background: ${COLOURS[p.n]}` }),
-        h('span', { className: 'who-text' }, h('strong', {}, p.name), h('span', {}, [p.n === me ? 'You' : '', p.keys ? 'Keyboard' : p.pad ? 'Gamepad' : '', p.com ? 'Computer' : '', p.n === r.host ? 'Host' : '', p.here ? '' : 'Away', winsText(p.wins)].filter(Boolean).join(', '))),
+        h('span', { className: 'who-text' }, h('strong', {}, p.name), h('span', {}, [p.n === me ? 'You' : '', p.out ? 'Sitting out' : `Player ${playerNumber(r, p.n)}`, p.keys ? 'Keyboard' : p.pad ? 'Gamepad' : '', p.com ? 'Computer' : '', p.n === r.host ? 'Host' : '', p.here ? '' : 'Away', winsText(p.wins)].filter(Boolean).join(', '))),
         ...(may && p.n !== me
           ? [
               h('button', { type: 'button', className: 'line-button', disabled: !p.here || !!p.com || p.n === r.host, dataset: { cmd: cmd('host', p) }, ariaLabel: `Make ${p.name} the host` }, 'Make host'),

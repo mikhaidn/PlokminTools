@@ -643,6 +643,68 @@ body.hand {
   width: calc(26 * var(--u));
   height: calc(26 * var(--u));
 }
+/* Everybody presses in the order they want to play. */
+.menu-page.lineup {
+  grid-template-columns: 1fr;
+  gap: calc(22 * var(--u));
+  justify-items: center;
+  text-align: center;
+}
+.lineup h2 {
+  font-size: calc(56 * var(--u));
+}
+.lineup p {
+  max-width: calc(1100 * var(--u));
+  font-size: calc(30 * var(--u));
+  line-height: 1.35;
+}
+.lineup ol {
+  display: flex;
+  /* Four in a row. */
+  max-width: calc(960 * var(--u));
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(20 * var(--u));
+  margin: calc(10 * var(--u)) 0;
+  padding: 0;
+  list-style: none;
+}
+.lineup li {
+  display: grid;
+  gap: calc(6 * var(--u));
+  box-sizing: border-box;
+  width: calc(220 * var(--u));
+  padding: calc(14 * var(--u)) calc(12 * var(--u)) calc(16 * var(--u));
+  border: calc(5 * var(--u)) dashed var(--lb-ink);
+  border-radius: calc(20 * var(--u));
+}
+.lineup li.is-in {
+  color: var(--on-them);
+  background: var(--them);
+  border-style: solid;
+}
+.lineup li strong {
+  font-family: var(--lb-loud);
+  font-size: calc(72 * var(--u));
+  font-weight: 400;
+  line-height: 1.1;
+}
+.lineup li span {
+  overflow: hidden;
+  font-size: calc(28 * var(--u));
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv .lineup .card-mouse .big-button {
+  min-width: calc(220 * var(--u));
+  color: var(--lb-cream);
+  background: var(--lb-ink);
+}
+.tv .lineup .card-mouse .big-button:disabled {
+  color: var(--lb-ink);
+  background: rgb(255 255 255 / 0.45);
+}
 /* For whoever walks in: the code to scan, or the address and the letters to type. */
 .join {
   --j: calc(1.4 * var(--u));
@@ -794,6 +856,7 @@ body.hand {
 .me[data-view='room'] [data-for='room'],
 .me[data-view='people'] [data-for='people'],
 .me[data-view='menu'] [data-for='menu'],
+.me[data-view='lineup'] [data-for='lineup'],
 .me[data-in-game] [data-for='game'],
 .me[data-view='game'] [data-for='game'],
 .me[data-view='out'] [data-for='out'] {
@@ -903,6 +966,12 @@ body.hand {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+.lineup-in {
+  flex: 1;
+  font-family: var(--lb-loud);
+  font-size: 3rem;
+  font-weight: 400;
 }
 .pair-of-buttons.is-one {
   grid-template-columns: 1fr;

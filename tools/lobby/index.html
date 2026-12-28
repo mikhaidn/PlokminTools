@@ -78,6 +78,19 @@
           <h2>In the room</h2>
           <p id="menu-nobody">Nobody has joined yet.</p>
           <ul id="menu-people" class="people"></ul>
+          <button id="menu-lineup" class="line-button" type="button" data-cmd="recalibrate">Recalibrate players</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="lineup" class="menu" role="dialog" aria-labelledby="lineup-title" hidden>
+      <div class="menu-page lineup">
+        <h2 id="lineup-title"></h2>
+        <p id="lineup-detail"></p>
+        <ol id="lineup-people" aria-live="polite"></ol>
+        <div class="card-mouse">
+          <button id="lineup-done" class="big-button" type="button" data-cmd="recalibrate done">Done</button>
+          <button class="line-button" type="button" data-cmd="recalibrate cancel">Cancel</button>
         </div>
       </div>
     </section>
