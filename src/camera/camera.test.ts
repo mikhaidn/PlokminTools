@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bodyOf, sizeOf } from './body.ts';
-import { fitOf, judge, outlines } from './check.ts';
+import { fitOf, judge, outlines, rateOf } from './check.ts';
 import { BEAT_MS, BEATS, Claps, lateness } from './clap.ts';
 import { Places } from './places.ts';
 import { handsUp, Swipes, type Swipe } from './swipe.ts';
@@ -166,4 +166,18 @@ it('the verdict goes by the weakest part, and says what helps', () => {
   expect(dim.findings.filter((f) => f.tip).map((f) => f.what)).toEqual(['light', 'rate']);
   expect(judge({ rate: 30, light: 0.4, lag: null }).grade).toBe('fair');
   expect(judge({ rate: 6, light: 0.4, lag: 150 }).grade).toBe('poor');
+});
+
+it('pictures a second don’t suffer from a slow start', () => {
+  const steady = Array.from({ length: 20 }, (_, i) => 3000 + i * 40);
+  expect(rateOf([0, 1500, ...steady])).toBeCloseTo(25);
+  expect(rateOf([0])).toBe(0);
+});
+
+it('with room for anybody, only the distance matters', () => {
+  const [outline] = outlines(1, WIDE, 'arms');
+  const aside = body({ x: 0.4, size: outline!.size });
+  expect(fitOf(aside, outline!, 'arms')).toBe('right');
+  expect(fitOf(aside, outline!, 'arms', true)).toBe('ok');
+  expect(fitOf(body({ x: 0.4, size: 0.05 }), outline!, 'arms', true)).toBe('closer');
 });

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#b3a1f7" />
+    <meta name="description" content="Every game you play with your body in front of the camera, one after the other, without touching anything." />
+    <title>Bare Hands · Plokmin Tools</title>
+    <link rel="icon" href="/icons/bare-hands.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/bare-hands-192.png" />
+    <link rel="manifest" href="/tools/bare-hands/manifest.webmanifest" />
+  </head>
+  <body class="bare">
+    <main id="room" class="room" data-view="off">
+      <div class="wall" aria-hidden="true"></div>
+      <div id="frame" class="stage-frame"></div>
+      <section id="view" class="view" aria-live="polite"></section>
+      <canvas id="shadows" class="shadows" aria-hidden="true"></canvas>
+      <button class="leave" type="button" data-cmd="games">All games <kbd>Esc</kbd></button>
+      <footer class="foot">
+        <a href="../../">All tools</a>
+        <button id="sound" type="button" data-cmd="music"></button>
+        <button class="for-on" type="button" data-cmd="check-camera">Check the camera</button>
+        <button class="for-on" type="button" data-cmd="turn-off">Turn the camera off</button>
+        <a href="../lobby/">Play with phones in the Game Lobby</a>
+      </footer>
+      <p id="stats" class="stats" hidden></p>
+      <div id="check" class="check-place"></div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

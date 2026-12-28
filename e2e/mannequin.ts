@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-/** What each of them does: stand still, clap on the beats of the camera check, swing both arms, hold both hands up, bat at every pitch that isn't wild, throw whenever the ball is theirs, or take a disc, reach back and fling it. */
-export type Doing = 'stand' | 'clap' | 'swing' | 'up' | 'bat' | 'throw' | 'fling';
+/** What each of them does: stand still, clap on the beats of the camera check, swing both arms, hold both hands up, bat at every pitch that isn't wild, throw whenever the ball is theirs, take a disc, reach back and fling it, or hold one hand out to that side of the screen. */
+export type Doing = 'stand' | 'clap' | 'swing' | 'up' | 'bat' | 'throw' | 'fling' | 'left' | 'right';
 export interface Mannequin {
   /** Between the shoulders, 0 to 1 across the camera's own picture, and the length of the upper body in its heights. */
   x: number;
@@ -15,8 +15,9 @@ export async function putMannequins(page: Page, people: readonly Mannequin[], { 
     ({ people, clapsLate, light }) => {
       const W = 640;
       const H = 360;
-      const w = window as typeof window & { mannequins?: typeof people };
+      const w = window as typeof window & { mannequins?: typeof people; asked?: number };
       w.mannequins = people;
+      w.asked = 0;
       const canvas = document.createElement('canvas');
       Object.assign(canvas, { width: W, height: H });
       const c = canvas.getContext('2d')!;
@@ -75,6 +76,7 @@ export async function putMannequins(page: Page, people: readonly Mannequin[], { 
           }
         }
         if (doing === 'up') return [0.1, -0.95];
+        if (doing === 'left' || doing === 'right') return (doing === 'left') === side > 0 ? [0.8, 0] : [0.15, 0.95];
         if (doing === 'swing') {
           // In the picture: both sweep from side to side and up and down, out of step.
           const p = t / 1000;
@@ -209,11 +211,24 @@ export async function putMannequins(page: Page, people: readonly Mannequin[], { 
       }
       draw();
       setInterval(draw, 25);
-      navigator.mediaDevices.getUserMedia = () => Promise.resolve(canvas.captureStream(40));
+      navigator.mediaDevices.getUserMedia = () => {
+        w.asked!++;
+        const stream = canvas.captureStream(40);
+        // Every camera has a name that stays the same. A canvas has a new one each time.
+        Object.defineProperty(stream.getVideoTracks()[0]!, 'label', { value: 'Mannequin' });
+        return Promise.resolve(stream);
+      };
     },
     { people: people.map((p) => ({ ...p })), clapsLate, light },
   );
 }
+
+/** As if the mannequins' camera had been checked before, so nobody has to clap. */
+export const knowLag = (page: Page, ms = 150): Promise<unknown> =>
+  page.addInitScript((lag) => localStorage.getItem('plokmin:camera-lag') ?? localStorage.setItem('plokmin:camera-lag', lag), JSON.stringify({ ms, of: 'Mannequin' }));
+
+/** How often a page has asked for the camera. */
+export const asked = (page: Page): Promise<number> => page.evaluate(() => (window as typeof window & { asked?: number }).asked!);
 
 /** All of them, or only one. */
 export const tell = (page: Page, doing: Doing, who?: number): Promise<void> =>

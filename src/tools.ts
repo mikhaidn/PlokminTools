@@ -13,6 +13,8 @@ export interface Tool {
   icon: string;
   tags: string[];
   status: ToolStatus;
+  /** The slug of a tool that opens this one. The launcher then only lists it when somebody searches. */
+  within?: string;
 }
 
 export const tools: Tool[] = [
@@ -46,6 +48,14 @@ export const tools: Tool[] = [
     description: 'One room for every game. Everybody joins once with their phone, and the host picks what to play or puts it to a vote.',
     icon: '🛋️',
     tags: ['game', 'party', 'multiplayer', 'phone', 'host', 'room', 'tennis', 'kendo', 'bowling'],
+    status: 'beta',
+  },
+  {
+    slug: 'bare-hands',
+    name: 'Bare Hands',
+    description: 'All the camera games in one place. Turn the camera on once, then choose, play and change games with your hands, one or two of you.',
+    icon: '🙌',
+    tags: ['camera', 'body', 'hands', 'kinect', 'motion', 'game', 'party', 'hands-free', 'multiplayer'],
     status: 'beta',
   },
   {
@@ -183,6 +193,7 @@ export const tools: Tool[] = [
     icon: '🍎',
     tags: ['fruit', 'slice', 'camera', 'body', 'hands', 'kinect', 'game', 'swipe', 'party', 'multiplayer'],
     status: 'beta',
+    within: 'bare-hands',
   },
   {
     slug: 'long-gone',
@@ -191,6 +202,7 @@ export const tools: Tool[] = [
     icon: '⚾',
     tags: ['baseball', 'bat', 'home run', 'camera', 'body', 'hands', 'kinect', 'game', 'phone', 'gyro', 'swing', 'gamepad', 'party', 'multiplayer'],
     status: 'beta',
+    within: 'bare-hands',
   },
   {
     slug: 'fetch',
@@ -199,6 +211,7 @@ export const tools: Tool[] = [
     icon: '🥏',
     tags: ['frisbee', 'disc golf', 'golf', 'dog', 'throw', 'grab', 'camera', 'body', 'hands', 'kinect', 'game', 'phone', 'gyro', 'swipe', 'gamepad', 'party', 'multiplayer'],
     status: 'beta',
+    within: 'bare-hands',
   },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];

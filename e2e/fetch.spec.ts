@@ -127,7 +127,8 @@ test('in the lobby, phones take over when the camera won’t, and the host can s
   await phone.getByLabel('Your name').fill('Ana');
   await phone.getByRole('button', { name: 'Join' }).click();
   await expect(phone.locator('#phone')).toHaveClass(/is-linked/, { timeout: 15_000 });
-  await phone.getByRole('button', { name: /^Fetch/ }).click();
+  await phone.getByRole('button', { name: 'Bare Hands' }).click();
+  await phone.getByRole('button', { name: 'Fetch', exact: true }).click();
   await phone.getByRole('button', { name: 'Start Fetch' }).click();
   const tv = page.frameLocator('#frame iframe');
   await expect(tv.locator('.stage')).toHaveAttribute('data-phase', 'playing', { timeout: 20_000 });

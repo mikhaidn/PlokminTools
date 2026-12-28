@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Plokmin Bare Hands",
+  "short_name": "Bare Hands",
+  "description": "Every game you play with your body in front of the camera, one after the other, without touching anything.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#a08cf0",
+  "theme_color": "#b3a1f7",
+  "icons": [
+    { "src": "../../icons/bare-hands.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "../../icons/bare-hands-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../../icons/bare-hands-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -1,0 +1,365 @@
+/* A lit wall that people throw their shadows on. It keeps its own colours in both themes, like the Game Lobby. */
+@font-face {
+  font-family: 'Dela Gothic One';
+  src: url('../lobby/fonts/dela-gothic-one.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Rubik';
+  src: url('../lobby/fonts/rubik.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+}
+:root {
+  --bh-wall: #a08cf0;
+  --bh-lit: #cdc1ff;
+  --bh-ink: #1b1f45;
+  --bh-cream: #fff3d6;
+  --bh-fill: #ffc93c;
+  --bh-loud: 'Dela Gothic One', 'Arial Black', var(--font-sans);
+  --bh-text: 'Rubik', 'Arial Rounded MT Bold', var(--font-sans);
+}
+body.bare {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--bh-text);
+  color: var(--bh-ink);
+  background: var(--bh-wall);
+}
+/* Lengths are in units of a 1600 × 900 picture. */
+.room {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+}
+.room > * {
+  --u: min(100cqw / 1600, 100cqh / 900);
+}
+.room :is(h1, h2, p, ul) {
+  margin: 0;
+}
+.room :is(h1, h2) {
+  font-family: var(--bh-loud);
+  font-weight: 400;
+  line-height: 1.1;
+}
+/* Weightless, so that everything below can set its own size. */
+:where(.room button) {
+  font: inherit;
+}
+.room button {
+  cursor: pointer;
+}
+/* A mouse that somebody has left lying there isn't pointing at anything. */
+.room:not(.has-mouse) * {
+  cursor: none;
+}
+.wall,
+.stage-frame,
+.stage-frame iframe,
+.shadows,
+.view,
+.check-place {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.wall {
+  background: radial-gradient(circle at 50% 46%, var(--bh-lit) 0 36cqh, color-mix(in srgb, var(--bh-lit) 55%, var(--bh-wall)) 36.3cqh 60cqh, var(--bh-wall) 60.4cqh);
+}
+.shadows,
+.check-place {
+  pointer-events: none;
+}
+.check-place > * {
+  pointer-events: auto;
+}
+
+/* ---------- Without a camera ---------- */
+.room[data-view='off'] .view {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: calc(56 * var(--u));
+  overflow: auto;
+}
+.door {
+  display: grid;
+  justify-items: center;
+  gap: calc(26 * var(--u));
+  max-width: min(90%, calc(1040 * var(--u)));
+  font-size: max(17px, calc(32 * var(--u)));
+  line-height: 1.35;
+  text-align: center;
+}
+.door h1 {
+  font-size: max(44px, calc(136 * var(--u)));
+}
+.door .big {
+  padding: 0.5em 1.1em 0.55em;
+  font-family: var(--bh-loud);
+  font-size: max(20px, calc(44 * var(--u)));
+  color: var(--bh-cream);
+  background: var(--bh-ink);
+  border: 0;
+  border-radius: calc(22 * var(--u));
+}
+.door .big:hover {
+  color: var(--bh-ink);
+  background: var(--bh-fill);
+}
+.door .big:disabled {
+  opacity: 0.5;
+}
+.small,
+.without {
+  font-size: max(14px, calc(22 * var(--u)));
+}
+.without {
+  display: grid;
+  justify-items: center;
+  gap: calc(14 * var(--u));
+}
+.without ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(16 * var(--u));
+  justify-content: center;
+  padding: 0;
+  list-style: none;
+}
+.without a {
+  display: flex;
+  gap: calc(14 * var(--u));
+  align-items: center;
+  padding: calc(8 * var(--u)) calc(22 * var(--u)) calc(8 * var(--u)) calc(8 * var(--u));
+  font-weight: 700;
+  color: var(--bh-ink);
+  background: var(--bh-lit);
+  border-radius: calc(16 * var(--u));
+}
+.without img {
+  width: calc(64 * var(--u));
+  height: calc(64 * var(--u));
+  object-fit: cover;
+  border-radius: calc(10 * var(--u));
+}
+
+/* ---------- Things to hold a hand over ---------- */
+.choice {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  padding: 0;
+  color: var(--bh-cream);
+  text-align: left;
+  background: var(--bh-ink);
+  border: calc(7 * var(--u)) solid var(--bh-ink);
+  border-radius: calc(26 * var(--u));
+}
+/* Fills up from the bottom while a hand stays on it. */
+.choice::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--bh-fill);
+  opacity: 0.88;
+  transform: scaleY(var(--part, 0));
+  transform-origin: bottom;
+  pointer-events: none;
+  mix-blend-mode: hard-light;
+}
+.has-mouse .choice:hover,
+.choice:focus-visible {
+  border-color: var(--bh-fill);
+  outline: 0;
+}
+.poster img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+.poster .tag {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  gap: calc(2 * var(--u));
+  padding: calc(14 * var(--u)) calc(20 * var(--u)) calc(16 * var(--u));
+  font-size: calc(23 * var(--u));
+  line-height: 1.25;
+  background: var(--bh-ink);
+}
+.choice strong {
+  font-family: var(--bh-loud);
+  font-weight: 400;
+  line-height: 1.15;
+}
+.poster strong {
+  font-size: calc(40 * var(--u));
+}
+.sign,
+.setting {
+  align-content: center;
+  justify-items: center;
+  gap: calc(6 * var(--u));
+  text-align: center;
+}
+.sign :is(strong, span),
+.setting :is(strong, span) {
+  position: relative;
+  z-index: 1;
+}
+.sign {
+  min-height: calc(210 * var(--u));
+  padding: calc(20 * var(--u));
+  font-size: calc(28 * var(--u));
+}
+.sign strong {
+  font-size: calc(50 * var(--u));
+}
+.setting {
+  min-height: calc(126 * var(--u));
+  font-size: calc(24 * var(--u));
+}
+.setting strong {
+  font-size: calc(36 * var(--u));
+}
+
+/* ---------- Choosing ---------- */
+.room[data-view='menu'] .view {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: calc(22 * var(--u));
+  padding: calc(30 * var(--u)) calc(56 * var(--u)) calc(76 * var(--u));
+}
+.title {
+  font-size: calc(58 * var(--u));
+}
+.posters {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, calc(400 * var(--u))));
+  gap: calc(40 * var(--u));
+  justify-content: center;
+  width: 100%;
+}
+.line {
+  font-size: calc(38 * var(--u));
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ---------- Before a game, and after one ---------- */
+.room:is([data-view='ready'], [data-view='away'], [data-view='over']) .view {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, calc(390 * var(--u))));
+  justify-content: center;
+  align-content: center;
+  gap: calc(70 * var(--u));
+  color: var(--bh-cream);
+  background: rgb(20 18 58 / 0.8);
+}
+.column,
+.middle {
+  display: grid;
+  align-content: center;
+  gap: calc(22 * var(--u));
+}
+.column .poster {
+  height: calc(470 * var(--u));
+}
+.middle {
+  justify-items: center;
+  /* It may be wider than its column: nobody has to reach for it. */
+  margin: 0 calc(-50 * var(--u));
+  font-size: calc(32 * var(--u));
+  line-height: 1.35;
+  text-align: center;
+}
+.middle h2 {
+  font-size: calc(76 * var(--u));
+  color: var(--bh-fill);
+}
+.middle .line {
+  font-size: calc(26 * var(--u));
+}
+.middle .sign {
+  width: calc(390 * var(--u));
+  min-height: calc(150 * var(--u));
+  margin-top: calc(30 * var(--u));
+}
+.count {
+  font-family: var(--bh-loud);
+  font-size: calc(230 * var(--u));
+  line-height: 1.1;
+}
+
+/* ---------- During a game there is only the game ---------- */
+.room[data-view='play'] :is(.wall, .view, .shadows) {
+  display: none;
+}
+.leave,
+.foot {
+  position: absolute;
+  z-index: 2;
+  font-size: max(13px, calc(18 * var(--u)));
+}
+.leave {
+  right: calc(16 * var(--u));
+  bottom: calc(16 * var(--u));
+  padding: 0.35em 0.8em;
+  color: #fff;
+  background: rgb(16 19 28 / 0.6);
+  border: 0;
+  border-radius: 999px;
+}
+.room:not([data-view='play']) .leave {
+  display: none;
+}
+.foot {
+  left: 0;
+  right: 0;
+  bottom: calc(16 * var(--u));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em 1.8em;
+  justify-content: center;
+}
+.foot :is(a, button) {
+  padding: 0.2em 0;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  background: none;
+  border: 0;
+}
+.room:not([data-view='menu'], [data-view='off']) .foot,
+.room[data-view='off'] .for-on {
+  display: none;
+}
+.stats {
+  position: absolute;
+  z-index: 3;
+  top: var(--space-3);
+  left: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  font: var(--text-sm) var(--font-mono);
+  color: #fff;
+  white-space: pre-line;
+  background: rgb(16 19 28 / 0.75);
+  border-radius: var(--radius-sm);
+}
+
+/* A window that is higher than it is wide. */
+@container (max-aspect-ratio: 1) {
+  .posters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

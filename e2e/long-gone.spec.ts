@@ -173,7 +173,8 @@ test('in the lobby, phones take over when the camera won’t', async ({ page, co
   await phone.getByLabel('Your name').fill('Ana');
   await phone.getByRole('button', { name: 'Join' }).click();
   await expect(phone.locator('#phone')).toHaveClass(/is-linked/, { timeout: 15_000 });
-  await phone.getByRole('button', { name: /^Long Gone/ }).click();
+  await phone.getByRole('button', { name: 'Bare Hands' }).click();
+  await phone.getByRole('button', { name: 'Long Gone', exact: true }).click();
   await phone.getByRole('button', { name: 'Start Long Gone' }).click();
   const tv = page.frameLocator('#frame iframe');
   await expect(tv.locator('.stage')).toHaveAttribute('data-phase', 'playing', { timeout: 20_000 });

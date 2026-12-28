@@ -10,6 +10,10 @@ describe('tool registry', () => {
     for (const s of slugs) expect(s).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
   });
 
+  it('only puts tools within ones that exist', () => {
+    for (const t of tools) if (t.within) expect(tools.some((o) => o.slug === t.within && !o.within), t.slug).toBe(true);
+  });
+
   it('has a page for every tool that is not planned', () => {
     for (const t of tools.filter((t) => t.status !== 'planned')) {
       expect(existsSync(resolve(import.meta.dirname, '..', 'tools', t.slug, 'index.html')), t.slug).toBe(true);
