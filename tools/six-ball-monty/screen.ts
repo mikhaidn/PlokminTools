@@ -15,6 +15,8 @@ import { initialMatch, MOST, PACES, speedAt, stepMatch, winnersOf, type Input, t
 import { LEVELS, Monty } from './monty.ts';
 import { TUNE } from './music.ts';
 import { release, restAt, rollOut, SHAPES } from './rack.ts';
+import { showResults } from './results-table.ts';
+import { Wins, type Result } from './results.ts';
 import { buzz, play } from './sound.ts';
 import { CHAIN_BONUS, dealtAt, freshTable, MS_PER_TICK, POWER, type Act, type Table } from './table.ts';
 import { callFor, deviceName, MODES, MONTY, nameOf, panelFor, readSettings, type Names, type Settings } from './text.ts';
@@ -109,6 +111,21 @@ export function startScreen(): void {
     showPlayers();
   }
 
+  const wins = new Wins();
+  /** Of the last game. */
+  let results: readonly Result[] = [];
+  let counted = true;
+  /** Once a game has been over for so long that no late move can change who won. */
+  function countOnce(s: Match): void {
+    if (s.phase === 'ready' || s.phase === 'play') {
+      if (counted) results = [];
+      counted = false;
+    } else if (s.phase === 'over' && s.clock > WINDOW && !counted) {
+      counted = true;
+      results = wins.count(s, players.who, names());
+    }
+  }
+
   let montys: (Monty | null)[] = [];
   function begin(count = players.count, { mode, level, pace }: Settings = settings): void {
     if (phones.inLobby) players.bySeat();
@@ -160,7 +177,7 @@ export function startScreen(): void {
   const sent = new Map<Seat, string>();
   function tellPhones(time: number, held = false): void {
     for (const seat of pages()) {
-      const view: PhoneView = { k: 'view', player: players.of(`phone-${seat}`), players: players.count, names: names(), shared: !handheld };
+      const view: PhoneView = { k: 'view', player: players.of(`phone-${seat}`), players: players.count, names: names(), shared: !handheld, results };
       const key = JSON.stringify(view);
       if (sent.get(seat) === key) continue;
       sent.set(seat, key);
@@ -301,6 +318,9 @@ export function startScreen(): void {
     shown = '';
   }
 
+  const table = $<HTMLTableElement>('#results');
+  // The lobby has no panel, and says who won at the top.
+  if (phones.inLobby) stage.append(table);
   let shown = '';
   function showMatch(s: Match): void {
     const who = names();
@@ -327,8 +347,10 @@ export function startScreen(): void {
       $('#call-title').textContent = call.title;
       $('#call-detail').textContent = call.detail;
     }
-    if (playing) return;
+    if (playing) return void (table.hidden = true);
     if (before !== 'idle') tidyUp();
+    showResults(table, results, mine(), phones.inLobby);
+    $('.shapes').hidden = results.length > 0;
     const panel = panelFor(s, players.count, who, settings);
     $('#panel-title').textContent = panel.title;
     $('#panel-text').textContent = panel.text;
@@ -395,6 +417,7 @@ export function startScreen(): void {
       heard.add(e.id);
       hear(e);
     }
+    countOnce(s);
     showMatch(s);
     tellPhones(time);
     const stats = $('#net-stats');

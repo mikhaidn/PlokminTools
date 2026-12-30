@@ -2,6 +2,7 @@
 import type { FromCast } from '../../src/motion/mirror.ts';
 import { MOST, PACES, type Input, type Kind, type Match, type MatchEvent, type Pace, type Player, type Side } from './match.ts';
 import { EIGHT, EMPTY, FIRST_X, HIGH, LAST_X, SHAPES, SPAN, SPOTS, type Ball, type Group, type Shape } from './rack.ts';
+import type { Result } from './results.ts';
 import type { Act, Due, Phase, Table, Tally } from './table.ts';
 import type { Names } from './text.ts';
 
@@ -21,6 +22,8 @@ export interface PhoneView {
   names: Names;
   /** There is a big screen for everybody, with the sound on. Without one, each phone makes its own. */
   shared: boolean;
+  /** Of the last game, until the next. */
+  results: readonly Result[];
 }
 export type ToPhone =
   | PhoneView
@@ -139,6 +142,13 @@ export function readInput(data: unknown): Input | null {
   return m?.k === 'start' && kinds?.length && pace && whole(m.seed, 0, MANY) ? { k: 'start', kinds, pace, seed: m.seed } : null;
 }
 
+const aResult = (v: unknown): Result | null => {
+  const r = fields(v);
+  if (!r || !words(r.name) || !(r.player === null || whole(r.player, 0, MOST - 1)) || !whole(r.place, 1, MOST)) return null;
+  const { name, player, place, wins, popped, shapes, sent, chain } = r;
+  return whole(wins, 0, MANY) && whole(popped, 0, MANY) && whole(shapes, 0, MANY) && whole(sent, 0, MANY) && whole(chain, 0, MANY) ? { name, player, place, wins, popped, shapes, sent, chain } : null;
+};
+
 export function readToPhone(data: unknown): ToPhone | null {
   const m = fields(data);
   if (m?.k === 'pong') return num(m.at, 0, MANY) && num(m.now, 0, MANY) ? { k: 'pong', at: m.at, now: m.now } : null;
@@ -146,7 +156,8 @@ export function readToPhone(data: unknown): ToPhone | null {
   if (m?.k !== 'view') return null;
   const { player, players, shared } = m;
   const names = Array.isArray(m.names) && m.names.length <= MOST && m.names.every((name) => name === null || words(name)) ? (m.names as Names) : null;
-  return names && (player === null || whole(player, 0, MOST - 1)) && whole(players, 0, MOST) && typeof shared === 'boolean' ? { k: 'view', player, players, names, shared } : null;
+  const results = listOf(m.results, MOST, aResult);
+  return names && results && (player === null || whole(player, 0, MOST - 1)) && whole(players, 0, MOST) && typeof shared === 'boolean' ? { k: 'view', player, players, names, shared, results } : null;
 }
 
 /** How hard a phone or gamepad shakes for what has just happened to its table, 0 to 1. */

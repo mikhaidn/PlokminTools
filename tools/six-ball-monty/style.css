@@ -161,32 +161,74 @@
 .who .btn {
   margin-left: auto;
 }
-:is(.who li, .pad-page)[data-side='1'] {
+:is(.who li, .results tr, .pad-page)[data-side='1'] {
   --mine: var(--player-1);
 }
-:is(.who li, .pad-page)[data-side='2'] {
+:is(.who li, .results tr, .pad-page)[data-side='2'] {
   --mine: var(--player-2);
 }
-:is(.who li, .pad-page)[data-side='3'] {
+:is(.who li, .results tr, .pad-page)[data-side='3'] {
   --mine: var(--player-3);
 }
-:is(.who li, .pad-page)[data-side='4'] {
+:is(.who li, .results tr, .pad-page)[data-side='4'] {
   --mine: var(--player-4);
 }
-:is(.who li, .pad-page)[data-side='5'] {
+:is(.who li, .results tr, .pad-page)[data-side='5'] {
   --mine: var(--player-5);
 }
-:is(.who li, .pad-page)[data-side='6'] {
+:is(.who li, .results tr, .pad-page)[data-side='6'] {
   --mine: var(--player-6);
 }
-:is(.who li, .pad-page)[data-side='7'] {
+:is(.who li, .results tr, .pad-page)[data-side='7'] {
   --mine: var(--player-7);
 }
-:is(.who li, .pad-page)[data-side='8'] {
+:is(.who li, .results tr, .pad-page)[data-side='8'] {
   --mine: var(--player-8);
 }
-.who li[data-side='monty'] {
+:is(.who li, .results tr)[data-side='monty'] {
   --mine: var(--sb-brass);
+}
+.shapes[hidden],
+.results[hidden] {
+  display: none;
+}
+.results {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+.results :is(th, td) {
+  height: 36px;
+  padding: 0 var(--space-2);
+  text-align: right;
+}
+.results th:first-child {
+  max-width: 9em;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.results thead th {
+  height: auto;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.results tbody tr {
+  background: var(--surface-2);
+}
+.results tbody th {
+  border-left: 6px solid var(--mine);
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+.results td:last-child {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.results [data-of='wins'] {
+  font-size: var(--text-lg);
+  font-weight: 700;
 }
 .my-name {
   display: grid;
@@ -343,6 +385,27 @@
   margin-left: auto;
   opacity: 0.8;
 }
+.pad-page .results :is(th, td) {
+  padding: 0 6px;
+}
+.pad-page .results th:first-child {
+  max-width: 5.5em;
+}
+.pad-page .results thead th {
+  font-size: 0.75rem;
+  color: inherit;
+  opacity: 0.8;
+}
+.pad-page .results tbody tr {
+  background: color-mix(in srgb, var(--sb-ink) 70%, transparent);
+}
+.pad-page .results tr[data-mine] {
+  color: var(--sb-ink);
+  background: var(--sb-brass);
+}
+.pad-page[data-results] .how {
+  display: none;
+}
 /* With a table there, words lie over it, and only when there are any. */
 .pad-page[data-table] .how {
   display: none;
@@ -360,6 +423,29 @@
   padding: var(--space-4);
   background: color-mix(in srgb, var(--sb-ink) 90%, transparent);
   border-radius: var(--radius-lg);
+}
+/* On the tables that were just played on, for the whole room to read. */
+.stage > .results {
+  position: absolute;
+  inset: 27% 0 auto;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 0.4em 0.8em;
+  font-size: clamp(1rem, 3vh, 2.5rem);
+  color: var(--sb-cream);
+  background: color-mix(in srgb, var(--sb-ink) 92%, transparent);
+  border-radius: var(--radius-lg);
+}
+.stage > .results :is(th, td) {
+  height: 1.8em;
+  padding: 0 0.7em;
+}
+.stage > .results thead th {
+  font-size: 0.75em;
+  color: inherit;
+}
+.stage > .results tbody tr {
+  background: color-mix(in srgb, var(--sb-cream) 12%, transparent);
 }
 /* The lobby starts the matches. */
 html[data-lobby] :is(#pad-start, #pad-who) {

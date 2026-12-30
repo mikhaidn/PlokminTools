@@ -109,7 +109,7 @@ describe('six of a colour', () => {
 
 describe('eight-balls', () => {
   const floor = table('012340123');
-  it('come down before the next piece, once they are here', () => {
+  it('come down once they are here, before the next piece if there is none', () => {
     const early = step(settled(floor, { due: [{ balls: 5, trick: false, at: 1001 }] }));
     expect(early.table).toMatchObject({ phase: 'falling', due: [{ balls: 5 }] });
     const { table: t, happened } = until(settled(floor, { due: [{ balls: 5, trick: false, at: 1000 }] }), (t) => t.phase === 'falling');
@@ -121,10 +121,45 @@ describe('eight-balls', () => {
     expect(count(t.board, EIGHT)).toBe(MOST_AT_ONCE);
     expect(coming(t)).toBe(30 - MOST_AT_ONCE);
   });
-  it('wait for somebody who has just popped something', () => {
+  it('also come down after a pop that didn’t turn them back', () => {
     const { table: t, happened } = until(settled(HEAP, { due: [{ balls: 5, trick: false, at: 0 }] }), (t) => t.phase === 'falling');
-    expect(happened.map((h) => h.kind)).toEqual(['pop']);
-    expect(coming(t)).toBe(5);
+    expect(happened.map((h) => h.kind)).toEqual(['pop', 'eights']);
+    expect(coming(t)).toBe(0);
+  });
+
+  const falling = (more: Partial<Table>): Table => ({ ...freshTable(1), board: floor, ...more });
+  it('lock in whoever has a piece in the air until they have settled', () => {
+    const before = falling({ due: [{ balls: 5, trick: false, at: 1000 }] });
+    let { table: t, happened } = step(before);
+    expect(happened).toEqual([{ kind: 'eights', balls: 5 }]);
+    let ticks = 0;
+    for (; t.phase !== 'falling'; ticks++) {
+      expect(t.piece).toEqual(before.piece);
+      for (const a of [{ do: 'shift', by: 1 }, { do: 'turn', by: 1 }, { do: 'drop' }] as const) expect(act(t, a)).toBe(t);
+      t = step(t).table;
+    }
+    expect(ticks).toBeGreaterThan(20);
+    expect(t).toMatchObject({ piece: before.piece, dealt: before.dealt });
+    expect(count(t.board, EIGHT)).toBe(5);
+    expect(act(t, { do: 'shift', by: 1 }).piece!.x).toBe(before.piece!.x + 1);
+  });
+  it('lift a piece they would have buried', () => {
+    const low = falling({ due: [{ balls: 12, trick: false, at: 1000 }] });
+    const { table: t } = until(step({ ...low, piece: { ...low.piece!, y: 1 } }).table, (t) => t.phase === 'falling');
+    expect(t.piece!.y).toBeGreaterThan(1);
+    expect(act(t, { do: 'drop' }).board.filter(Boolean)).toHaveLength(9 + 12 + 3);
+  });
+  it('lock nobody in twice with the same piece', () => {
+    const { table: t } = until(step(falling({ due: [{ balls: 30, trick: false, at: 1000 }] })).table, (t) => t.phase === 'falling');
+    expect(coming(t)).toBe(30 - MOST_AT_ONCE);
+    expect(step(t).table.phase).toBe('falling');
+    const next = until(act(t, { do: 'drop' }), (t) => t.phase === 'falling' || t.phase === 'out');
+    expect(next.happened).toContainEqual({ kind: 'eights', balls: MOST_AT_ONCE });
+  });
+  it('can be the end while a piece is in the air', () => {
+    const almost = FULL.map((b, i) => (rowOf(i) < HIGH ? b : null));
+    const { table: t } = until(step(falling({ board: almost, due: [{ balls: 12, trick: false, at: 1000 }] })).table, (t) => t.phase === 'out');
+    expect(t.piece).toBeNull();
   });
 });
 
@@ -141,6 +176,13 @@ describe('the switch', () => {
     expect(t.board[eight]).toEqual(full[eight]);
     for (let seed = 0; seed < 20; seed++) expect(groupsOf(switched(full, seed))).toEqual([]);
   });
+});
+
+it('the switch and its eight-balls lock a piece in as well', () => {
+  const t = { ...freshTable(1), board: table('012340123', '34081234'), due: [{ balls: 4, trick: true, at: 1000 }] };
+  const { table: after, happened } = until(step(t).table, (t) => t.phase === 'falling');
+  expect(happened).toEqual([{ kind: 'eights', balls: 4 }]);
+  expect(after).toMatchObject({ dealt: t.dealt, piece: t.piece, due: [] });
 });
 
 it('a ball that comes to rest over the line is the end', () => {

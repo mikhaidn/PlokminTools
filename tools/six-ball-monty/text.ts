@@ -58,8 +58,7 @@ export function panelFor(m: Match, players: number, names: Names, { mode }: Sett
   const start = players > 1 ? 'Rack ’em' : mode === 'monty' ? 'Play Monty' : 'Practise';
   if (m.sides.length) {
     const winners = winnersOf(m);
-    const text = m.sides.length > 2 ? 'Same again?' : m.sides.map((s, p) => `${nameOf(m, p, names)}: ${tallied(s.table.tally)}.`).join(' ');
-    return { title: m.sides.length === 1 ? 'Over the line' : winners.length > 1 ? 'A tie' : `${nameOf(m, winners[0]!, names)} won`, text, start };
+    return { title: m.sides.length === 1 ? 'Over the line' : winners.length > 1 ? 'A tie' : `${nameOf(m, winners[0]!, names)} won`, text: 'Same again?', start };
   }
   return { title: 'Six of a colour and they’re gone', text: 'Turn and drop three balls at a time. Once six touch, that whole colour leaves your table. Six in a shape also send eight-balls to somebody else.', start };
 }
