@@ -117,6 +117,12 @@
 .board > * {
   --u: min(100cqw / 1600, 100cqh / 900);
 }
+/* A TV from before 2022. The picture fills the page, so it comes to the same. */
+@supports not (width: 1cqw) {
+  .board > * {
+    --u: min(100vw / 1600, 100vh / 900);
+  }
+}
 .board :where(p, h2, ul, ol) {
   margin: 0;
   padding: 0;

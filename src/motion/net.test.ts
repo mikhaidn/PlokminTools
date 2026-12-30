@@ -6,7 +6,7 @@ import { deriveKeys, isSecret, newSecret, seal, unseal } from './room.ts';
 
 describe('mqtt packets', () => {
   it('match the bytes in the MQTT 3.1.1 specification', () => {
-    expect([...connectPacket('a')]).toEqual([0x10, 13, 0, 4, 77, 81, 84, 84, 4, 2, 0, 30, 0, 1, 97]);
+    expect([...connectPacket('a')]).toEqual([0x10, 13, 0, 4, 77, 81, 84, 84, 4, 2, 0, 90, 0, 1, 97]);
     expect([...subscribePacket('x/y')]).toEqual([0x82, 8, 0, 1, 0, 3, 120, 47, 121, 0]);
   });
 

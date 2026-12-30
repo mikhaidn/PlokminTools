@@ -44,6 +44,14 @@ body.hand {
 .menu > * {
   --u: min(100cqw / 1600, 100cqh / 900);
 }
+/* A TV from before 2022. The picture fills the page, so it comes to the same. */
+@supports not (width: 1cqw) {
+  .scene,
+  .game > *,
+  .menu > * {
+    --u: min(100vw / 1600, 100vh / 900);
+  }
+}
 .scene {
   position: absolute;
   left: 50%;

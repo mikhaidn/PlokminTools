@@ -4,7 +4,7 @@
  * the room's real secret, sealed so that only that phone can read it. Anyone who guesses the
  * letters can join, as they could by looking at the screen. The screen shows who has.
  */
-import { base64url, openRoom, isSecret, type Room } from './room.ts';
+import { base64url, openRoom, isSecret, SCREEN_REST_MS, type Room } from './room.ts';
 
 /** No vowels, so no words, and no Y, which is nearly one. */
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
@@ -53,19 +53,26 @@ export async function answerCode(code: string, secret: string): Promise<Room> {
         // Not a key. Nobody who means well sends that.
       }
     },
-  });
+  }, SCREEN_REST_MS);
   return room;
 }
 
-/** Phone side: the secret of the room with this code, or null when nobody answers. */
-export async function findRoom(code: string, patience = GIVE_UP_MS): Promise<string | null> {
+/** `offline`: this phone never got through to a place to ask. `silent`: it asked, and no screen answered. */
+export type NotFound = { why: 'offline' | 'silent' };
+
+/** Phone side: the secret of the room with this code. */
+export async function findRoom(code: string, patience = GIVE_UP_MS): Promise<{ secret: string } | NotFound> {
   const keys = await newKeys();
   const id = crypto.randomUUID();
   const ask = { t: 'ask', id, key: await publicPart(keys) } as const;
   let found!: (secret: string | null) => void;
   const answer = new Promise<string | null>((resolve) => (found = resolve));
+  let asked = false;
   const room = await openRoom(code, {
-    brokers: () => void room?.send(ask),
+    brokers: (joined) => {
+      asked ||= joined > 0;
+      void room?.send(ask);
+    },
     message: async (msg) => {
       if (msg.t !== 'tell' || msg.id !== id) return;
       try {
@@ -85,5 +92,5 @@ export async function findRoom(code: string, patience = GIVE_UP_MS): Promise<str
   clearInterval(again);
   clearTimeout(enough);
   room.close();
-  return secret;
+  return secret ? { secret } : { why: asked ? 'silent' : 'offline' };
 }

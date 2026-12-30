@@ -224,6 +224,12 @@ export function phoneScreen(r: Room, me: number): PhoneScreen {
   return { view: 'wait', title: person(r, me)?.out ? 'You’re sitting out' : next.includes(me) ? 'You’re up next' : next.length ? 'You’re in line' : 'You’re in the next one', detail: `${names(r, r.seats)} ${r.seats.length > 1 ? 'are' : 'is'} playing ${game.name}.`, start: null, ...goodBye };
 }
 
+/** After typing the four letters, when that led nowhere. */
+export function notFoundText(why: 'offline' | 'silent', code: string): string {
+  if (why === 'offline') return 'This phone can’t reach the service that finds rooms. Check its internet, turn off any VPN, or try mobile data instead of Wi-Fi.';
+  return `No screen answers to ${code}. Check the letters, and that the lobby is open there and doesn’t say it is offline.`;
+}
+
 /** On a phone that has been trying to reach the big screen for a while. */
 export function troubleText(why: Progress): { title: string; detail: string } {
   if (why === 'offline') return { title: 'This phone seems offline', detail: 'It can’t reach the service that finds the big screen. Check its internet, and turn off any VPN. It keeps trying by itself.' };

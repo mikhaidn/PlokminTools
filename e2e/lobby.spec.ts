@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Page, WebSocketRoute } from '@playwright/test';
 import { heardBy, levelOf, listen, tunesIn } from './ears.ts';
 import { expect, test } from './fixtures.ts';
 
@@ -15,6 +15,33 @@ const connectBrokers = (context: BrowserContext) =>
       if (type === 12) ws.send(Buffer.from([0xd0, 0]));
     }),
   );
+
+/** Brokers that do pass messages on, to every page in the contexts they are given. */
+function relayBrokers(): (context: BrowserContext) => Promise<void> {
+  const joined = new Map<WebSocketRoute, string>();
+  /** The topic, after a packet's length and whatever comes before the topic. */
+  const topicIn = (data: Buffer, skip: number) => {
+    let at = 1;
+    while (data[at++]! & 128);
+    at += skip;
+    return data.toString('utf8', at + 2, at + 2 + data.readUInt16BE(at));
+  };
+  return (context) =>
+    context.routeWebSocket(/^wss:/, (ws) => {
+      ws.onMessage((message) => {
+        const data = message as Buffer;
+        const type = data[0]! >> 4;
+        if (type === 1) ws.send(Buffer.from([0x20, 2, 0, 0]));
+        if (type === 8) {
+          joined.set(ws, `${ws.url()} ${topicIn(data, 2)}`);
+          ws.send(Buffer.from([0x90, 3, 0, 1, 0]));
+        }
+        if (type === 3) for (const [other, topic] of joined) if (topic === `${ws.url()} ${topicIn(data, 0)}`) other.send(data);
+        if (type === 12) ws.send(Buffer.from([0xd0, 0]));
+      });
+      ws.onClose(() => void joined.delete(ws));
+    });
+}
 
 const game = (page: Page) => page.frameLocator('#frame iframe');
 const person = (tv: Page, name: string) => tv.locator('.person', { hasText: name });
@@ -415,6 +442,30 @@ test('a phone with an old code says so, and gets in with the letters', async ({ 
   await expect(phone.getByRole('heading', { name: 'Pick a game' })).toBeVisible();
 });
 
+test('a TV with a browser from 2020 can host, for phones that scan and phones that type', async ({ browser }) => {
+  test.setTimeout(60_000);
+  // Two browsers as far as the pages can tell, so they only meet through the brokers.
+  const [tvs, phones] = await Promise.all([browser.newContext(), browser.newContext()]);
+  const relay = relayBrokers();
+  await Promise.all([relay(tvs), relay(phones)]);
+  await tvs.addInitScript(() => {
+    delete (Crypto.prototype as Partial<Crypto>).randomUUID;
+    delete (Object as Partial<ObjectConstructor>).hasOwn;
+    for (const kind of [Array, String, Object.getPrototypeOf(Int8Array)]) for (const name of ['at', 'findLast', 'findLastIndex', 'toReversed', 'toSorted', 'toSpliced', 'with']) delete kind.prototype[name];
+  });
+  const tv = await tvs.newPage();
+  const code = await openLobby(tv);
+  await joinWith(phones, code, 'Ana');
+  await expect(person(tv, 'Ana')).toBeVisible();
+  const secret = await tv.evaluate(() => JSON.parse(sessionStorage.getItem('plokmin:lobby')!).secret as string);
+  const ben = await phones.newPage();
+  await ben.goto(`./join/#room=${secret}`);
+  await ben.getByLabel('Your name').fill('Ben');
+  await ben.getByRole('button', { name: 'Join' }).click();
+  await expect(person(tv, 'Ben')).toBeVisible({ timeout: 15_000 });
+  await Promise.all([tvs.close(), phones.close()]);
+});
+
 test('without internet both sides say so', async ({ page, context }) => {
   test.setTimeout(45_000);
   await openLobby(page);
@@ -423,6 +474,10 @@ test('without internet both sides say so', async ({ page, context }) => {
   await phone.getByLabel('Your name').fill('Ana');
   await phone.getByRole('button', { name: 'Join' }).click();
   await expect(phone.getByRole('heading', { name: 'This phone seems offline' })).toBeVisible({ timeout: 15_000 });
+  await phone.getByRole('button', { name: 'Type the four letters' }).click();
+  await phone.getByLabel('Letters on the big screen').fill('BBBB');
+  await phone.getByRole('button', { name: 'Join' }).click();
+  await expect(phone.locator('#join-note')).toContainText('This phone can’t reach the service', { timeout: 15_000 });
   await expect(page.locator('#way-in')).toHaveText('Phones can’t join: this screen seems offline', { timeout: 15_000 });
 });
 
@@ -446,7 +501,8 @@ test('after a deploy the big screen reloads itself, but never during a game', as
 });
 
 test('a wrong code says so, and the big screen runs from the command palette', async ({ page, context }) => {
-  test.setTimeout(45_000);
+  test.setTimeout(60_000);
+  await connectBrokers(context);
   const code = await openLobby(page);
   const lost = await context.newPage();
   await lost.goto('./join/');
@@ -455,7 +511,7 @@ test('a wrong code says so, and the big screen runs from the command palette', a
   await lost.getByLabel('Letters on the big screen').fill(code === 'BBBB' ? 'CCCC' : 'BBBB');
   await lost.getByLabel('Your name').fill('Eve');
   await lost.getByRole('button', { name: 'Join' }).click();
-  await expect(lost.locator('#join-note')).toContainText('No room is called', { timeout: 20_000 });
+  await expect(lost.locator('#join-note')).toContainText('No screen answers to', { timeout: 20_000 });
 
   await page.bringToFront();
   const command = async (line: string) => {
