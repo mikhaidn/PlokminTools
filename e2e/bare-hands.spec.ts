@@ -186,7 +186,8 @@ test('a phone that scans the code is the camera of a screen that has none', asyn
 
   // And the other way around.
   await phone.getByRole('button', { name: 'Turn the camera on' }).click();
-  await expect(page.locator('#room')).not.toHaveAttribute('data-view', 'off', { timeout: 60_000 });
+  // The check comes first, or on a fast computer the games already.
+  await expect(page.locator('.camera-check, .posters')).toBeVisible({ timeout: 60_000 });
   await phone.getByRole('button', { name: 'Stop' }).click();
   await shows(page, 'off');
   await expect(page.locator('.door')).toContainText('The phone stopped being the camera');
