@@ -14,7 +14,7 @@ const EXACT = { blur: 0, plans: 1 };
 describe('Monty', () => {
   it('sees where three balls finish a shape', () => {
     // Three of a triangle are there already.
-    const board = table('3300012', '4001', '5');
+    const board = table('3300012', '4001', '2');
     const piece: Piece = { colours: [0, 0, 0], id: 900, x: 8, y: 12, turn: 0 };
     const { x, turn } = choose(board, piece, 1, EXACT, () => 0.5);
     const after = rollOut(release(board, { ...piece, x, turn, y: restAt(board, x, turn) }), x < 8 ? -1 : 1);

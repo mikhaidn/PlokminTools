@@ -18,5 +18,5 @@ export const TRIANGLE = table('000', '00', '.0');
 export const LINE = table('000000');
 export const HEXAGON = table('1002', '010', '.00');
 /** One row more than there is room for, with nobody beside a ball of the same colour. */
-export const FULL = table(...Array.from({ length: HIGH + 1 }, (_, r) => (r % 2 ? '34501234' : '012345012')));
+export const FULL = table(...Array.from({ length: HIGH + 1 }, (_, r) => (r % 2 ? '34012340' : '012340123')));
 export const HEAP = table('0000', '00');

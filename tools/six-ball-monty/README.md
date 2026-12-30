@@ -1,6 +1,6 @@
 # 6 Ball Monty
 
-A puzzle battle for up to eight in a pool hall. Balls come down three at a time and roll into place. Six of a colour that touch are gone, and six in a **shape** send eight-balls to somebody else's table. The last one under the line wins.
+A puzzle battle for up to eight in a pool hall. Balls come down three at a time and roll into place. There are five colours. Once six of one touch, every ball of that colour leaves your table, and six in a **shape** also send eight-balls to somebody else's. The last one under the line wins.
 
 It is in the [Game Lobby](../lobby/README.md) too, with a table for everybody in the room.
 
@@ -31,11 +31,11 @@ It is in the [Game Lobby](../lobby/README.md) too, with a table for everybody in
 | **Line** | Six in a row, flat or slanted | 6 |
 | **Hexagon** | Six around anything at all | 8, and the **switch**: their coloured balls all change places |
 
-- Six that touch in any other way only make room. More than six is fine, as long as a shape is in there.
+- Six that touch in any other way only make room. Either way, the rest of that colour goes from your table too, and nobody else's. More than six is fine, as long as a shape is in there.
 - A dashed ring on the table is a spot where one more ball finishes a shape.
 - What falls after a pop can pop again. Every pop before it in the chain adds 2 to what a shape sends.
 - **Defence.** A shape turns back what is on its way to you first, and sends only what is left. The balls that are coming wait at the top of your table, and don't come down right after you popped something.
-- **Eight-balls** belong to nobody's six. They go when something beside them does.
+- **Eight-balls** belong to nobody's six. They go when a six beside them does. A ball that only goes along because of its colour leaves them where they are.
 - With more than two, attacks go around the room, so nobody is picked on.
 - After two and a half minutes the house wants its tables back, and sends eight-balls to everybody, more and more of them.
 

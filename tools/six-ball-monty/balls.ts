@@ -23,7 +23,7 @@ export function lookOf(el: Element): Look {
   const css = getComputedStyle(el);
   const get = (name: string) => css.getPropertyValue(`--sb-${name}`).trim();
   return {
-    balls: [1, 2, 3, 4, 5, 6, 8].map((n) => get(`ball-${n}`)),
+    balls: [1, 2, 3, 4, 5, 8].map((n) => get(`ball-${n}`)),
     ink: get('ink'), cream: get('cream'), chalk: get('chalk'), felt: get('felt'), feltLow: get('felt-low'), wood: get('wood'), woodLow: get('wood-low'),
     carpet: get('carpet'), carpetHigh: get('carpet-high'), confetti: [1, 2, 3].map((n) => get(`confetti-${n}`)), brass: get('brass'), danger: get('danger'), loud: get('loud'),
   };

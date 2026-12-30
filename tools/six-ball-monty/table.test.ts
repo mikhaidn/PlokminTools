@@ -20,13 +20,13 @@ const count = (board: Board, c: number) => board.filter((b) => b?.c === c).lengt
 const attackOf = (t: Table) => step(t).happened.find((h) => h.kind === 'attack');
 
 describe('the pieces', () => {
-  it('hold six of every colour in a dozen, and are the same for everybody', () => {
-    for (const from of [0, 12, 24]) {
-      const balls = Array.from({ length: 12 }, (_, n) => dealtAt(9, from + n)).flat();
+  it('hold six of every colour in ten, and are the same for everybody', () => {
+    for (const from of [0, 10, 20]) {
+      const balls = Array.from({ length: 10 }, (_, n) => dealtAt(9, from + n)).flat();
       for (let c = 0; c < COLOURS; c++) expect(balls.filter((b) => b === c)).toHaveLength(6);
     }
     expect(freshTable(9).piece).toEqual(freshTable(9).piece);
-    expect(Array.from({ length: 12 }, (_, n) => dealtAt(9, n))).not.toEqual(Array.from({ length: 12 }, (_, n) => dealtAt(10, n)));
+    expect(Array.from({ length: 10 }, (_, n) => dealtAt(9, n))).not.toEqual(Array.from({ length: 10 }, (_, n) => dealtAt(10, n)));
   });
 });
 
@@ -43,7 +43,7 @@ describe('moving a piece', () => {
     expect(t.piece!.y).toBeCloseTo(fresh.piece!.y);
   });
   it('doesn’t go through a pile', () => {
-    const wall = table('.2', '.3', '.4', '.5', '.2', '.3');
+    const wall = table('.2', '.3', '.4', '.1', '.2', '.3');
     const t: Table = { ...fresh, board: wall, piece: { ...fresh.piece!, x: 9, y: 0 } };
     expect(act(t, { do: 'shift', by: -9 }).piece!.x).toBeGreaterThan(4);
   });
@@ -76,6 +76,12 @@ describe('six of a colour', () => {
     expect(t.tally).toMatchObject({ popped: 6, sent: 0 });
     expect(happened.map((h) => h.kind)).toEqual(['pop']);
   });
+  it('take the rest of their colour off the table, and nothing else', () => {
+    const { table: t, happened } = until(settled(table('000012012', '00..1.20')), (t) => t.phase === 'falling');
+    expect(happened.map((h) => h.kind)).toEqual(['pop']);
+    expect([0, 1, 2].map((c) => count(t.board, c))).toEqual([0, 3, 3]);
+    expect(t.tally).toMatchObject({ popped: 8, sent: 0 });
+  });
   it('send eight-balls as a triangle, a line or a hexagon', () => {
     expect(attackOf(settled(TRIANGLE))).toMatchObject({ balls: POWER.triangle, trick: false, shape: 'triangle' });
     expect(attackOf(settled(LINE))).toMatchObject({ balls: POWER.line, trick: false, shape: 'line' });
@@ -102,7 +108,7 @@ describe('six of a colour', () => {
 });
 
 describe('eight-balls', () => {
-  const floor = table('012345012');
+  const floor = table('012340123');
   it('come down before the next piece, once they are here', () => {
     const early = step(settled(floor, { due: [{ balls: 5, trick: false, at: 1001 }] }));
     expect(early.table).toMatchObject({ phase: 'falling', due: [{ balls: 5 }] });
@@ -123,7 +129,7 @@ describe('eight-balls', () => {
 });
 
 describe('the switch', () => {
-  const full = table('012345012', '34580123', '450123450');
+  const full = table('012340123', '34081234', '123401234');
   it('moves the coloured balls around, leaves the eights, and gives nobody six', () => {
     const { table: t, happened } = step(settled(full, { due: [{ balls: 0, trick: true, at: 0 }] }));
     expect(happened).toEqual([{ kind: 'switch' }]);

@@ -5,7 +5,14 @@ import { fakePads, hold, letGo, press } from './pads.ts';
 const PAGE = './tools/six-ball-monty/';
 
 // As in return-machine.spec.ts: no internet, phones pair over a BroadcastChannel and then real WebRTC.
-test.beforeEach(({ context }) => context.routeWebSocket(/^wss:/, () => {}));
+test.beforeEach(async ({ context, page }) => {
+  await context.routeWebSocket(/^wss:/, () => {});
+  // The balls of a match come from this. Dropping them blindly clears a colour now and then, and
+  // with some balls that goes on for minutes. With these the table is full after some thirty.
+  await page.addInitScript(() => {
+    Math.random = () => 0.6;
+  });
+});
 
 async function join(page: Page, context: BrowserContext, name: string): Promise<Page> {
   const secret = await page.evaluate(() => sessionStorage.getItem('plokmin:six-ball-monty:room'));

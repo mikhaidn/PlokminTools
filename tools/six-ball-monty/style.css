@@ -8,12 +8,12 @@
 .stage,
 .pad-page {
   /* The balls of a pool table, with the pink one that television uses, because purple is too close to blue. */
-  --sb-ball-1: #ffcf26;
-  --sb-ball-2: #2b62e3;
-  --sb-ball-3: #dc2136;
-  --sb-ball-4: #ff8fc4;
-  --sb-ball-5: #ff7d1a;
-  --sb-ball-6: #12935a;
+  /* The first five of a real pool table, shaded as far apart as they go, for colour-blind eyes too. */
+  --sb-ball-1: #ffe52e;
+  --sb-ball-2: #2f86ff;
+  --sb-ball-3: #bd0f2c;
+  --sb-ball-4: #6a1fa0;
+  --sb-ball-5: #ff8420;
   --sb-ball-8: #25222f;
   --sb-ink: #1a1230;
   --sb-cream: #fff6e2;

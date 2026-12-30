@@ -1,5 +1,5 @@
-/** One player's table: three balls come down, roll into place, and go once six of a colour touch. Pure, a tick at a time. */
-import { clear, COLOURS, EIGHT, EMPTY, FIRST_X, groupsOf, HIGH, LAST_X, release, restAt, roll, rowOf, SPAN, SPOTS, type Ball, type Board, type Group, type Piece, type Shape, type Side, type Three } from './rack.ts';
+/** One player's table: three balls come down, roll into place, and once six of a colour touch, that colour goes. Pure, a tick at a time. */
+import { clear, COLOURS, EIGHT, EMPTY, ENOUGH, FIRST_X, groupsOf, HIGH, LAST_X, release, restAt, roll, rowOf, SPAN, SPOTS, taken, type Ball, type Board, type Group, type Piece, type Shape, type Side, type Three } from './rack.ts';
 
 export const TICKS = 60;
 export const MS_PER_TICK = 1000 / TICKS;
@@ -111,8 +111,8 @@ function shuffled<T>(list: readonly T[], next: () => number): T[] {
   return out;
 }
 
-/** Every dozen pieces holds six balls of each colour, so nobody waits for one for long. */
-const BAG = 12;
+/** Every ten pieces hold six balls of each colour, so nobody waits for one for long. */
+const BAG = (COLOURS * ENOUGH) / 3;
 const bags = new Map<string, readonly Three[]>();
 /**
  * One piece in it is all of a colour, and one for every other colour has two: something to build
@@ -227,7 +227,7 @@ function pop(t: Table, groups: readonly Group[]): Stepped {
   const { tally } = t;
   const next: Table = {
     ...t, phase: 'popping', clock: 0, chain, groups,
-    tally: { popped: tally.popped + groups.reduce((sum, g) => sum + g.spots.length, 0), triangle: tally.triangle + count('triangle'), line: tally.line + count('line'), hexagon: tally.hexagon + count('hexagon'), sent: tally.sent + balls, chain: Math.max(tally.chain, chain) },
+    tally: { popped: tally.popped + taken(t.board, groups).length, triangle: tally.triangle + count('triangle'), line: tally.line + count('line'), hexagon: tally.hexagon + count('hexagon'), sent: tally.sent + balls, chain: Math.max(tally.chain, chain) },
   };
   if (!best) return { table: next, happened };
   // What was coming here goes first.

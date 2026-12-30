@@ -15,13 +15,13 @@ export const HIGH = 12;
 export const ROWS = 26;
 /** How far up the next row lies, in balls. */
 export const ROW = Math.sqrt(3) / 2;
-export const COLOURS = 6;
+export const COLOURS = 5;
 /** Belongs to nobody's six. It goes when something beside it does. */
 export const EIGHT = COLOURS;
 
 export interface Ball {
   readonly id: number;
-  /** 0 to 5, or EIGHT. */
+  /** 0 to 4, or EIGHT. */
   readonly c: number;
 }
 /** By `spot(x, row)`. Half of the places don't exist and stay null. */
@@ -191,11 +191,17 @@ export function groupsOf(board: Board): readonly Group[] {
   return groups;
 }
 
-/** Without these groups, and without the eight-balls that touch them. */
+/** What these groups take with them: every ball of their colours, wherever it lies. */
+export function taken(board: Board, groups: readonly Group[]): readonly number[] {
+  const colours = new Set(groups.map((g) => g.c));
+  return SPOTS.filter((i) => board[i] && colours.has(board[i].c));
+}
+
+/** Without what these groups take, and without the eight-balls that touch the groups themselves. */
 export function clear(board: Board, groups: readonly Group[]): Board {
   const next = [...board];
+  for (const i of taken(board, groups)) next[i] = null;
   for (const i of groups.flatMap((g) => g.spots)) {
-    next[i] = null;
     for (const n of TOUCHING[i]!) if (next[n]?.c === EIGHT) next[n] = null;
   }
   return next;
