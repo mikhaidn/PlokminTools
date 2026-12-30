@@ -136,6 +136,62 @@ test('without a camera it says so, and where to play instead', async ({ page }) 
   await expect(page).toHaveURL(/tools\/bare-hands\/$/);
 });
 
+test('a phone that scans the code is the camera of a screen that has none', async ({ page, context }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('', 'NotFoundError'));
+    localStorage.setItem('plokmin:camera-lag', JSON.stringify({ ms: 150, of: 'Phone: Mannequin' }));
+  });
+  await keep(page, { windfall: { seconds: '30' } });
+  await page.goto(PAGE);
+  await page.getByRole('button', { name: 'Turn the camera on' }).click();
+  await expect(page.locator('.door')).toContainText('There is no camera here');
+  await expect(page.getByRole('img', { name: 'Code to scan with a phone' })).toBeVisible();
+  const code = await page.evaluate(() => sessionStorage.getItem('plokmin:bare-hands:camera'));
+
+  const phone = await context.newPage();
+  await phone.setViewportSize({ width: 780, height: 390 });
+  await putMannequins(phone, [player()]);
+  await phone.goto(`${PAGE}#camera=${code}`);
+  await phone.getByRole('button', { name: 'Turn the camera on' }).click();
+  await expect(phone.getByRole('heading')).toHaveText('This phone is the camera', { timeout: 60_000 });
+  // Nobody touches the big screen.
+  await expect(async () => {
+    if ((await page.locator('.camera-check[data-step="verdict"]').count()) > 0) await tell(phone, 'up');
+    await shows(page, 'menu', 1000);
+  }).toPass({ timeout: 60_000 });
+  await tell(phone, 'stand');
+  await expect(page.locator('#line')).toHaveText('Hold a hand over a game to play it');
+  await tell(phone, 'left');
+  await shows(page, 'ready');
+  await tell(phone, 'swing');
+  await shows(page, 'play', 30_000);
+  const score = game(page).locator('#score-1');
+  await expect.poll(async () => Number(await score.locator('b').innerText()), { timeout: 25_000 }).toBeGreaterThan(1);
+
+  // A phone that drops out holds the game, and finds back by itself.
+  await phone.reload();
+  await shows(page, 'away');
+  await expect(page.locator('.middle')).toContainText('Nothing comes from the phone');
+  await phone.getByRole('button', { name: 'Turn the camera on' }).click();
+  await expect(page.locator('.middle')).toContainText('Everybody left', { timeout: 60_000 });
+  await tell(phone, 'left');
+  await shows(page, 'play', 30_000);
+
+  await page.keyboard.press('Escape');
+  await shows(page, 'menu');
+  await page.getByRole('button', { name: 'Turn the camera off' }).click();
+  await expect(phone.getByRole('heading')).toHaveText('The big screen has turned the camera off');
+  await expect(phone.locator('video')).toHaveCount(0);
+
+  // And the other way around.
+  await phone.getByRole('button', { name: 'Turn the camera on' }).click();
+  await expect(page.locator('#room')).not.toHaveAttribute('data-view', 'off', { timeout: 60_000 });
+  await phone.getByRole('button', { name: 'Stop' }).click();
+  await shows(page, 'off');
+  await expect(page.locator('.door')).toContainText('The phone stopped being the camera');
+});
+
 test('in the lobby the camera stays on from one camera game to the next, and off for the others', async ({ page, context }) => {
   test.setTimeout(150_000);
   await putMannequins(page, [player()]);

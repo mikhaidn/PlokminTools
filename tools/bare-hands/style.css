@@ -83,20 +83,22 @@ body.bare {
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: calc(56 * var(--u));
+  gap: calc(34 * var(--u));
+  box-sizing: border-box;
+  padding: calc(20 * var(--u)) 0 max(56px, calc(64 * var(--u)));
   overflow: auto;
 }
 .door {
   display: grid;
   justify-items: center;
-  gap: calc(26 * var(--u));
-  max-width: min(90%, calc(1040 * var(--u)));
+  gap: calc(22 * var(--u));
+  max-width: min(90%, calc(1160 * var(--u)));
   font-size: max(17px, calc(32 * var(--u)));
   line-height: 1.35;
   text-align: center;
 }
 .door h1 {
-  font-size: max(44px, calc(136 * var(--u)));
+  font-size: max(44px, calc(112 * var(--u)));
 }
 .door .big {
   padding: 0.5em 1.1em 0.55em;
@@ -113,6 +115,41 @@ body.bare {
 }
 .door .big:disabled {
   opacity: 0.5;
+}
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(28 * var(--u)) calc(60 * var(--u));
+  align-items: center;
+  justify-content: center;
+}
+.by-phone {
+  display: flex;
+  gap: calc(24 * var(--u));
+  align-items: center;
+  padding: calc(16 * var(--u));
+  font-size: max(15px, calc(25 * var(--u)));
+  text-align: left;
+  background: var(--bh-cream);
+  border-radius: calc(22 * var(--u));
+}
+.by-phone canvas {
+  width: calc(250 * var(--u));
+  height: calc(250 * var(--u));
+  border-radius: calc(10 * var(--u));
+  image-rendering: pixelated;
+}
+.by-phone p {
+  max-width: 15em;
+}
+.by-phone strong {
+  display: block;
+}
+/* Whoever opens this on a phone has a camera, and nothing to scan the code with. */
+@media (max-width: 700px) {
+  .by-phone {
+    display: none;
+  }
 }
 .small,
 .without {
@@ -341,7 +378,8 @@ body.bare {
   border: 0;
 }
 .room:not([data-view='menu'], [data-view='off']) .foot,
-.room[data-view='off'] .for-on {
+.room[data-view='off'] .for-on,
+.room[data-camera='phone'] .for-own {
   display: none;
 }
 .stats {

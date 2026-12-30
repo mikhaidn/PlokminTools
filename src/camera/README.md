@@ -2,7 +2,7 @@
 
 `src/camera/` finds people in the big screen's own camera, and tells games where their hands and the rest of them are. It knows no game's rules. [Windfall](../../tools/windfall/), [Long Gone](../../tools/long-gone/), [Fetch](../../tools/fetch/) and [Mini Golf](../../tools/mini-golf/) are the examples, and [Bare Hands](../../tools/bare-hands/) is the room they are all played in.
 
-Pictures never leave the page. They go to a worker on the same device (MediaPipe's pose landmarker, the light model), which answers with 33 points for each person. The library, the model and nothing else are downloaded, about 10 MB, the first time somebody turns a camera on. The service worker keeps them after that, so it works offline.
+Pictures never leave the device that takes them. They go to a worker on the same device (MediaPipe's pose landmarker, the light model), which answers with 33 points for each person. The library, the model and nothing else are downloaded, about 10 MB, the first time somebody turns a camera on. The service worker keeps them after that, so it works offline.
 
 ```
 eyes.ts             the camera, and a worker that looks at its newest picture
@@ -27,6 +27,9 @@ lag.ts              the measured lag, remembered for this camera
 camera-check.ts     the check itself, on the stage
 keeper.ts           one camera for all the games in a page's frames
 around.ts           how a game in a frame finds that camera
+far-eyes.ts         a phone as the camera of this screen
+eye-phone.ts        the page of that phone
+far.ts              what those two say to each other (pure)
 ```
 
 ## The check
@@ -59,6 +62,18 @@ A game does nothing for that. `openCamera` and `checkCamera` look for `window.pl
 - moves the time of every `Sight` to the clock of the game's frame, which started later than the page's.
 
 Call `takeBack()` before the frame goes, and `turnOff()` when nobody needs the camera any more.
+
+## A phone as the camera
+
+A TV rarely has a camera, and is often too slow to look for people in pictures. So a phone can do both. It opens a page with `startEyePhone(secret)`, runs the same `openEyes` there, and sends each `Sight` to the big screen over the connection that [motion games](../motion/README.md) use. That is about 500 bytes a picture for each person, and no picture. `PhoneEye` turns it into `Eyes` again, which go to `CameraKeeper.use`, so neither games nor the check know the difference.
+
+- The phone stamps every sight with the big screen's clock. The way through the network makes it known later, but not wrong.
+- `Eyes.picture` is empty then. The check shows only the figures.
+- `openGrips` has the phone look at the hands.
+- When nothing comes for a second, the screen hears that nobody is there, and `lost` is set. The same phone finds back by itself. After a minute the camera has `ended`.
+- Its lag is measured with claps and remembered like any other camera's, by name.
+
+[Bare Hands](../../tools/bare-hands/) shows the code for it. The Game Lobby doesn't yet.
 
 ## Two people
 
@@ -118,7 +133,7 @@ eyes.watch(({ at, people }) => {
 4. Take `needs: 'all'` if you want to see their feet.
 5. In the lobby, don't let a camera that fails stop the evening: give people something to do on their phones. `handsFree` in `tools/lobby/games.ts` starts the game without waiting for anybody to pick one up. It also puts the game on the wall in Bare Hands, with nothing else to do: see [Add a game](../../tools/bare-hands/README.md#add-a-game).
 
-A game only gets `Sight`s from `Eyes`. A phone that is propped up under the TV could send the same ones.
+A game only gets `Sight`s from `Eyes`, whether they come from this device or from a phone under the TV.
 
 ## Testing
 

@@ -23,6 +23,7 @@ const AROUND = 0.95;
 const PIXELS = 224;
 
 export async function openGrips(eyes: Eyes): Promise<Grips> {
+  if (eyes.grips) return eyes.grips();
   const worker = new Worker(new URL('./grip-worker.ts', import.meta.url), { type: 'module' });
   let felt: ((stretch: number | null) => void) | null = null;
   await new Promise<void>((resolve, reject) => {
