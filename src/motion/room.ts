@@ -19,7 +19,7 @@ export const SCREEN_REST_MS = 30 * 60_000;
 export type RoomMsg =
   /** Phone to screen: "here is how to reach me". Sent again until answered. */
   | { t: 'offer'; id: string; sdp: string }
-  | { t: 'answer'; id: string; sdp: string }
+  | { t: 'answer'; id: string; sdp: string; /** How many brokers the screen reaches. */ services?: number }
   /** In the small room behind a short code (code.ts): a phone's public key, and the real secret sealed for it. */
   | { t: 'ask'; id: string; key: string }
   | { t: 'tell'; id: string; key: string; box: string };

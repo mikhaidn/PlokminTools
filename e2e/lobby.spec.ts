@@ -442,6 +442,38 @@ test('a phone with an old code says so, and gets in with the letters', async ({ 
   await expect(phone.getByRole('heading', { name: 'Pick a game' })).toBeVisible();
 });
 
+test('a phone gets in although the big screen’s first answers are lost', async ({ page, context }) => {
+  await page.addInitScript(() => {
+    const { send } = RTCDataChannel.prototype;
+    let lost = 0;
+    RTCDataChannel.prototype.send = function (this: RTCDataChannel, data: never) {
+      if (String(data).startsWith('{"r":"room"') && lost++ < 2) return;
+      send.call(this, data);
+    };
+  });
+  const phone = await joinWith(context, await openLobby(page), 'Ana');
+  await expect(phone.getByRole('heading', { name: 'Pick a game' })).toBeVisible();
+  await expect(person(page, 'Ana')).toHaveCount(1);
+});
+
+test('a phone that is connected but never hears about the room says so, with the facts', async ({ page, context }) => {
+  test.setTimeout(45_000);
+  await page.addInitScript(() => {
+    const { send } = RTCDataChannel.prototype;
+    RTCDataChannel.prototype.send = function (this: RTCDataChannel, data: never) {
+      if (!String(data).startsWith('{"r":"room"')) send.call(this, data);
+    };
+  });
+  const code = await openLobby(page);
+  const phone = await context.newPage();
+  await phone.goto('./join/');
+  await phone.getByLabel('Letters on the big screen').fill(code);
+  await phone.getByLabel('Your name').fill('Ana');
+  await phone.getByRole('button', { name: 'Join' }).click();
+  await expect(phone.getByRole('heading', { name: 'Connected, but the room didn’t open' })).toBeVisible({ timeout: 20_000 });
+  await expect(phone.locator('#wait-facts')).toContainText('connected 1');
+});
+
 test('a TV with a browser from 2020 can host, for phones that scan and phones that type', async ({ browser }) => {
   test.setTimeout(60_000);
   // Two browsers as far as the pages can tell, so they only meet through the brokers.
