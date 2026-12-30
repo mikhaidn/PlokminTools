@@ -3,7 +3,7 @@ import { Balls, lookOf, type Look } from './balls.ts';
 import { paintHall, type Owner } from './hall.ts';
 import { across, down, hall, HEAD, RAIL, ROOM, TABLE_H, TABLE_W, upClose, type Place } from './layout.ts';
 import { FLIGHT, type Kind, type MatchEvent } from './match.ts';
-import { chances, HIGH, landing, restAt, ROW, rowOf, slots, WIDE, xOf, type Piece, type Shape } from './rack.ts';
+import { chances, EIGHT, HIGH, landing, restAt, ROW, rowOf, slots, taken, WIDE, xOf, type Piece, type Shape } from './rack.ts';
 import { coming, dealtAt, heightOf, POP_TICKS, SHAPE_TICKS, SWITCH_TICKS, MS_PER_TICK, type Table } from './table.ts';
 import { ordinal, SHAPE_NAMES } from './text.ts';
 
@@ -176,7 +176,7 @@ class TableView {
     if (playing) this.drawMarks(g, t);
     const hand = playing ? this.carry(t, t.piece!, scene) : null;
     if (hand) this.drawGhost(g, t, t.piece!);
-    const lit = new Set(t.groups.flatMap((group) => group.spots));
+    const lit = new Set(taken(t.board, t.groups));
     const [glow, k] = [t.groups.some((x) => x.shape), t.clock];
     t.board.forEach((ball, i) => {
       const s = ball && this.sprites.get(ball.id);
@@ -306,7 +306,7 @@ class TableView {
     const shake = 0.05 * Math.sin((tick + part) / 2);
     const shown = Math.min(n, n > 9 ? 7 : 9);
     const y = HEAD + RAIL / 2;
-    for (let k = 0; k < shown; k++) this.balls.draw(g, 6, RAIL + 0.5 + k, y + (k % 2 ? shake : -shake), 0.92);
+    for (let k = 0; k < shown; k++) this.balls.draw(g, EIGHT, RAIL + 0.5 + k, y + (k % 2 ? shake : -shake), 0.92);
     g.fillStyle = this.look.cream;
     g.strokeStyle = this.look.ink;
     g.lineJoin = 'round';
@@ -461,7 +461,7 @@ export class HallView {
       const go = ease(at);
       const u = from.u + (to.u - from.u) * go;
       const up = Math.sin(go * Math.PI) * (3 + (k % 3)) * u * ROW;
-      this.balls.draw(g, 6, a.x + (b.x - a.x) * go, a.y + (b.y - a.y) * go - up, u * (1 + 0.5 * Math.sin(go * Math.PI)), go * 9);
+      this.balls.draw(g, EIGHT, a.x + (b.x - a.x) * go, a.y + (b.y - a.y) * go - up, u * (1 + 0.5 * Math.sin(go * Math.PI)), go * 9);
     }
   }
 }

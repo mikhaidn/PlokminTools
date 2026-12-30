@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { table } from './fixtures.ts';
-import { chances, clear, EMPTY, FORMS, groupsOf, HIGH, landing, LAST_X, release, restAt, roll, rollOut, ROWS, rowOf, slots, SPAN, spot, SPOTS, TOUCHING, xOf, type Board, type Piece } from './rack.ts';
+import { chances, clear, EIGHT, EMPTY, FORMS, groupsOf, HIGH, landing, LAST_X, release, restAt, roll, rollOut, ROWS, rowOf, slots, SPAN, spot, SPOTS, taken, TOUCHING, xOf, type Board, type Piece } from './rack.ts';
 
 const seen = (board: Board) => SPOTS.filter((i) => board[i]).map((i) => `${xOf(i)},${rowOf(i)}:${board[i]!.c}`);
 const piece = (x: number, turn: number, y: number = HIGH): Piece => ({ colours: [0, 1, 2], id: 900, x, y, turn });
@@ -16,7 +16,7 @@ describe('the crate', () => {
 
 describe('rolling', () => {
   it('leaves what is held up alone', () => {
-    expect(roll(table('012345012', '01234501', '.0......'), 1)).toBeNull();
+    expect(roll(table('012340123', '34012340', '.0......'), 1)).toBeNull();
   });
   it('drops through a gap, and rolls off a single ball to the open side', () => {
     expect(seen(rollOut(table('.........', '........', '...1.....'), 1))).toEqual(['6,0:1']);
@@ -65,7 +65,7 @@ describe('three in hand', () => {
     expect(landing(EMPTY, piece(4, 1), 1).map((i) => [xOf(i), rowOf(i)])).toEqual([[6, 0], [4, 0], [2, 0]]);
   });
   it('are always let go inside the table and clear of what is there', () => {
-    const board = rollOut(table('012345012', '01234501', '.0123...'), 1);
+    const board = rollOut(table('012340123', '34012340', '.0123...'), 1);
     const before = board.filter(Boolean).length;
     for (let x = 1; x <= LAST_X; x++)
       for (let turn = 0; turn < 6; turn++) {
@@ -94,15 +94,20 @@ describe('six of a colour', () => {
     expect(only(table('888188888', '88118888', '881118888'))).toEqual([[1, 6, 'triangle']]);
   });
   it('knows a hexagon around anything, and prefers it', () => {
-    expect(only(table('888558888', '88585888', '...55....'))).toEqual([[5, 6, 'hexagon']]);
-    expect(only(table('888558888', '88555888', '...55....'))).toEqual([[5, 7, 'hexagon']]);
+    expect(only(table('888448888', '88484888', '...44....'))).toEqual([[4, 6, 'hexagon']]);
+    expect(only(table('888448888', '88444888', '...44....'))).toEqual([[4, 7, 'hexagon']]);
   });
   it('a bigger group still counts as its shape', () => {
     expect(only(table('3333333..', '3.......'))).toEqual([[3, 8, 'line']]);
   });
   it('takes the eight-balls beside it along, and no others', () => {
     const board = table('8000000.8', '88......');
-    expect(seen(clear(board, groupsOf(board)))).toEqual(['16,0:6']);
+    expect(seen(clear(board, groupsOf(board)))).toEqual([`16,0:${EIGHT}`]);
+  });
+  it('takes every other ball of its colour along, wherever it lies, but not the eight-balls beside those', () => {
+    const board = table('000000128', '1...2.80', '0');
+    expect(taken(board, groupsOf(board))).toHaveLength(8);
+    expect(seen(clear(board, groupsOf(board)))).toEqual(['12,0:1', '14,0:2', `16,0:${EIGHT}`, '1,1:1', '9,1:2', `13,1:${EIGHT}`]);
   });
   it('every shape is six different places that hang together', () => {
     for (const { spots } of FORMS) {

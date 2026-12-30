@@ -21,7 +21,7 @@ it('a match arrives as it was', () => {
 });
 
 it('eight full tables fit into one message', () => {
-  const full = settled(table(...Array.from({ length: ROWS - 8 }, (_, r) => (r % 2 ? '34501234' : '012345012'))));
+  const full = settled(table(...Array.from({ length: ROWS - 8 }, (_, r) => (r % 2 ? '34012340' : '012340123'))));
   const heavy = { ...full, board: full.board.map((ball, i) => ball && { ...ball, id: 1_000_000 + i }) };
   const m = { ...having(heavy), sides: Array.from({ length: 8 }, () => ({ ...started.sides[0]!, table: heavy })) };
   expect(JSON.stringify(packMatch(m)).length).toBeLessThan(MOST_GAME_DATA / 2);
