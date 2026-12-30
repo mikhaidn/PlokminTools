@@ -1,5 +1,5 @@
 /** What the big screen and the phones say. Pure. */
-import type { Progress } from '../../src/motion/link.ts';
+import type { Facts, Progress } from '../../src/motion/link.ts';
 import { ANY_GAME, gameBy, handsFree, MUSIC, posterBy, posterSlug, settingsFor, SOUND, type Game, type Option, type Poster } from './games.ts';
 import { able, ahead, comsFor, leading, names, nextUp, person, people, playersFor, present, running, votes, type Room } from './room.ts';
 
@@ -231,8 +231,15 @@ export function notFoundText(why: 'offline' | 'silent', code: string): string {
 }
 
 /** On a phone that has been trying to reach the big screen for a while. */
-export function troubleText(why: Progress): { title: string; detail: string } {
+export function troubleText(why: Progress | 'unheard'): { title: string; detail: string } {
+  if (why === 'unheard') return { title: 'Connected, but the room didn’t open', detail: 'The big screen has this phone, and its reply is missing. This phone keeps asking. If nothing changes, refresh the page on the big screen.' };
   if (why === 'offline') return { title: 'This phone seems offline', detail: 'It can’t reach the service that finds the big screen. Check its internet, and turn off any VPN. It keeps trying by itself.' };
   if (why === 'silent') return { title: 'No answer from the big screen', detail: 'Is the lobby still open there? If it was opened again it has a new code, so scan that one or type its letters.' };
   return { title: 'The big screen can’t connect to this phone', detail: 'It did answer, so the code is right. Some networks keep devices apart: turn this phone’s Wi-Fi off, or on if it was off. It keeps trying by itself.' };
+}
+
+/** For a screenshot: how far joining got, and which deploy this is. */
+export function factsText(f: Facts, heard: number, problem: string): string {
+  const screen = f.answers ? `screen ${f.theirs ?? '?'} of 3` : 'no answer yet';
+  return [`Services: phone ${f.services} of 3, ${screen}`, `addresses ${f.myWays} / ${f.theirWays}`, `answers ${f.answers}, connected ${f.opened}, messages ${heard}`, problem, __BUILD__].filter(Boolean).join(' · ');
 }

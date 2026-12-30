@@ -883,6 +883,11 @@ body.hand {
   font-size: 1.15rem;
   line-height: 1.4;
 }
+.me .facts {
+  font-size: 0.85rem;
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+}
 .me label {
   display: grid;
   gap: 8px;

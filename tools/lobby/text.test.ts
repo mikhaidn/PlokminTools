@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import * as R from './room.ts';
 import { ANY_GAME, gameBy, optionOf, posterBy } from './games.ts';
-import { cardFor, floorText, menuFor, lineupText, mouseKeys, musicNow, notFoundText, SKIP, optionsNow, phoneLineup, phoneScreen, pictureOf, shortOf, soundNow, troubleText, waitingText, worldText } from './text.ts';
+import { cardFor, factsText, floorText, menuFor, lineupText, mouseKeys, musicNow, notFoundText, SKIP, optionsNow, phoneLineup, phoneScreen, pictureOf, shortOf, soundNow, troubleText, waitingText, worldText } from './text.ts';
 
 const three = ['Ana', 'Ben', 'Cleo'].reduce((r, name, n) => R.enter(r, n, name), R.emptyRoom('kendo'));
 
@@ -132,6 +132,7 @@ it('gives different advice for a wrong code and for networks that keep devices a
   expect(troubleText('silent').detail).toContain('new code');
   expect(troubleText('blocked').detail).toContain('the code is right');
   expect(troubleText('offline').title).toContain('offline');
+  expect(troubleText('unheard').title).toContain('Connected');
   // A phone that couldn't ask can't know that the letters are wrong.
   expect(notFoundText('silent', 'KXTR')).toContain('No screen answers to KXTR');
   expect(notFoundText('offline', 'KXTR')).toContain('This phone can’t reach');
@@ -186,4 +187,10 @@ it('says which player is next while people line up, and who sits out after it', 
   expect(lineupText(r, []).detail).toBe('Press the button on your phone. First is player 1. Whoever doesn’t press sits out.');
   expect(lineupText(r, ['A on a gamepad', 'F']).detail).toContain('Press the button on your phone, A on a gamepad, or F.');
   expect(phoneScreen(R.closeLineup(r), 2).title).toBe('You’re sitting out');
+});
+
+it('says how far joining got in one line, for a screenshot', () => {
+  const facts = { services: 3, theirs: 1, answers: 2, opened: 1, myWays: 'local+public', theirWays: 'local' };
+  expect(factsText(facts, 12, '')).toMatch(/^Services: phone 3 of 3, screen 1 of 3 · addresses local\+public \/ local · answers 2, connected 1, messages 12 · \w+$/);
+  expect(factsText({ ...facts, answers: 0, theirs: null }, 0, 'TypeError: x')).toContain('no answer yet');
 });

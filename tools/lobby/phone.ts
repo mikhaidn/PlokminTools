@@ -3,7 +3,7 @@ import '../../src/design/index.css';
 import './style.css';
 import { CODE_LENGTH, findRoom, isCode, tidyCode } from '../../src/motion/code.ts';
 import { ownPads, watchPads } from '../../src/motion/gamepad.ts';
-import { join, type Link, type LinkHandlers, type Progress } from '../../src/motion/link.ts';
+import { join, type Facts, type Link, type LinkHandlers, type Progress } from '../../src/motion/link.ts';
 import type { Held } from '../../src/motion/lobby.ts';
 import { PadFocus } from '../../src/motion/pad-focus.ts';
 import { LONGEST_NAME, tidyName } from '../../src/motion/protocol.ts';
@@ -19,7 +19,7 @@ import { openGame } from './frame.ts';
 import { ANY_GAME, gameBy, optionOf, posterBy, POSTERS, posterSlug, SOUND } from './games.ts';
 import { readFromLobby, type ToLobby } from './protocol.ts';
 import { canLineUp, person, running, type Person, type Room } from './room.ts';
-import { alwaysNow, menuFor, notFoundText, optionsNow, phoneLineup, phoneScreen, pictureOf, SKIP, soundNow, troubleText, winsText, type Setting } from './text.ts';
+import { alwaysNow, factsText, menuFor, notFoundText, optionsNow, phoneLineup, phoneScreen, pictureOf, SKIP, soundNow, troubleText, winsText, type Setting } from './text.ts';
 
 /** Per tab, so two tabs can be two people, and in this browser, for when a new tab wants its old place. */
 const ME_KEY = 'plokmin:lobby:me';
@@ -261,13 +261,21 @@ const personLine = (does: 'host' | 'remove', p: Person) => `${does} ${p.n + 1}`;
 
 /** Why there is no connection, as far as is known. */
 let why: Progress = 'offline';
+let facts: Facts | null = null;
+/** Messages from the big screen on this connection. */
+let messages = 0;
+/** What went wrong on this page itself, if anything did. */
+let problem = '';
 let stuck: ReturnType<typeof setTimeout> | undefined;
 
+const drawFacts = () => ($('#wait-facts').textContent = facts && !$('#other-room').hidden ? factsText(facts, messages, problem) : '');
+
 function drawWait(isStuck: boolean): void {
-  const text = isStuck ? troubleText(why) : { title: 'Finding the room…', detail: '' };
+  const text = isStuck ? troubleText(link ? 'unheard' : why) : { title: 'Finding the room…', detail: '' };
   $('#wait-title').textContent = text.title;
   $('#wait-detail').textContent = text.detail;
   $('#other-room').hidden = !isStuck;
+  drawFacts();
   $('[data-for=game]').inert = true;
   show('wait');
 }
@@ -302,14 +310,17 @@ function enter(as: Me): void {
   expectRoom();
   void stayAwake();
   const gone = join(as.secret, {
-    progress: (now) => {
+    progress: (now, soFar) => {
       why = now;
+      facts = soFar;
       if (page.dataset.view === 'wait' && !$('#other-room').hidden) drawWait(true);
     },
     open: (l) => {
       link = l;
       heard = performance.now();
-      say({ r: 'enter', id: as.id, name: as.name });
+      messages = 0;
+      if (facts) facts.opened++;
+      hello();
     },
     close: (l) => {
       if (link !== l) return;
@@ -322,6 +333,7 @@ function enter(as: Me): void {
     message: (data, l) => {
       if (link !== l) return;
       heard = performance.now();
+      messages++;
       const msg = readFromLobby(data);
       if (!msg) return game?.on?.message(data, l);
       if (msg.r === 'full') out('The room is full', 'Eight people are in. Join again when somebody leaves.');
@@ -336,7 +348,14 @@ function enter(as: Me): void {
         page.classList.add('is-linked');
         clearTimeout(stuck);
         linkText('');
-        draw();
+        try {
+          draw();
+          problem = '';
+        } catch (e) {
+          problem = String(e);
+          if (page.dataset.view === 'wait') drawWait(true);
+          throw e;
+        }
         // A game that was on when the connection dropped picks up where it was.
         if (back && game?.on) game.on.open(l);
       }
@@ -345,7 +364,15 @@ function enter(as: Me): void {
   leave = () => void gone.then((stop) => stop());
 }
 
-setInterval(() => say({ r: 'beat' }, 'fast'), BEAT_MS);
+/** Who this is. The answer is the room. */
+const hello = () => me && say({ r: 'enter', id: me.id, name: me.name });
+
+setInterval(() => {
+  say({ r: 'beat' }, 'fast');
+  // Connected, and still not told about the room: the answer got lost, or the question did.
+  if (link && !page.classList.contains('is-linked')) hello();
+  if (page.dataset.view === 'wait') drawFacts();
+}, BEAT_MS);
 
 async function stayAwake(): Promise<void> {
   if (me) await navigator.wakeLock?.request('screen').catch(() => undefined);
