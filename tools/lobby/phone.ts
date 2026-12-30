@@ -19,7 +19,7 @@ import { openGame } from './frame.ts';
 import { ANY_GAME, gameBy, optionOf, posterBy, POSTERS, posterSlug, SOUND } from './games.ts';
 import { readFromLobby, type ToLobby } from './protocol.ts';
 import { canLineUp, person, running, type Person, type Room } from './room.ts';
-import { alwaysNow, menuFor, optionsNow, phoneLineup, phoneScreen, pictureOf, SKIP, soundNow, troubleText, winsText, type Setting } from './text.ts';
+import { alwaysNow, menuFor, notFoundText, optionsNow, phoneLineup, phoneScreen, pictureOf, SKIP, soundNow, troubleText, winsText, type Setting } from './text.ts';
 
 /** Per tab, so two tabs can be two people, and in this browser, for when a new tab wants its old place. */
 const ME_KEY = 'plokmin:lobby:me';
@@ -377,9 +377,10 @@ async function joinRoom(): Promise<void> {
   const button = $<HTMLButtonElement>('#join-button');
   button.disabled = true;
   if (!secretInLink) note(`Looking for ${code}…`);
-  const secret = secretInLink ?? (await findRoom(code));
+  const found = secretInLink ? { secret: secretInLink } : await findRoom(code);
   button.disabled = false;
-  if (!secret) throw new Error(`No room is called ${code}. Check the big screen.`);
+  if ('why' in found) throw new Error(notFoundText(found.why, code));
+  const { secret } = found;
   // The same name in the same room is the same person, who closed the page and came back.
   enter({ secret, id: last?.secret === secret && last.name === name ? last.id : crypto.randomUUID(), name });
 }

@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { answerCode } from './code.ts';
+import { host } from './link.ts';
 import { newSecret, openRoom } from './room.ts';
 
 /** A broker that lets everybody in at once. */
@@ -67,6 +69,21 @@ it('leaves the brokers when nobody looks at the page for a while, and comes back
   expect(Socket.open).toBe(0);
   await vi.advanceTimersByTimeAsync(300_000);
   expect(Socket.open).toBe(0);
+});
+
+it('keeps a big screen findable while it is out of view, until it has clearly been forgotten', async () => {
+  const on = { open: () => undefined, message: () => undefined, close: () => undefined, brokers: () => undefined };
+  const rooms = await Promise.all([host(newSecret(), on), answerCode('KXTR', newSecret())]);
+  await vi.advanceTimersByTimeAsync(100);
+  show('hidden');
+  await vi.advanceTimersByTimeAsync(20 * 60_000);
+  expect([Socket.open, ...rooms.map((r) => r.resting)]).toEqual([6, false, false]);
+  await vi.advanceTimersByTimeAsync(11 * 60_000);
+  expect([Socket.open, ...rooms.map((r) => r.resting)]).toEqual([0, true, true]);
+  show('visible');
+  await vi.advanceTimersByTimeAsync(100);
+  expect(Socket.open).toBe(6);
+  rooms.forEach((r) => r.close());
 });
 
 it('leaves too when it was opened in the background', async () => {

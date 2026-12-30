@@ -117,6 +117,14 @@ function bundledText(): Plugin {
   };
 }
 
+/** What older browsers lack goes in front of every page's own script (see src/shared/older-browsers.ts). */
+function olderBrowsers(): Plugin {
+  return {
+    name: 'older-browsers',
+    transformIndexHtml: { order: 'pre', handler: () => [{ tag: 'script', attrs: { type: 'module', src: '/src/shared/older-browsers.ts' }, injectTo: 'head-prepend' }] },
+  };
+}
+
 export default defineConfig({
   // GitHub Pages serves project sites from /<repo>/; CI passes BASE_PATH. Local dev uses "/".
   base: process.env.BASE_PATH ?? '/',
@@ -126,7 +134,7 @@ export default defineConfig({
     target: 'es2022',
     rollupOptions: { input: toolPages() },
   },
-  plugins: [bundledText(), pdfjsAssets(), poseAssets(), serviceWorker()],
+  plugins: [olderBrowsers(), bundledText(), pdfjsAssets(), poseAssets(), serviceWorker()],
   test: {
     include: ['src/**/*.test.ts', 'tools/**/*.test.ts', 'scripts/**/*.test.ts'],
     environment: 'node',

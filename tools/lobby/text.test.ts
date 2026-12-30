@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import * as R from './room.ts';
 import { ANY_GAME, gameBy, optionOf, posterBy } from './games.ts';
-import { cardFor, floorText, menuFor, lineupText, mouseKeys, musicNow, SKIP, optionsNow, phoneLineup, phoneScreen, pictureOf, shortOf, soundNow, troubleText, waitingText, worldText } from './text.ts';
+import { cardFor, floorText, menuFor, lineupText, mouseKeys, musicNow, notFoundText, SKIP, optionsNow, phoneLineup, phoneScreen, pictureOf, shortOf, soundNow, troubleText, waitingText, worldText } from './text.ts';
 
 const three = ['Ana', 'Ben', 'Cleo'].reduce((r, name, n) => R.enter(r, n, name), R.emptyRoom('kendo'));
 
@@ -132,6 +132,9 @@ it('gives different advice for a wrong code and for networks that keep devices a
   expect(troubleText('silent').detail).toContain('new code');
   expect(troubleText('blocked').detail).toContain('the code is right');
   expect(troubleText('offline').title).toContain('offline');
+  // A phone that couldn't ask can't know that the letters are wrong.
+  expect(notFoundText('silent', 'KXTR')).toContain('No screen answers to KXTR');
+  expect(notFoundText('offline', 'KXTR')).toContain('This phone can’t reach');
 });
 
 it('says that a game is a part of another, which the host can skip or end', () => {

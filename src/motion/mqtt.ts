@@ -28,7 +28,9 @@ function str(s: string): Uint8Array {
   return new Uint8Array([b.length >> 8, b.length & 255, ...b]);
 }
 
-const KEEP_ALIVE_S = 30;
+/** What brokers are told: they drop whoever is silent for half as long again. Browsers let a page out of view do something only once a minute. */
+const KEEP_ALIVE_S = 90;
+const PING_MS = 15_000;
 
 export const connectPacket = (clientId: string) => packet(0x10, str('MQTT'), new Uint8Array([4, 2, 0, KEEP_ALIVE_S]), str(clientId));
 export const subscribePacket = (topic: string) => packet(0x82, new Uint8Array([0, 1]), str(topic), new Uint8Array([0]));
@@ -87,7 +89,10 @@ const SUBACK = 9;
 /** A broker that hasn't let us in by now is tried again. */
 const JOIN_MS = 8000;
 /** Every ping is answered, so this much quiet means the connection has died without saying so. */
-const QUIET_MS = (KEEP_ALIVE_S / 2) * 1000 * 2 + 5000;
+const QUIET_MS = 2 * PING_MS + 5000;
+/** Out of view, pings go out late, and so does everything else. */
+const HIDDEN_QUIET_MS = 150_000;
+const quiet = () => (globalThis.document?.visibilityState === 'hidden' ? HIDDEN_QUIET_MS : QUIET_MS);
 /** After the device wakes up there is no time to wait that long. */
 const WAKE_MS = 3000;
 
@@ -144,15 +149,15 @@ export function joinTopic(url: string, topic: string, on: { message(payload: Uin
     expectNews(JOIN_MS);
     ws.onopen = () => ws.send(connectPacket(`plokmin-${crypto.randomUUID().slice(0, 13)}`));
     ws.onmessage = (e) => {
-      if (joined) expectNews(QUIET_MS);
+      if (joined) expectNews(quiet());
       for (const p of reader.push(new Uint8Array(e.data as ArrayBuffer))) {
         if (p.type === CONNACK) {
           if (p.body[1] !== 0) return lost();
           ws.send(subscribePacket(topic));
         } else if (p.type === SUBACK) {
           attempts = 0;
-          expectNews(QUIET_MS);
-          ping = setInterval(() => ws.send(pingPacket()), (KEEP_ALIVE_S / 2) * 1000);
+          expectNews(quiet());
+          ping = setInterval(() => ws.send(pingPacket()), PING_MS);
           setJoined(true);
         } else if (p.type === PUBLISH) on.message(publishPayload(p));
       }

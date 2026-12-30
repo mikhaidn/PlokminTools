@@ -2,7 +2,7 @@
  * The direct WebRTC connection between a phone and a screen. Two channels: "fast" drops late
  * packets (attitude, pings), "sure" delivers everything in order (swings, buttons).
  */
-import { openRoom, type Room, type RoomMsg } from './room.ts';
+import { openRoom, SCREEN_REST_MS, type Room, type RoomMsg } from './room.ts';
 
 const RTC: RTCConfiguration = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 /** Give up on a silent peer after this long. Phones vanish without saying goodbye. */
@@ -111,7 +111,7 @@ export async function host(secret: string, on: LinkHandlers & { brokers(joined: 
         if (!known) console.warn('Could not answer a phone', err);
       }
     },
-  });
+  }, SCREEN_REST_MS);
   return room;
 }
 

@@ -56,7 +56,9 @@ A motion game can tell a phone more than words and cues: `Phones.tell(seat, data
 
 **Pairing.** The code holds a random secret. Both devices derive a topic and an AES key from it and swap WebRTC offers through three public MQTT brokers at once. The brokers see a random topic, ciphertext and your IP address, as any website does. Google's public STUN server helps the devices find each other. After that everything runs directly between them. Pages in the same browser pair without the internet.
 
-**In the background.** A page nobody has looked at for half a minute leaves the brokers and stops offering, and comes back as soon as it is looked at. Whoever is connected already stays connected. A new phone can't join a big screen that is in a background tab.
+**In the background.** A phone's page that nobody has looked at for half a minute leaves the brokers and stops offering, and comes back as soon as it is looked at. A big screen does that only after half an hour, because it can be out of view while people join. Whoever is connected already stays connected.
+
+**Older browsers.** Many TVs have a browser from years ago. `src/shared/older-browsers.ts` fills in the functions they lack, on every page, back to Chrome 87.
 
 **Four letters.** They are too few to be a secret, so they only name a place to ask. The phone sends a public key there, and the screen answers with the room's real secret, sealed for that phone alone. Anyone who guesses the letters can join, as anyone who sees the screen can, and the host can take them out.
 

@@ -13,6 +13,8 @@ const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884
 
 /** A page nobody looks at for this long leaves the brokers. Phones that are connected already stay so. */
 const REST_MS = 30_000;
+/** A big screen can be out of view while people are joining: behind another window, or in a tab that was left open. This long means it was forgotten. */
+export const SCREEN_REST_MS = 30 * 60_000;
 
 export type RoomMsg =
   /** Phone to screen: "here is how to reach me". Sent again until answered. */
@@ -77,7 +79,7 @@ export interface Room {
   close(): void;
 }
 
-export async function openRoom(secret: string, on: { message(msg: RoomMsg): void; brokers(joined: number): void }): Promise<Room> {
+export async function openRoom(secret: string, on: { message(msg: RoomMsg): void; brokers(joined: number): void }, restAfter = REST_MS): Promise<Room> {
   const { topic, key } = await deriveKeys(secret);
   const receive = async (payload: Uint8Array) => {
     const msg = await unseal(key, new Uint8Array(payload));
@@ -117,7 +119,7 @@ export async function openRoom(secret: string, on: { message(msg: RoomMsg): void
       if (document.visibilityState === 'visible') return;
       resting = true;
       brokers.forEach((b) => b.close());
-    }, REST_MS);
+    }, restAfter);
   };
   document.addEventListener('visibilitychange', look);
   // Opened in a background tab, it may never be looked at.
