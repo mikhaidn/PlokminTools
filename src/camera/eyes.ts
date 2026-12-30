@@ -1,13 +1,14 @@
 /**
  * This device's camera, and who can be seen in it. The pictures never leave the page: they go to a
  * worker on this device, which answers with points. A game only gets those, as `Sight`s, so they
- * could just as well come from another device one day.
+ * can just as well come from a phone: see far-eyes.ts.
  */
 import { bodyOf, type Sight } from './body.ts';
+import type { Grips } from './grips.ts';
 import type { FromTracker, ToTracker } from './tracker.ts';
 
 export interface Eyes {
-  /** What it sees, to show it. Not mirrored yet. */
+  /** What it sees, to show it. Not mirrored yet. Empty when the camera is a phone's, because its pictures stay there. */
   readonly picture: HTMLVideoElement;
   /** Width of the picture, in its own heights. */
   readonly width: number;
@@ -19,6 +20,10 @@ export interface Eyes {
   expect(people: number): void;
   /** Called when the camera stops by itself, such as when it is unplugged. */
   ended: () => void;
+  /** Set when hands have to be looked at where the pictures are. Use `openGrips`. */
+  grips?(): Grips;
+  /** Whether nothing has come from it for a moment. It may come back. */
+  readonly lost?: boolean;
   /** Numbers for whoever is curious. */
   readonly stats: string;
   /** Turns the camera off. */
@@ -32,7 +37,7 @@ const MODEL = cameraFile('src/camera/pose_landmarker_lite.task', 'pose_landmarke
 /** The tracker makes pictures smaller than this anyway. */
 const HEIGHT = 360;
 /** Many pictures a second matter more than sharp ones, and a wide one has room for two. */
-const WANTED: MediaTrackConstraints = { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } };
+const WANTED: MediaTrackConstraints = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } };
 
 export const hasCamera = (): boolean => !!navigator.mediaDevices?.getUserMedia;
 
@@ -62,10 +67,13 @@ async function startTracker(people: number): Promise<Worker> {
   return worker;
 }
 
+/** The camera on the side of the screen, or the one on the back of a phone. */
+export type Facing = 'user' | 'environment';
+
 /** Asks for the camera. Rejects with something to tell people. */
-export async function openEyes(people: number): Promise<Eyes> {
+export async function openEyes(people: number, facingMode: Facing = 'user'): Promise<Eyes> {
   if (!hasCamera()) throw new Error('This browser can’t use a camera here. Play by swiping instead.');
-  const stream = await navigator.mediaDevices.getUserMedia({ video: WANTED }).catch((e: unknown) => {
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { ...WANTED, facingMode } }).catch((e: unknown) => {
     throw new Error(reason(e));
   });
   const picture = Object.assign(document.createElement('video'), { className: 'camera-eye', muted: true, playsInline: true, srcObject: stream });

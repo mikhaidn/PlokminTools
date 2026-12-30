@@ -2,10 +2,13 @@
 import type { Sight } from '../../src/camera/body.ts';
 import { checkCommands, checking } from '../../src/camera/camera-check.ts';
 import { judge } from '../../src/camera/check.ts';
-import { hasCamera } from '../../src/camera/eyes.ts';
+import { hasCamera, type Eyes } from '../../src/camera/eyes.ts';
+import { PhoneEye } from '../../src/camera/far-eyes.ts';
 import { CameraKeeper } from '../../src/camera/keeper.ts';
 import { cameraLag, measuredLag } from '../../src/camera/lag.ts';
 import { music, setMusic } from '../../src/motion/music.ts';
+import { drawQr } from '../../src/motion/qr.ts';
+import { isSecret, newSecret } from '../../src/motion/room.ts';
 import { setLoudness, soundAllowed, tone, unlockSound, watchSound } from '../../src/motion/synth.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
@@ -20,6 +23,8 @@ import { aboutHere, BARE, bestKey, endingOf, menuLine, nameFor, nameOf, nextAfte
 import { Wall } from './wall.ts';
 
 const KEY = 'plokmin:bare-hands';
+/** The code for phones lasts as long as this tab, so one that is the camera finds back after a reload. */
+const CODE_KEY = 'plokmin:bare-hands:camera';
 /** From choosing a game until it starts, and when it is played again. It waits while somebody is changing something. */
 const READY_MS = 6000;
 const AGAIN_MS = 4000;
@@ -71,7 +76,7 @@ export function startRoom(): () => boolean {
     },
     refused: () => view === 'play' && toMenu(),
     ended: () => {
-      off('The camera stopped. Plug it in again, or close whatever else is using it.');
+      off(byPhone ? 'The phone stopped being the camera. Turn it on again there, or scan the code.' : 'The camera stopped. Plug it in again, or close whatever else is using it.');
     },
   });
   window.plokminCamera = camera;
@@ -84,15 +89,36 @@ export function startRoom(): () => boolean {
     if (view !== 'play') here.forEach((p, nth) => wall.see(p.place, p.body, sight.at, nth, here.length, colours[nth]!));
   }
 
-  async function turnOn(): Promise<void> {
+  /** A phone that has scanned the code can be the camera, for a TV that has none. */
+  let byPhone = false;
+  const stored = sessionStorage.getItem(CODE_KEY);
+  const code = stored && isSecret(stored) ? stored : newSecret();
+  sessionStorage.setItem(CODE_KEY, code);
+  const qr = h('canvas', { role: 'img', ariaLabel: 'Code to scan with a phone' });
+  drawQr(qr, `${location.origin}${location.pathname}#camera=${code}`);
+  const phone = new PhoneEye(code, {
+    arrived: (eyes) => {
+      if (turning || camera.now) return false;
+      void turnOn(eyes);
+      return true;
+    },
+    brokers: (joined) => (qr.title = `Pairing services reachable: ${joined}`),
+  });
+
+  /** This device's camera, or a phone's that is on already. */
+  async function turnOn(far?: Eyes): Promise<void> {
     if (turning || camera.now) return;
     turning = true;
     trouble = '';
+    byPhone = far !== undefined;
+    if (!far) phone.rest();
+    show();
     try {
-      const eyes = await camera.turnOn(MOST);
+      const eyes = far ? camera.use(far) : await camera.turnOn(MOST);
       if (!eyes) return;
       crowd = new Crowd();
       onSince = performance.now();
+      eyes.expect(MOST);
       eyes.watch(see);
       // Claps once, unless this camera's lag is known. Then it only has to see them.
       await camera.check({ names: ['You'], colours, needs: 'arms', full: false, brief: true });
@@ -101,6 +127,7 @@ export function startRoom(): () => boolean {
       trouble = e instanceof Error ? e.message : String(e);
     } finally {
       turning = false;
+      if (!camera.now) phone.listen();
       show();
     }
   }
@@ -111,6 +138,7 @@ export function startRoom(): () => boolean {
     camera.turnOff();
     wall.clear();
     view = 'off';
+    phone.listen();
     show();
   }
 
@@ -224,8 +252,10 @@ export function startRoom(): () => boolean {
         h('div', { className: 'door' },
           h('h1', {}, 'Bare Hands'),
           h('p', {}, why || 'Games for your whole body, one or two of you. Turn the camera on, stand two metres back, and you won’t need to touch anything again.'),
-          h('button', { type: 'button', className: 'big', dataset: { cmd: 'turn-on' }, disabled: turning }, why ? 'Try again' : 'Turn the camera on'),
-          h('p', { className: 'small' }, 'The picture never leaves this device. The first time, about 10 MB are loaded to find people in it.')),
+          h('div', { className: 'ways' },
+            h('button', { type: 'button', className: 'big', dataset: { cmd: 'turn-on' }, disabled: turning }, why ? 'Try again' : 'Turn the camera on'),
+            h('div', { className: 'by-phone' }, qr, h('p', {}, h('strong', {}, 'No camera on this screen?'), ' Scan this, and stand your phone up under the TV. It becomes the camera.'))),
+          h('p', { className: 'small' }, 'The picture never leaves the device with the camera. The first time, about 10 MB are loaded to find people in it.')),
         h('div', { className: 'without' }, h('p', {}, 'No camera? These work with a finger or a phone too:'), h('ul', {}, ...BARE.map((g) => h('li', {}, h('a', { href: toolHref(g.slug) }, h('img', { src: g.art, alt: '', style: `object-position: 50% ${g.focus}` }), g.name))))),
       ];
     }
@@ -252,7 +282,7 @@ export function startRoom(): () => boolean {
     if (view === 'away') {
       return [
         h('div', { className: 'column' }, sign('resume', 'Keep playing')),
-        h('div', { className: 'middle' }, h('h2', {}, 'Paused'), h('p', {}, 'Everybody left. Hold a hand over what you want.')),
+        h('div', { className: 'middle' }, h('h2', {}, 'Paused'), h('p', {}, camera.now?.lost ? 'Nothing comes from the phone. Wake it up, with its page open.' : 'Everybody left. Hold a hand over what you want.')),
         h('div', { className: 'column' }, sign('again', 'Start over'), sign('games', 'All games')),
       ];
     }
@@ -263,10 +293,11 @@ export function startRoom(): () => boolean {
   function show(): void {
     sound();
     const settings = view === 'ready' ? [playersNow(), ...settingsHere(game, playersNow(), kept).map(({ value }) => value)] : [];
-    const key = JSON.stringify([view, game.slug, trouble, turning, ending, settings]);
+    const key = JSON.stringify([view, game.slug, trouble, turning, ending, settings, view === 'away' && camera.now?.lost]);
     if (key === shown) return;
     shown = key;
     room.dataset.view = view;
+    room.dataset.camera = byPhone ? 'phone' : 'own';
     $('#frame').inert = view !== 'play';
     $('#view').replaceChildren(...wallOf());
     said();
@@ -303,6 +334,7 @@ export function startRoom(): () => boolean {
         void turnOn();
       } },
       { id: 'turn-off', title: 'Turn the camera off', enabled: isOn, run: () => off() },
+      { id: 'phone-camera', title: 'Use a phone as the camera', enabled: () => isOn() && !byPhone, run: () => off() },
       { id: 'play', title: 'Play a game', args: `<${BARE.map((g) => g.slug).join(' | ')}>`, enabled: isOn, run: (a) => choose(gameNamed(a)) },
       { id: 'start', title: 'Start without waiting', enabled: () => view === 'ready', run: () => {
         if (!staged?.loaded) throw new Error(`${game.name} is still opening`);
@@ -386,6 +418,7 @@ export function startRoom(): () => boolean {
         chime();
         return void palette.exec(chosen);
       }
+      if (view === 'away') show();
       if (view === 'ready') {
         // Somebody may have come in or left.
         show();
@@ -420,6 +453,7 @@ export function startRoom(): () => boolean {
   stayAwake();
 
   show();
+  phone.listen();
   requestAnimationFrame(frame);
   // Whoever has allowed the camera for good doesn't have to walk to the computer.
   void navigator.permissions?.query({ name: 'camera' as PermissionName }).then(

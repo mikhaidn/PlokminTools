@@ -35,7 +35,11 @@ export class CameraKeeper implements SharedCamera {
   async turnOn(people: number): Promise<Eyes | null> {
     if (this.eyes) return this.eyes;
     const eyes = await openCamera(people, this.on.into());
-    if (!eyes) return null;
+    return eyes && this.use(eyes);
+  }
+
+  /** Takes one that is on already, such as a phone's. */
+  use(eyes: Eyes): Eyes {
     this.eyes = eyes;
     eyes.ended = () => {
       const { lent } = this;
@@ -74,7 +78,13 @@ export class CameraKeeper implements SharedCamera {
       get width() {
         return eyes.width;
       },
-      name: eyes.name,
+      get name() {
+        return eyes.name;
+      },
+      ...(eyes.grips && { grips: () => eyes.grips!() }),
+      get lost() {
+        return eyes.lost ?? false;
+      },
       get stats() {
         return eyes.stats;
       },
