@@ -22,6 +22,13 @@ describe('keys', () => {
   });
 });
 
+it('Shift makes a key lean instead of going all the way, which is a walk', () => {
+  expect(padOfKeys('keys', new Set(['KeyD', 'ShiftLeft'])).x).toBe(0.6);
+  expect(padOfKeys('arrows', new Set(['ArrowLeft', 'ShiftRight'])).x).toBe(-0.6);
+  expect(padOfKeys('keys', new Set(['KeyD', 'ShiftRight'])).x).toBe(1);
+  expect(padOfKeys('keys', new Set(['KeyW', 'ShiftLeft'])).y).toBe(1);
+});
+
 describe('gamepads', () => {
   it('ignore a stick that is only nearly in the middle', () => {
     expect(padOfGamepad(gamepad([0.12, -0.1, 0, 0]))).toEqual(REST);

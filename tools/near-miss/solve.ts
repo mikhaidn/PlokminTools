@@ -94,7 +94,7 @@ function search(floor: number, who: FighterKind): string | null {
         }
         if (c.phase !== 'play') continue;
         const g = riggerOf(c);
-        const id = [Math.round(g.x / 2.5), Math.round(g.y / 2.5), Math.round(g.vx * 2), Math.round(g.vy * 1.5), g.act, g.move, g.jumps, g.floor === null, g.pad.b, c.spot, c.broken.length, c.gone.filter((v) => v >= 0).length].join();
+        const id = [Math.round(g.x / 2.5), Math.round(g.y / 2.5), Math.round(g.vx * 2), Math.round(g.vy * 1.5), g.act, g.move, g.jumps, g.floor === null, g.pad.b, Math.sign(g.pad.x), c.spot, c.broken.length, c.gone.filter((v) => v >= 0).length].join();
         here.score = score(c);
         const other = next.get(id);
         if (!other || other.score > here.score) next.set(id, here);

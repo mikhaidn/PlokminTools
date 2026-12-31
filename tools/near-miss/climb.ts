@@ -101,11 +101,11 @@ const FRESH: Fighter = initialFight().fighters[0]!;
 const fightOn = (plan: Plan, kind: FighterKind, before?: Fighter): Fight => {
   const { start: { x, y }, tops } = plan;
   const under = tops.findIndex((t) => t.y === y && x > t.x0 && x < t.x1);
-  // As if the stick had only just gone over, so that whoever is holding it already is off at once.
-  const ready = { x, y, face: x > WIDE / 2 ? (-1 as const) : (1 as const), floor: under + 1, act: 'stand' as const, flickX: 0, kind };
+  const ready = { x, y, face: x > WIDE / 2 ? (-1 as const) : (1 as const), floor: under + 1, act: 'stand' as const, kind };
   return {
     ...initialFight(), phase: 'play', site: seen(plan),
-    fighters: [{ ...FRESH, since: FRESH.since.slice(), ...ready, ...(before && { pad: before.pad, hands: before.hands }) }],
+    // Whoever has let go and pushed again while they waited is off at once. Whoever only held on walks.
+    fighters: [{ ...FRESH, since: FRESH.since.slice(), ...ready, ...(before && { pad: before.pad, hands: before.hands, flickX: before.flickX && FRESH.flickX }) }],
   };
 };
 const freshTry = (floor: number, who: FighterKind, before?: Fighter, plan = PLANS[who][floor]!) => ({

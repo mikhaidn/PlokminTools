@@ -191,6 +191,15 @@ function take(f: Fighter, b: Button): boolean {
   f.since[BUTTONS.indexOf(b)] = NEVER;
   return true;
 }
+/**
+ * Only a stick that is smashed over makes anybody run: from neutral to this far in this many ticks. Any slower and it
+ * is a walk, however far it goes, until it has been back in the middle.
+ */
+const SMASH = { far: 0.7, ticks: 2 };
+const NEUTRAL = 0.35;
+const smashed = (value: number, since: number) => Math.abs(value) >= SMASH.far && since <= EARLY;
+/** How long ago the stick left the middle, or NEVER once it has turned out to be slow. */
+const flickOf = (value: number, since: number) => (Math.abs(value) < NEUTRAL ? 0 : since + 1 >= SMASH.ticks && Math.abs(value) < SMASH.far ? NEVER : Math.min(NEVER, since + 1));
 const flicked = (value: number, since: number) => Math.abs(value) >= 0.6 && since <= 5;
 const go = (f: Fighter, act: Act, wait = 0) => Object.assign(f, { act, wait, t: 0, move: null });
 function begin(f: Fighter, move: MoveName): void {
@@ -274,8 +283,8 @@ export function stepFight(prev: Fight, inputs: readonly Input[]): Fight {
       // From one side straight to the other is a flick too, though it never rests in the middle.
       if (pad.x * f.pad.x < 0) f.flickX = 0;
       if (pad.y * f.pad.y < 0) f.flickY = 0;
-      // So is going from a walk to flat out in one go.
-      if (Math.abs(pad.x) >= 0.95 && Math.abs(pad.x) - Math.abs(f.pad.x) >= 0.3) f.flickX = 0;
+      // Through the middle and out again within one tick, which a flick on glass is.
+      if (Math.min(Math.abs(pad.x), Math.abs(f.pad.x)) < NEUTRAL) f.flickX = 0;
       f.pad = pad;
       // While there is nobody to grab yet, that button is for having second thoughts.
       if (pressed & bit('grab') && (s.phase === 'ready' || f.act === 'ride') && isFighter(f.kind)) {
@@ -295,7 +304,7 @@ export function stepFight(prev: Fight, inputs: readonly Input[]): Fight {
     const scene: Scene = { site: s.site, tick: s.tick, practice: s.practice, fighters };
     for (const [p, f] of fighters.entries()) {
       const say1: Say = (kind, power, angle, at = f, whom) => say(kind, p, at.x, at.y, power, angle, whom);
-      f.flickX = Math.abs(f.pad.x) < 0.35 ? 0 : Math.min(NEVER, f.flickX + 1);
+      f.flickX = flickOf(f.pad.x, f.flickX);
       f.flickY = Math.abs(f.pad.y) < 0.35 ? 0 : Math.min(NEVER, f.flickY + 1);
       f.flickC = Math.max(Math.abs(f.pad.cx), Math.abs(f.pad.cy)) < 0.35 ? 0 : Math.min(NEVER, f.flickC + 1);
       if (f.floor === null) f.since[BUTTONS.indexOf('slide')] = NEVER;
@@ -619,7 +628,7 @@ function onFeet(f: Fighter, { floors }: Site, say: Say): void {
   const full = Math.abs(x) >= 0.6;
   switch (f.act) {
     case 'dash':
-      if (full && side === -f.face && flicked(x, f.flickX)) {
+      if (side === -f.face && smashed(x, f.flickX)) {
         f.face = side as 1 | -1;
         go(f, 'dash');
       } else if (f.t >= DASH_TICKS) go(f, full && side === f.face ? 'run' : 'brake', 10);
@@ -630,7 +639,13 @@ function onFeet(f: Fighter, { floors }: Site, say: Say): void {
       else go(f, 'brake', 10);
       return;
     case 'brake':
+      // Smashed the other way out of a run: they skid round first, and then run back.
+      if (side === -f.face && smashed(x, f.flickX)) f.face = side as 1 | -1;
       if (f.t < f.wait) return;
+      if (full && side === f.face && f.vx * side < 0) {
+        f.vx = side * BUILDS[f.kind].dash;
+        return void go(f, 'dash');
+      }
       go(f, 'stand');
   }
   if (Math.abs(x) < 0.1) {
@@ -638,7 +653,7 @@ function onFeet(f: Fighter, { floors }: Site, say: Say): void {
     return;
   }
   f.face = side as 1 | -1;
-  if (full && (f.flickX <= 5 || (Math.abs(x) >= 0.95 && f.act === 'walk' && f.t > 14))) {
+  if (smashed(x, f.flickX)) {
     f.vx = f.face * BUILDS[f.kind].dash;
     return void go(f, 'dash');
   }
@@ -893,7 +908,8 @@ function travel(f: Fighter, scene: Scene, say: Say): void {
     f.x += f.vx + f.kx + centreOf(site, f.floor, tick) - centreOf(site, f.floor, tick - 1);
     f.y = heightOf(site, f.floor, tick);
     if (over(site, f.floor, f.x, tick)) return;
-    if (CAREFUL.has(f.act)) {
+    // Whoever leans all the way means to go over.
+    if (CAREFUL.has(f.act) && !(f.act === 'walk' && Math.abs(f.pad.x) >= SMASH.far)) {
       f.x = centreOf(site, f.floor, tick) + Math.sign(f.x - centreOf(site, f.floor, tick)) * floors[f.floor]!.half;
       f.vx = f.kx = 0;
       return;
