@@ -1,7 +1,7 @@
 /** Every word on the screen and the phones that depends on how the fight is going. */
 import type { Device } from './devices.ts';
 import type { Fight, Fighter } from './fight.ts';
-import { STOCKS, type Player } from './rules.ts';
+import { isFighter, STOCKS, type FighterKind, type Player } from './rules.ts';
 import { clockText, howMany, TARGETS } from './targets.ts';
 import type { PhoneView } from './wire.ts';
 
@@ -63,10 +63,11 @@ export function panelFor(s: Fight, players: number, names: Names, best: number |
 }
 
 /** What a phone shows. `player` is null while it has no place in the fight. */
-export function viewFor(s: Fight, player: Player | null, players: number, names: Names, stage: string, { best, shared }: Pick<PhoneView, 'best' | 'shared'> = { best: null, shared: true }): PhoneView {
+export function viewFor(s: Fight, player: Player | null, players: number, names: Names, stage: string, { best, shared, fighter = 'rigger' }: Pick<PhoneView, 'best' | 'shared'> & { fighter?: FighterKind } = { best: null, shared: true }): PhoneView {
   const playing = s.phase !== 'idle';
   const f = player === null ? undefined : s.fighters[player];
-  const base = { k: 'view' as const, player, playing, practice: s.practice, damage: s.run ? null : Math.round(f?.damage ?? 0), stocks: Math.max(0, f?.stocks ?? 0), most: s.stocks, stage, names, best, shared };
+  const swap = !playing || s.phase === 'ready' || (s.practice && s.phase === 'play') || f?.act === 'ride' || f?.act === 'out';
+  const base = { k: 'view' as const, player, playing, practice: s.practice, damage: s.run ? null : Math.round(f?.damage ?? 0), stocks: Math.max(0, f?.stocks ?? 0), most: s.stocks, fighter: playing && f && isFighter(f.kind) ? f.kind : fighter, swap, stage, names, best, shared };
   if (player === null) return { ...base, title: 'Watching', detail: 'Eight are playing already' };
   if (playing && !f) return { ...base, title: 'Watching', detail: 'You’re in the next one' };
   if (playing && s.run) return { ...base, title: s.phase === 'over' ? clockText(s.run.ticks) : player ? 'Watching' : `${howMany(s.run)} left`, detail: s.phase === 'over' ? 'All of them!' : '' };

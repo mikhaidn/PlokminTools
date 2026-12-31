@@ -17,6 +17,8 @@ The sign counts floors since the last accident. Floors open one by one, and the 
 | Winch, from floor 5 | Up and <kbd>G</kbd> or <kbd>K</kbd> | Up and B | Special, swiped up |
 | Rivet, from floor 5 | <kbd>G</kbd> or <kbd>K</kbd> | B | Special, tapped |
 
+On a phone the buttons are where you put them in Topping Out: the layout you chose there counts here too.
+
 <kbd>R</kbd> starts the floor over, and <kbd>Esc</kbd> goes back to the list. `floor <1-12>` goes to one that is open, `unlock` opens all of them, and `boxes` shows the grid.
 
 ## Floors

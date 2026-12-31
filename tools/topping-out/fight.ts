@@ -2,8 +2,8 @@
  * The fight as a pure `(state, inputs) -> state`, one tick at a time. `stepFight` copies what it is
  * given and works on the copy, so an old state can be gone back to when an input turns up late.
  */
-import { GRAB, JAB_AGAIN, MOVES, PUMMEL, SHOT, THROWS, TOGETHER, WELD_JUMP, WINCH, WIND_UP, type Hit, type MoveName } from './moves.ts';
-import { ALL_BUTTONS, bit, BUTTONS, clamp, ease, REST, STOCKS, type Button, type EventKind, type FightEvent, type Input, type Kind, type Pad, type Player } from './rules.ts';
+import { CHARGES, FLIGHTS, GRAB, isShot, JAB_AGAIN, JUMP_OUT, MIRROR, moveOf, PANE, paneAt, PUMMEL, SHOTS, SPECIALS, THROWS, TOGETHER, WINCH, WIND_UP, type Hit, type MoveName, type ShotKind } from './moves.ts';
+import { ALL_BUTTONS, bit, BUTTONS, clamp, ease, isFighter, otherFighter, REST, STOCKS, type Button, type EventKind, type FighterKind, type FightEvent, type Input, type Kind, type Pad, type Player } from './rules.ts';
 import { centreOf, DEPTH, dropOf, heightOf, over, placeOf, siteFor, SLAB, type Site, type StageId } from './site.ts';
 import { ALL_TARGETS, isUp, spotOf, TARGET_SIZE, TARGETS, type Run } from './targets.ts';
 
@@ -50,6 +50,8 @@ export interface Fighter {
   fast: boolean;
   /** Has used the weld to stop falling since leaving the ground. */
   stalled: boolean;
+  /** Has jumped off the side of the slab since leaving the ground. */
+  walled: boolean;
   /** Which groups of the current move have landed on whom, a bit each: see `blow`. */
   struck: number;
   /** Ticks a heavy hit has been held back. While holding somebody, ticks into a knee. */
@@ -79,6 +81,7 @@ export interface Fighter {
 }
 
 export interface Shot {
+  kind: ShotKind;
   owner: Player;
   x: number;
   y: number;
@@ -108,25 +111,41 @@ export interface Fight {
   said: Readonly<Record<string, number>>;
 }
 
-const READY = 100;
+/** Long enough to change your mind about whom to play. */
+const READY = 150;
 const READY_ALONE = 50;
 export const OVER = 170;
 const KEEP_EVENTS = 15;
 
-// ---------- How a rigger moves ----------
-const GRAVITY = 0.13;
-const FALL = 2.2;
-const FAST_FALL = 3.1;
+// ---------- How people move ----------
+interface Build {
+  gravity: number;
+  fall: number;
+  fastFall: number;
+  walk: number;
+  dash: number;
+  hop: number;
+  jump: number;
+  airJump: number;
+  drift: number;
+  airSpeed: number;
+  weight: number;
+  /** Can kick off the side of the slab. */
+  walls?: true;
+}
+const RIGGER: Build = { gravity: 0.13, fall: 2.2, fastFall: 3.1, walk: 1.05, dash: 1.9, hop: 1.95, jump: 2.95, airJump: 2.8, drift: 0.085, airSpeed: 1.15, weight: 100 };
+export const BUILDS: Record<Kind, Build> = {
+  rigger: RIGGER,
+  /** Up higher and down sooner than anybody, light, and not much for steering. */
+  glazier: { gravity: 0.175, fall: 2.75, fastFall: 3.6, walk: 1.15, dash: 1.8, hop: 2.2, jump: 3.75, airJump: 3.5, drift: 0.075, airSpeed: 1, weight: 84, walls: true },
+  sandbag: { ...RIGGER, weight: 106 },
+  nobody: RIGGER,
+};
 const GRIP = 0.11;
-const WALK = 1.05;
-const DASH = 1.9;
 const DASH_TICKS = 13;
 const SQUAT = 4;
-const HOP = 1.95;
-const JUMP = 2.95;
-const AIR_JUMP = 2.8;
-const DRIFT = 0.085;
-const AIR_SPEED = 1.15;
+/** Off the side of the slab: away from it, as high as a jump in the air. */
+const WALL = { reach: 5, out: 1.5, cool: 16 };
 const DODGE_SPEED = 2.75;
 export const SHIELD = 60;
 /** A press still counts this many ticks later. */
@@ -140,9 +159,8 @@ const BEND = (18 * Math.PI) / 180;
 const DECAY = 0.051;
 /** Knockback from here on knocks people over. */
 const TUMBLE = 80;
-const WEIGHT: Record<Kind, number> = { rigger: 100, sandbag: 106, nobody: 100 };
 /** The body: from `low` to `top` above the feet, `r` around. */
-export const BODY: Record<Kind, { low: number; top: number; r: number }> = { rigger: { low: 3.5, top: 13, r: 3.4 }, sandbag: { low: 4.5, top: 10.5, r: 4.6 }, nobody: { low: 0, top: 0, r: 0 } };
+export const BODY: Record<Kind, { low: number; top: number; r: number }> = { rigger: { low: 3.5, top: 13, r: 3.4 }, glazier: { low: 3.5, top: 13, r: 3.1 }, sandbag: { low: 4.5, top: 10.5, r: 4.6 }, nobody: { low: 0, top: 0, r: 0 } };
 /** As close as two people stand. */
 const ROOM = 7;
 const CROUCHED = 8;
@@ -155,7 +173,7 @@ const NEVER = 999;
 
 const spawn = (x: number, kind: Kind, stocks = STOCKS): Fighter => ({
   kind, act: kind === 'nobody' ? 'out' : 'stand', t: 0, wait: 0, move: null, x, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, face: x > 0 ? -1 : 1, floor: SLAB,
-  jumps: 1, damage: 0, stocks, shield: SHIELD, freeze: 0, launch: null, safe: 0, cool: 0, fast: false, stalled: false, struck: 0, charge: 0, partner: null,
+  jumps: 1, damage: 0, stocks, shield: SHIELD, freeze: 0, launch: null, safe: 0, cool: 0, fast: false, stalled: false, walled: false, struck: 0, charge: 0, partner: null,
   aim: { x: 0, y: 1 }, hook: 0, pad: REST, hands: [REST, REST, REST], slid: false, swipe: { x: 0, y: 0 }, since: BUTTONS.map(() => NEVER), flickX: NEVER, flickY: NEVER, flickC: NEVER, combo: { hits: 0, damage: 0 },
 });
 
@@ -239,9 +257,12 @@ export function stepFight(prev: Fight, inputs: readonly Input[]): Fight {
     if (input.k === 'start') start(input.kinds, input.stage, input.stocks);
     else if (input.k === 'stage') s.phase === 'idle' && place(s.fighters.map((f) => f.kind), input.stage);
     else if (input.k === 'stop') s.phase = 'idle';
-    else if (input.k === 'reset' && s.run) start(['rigger', 'nobody']);
+    else if (input.k === 'reset' && s.run) start([fighters[0]!.kind, 'nobody']);
     else if (input.k === 'reset') {
       fighters.forEach((f, p) => f.kind === 'sandbag' && (fighters[p] = { ...spawn(0, 'sandbag'), face: -1 }));
+    } else if (input.k === 'fighter') {
+      const f = fighters[input.player];
+      if (f && (s.phase === 'idle' || s.phase === 'ready' || s.practice || f.act === 'ride' || f.act === 'out')) become(f, input.kind);
     } else {
       const f = fighters[input.player];
       if (!f) continue; // in the next one
@@ -256,6 +277,12 @@ export function stepFight(prev: Fight, inputs: readonly Input[]): Fight {
       // So is going from a walk to flat out in one go.
       if (Math.abs(pad.x) >= 0.95 && Math.abs(pad.x) - Math.abs(f.pad.x) >= 0.3) f.flickX = 0;
       f.pad = pad;
+      // While there is nobody to grab yet, that button is for having second thoughts.
+      if (pressed & bit('grab') && (s.phase === 'ready' || f.act === 'ride') && isFighter(f.kind)) {
+        become(f, otherFighter(f.kind));
+        f.since[BUTTONS.indexOf('grab')] = NEVER;
+        say('swap', input.player, f.x, f.y + 8);
+      }
     }
   }
   if (s.phase === 'ready' && --s.clock <= 0) {
@@ -285,9 +312,10 @@ export function stepFight(prev: Fight, inputs: readonly Input[]): Fight {
       if (!cannotAct(f)) f.combo = f.combo.hits && f.act !== 'down' ? { hits: 0, damage: 0 } : f.combo;
       think(f, p, scene, say1);
       travel(f, scene, say1);
-      if (f.act === 'move' && f.move === 'rivet' && f.t === SHOT.at) {
-        shots.push({ owner: p, x: f.x + f.face * SHOT.x, y: f.y + SHOT.y, vx: f.face * SHOT.speed, life: SHOT.life });
-        say1('shot');
+      if (f.act === 'move' && isShot(f.move!) && f.t === SHOTS[f.move].at) {
+        const { x, y, speed, life } = SHOTS[f.move];
+        shots.push({ kind: f.move, owner: p, x: f.x + f.face * x, y: f.y + y, vx: f.face * speed, life });
+        say1('shot', f.move === 'laser' ? 0 : 0.5);
       }
     }
     follow(fighters);
@@ -305,6 +333,13 @@ export function stepFight(prev: Fight, inputs: readonly Input[]): Fight {
     }
   }
   return { ...s, fighters, shots, events, said };
+}
+
+function become(f: Fighter, kind: FighterKind): void {
+  if (!isFighter(f.kind) || f.kind === kind) return;
+  f.kind = kind;
+  // Nobody finishes what somebody else began.
+  if (f.act === 'move') go(f, f.floor === null ? 'air' : 'stand');
 }
 
 /** The end of the freeze: off they go. */
@@ -339,6 +374,7 @@ function captive(f: Fighter, { fighters }: Pick<Scene, 'fighters'>): Fighter | n
 
 function think(f: Fighter, me: Player, scene: Scene, say: Say): void {
   const { site } = scene;
+  const build = BUILDS[f.kind];
   const { x, y } = f.pad;
   const grounded = f.floor !== null;
   switch (f.act) {
@@ -363,11 +399,11 @@ function think(f: Fighter, me: Player, scene: Scene, say: Say): void {
         f.slid = true;
         return skim(f, f.aim);
       }
-      f.vy = holds(f, 'jump') ? JUMP : HOP;
+      f.vy = holds(f, 'jump') ? build.jump : build.hop;
       f.vx = clamp(f.vx * 0.75 + x * 0.7, -1.75, 1.75);
       go(f, 'air');
-      say('jump', f.vy / JUMP);
-      return inAir(f, say);
+      say('jump', f.vy / build.jump);
+      return inAir(f, site, say);
     case 'land':
     case 'unshield':
       if (f.t >= f.wait) onFeet(go(f, 'stand'), site, say);
@@ -405,14 +441,14 @@ function think(f: Fighter, me: Player, scene: Scene, say: Say): void {
       if (f.t >= f.wait) go(f, 'stand');
       return;
     case 'air':
-      return inAir(f, say);
+      return inAir(f, site, say);
     case 'airDodge':
       // On glass the shield comes first and the swipe that aims it just after.
       if (f.t <= 7 && f.flickC === 1) dodgeTo(f, f.pad.cx, f.pad.cy);
       if (f.t === 3) f.safe = 25;
       if (f.t < 28) {
         f.vx *= 0.92;
-        f.vy = f.vy * 0.92 + GRAVITY; // cancels the fall in `travel`
+        f.vy = f.vy * 0.92 + build.gravity; // cancels the fall in `travel`
       }
       if (f.t >= 46) go(f, 'helpless');
       return;
@@ -424,7 +460,7 @@ function think(f: Fighter, me: Player, scene: Scene, say: Say): void {
     case 'tumble':
       if (f.t < f.wait) return;
       if (f.kind === 'sandbag') return void go(f, 'air');
-      return inAir(f, say);
+      return inAir(f, site, say);
     case 'down':
       if (f.t < 22 || (f.t < 130 && !f.pad.b && Math.abs(x) < 0.5 && Math.abs(y) < 0.5)) return;
       f.vx = Math.abs(x) >= 0.5 ? Math.sign(x) * 2.6 : 0;
@@ -461,7 +497,7 @@ function think(f: Fighter, me: Player, scene: Scene, say: Say): void {
     case 'hang':
       if (f.t < 8) return;
       if (take(f, 'jump')) {
-        f.vy = JUMP;
+        f.vy = build.jump;
         f.vx = f.face * 0.5;
         f.cool = 24;
         say('jump', 1);
@@ -494,8 +530,8 @@ function think(f: Fighter, me: Player, scene: Scene, say: Say): void {
       const low = f.kind === 'sandbag' ? 3 : high;
       f.y = low + (high + 76 - low) * (1 - clamp(f.t / 45)) ** 2;
       f.safe = 2;
-      const move = f.pad.b || Math.abs(x) > 0.5 || Math.abs(y) > 0.5;
-      if (f.t < 45 || (f.kind === 'rigger' && !move && f.t < 240)) return;
+      const move = f.pad.b & ~bit('grab') || Math.abs(x) > 0.5 || Math.abs(y) > 0.5;
+      if (f.t < 45 || (isFighter(f.kind) && !move && f.t < 240)) return;
       f.safe = f.kind === 'sandbag' ? 0 : 110;
       return void go(f, 'air');
     }
@@ -517,11 +553,14 @@ function together(f: Fighter, way: Way, age: number): boolean {
 
 const HEAVY = { none: 'heavySide', forward: 'heavySide', back: 'heavySide', up: 'heavyUp', down: 'heavyDown' } as const;
 
-/** The winch, on its way to wherever it was swiped. */
+/** Which special that is, for whoever this is. */
+const specialOf = (f: Fighter, way: Way): MoveName => SPECIALS[isFighter(f.kind) ? f.kind : 'rigger'][way === 'forward' || way === 'back' ? 'side' : way];
+
+/** The way up, on its way to wherever it was swiped. */
 function hoist(f: Fighter): void {
   f.aim = { ...f.swipe };
   f.hook = 0;
-  begin(f, 'winch');
+  begin(f, specialOf(f, 'up'));
 }
 
 /** An air dodge down at an angle. Off the ground and straight back into it, what is left of it sideways is the slide: the flatter, the further. */
@@ -547,7 +586,7 @@ function onFeet(f: Fighter, { floors }: Site, say: Say): void {
   if (take(f, 'special')) {
     turn();
     if (way === 'up') return hoist(f);
-    return begin(f, way === 'down' ? 'weld' : way === 'none' ? 'rivet' : 'haul');
+    return begin(f, specialOf(f, way));
   }
   const pressed = age(f, 'hit');
   if (take(f, 'heavy') || (together(f, way, pressed) && take(f, 'hit'))) {
@@ -584,10 +623,10 @@ function onFeet(f: Fighter, { floors }: Site, say: Say): void {
         f.face = side as 1 | -1;
         go(f, 'dash');
       } else if (f.t >= DASH_TICKS) go(f, full && side === f.face ? 'run' : 'brake', 10);
-      if (f.act === 'dash') f.vx = f.face * DASH;
+      if (f.act === 'dash') f.vx = f.face * BUILDS[f.kind].dash;
       return;
     case 'run':
-      if (full && side === f.face) f.vx = f.face * DASH;
+      if (full && side === f.face) f.vx = f.face * BUILDS[f.kind].dash;
       else go(f, 'brake', 10);
       return;
     case 'brake':
@@ -600,28 +639,37 @@ function onFeet(f: Fighter, { floors }: Site, say: Say): void {
   }
   f.face = side as 1 | -1;
   if (full && (f.flickX <= 5 || (Math.abs(x) >= 0.95 && f.act === 'walk' && f.t > 14))) {
-    f.vx = f.face * DASH;
+    f.vx = f.face * BUILDS[f.kind].dash;
     return void go(f, 'dash');
   }
   if (f.act !== 'walk') go(f, 'walk');
-  f.vx = ease(f.vx, x * WALK, 0.14);
+  f.vx = ease(f.vx, x * BUILDS[f.kind].walk, 0.14);
 }
 
 /** Steering in the air, and falling faster on purpose. */
 function drift(f: Fighter): void {
   const { x, y } = f.pad;
+  const { airSpeed, drift: by, fastFall } = BUILDS[f.kind];
   if (Math.abs(x) >= 0.1) {
     // Whoever left the ground faster than this keeps it, until they push the other way.
-    if (Math.abs(f.vx) <= AIR_SPEED || f.vx * x < 0) f.vx = ease(f.vx, x * AIR_SPEED, DRIFT);
-    else f.vx = ease(f.vx, Math.sign(x) * AIR_SPEED, 0.012);
+    if (Math.abs(f.vx) <= airSpeed || f.vx * x < 0) f.vx = ease(f.vx, x * airSpeed, by);
+    else f.vx = ease(f.vx, Math.sign(x) * airSpeed, 0.012);
   } else f.vx = ease(f.vx, 0, 0.02);
   if (!f.fast && f.vy < 0 && y < -0.55 && f.flickY <= 5) {
     f.fast = true;
-    f.vy = -FAST_FALL;
+    f.vy = -fastFall;
   }
 }
 
-function inAir(f: Fighter, say: Say): void {
+/** The side of the slab within reach of a foot, for those who can jump off it: 1 for the right one, -1 for the left. */
+function wallBy(f: Fighter, site: Site): 1 | -1 | 0 {
+  if (!BUILDS[f.kind].walls || f.walled) return 0;
+  const side = f.x < 0 ? -1 : 1;
+  const out = f.x * side - site.floors[SLAB]!.half;
+  return out > 0 && out < WALL.reach && f.y < -1 && f.y + TALL > -DEPTH ? side : 0;
+}
+
+function inAir(f: Fighter, site: Site, say: Say): void {
   if (f.kind === 'sandbag') return;
   const { x, y, cx, cy } = f.pad;
   const way = meant(f);
@@ -634,15 +682,22 @@ function inAir(f: Fighter, say: Say): void {
     }
     f.fast = false;
     if (way === 'up') return hoist(f);
-    return begin(f, way === 'down' ? 'weld' : way === 'none' ? 'rivet' : 'haul');
+    return begin(f, specialOf(f, way));
   }
   if (take(f, 'hit') || take(f, 'heavy') || take(f, 'grab')) {
     say('swing', 0.6);
     return begin(f, ({ none: 'airNeutral', up: 'airUp', down: 'airDown', forward: 'airForward', back: 'airBack' } as const)[way]);
   }
+  const wall = wallBy(f, site);
+  // Away from it is enough. So is a jump, once there is no other left.
+  if (wall && ((x * wall >= 0.6 && (flicked(x, f.flickX) || take(f, 'jump'))) || (f.jumps === 0 && take(f, 'jump')))) {
+    Object.assign(f, { walled: true, vx: wall * WALL.out, vy: BUILDS[f.kind].airJump, kx: 0, ky: 0, face: wall, fast: false, cool: WALL.cool });
+    say('wall', 0.7, wall > 0 ? 0 : Math.PI);
+    return void go(f, 'air');
+  }
   if (f.jumps > 0 && take(f, 'jump')) {
     f.jumps--;
-    f.vy = AIR_JUMP;
+    f.vy = BUILDS[f.kind].airJump;
     f.vx = Math.abs(x) > 0.25 ? x * 1.1 : f.vx * 0.5;
     f.fast = false;
     say('jump', 0.7);
@@ -664,7 +719,7 @@ function inAir(f: Fighter, say: Say): void {
 /** In the middle of a move. */
 function during(f: Fighter, scene: Scene, say: Say): void {
   const name = f.move!;
-  const m = MOVES[name];
+  const m = moveOf(f.kind, name);
   const { x, y } = f.pad;
   const grounded = f.floor !== null;
 
@@ -696,45 +751,55 @@ function during(f: Fighter, scene: Scene, say: Say): void {
     say('swing', 0.5);
     return begin(f, 'jab2');
   }
-  if (name === 'weld') {
-    if (f.t === 1) say('weld');
-    if (f.t >= WELD_JUMP && (grounded || f.jumps > 0) && take(f, 'jump')) {
+  const out = JUMP_OUT[name];
+  if (out) {
+    if (f.t === 1) say(name === 'shine' ? 'shine' : 'weld');
+    if (f.t >= out && (grounded || f.jumps > 0) && take(f, 'jump')) {
       if (grounded) return void go(f, 'squat');
       f.since[BUTTONS.indexOf('jump')] = 0;
       go(f, 'air');
-      return inAir(f, say);
+      return inAir(f, scene.site, say);
     }
   }
-  if (name === 'winch') {
-    if (f.t < WINCH.at) f.vx *= 0.9;
-    if (f.t === WINCH.at) {
+  const flight = FLIGHTS[name];
+  if (flight) {
+    if (f.t < flight.at) f.vx *= 0.9;
+    if (name === 'torch' && f.t < flight.at) {
+      if (f.t === 1) say('flare', 0.4);
+      f.vy = Math.max(f.vy * 0.8, -0.2); // the flame holds them up, almost
+    }
+    if (f.t === flight.at) {
       // A swipe says where to, and the stick leans on it. Without one, it is the stick alone.
-      const swiped = Math.hypot(f.aim.x, f.aim.y) > 0.4;
+      // The torch burns for long enough to look where the stick is, so that comes first.
+      const steered = name === 'torch' && Math.hypot(x, y) > 0.4;
+      const swiped = !steered && Math.hypot(f.aim.x, f.aim.y) > 0.4;
       const [ax, ay] = swiped ? [f.aim.x + x * 0.7, f.aim.y + y * 0.7] : [x, y];
       const far = Math.hypot(ax, ay);
       f.aim = far > 0.4 ? { x: ax / far, y: ay / far } : { x: 0, y: 1 };
       if (f.floor !== null && f.aim.y < 0) f.aim = { x: f.aim.x < 0 ? -1 : 1, y: 0 };
       if (Math.abs(f.aim.x) > 0.2) f.face = f.aim.x > 0 ? 1 : -1;
       if (f.aim.y > 0) f.floor = null;
-      say('swing', 1);
+      if (name === 'torch') say('flare', 1);
+      else say('swing', 1);
     }
-    if (reelIn(f, scene, say)) return;
-    if (f.t >= WINCH.at && f.t < WINCH.until) {
-      f.vx = f.aim.x * WINCH.speed;
-      f.vy = f.aim.y * WINCH.speed;
-    } else if (f.t === WINCH.until) {
+    if (name === 'winch' && reelIn(f, scene, say)) return;
+    if (f.t >= flight.at && f.t < flight.until) {
+      f.vx = f.aim.x * flight.speed;
+      f.vy = f.aim.y * flight.speed;
+    } else if (f.t === flight.until) {
       f.vx *= 0.35;
       f.vy *= 0.35;
     }
   }
   if (m.push && f.t >= m.push[0] && f.t <= m.push[1]) {
     f.vx = f.face * m.push[2];
-    if (name === 'haul') f.vy = 0;
-  } else if (name === 'haul' && f.t < m.push![0]) {
+    if (CHARGES.has(name)) f.vy = 0;
+    if (name === 'slip' && f.t === m.push[0]) say('swing', 1);
+  } else if (CHARGES.has(name) && f.t < m.push![0]) {
     f.vx *= 0.88;
     f.vy = Math.max(f.vy, -0.4);
   }
-  if (name === 'haul' && f.t === m.push![1] + 1) f.vx = f.face * 1;
+  if (CHARGES.has(name) && f.t === m.push![1] + 1) f.vx = f.face * 1;
 
   const release = THROWS[name];
   const foe = release && f.t === release.at ? captive(f, scene) : null;
@@ -747,11 +812,11 @@ function during(f: Fighter, scene: Scene, say: Say): void {
     if (name === 'throwBack') f.face = -f.face as 1 | -1;
   }
 
-  if (!grounded && !release && name !== 'haul' && name !== 'winch') drift(f);
+  if (!grounded && !release && !CHARGES.has(name) && !flight) drift(f);
   if (f.t < (m.free ?? m.ticks)) return;
   if (f.floor !== null) onFeet(go(f, 'stand'), scene.site, say);
-  else if (name === 'haul' || name === 'winch') go(f, 'helpless');
-  else inAir(go(f, 'air'), say);
+  else if (CHARGES.has(name) || flight) go(f, 'helpless');
+  else inAir(go(f, 'air'), scene.site, say);
 }
 
 /** Hooks the edge if it is near enough, and pulls. True while it has hold of it. */
@@ -792,7 +857,7 @@ const isTaken = (side: number, f: Fighter, scene: Scene): boolean => scene.fight
 
 function catchEdge(f: Fighter, side: 1 | -1, scene: Scene, say: Say): void {
   for (const o of hangingAt(side, f, scene)) Object.assign(go(o, 'air'), { vx: side * 1.1, vy: 1.4, cool: 40 });
-  Object.assign(go(f, 'hang'), { x: side * (scene.site.floors[SLAB]!.half + HANG.x), y: -HANG.y, vx: 0, vy: 0, kx: 0, ky: 0, face: -side, jumps: 1, fast: false, stalled: false, hook: 0 });
+  Object.assign(go(f, 'hang'), { x: side * (scene.site.floors[SLAB]!.half + HANG.x), y: -HANG.y, vx: 0, vy: 0, kx: 0, ky: 0, face: -side, jumps: 1, fast: false, stalled: false, walled: false, hook: 0 });
   f.safe = Math.max(f.safe, 32);
   say('ledge');
 }
@@ -822,7 +887,7 @@ function travel(f: Fighter, scene: Scene, say: Say): void {
     f.ky *= left;
   }
   if (f.floor !== null) {
-    const pushing = f.act === 'dash' || f.act === 'run' || f.act === 'walk' || f.act === 'roll' || (f.act === 'move' && MOVES[f.move!].push && f.t <= MOVES[f.move!].push![1]);
+    const pushing = f.act === 'dash' || f.act === 'run' || f.act === 'walk' || f.act === 'roll' || (f.act === 'move' && f.t <= (moveOf(f.kind, f.move!).push?.[1] ?? -1));
     if (!pushing) f.vx = ease(f.vx, 0, f.act === 'crouch' ? GRIP * 0.7 : GRIP);
     f.x += f.vx + f.kx + centreOf(site, f.floor, tick) - centreOf(site, f.floor, tick - 1);
     f.y = heightOf(site, f.floor, tick);
@@ -838,8 +903,10 @@ function travel(f: Fighter, scene: Scene, say: Say): void {
     return;
   }
 
-  const flying = f.act === 'move' && f.move === 'winch' && f.t >= WINCH.at && f.t < WINCH.until;
-  if (!flying) f.vy = f.fast ? -FAST_FALL : Math.max(f.vy - GRAVITY, -FALL);
+  const way = f.act === 'move' ? FLIGHTS[f.move!] : undefined;
+  const flying = way !== undefined && f.t >= way.at && f.t < way.until;
+  const { gravity, fall, fastFall } = BUILDS[f.kind];
+  if (!flying) f.vy = f.fast ? -fastFall : Math.max(f.vy - gravity, -fall);
   const from = { x: f.x, y: f.y };
   f.x += f.vx + f.kx;
   f.y += f.vy + f.ky;
@@ -856,8 +923,8 @@ function travel(f: Fighter, scene: Scene, say: Say): void {
     return touchDown(f, say);
   }
   bump(f, from, floors[SLAB]!.half);
-  const flight = CATCHES.has(f.act) || (f.act === 'move' && f.move === 'winch' && f.t > WINCH.at + 2);
-  if (flight && f.kind === 'rigger' && !cannotAct(f) && !f.cool && f.pad.y > -0.5 && (falling || flying)) {
+  const flight = CATCHES.has(f.act) || (way !== undefined && f.t > way.at + 2);
+  if (flight && isFighter(f.kind) && !cannotAct(f) && !f.cool && f.pad.y > -0.5 && (falling || flying)) {
     const side = Math.sign(f.x) as 1 | -1;
     const out = f.x * side - floors[SLAB]!.half;
     if (!isTaken(side, f, scene) && out > 0 && out < 9 && f.y > -22 && f.y < -5 && (f.vx + f.kx) * side < 1.6) {
@@ -880,16 +947,17 @@ function bump(f: Fighter, from: { x: number; y: number }, half: number): void {
   }
 }
 
-/** Whether landing now ends this move for nothing: once the rivet is out, before a swing has begun to hit, and when it is as good as over. */
-function cutShort(name: MoveName, t: number): boolean {
-  if (name === 'rivet') return t > SHOT.at;
-  const { hits, free } = MOVES[name];
+/** Whether landing now ends this move for nothing: once a shot is out, before a swing has begun to hit, and when it is as good as over. */
+function cutShort({ kind, move, t }: Fighter): boolean {
+  const name = move!;
+  if (isShot(name)) return t > SHOTS[name].at;
+  const { hits, free } = moveOf(kind, name);
   return name.startsWith('air') && (t < hits[0]!.from || t >= free! - 6);
 }
 
 function touchDown(f: Fighter, say: Say): void {
   const hard = Math.hypot(f.vx + f.kx, f.vy + f.ky);
-  Object.assign(f, { jumps: 1, fast: false, stalled: false });
+  Object.assign(f, { jumps: 1, fast: false, stalled: false, walled: false });
   const settle = () => Object.assign(f, { vy: 0, ky: 0 });
   if (f.act === 'hurt' || f.act === 'tumble') {
     if (f.kind === 'sandbag') {
@@ -925,15 +993,15 @@ function touchDown(f: Fighter, say: Say): void {
   }
   settle();
   if (f.act === 'move') {
-    if (f.move === 'winch' && f.t < WINCH.at) return;
-    if (f.move === 'winch' && f.t < WINCH.until && f.aim.y > -0.2) return;
-    if (cutShort(f.move!, f.t)) {
+    const flight = FLIGHTS[f.move!];
+    if (flight && (f.t < flight.at || (f.t < flight.until && f.aim.y > -0.2))) return;
+    if (cutShort(f)) {
       say('land', 0.35);
       return void go(f, 'land', LIGHT);
     }
     // Specials that keep going on the ground.
-    if (f.move === 'rivet' || f.move === 'weld' || (f.move === 'haul' && f.t < MOVES.haul.push![1])) return;
-    const lag = MOVES[f.move!].lag ?? 8;
+    const { push, lag = 8 } = moveOf(f.kind, f.move!);
+    if (isShot(f.move!) || JUMP_OUT[f.move!] || (CHARGES.has(f.move!) && f.t < push![1])) return;
     const clean = age(f, 'shield') <= CLEAN;
     if (clean) f.since[BUTTONS.indexOf('shield')] = NEVER;
     say(clean ? 'clean' : 'land', 0.5);
@@ -985,13 +1053,13 @@ export const shieldSize = (f: Fighter): number => 4.5 + 6 * (f.shield / SHIELD);
 /** The hits of this fighter's move that can land right now, with where they are. */
 export function liveHits(f: Fighter): { hit: Hit; x: number; y: number }[] {
   if (f.act !== 'move' || !f.move) return [];
-  return MOVES[f.move].hits.filter((h) => f.t >= h.from && f.t <= h.to).map((hit) => ({ hit, x: f.x + f.face * hit.x, y: f.y + hit.y }));
+  return moveOf(f.kind, f.move).hits.filter((h) => f.t >= h.from && f.t <= h.to).map((hit) => ({ hit, x: f.x + f.face * hit.x, y: f.y + hit.y }));
 }
 
 /** Hurts them, and gets them ready to fly at `angle` once `freeze` is over. */
 function strike(f: Fighter, hit: Pick<Hit, 'damage' | 'base' | 'growth'>, angle: number, freeze: number): number {
   const going = cannotAct(f);
-  let k = knockback(hit, f.damage, WEIGHT[f.kind]);
+  let k = knockback(hit, f.damage, BUILDS[f.kind].weight);
   if (f.act === 'crouch') k *= 0.67;
   f.damage = Math.min(999, f.damage + hit.damage);
   f.combo = going && f.combo.hits ? { hits: f.combo.hits + 1, damage: f.combo.damage + hit.damage } : { hits: 1, damage: hit.damage };
@@ -1055,20 +1123,35 @@ function meet(fighters: readonly Fighter[], shots: Shot[], site: Site, say: (kin
     shot.life--;
     if (shot.life <= 0 || Math.abs(shot.x) > site.edge.side) return false;
     if (shot.y < 0 && shot.y > -DEPTH && over(site, SLAB, shot.x, 0)) return false;
+    if (fighters.some((f, p) => p !== shot.owner && sendsBack(f, p, shot))) return true;
     return !fighters.some((f, p) => p !== shot.owner && open(f) && f.act !== 'held' && stops(f, p, shot));
   });
 
+  /** Off the pane, or off whoever is kicking it: back where it came from, and theirs from now on. */
+  function sendsBack(f: Fighter, p: Player, shot: Shot): boolean {
+    if (f.act !== 'move' || f.move !== 'shine' || f.t > PANE.to) return false;
+    const { r, life } = SHOTS[shot.kind];
+    const ahead = paneAt(f.t);
+    // It is fast, so the pane counts for as long as it takes to cross it.
+    const pane = ahead !== null && Math.abs(shot.x - f.x - f.face * ahead) <= PANE.r + r + Math.abs(shot.vx) / 2 && Math.abs(shot.y - f.y - PANE.y) <= PANE.r + r;
+    if (!pane && Math.hypot(shot.x - f.x, shot.y - f.y - 8) > MIRROR.around + r) return false;
+    Object.assign(shot, { owner: p, life, vx: -Math.sign(shot.vx) * Math.min(MIRROR.most, Math.abs(shot.vx) * MIRROR.faster) });
+    say('mirror', p, shot.x, shot.y, 0.5);
+    return true;
+  }
+
   function stops(f: Fighter, p: Player, shot: Shot): boolean {
+    const { r, hit } = SHOTS[shot.kind];
     const side = Math.sign(shot.vx);
-    if (f.act === 'shield' && Math.hypot(shot.x - f.x, shot.y - f.y - 7.5) <= SHOT.r + shieldSize(f)) {
-      guard(f, SHOT.hit.damage, side, 3, () => say('break', p, f.x, f.y, 1));
+    if (f.act === 'shield' && Math.hypot(shot.x - f.x, shot.y - f.y - 7.5) <= r + shieldSize(f)) {
+      guard(f, hit.damage, side, 3, () => say('break', p, f.x, f.y, 1));
       say('guard', p, shot.x, shot.y, 0.15);
       return true;
     }
-    if (!touches(f, shot.x, shot.y, SHOT.r)) return false;
-    const flat = (SHOT.hit.angle * Math.PI) / 180;
+    if (!touches(f, shot.x, shot.y, r)) return false;
+    const flat = (hit.angle * Math.PI) / 180;
     const angle = side > 0 ? flat : Math.PI - flat;
-    strike(f, SHOT.hit, angle, 3);
+    strike(f, hit, angle, 3);
     say('hit', shot.owner, shot.x, shot.y, 0.12, angle, p);
     return true;
   }
@@ -1082,7 +1165,7 @@ function smash(f: Fighter, shots: Shot[], run: Run, say: (kind: EventKind, playe
     const { x, y } = spotOf(target, run.ticks);
     const near = (px: number, py: number, r: number) => Math.hypot(px - x, py - y) <= r + TARGET_SIZE;
     // Shots are fast, so look along the way they came.
-    const shot = shots.find((q) => !used.has(q) && near(clamp(x, Math.min(q.x, q.x - q.vx), Math.max(q.x, q.x - q.vx)), q.y, SHOT.r));
+    const shot = shots.find((q) => !used.has(q) && near(clamp(x, Math.min(q.x, q.x - q.vx), Math.max(q.x, q.x - q.vx)), q.y, SHOTS[q.kind].r));
     if (!shot && !liveHits(f).some((h) => near(h.x, h.y, h.hit.r))) return;
     if (shot) used.add(shot);
     run.left &= ~(1 << i);

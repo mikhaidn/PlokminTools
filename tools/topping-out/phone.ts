@@ -9,10 +9,11 @@ import { stepFight, type Fight } from './fight.ts';
 import { HANDS, STICK, type Hand } from './gestures.ts';
 import { mountHud, tagsFor } from './hud.ts';
 import { readFight, readInput } from './pack.ts';
-import { MS_PER_TICK, REST, samePad, type Input, type Pad } from './rules.ts';
+import { FIGHTER_NAMES, isFighter, MS_PER_TICK, otherFighter, REST, samePad, type Input, type Pad } from './rules.ts';
 import { buzz, play } from './sound.ts';
 import { phoneCall } from './text.ts';
-import { mountThumbs } from './thumbs.ts';
+import { LAYOUTS, nextLayout } from './layouts.ts';
+import { chosenLayout, mountThumbs } from './thumbs.ts';
 import { SiteView } from './view.ts';
 import { readToPhone, type FromPhone, type PhoneView } from './wire.ts';
 
@@ -20,6 +21,8 @@ import { readToPhone, type FromPhone, type PhoneView } from './wire.ts';
 const PING_MS = [60, 60, 60, 60, 60, 60, 60, 60, 1000] as const;
 /** What this phone shows: the fight, or only the buttons. */
 const LOOK = 'plokmin:topping-out:look';
+/** Whom its owner plays. */
+const FIGHTER = 'plokmin:topping-out:fighter';
 
 export function startPad(secret: string): void {
   document.title = 'Controller · Topping Out';
@@ -52,7 +55,11 @@ export function startPad(secret: string): void {
   }
 
   function show(v: PhoneView): void {
+    // Changed here or with Grab, it is remembered here.
+    if (view && view.player === v.player && view.fighter !== v.fighter) localStorage.setItem(FIGHTER, v.fighter);
     view = v;
+    page.toggleAttribute('data-swap', v.swap && v.player !== null);
+    $('#pad-fighter').textContent = `Fighter: ${FIGHTER_NAMES[v.fighter].name}`;
     page.dataset.side = v.player === null ? '' : String(v.player + 1);
     page.toggleAttribute('data-playing', v.playing);
     $('#pad-title').textContent = v.title;
@@ -98,6 +105,13 @@ export function startPad(secret: string): void {
         localStorage.setItem(LOOK, wanted ? 'fight' : 'buttons');
         showLook();
       } },
+      { id: 'fighter', title: 'Play somebody else', enabled: () => view?.swap ?? false, run: () => {
+        if (view) tell({ k: 'fighter', kind: otherFighter(view.fighter) });
+      } },
+      { id: 'layout', title: 'Lay the buttons out another way', run: () => {
+        thumbs.use(nextLayout(chosenLayout()));
+        showLayout();
+      } },
       { id: 'reset', title: 'Put the Sandbag back, or start target test over', run: () => void tell({ k: 'reset' }) },
     ],
     linked: (at) => {
@@ -109,6 +123,8 @@ export function startPad(secret: string): void {
       clock = new ClockSync();
       pings = 0;
       ping();
+      const fighter = localStorage.getItem(FIGHTER);
+      if (isFighter(fighter)) tell({ k: 'fighter', kind: fighter });
       for (const hand of HANDS) say(hand, null);
     },
     message: (data) => {
@@ -124,7 +140,7 @@ export function startPad(secret: string): void {
     },
   });
 
-  mountThumbs($('#pad-thumbs'), (hand, next, at) => {
+  const thumbs = mountThumbs($('#pad-thumbs'), (hand, next, at) => {
     pads[hand] = next;
     say(hand, there(at));
   });
@@ -158,7 +174,9 @@ export function startPad(secret: string): void {
       if (!view.shared) play(e);
     }
   }
+  const showLayout = () => ($('#pad-layout').textContent = `Layout: ${LAYOUTS[chosenLayout()].name}`);
   showLook();
+  showLayout();
   requestAnimationFrame(frame);
 
   $('#pad-taps').addEventListener('pointerdown', (e) => {

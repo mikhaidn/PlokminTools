@@ -15,7 +15,7 @@ const packed = (s: Fight) => JSON.parse(JSON.stringify(packFight(s))) as Record<
 
 /** A fight between computers, with everything they do handed to `add` before `step`. */
 function play(n: number, stage: StageId, ticks: number, now: () => Fight, add: (input: Input) => void, step: () => void): void {
-  add({ k: 'start', kinds: Array.from({ length: n }, () => 'rigger'), stage });
+  add({ k: 'start', kinds: Array.from({ length: n }, (_, p) => (p % 2 ? 'glazier' : 'rigger')), stage });
   const hands = Array.from({ length: n }, (_, player) =>
     seated(comRigger(() => ({ fight: now(), playerOf: (seat) => seat }), dice(7 + player)), player, 'hard', {
       tell: (data) => {
@@ -62,11 +62,11 @@ it('nonsense is nothing', () => {
   const good = packed(stepFight(initialFight(), [{ k: 'start', kinds: ['rigger', 'rigger'] }]));
   const [f, other] = good.fighters as object[];
   expect(readFight(good)).not.toBeNull();
-  for (const more of [{ phase: 'x' }, { site: ['moon', 0] }, { site: ['slab', 3] }, { tick: -1 }, { winner: 2 }, { fighters: [f] }, { shots: [{ owner: 0 }] }, { run: {} }, { said: { a: 'b' } }]) expect(readFight({ ...good, ...more }), JSON.stringify(more)).toBeNull();
+  for (const more of [{ phase: 'x' }, { site: ['moon', 0] }, { site: ['slab', 3] }, { tick: -1 }, { winner: 2 }, { fighters: [f] }, { shots: [{ owner: 0 }] }, { shots: [{ kind: 'pea', owner: 0, x: 0, y: 0, vx: 1, life: 1 }] }, { run: {} }, { said: { a: 'b' } }]) expect(readFight({ ...good, ...more }), JSON.stringify(more)).toBeNull();
   for (const more of [{ act: 'fly' }, { act: 'move', move: null }, { move: 'toString' }, { x: null }, { floor: 40 }, { partner: 7 }, { pad: { x: 3 } }, { hands: [] }, { since: [1] }, { launch: {} }, { kind: 'dog' }, { fast: 1 }]) expect(readFight({ ...good, fighters: [{ ...f, ...more }, other] }), JSON.stringify(more)).toBeNull();
   for (const data of [null, 3, [], {}]) expect(readFight(data)).toBeNull();
-  for (const input of [null, {}, { k: 'start', kinds: ['rigger'] }, { k: 'start', kinds: ['rigger', 'cat'] }, { k: 'stage', stage: 'moon' }, { k: 'pad', player: 9, pad: REST }, { k: 'pad', player: 0, pad: { ...REST, x: 2 } }, { k: 'pad', player: 0, pad: REST, hand: 4 }]) expect(readInput(input)).toBeNull();
-  for (const input of [{ k: 'stop' }, { k: 'reset' }, { k: 'stage', stage: 'span' }, { k: 'start', kinds: ['rigger', 'sandbag'], stage: 'lifts', stocks: 1 }]) expect(readInput(input)).toEqual(input);
+  for (const input of [null, {}, { k: 'start', kinds: ['rigger'] }, { k: 'start', kinds: ['rigger', 'cat'] }, { k: 'stage', stage: 'moon' }, { k: 'fighter', player: 0, kind: 'sandbag' }, { k: 'fighter', player: 9, kind: 'glazier' }, { k: 'pad', player: 9, pad: REST }, { k: 'pad', player: 0, pad: { ...REST, x: 2 } }, { k: 'pad', player: 0, pad: REST, hand: 4 }]) expect(readInput(input)).toBeNull();
+  for (const input of [{ k: 'stop' }, { k: 'reset' }, { k: 'stage', stage: 'span' }, { k: 'fighter', player: 1, kind: 'glazier' }, { k: 'start', kinds: ['rigger', 'sandbag'], stage: 'lifts', stocks: 1 }]) expect(readInput(input)).toEqual(input);
 });
 
 it('a phone whose sines come out a little different stays in the same fight', () => {

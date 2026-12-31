@@ -243,7 +243,7 @@ function start(): void {
     view.floor = !thumbsBox.hidden && upright ? thumbsBox.clientHeight : 0;
     const beside = !thumbsBox.hidden && !upright;
     view.under = beside ? 26 : 0;
-    view.aside = beside ? innerWidth - Math.min(...[...thumbsBox.querySelectorAll('.key')].map((el) => el.getBoundingClientRect().left)) : 0;
+    view.aside = beside ? innerWidth - Math.min(...[...thumbsBox.querySelectorAll('.keys .key')].map((el) => el.getBoundingClientRect().left)) : 0;
     const at = tickAt(time);
     view.drawClimb({ from: sim.at(sim.tick - 1) ?? c, to: c, part: Math.min(1, Math.max(0, at - Math.floor(at))), ms: Math.min(100, elapsed), boxes });
     hear(c);

@@ -1,4 +1,6 @@
 /** Every way to hit somebody, as data: when, where, and how hard. */
+import type { FighterKind, Kind } from './rules.ts';
+
 export interface Hit {
   /** First and last tick it can land. */
   from: number;
@@ -32,6 +34,15 @@ export interface Move {
   push?: readonly [from: number, to: number, speed: number];
 }
 
+/**
+ * The Glazier's shine is a pane kicked out ahead that comes back by itself. How far ahead it is
+ * at tick `t` of the move, or null while there is none.
+ */
+export const PANE = { from: 3, to: 21, near: 9, far: 30, y: 7.5, r: 4.6 };
+export const paneAt = (t: number): number | null => (t < PANE.from || t > PANE.to ? null : PANE.near + (PANE.far - PANE.near) * Math.sin((Math.PI * (t - PANE.from)) / (PANE.to - PANE.from)));
+/** Almost straight up, whichever part of it lands, so that they stay within reach. */
+const SHINE = { damage: 6, angle: 88, base: 62, growth: 34 };
+
 const move = <const T extends Record<string, Move>>(moves: T): Record<keyof T, Move> => moves;
 
 export const MOVES = move({
@@ -58,6 +69,17 @@ export const MOVES = move({
   /** Waits, then flies the way the stick points: see WINCH. */
   winch: { ticks: 40, lag: 18, hits: [{ from: 15, to: 34, x: 0, y: 10, r: 6, damage: 10, angle: 70, base: 40, growth: 62, around: true }] },
   weld: { ticks: 26, free: 24, lag: 6, hits: [{ from: 1, to: 2, x: 0, y: 8, r: 10, damage: 6, angle: 74, base: 56, growth: 36, around: true }] },
+  /** Fires a short red beam: see SHOTS. */
+  laser: { ticks: 30, free: 26, lag: 6, hits: [] },
+  /** There before anybody has seen it leave. */
+  slip: { ticks: 42, push: [13, 18, 11], lag: 20, hits: [{ from: 13, to: 19, x: -2, y: 8, r: 6.6, damage: 7, angle: 78, base: 48, growth: 58 }] },
+  /** Hangs there burning, then flies the way the stick points: see TORCH. */
+  torch: { ticks: 60, lag: 22, hits: [{ from: 10, to: 14, x: 0, y: 8, r: 8, damage: 3, angle: 82, base: 34, growth: 20, around: true }, { from: 27, to: 50, x: 0, y: 8, r: 6.6, damage: 13, angle: 66, base: 40, growth: 72, around: true, group: 1 }] },
+  /** At once all around, and then as far as the pane goes. */
+  shine: {
+    ticks: 30, free: 26, lag: 6,
+    hits: [{ ...SHINE, from: 1, to: 2, x: 0, y: 8, r: 8.6, around: true }, ...Array.from({ length: PANE.to - PANE.from + 1 }, (_, i): Hit => ({ ...SHINE, from: PANE.from + i, to: PANE.from + i, x: paneAt(PANE.from + i)!, y: PANE.y, r: PANE.r }))],
+  },
   // ---------- Hands ----------
   grab: { ticks: 32, hits: [] },
   throwForward: { ticks: 26, free: 24, hits: [] },
@@ -66,6 +88,22 @@ export const MOVES = move({
   throwDown: { ticks: 30, free: 26, hits: [] },
 });
 export type MoveName = keyof typeof MOVES;
+
+/** What the Glazier does another way than the Rigger. */
+const GLAZIER: Partial<Record<MoveName, Move>> = {
+  up: { ticks: 25, free: 20, hits: [{ from: 5, to: 7, x: 7, y: 12, r: 5.2, damage: 9, angle: 96, base: 28, growth: 100 }, { from: 8, to: 12, x: -3, y: 18, r: 5.4, damage: 8, angle: 98, base: 28, growth: 98 }] },
+  down: { ticks: 27, free: 22, hits: [{ from: 6, to: 9, x: 13, y: 2, r: 4.6, damage: 10, angle: 80, base: 30, growth: 80 }] },
+  heavySide: { ticks: 44, free: 40, windUp: 8, push: [9, 12, 1.2], hits: [{ from: 13, to: 16, x: 13, y: 8, r: 5.4, damage: 15, angle: 36, base: 26, growth: 96 }] },
+  airBack: { ticks: 34, free: 28, lag: 14, hits: [{ from: 4, to: 7, x: -11, y: 8, r: 5.2, damage: 14, angle: 145, base: 16, growth: 96 }, { from: 8, to: 16, x: -10, y: 8, r: 4, damage: 9, angle: 145, base: 10, growth: 88 }] },
+  /** Out early, for long, and straight down: the other half of a pillar. */
+  airDown: { ticks: 40, free: 36, lag: 16, hits: [{ from: 5, to: 10, x: 2, y: 0, r: 5.8, damage: 11, angle: 278, base: 38, growth: 56 }, { from: 11, to: 22, x: 1, y: 0, r: 5, damage: 8, angle: 282, base: 32, growth: 54 }] },
+};
+export const moveOf = (kind: Kind, name: MoveName): Move => (kind === 'glazier' && GLAZIER[name]) || MOVES[name];
+
+export const SPECIALS: Record<FighterKind, Record<'none' | 'side' | 'up' | 'down', MoveName>> = {
+  rigger: { none: 'rivet', side: 'haul', up: 'winch', down: 'weld' },
+  glazier: { none: 'laser', side: 'slip', up: 'torch', down: 'shine' },
+};
 
 /** The grab reaches out here. */
 export const GRAB = { from: 7, to: 9, x: 9, y: 8, r: 4.6 };
@@ -78,12 +116,26 @@ export const THROWS: Partial<Record<MoveName, Pick<Hit, 'damage' | 'angle' | 'ba
   throwUp: { at: 11, damage: 7, angle: 90, base: 68, growth: 56 },
   throwDown: { at: 14, damage: 6, angle: 76, base: 54, growth: 38 },
 };
-export const SHOT = { at: 11, x: 10, y: 9, speed: 3.6, life: 46, r: 2, hit: { damage: 4, angle: 30, base: 14, growth: 14 } };
+/** What flies off by itself, by the move that lets it go `at` that tick. */
+export const SHOTS = {
+  rivet: { at: 11, x: 10, y: 9, speed: 3.6, life: 46, r: 2, hit: { damage: 4, angle: 30, base: 14, growth: 14 } },
+  laser: { at: 9, x: 11, y: 8.5, speed: 5.4, life: 34, r: 1.8, hit: { damage: 3, angle: 12, base: 20, growth: 6 } },
+};
+export type ShotKind = keyof typeof SHOTS;
+export const SHOT_KINDS = Object.keys(SHOTS) as ShotKind[];
+export const isShot = (name: MoveName): name is ShotKind => name in SHOTS;
+/** A shot that meets the pane goes back this much faster, up to a point. */
+export const MIRROR = { faster: 1.2, most: 8, around: 10 };
 /** With the edge within `snap`, as far as the whole flight goes, the hook takes it and reels you in. */
 const FLIGHT = { at: 14, until: 34, speed: 3.15 };
 export const WINCH = { ...FLIGHT, snap: (FLIGHT.until - FLIGHT.at) * FLIGHT.speed, reel: 3.9 };
-/** A weld can be jumped out of from here. */
-export const WELD_JUMP = 4;
+/** The torch holds on to nothing by itself, but burns for longer than the winch flies. */
+export const TORCH = { at: 26, until: 50, speed: 3.35 };
+/** Moves that fly the way they are aimed, and those that go straight ahead. After either, falling is all that is left. */
+export const FLIGHTS: Partial<Record<MoveName, { at: number; until: number; speed: number }>> = { winch: WINCH, torch: TORCH };
+export const CHARGES: ReadonlySet<MoveName> = new Set<MoveName>(['haul', 'slip']);
+/** These can be jumped out of from here. */
+export const JUMP_OUT: Partial<Record<MoveName, number>> = { weld: 4, shine: 3 };
 /** A direction and a hit this close together are one heavy hit. */
 export const TOGETHER = 4;
 export const JAB_AGAIN = 7;

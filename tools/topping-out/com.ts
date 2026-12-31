@@ -30,6 +30,12 @@ function wayBack(s: Fight, me: Fighter): Idea | null {
   if (me.floor !== null || (Math.abs(me.x) < half - 2 && me.y > -2)) return null;
   const home = me.x > 0 ? -1 : 1;
   if (me.act === 'hang') return press({ y: 1 });
+  // The torch goes where it is pointed: at the edge, which it catches on the way past.
+  if (me.act === 'move' && me.move === 'torch') {
+    const [dx, dy] = [-home * (half + 3) - me.x, -9 - me.y];
+    const far = Math.max(1, Math.hypot(dx, dy));
+    return lean({ x: dx / far, y: dy / far }, 30);
+  }
   if (me.act === 'helpless' || cannotAct(me)) return lean({ x: home }, 60);
   // As long as it is high enough, falling towards it does.
   if (me.y > 18) return lean({ x: home }, 60);
@@ -54,6 +60,8 @@ export function ideaFor(s: Fight, player: Player, skill: Skill, roll: Roll): Ide
   const half = s.site.floors[SLAB]!.half;
 
   if (me.act === 'holding') return press(Math.abs(me.x) > half / 2 ? { x: Math.sign(me.x) } : { x: to });
+  // Up after whoever the mirror has just knocked up.
+  if (me.move === 'shine' && cannotAct(foe) && far < 14 && roll() < swings) return press({ x: to * 0.5 }, 'jump');
   if (me.act === 'down') return lean({ x: Math.abs(me.x) > half - 25 ? -Math.sign(me.x) : roll() < 0.5 ? 1 : -1 }, 100);
   // Out of reach until it can be hit again.
   if (foe.safe > 25 && far < 30) return lean({ x: Math.abs(me.x) > half - 15 ? 0 : -to * 0.8 }, 150);
@@ -70,6 +78,7 @@ export function ideaFor(s: Fight, player: Player, skill: Skill, roll: Roll): Ide
         const tired = foe.damage > 70;
         const kind = roll();
         if (foe.act === 'shield' && kind < 0.6) return press({}, 'grab');
+        if (me.kind === 'glazier' && roll() < 0.3) return press({ y: -1 }, 'special');
         if (kind < heavy + (tired ? 0.3 : 0)) return { pad: push({ x: to }, 'heavy'), ms: tired ? 200 : PRESS_MS };
         if (kind > 0.9) return press({}, 'grab');
         return press(kind < 0.7 ? { x: to * 0.5 } : { y: roll() < 0.5 ? 0.5 : -0.5 }, 'hit');

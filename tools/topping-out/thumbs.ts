@@ -1,31 +1,54 @@
-/** Two thumbs on glass: the left half is all movement, the right half is four big buttons that can be swiped. On a phone's own page, or over the fight itself. */
+/** Two thumbs on glass: the left half is all movement, the right half is big buttons that can be swiped, laid out as chosen. On a phone's own page, or over the fight itself. */
 import { h } from '../../src/shared/dom.ts';
 import { HANDS, MoveThumb, PressThumb, type Tell } from './gestures.ts';
+import { isLayout, LAYOUTS, SWIPED, TALL, type LayoutId } from './layouts.ts';
 import { REST, samePad, type Button } from './rules.ts';
 
-/** The two used most are where the thumb rests. */
-const LABELS: readonly (readonly [Button, string])[] = [['shield', 'Shield'], ['heavy', 'Heavy'], ['special', 'Special'], ['hit', 'Hit']];
+const CHOSEN = 'plokmin:topping-out:layout';
+/** The one this device had last. */
+export function chosenLayout(): LayoutId {
+  const stored = localStorage.getItem(CHOSEN);
+  return isLayout(stored) ? stored : 'arc';
+}
 const TURNS = [0, 90, 180, 270] as const;
 
 export interface Thumbs {
   /** Lets go of everything. */
   release(): void;
+  /** Moves the buttons, and remembers it. */
+  use(layout: LayoutId): void;
 }
 
 export function mountThumbs(into: HTMLElement, changed: Tell): Thumbs {
   const knob = h('i', { className: 'knob' });
   const ring = h('div', { className: 'ring' }, knob);
   const stick = h('div', { className: 'stick', ariaHidden: 'true' }, ring);
-  const buttons = LABELS.map(([name, label]) => {
-    const arrows = TURNS.map((turn) => {
-      const arrow = h('i');
-      arrow.style.setProperty('--turn', `${turn}deg`);
-      return arrow;
-    });
-    return h('span', { className: 'key', dataset: { key: name } }, h('b', {}, label), ...arrows);
-  });
-  const keys = h('div', { className: 'keys', ariaHidden: 'true' }, ...buttons);
+  const keys = h('div', { className: 'keys', ariaHidden: 'true' });
   into.append(stick, keys);
+  into.style.setProperty('--tall', String(TALL));
+  let buttons: HTMLElement[] = [];
+  /** Those among the buttons, and any that is up in the corner over the stick. */
+  let [right, left]: HTMLElement[][] = [[], []];
+  function lay(id: LayoutId): void {
+    const { keys: all, leaps, heavySwipe } = LAYOUTS[id];
+    for (const el of buttons) el.remove();
+    [right, left] = [[], []];
+    buttons = all.map(({ button, label, side, round: circle, ...place }) => {
+      const arrows = SWIPED.has(button) ? TURNS.map((turn) => {
+        const arrow = h('i');
+        arrow.style.setProperty('--turn', `${turn}deg`);
+        return arrow;
+      }) : [];
+      const el = h('span', { className: `key${circle ? ' is-round' : ''}${side ? ' is-left' : ''}`, dataset: { key: button } }, h('b', {}, label), ...arrows);
+      for (const [name, v] of Object.entries(place)) el.style.setProperty(`--${name}`, String(v));
+      (side ? stick : keys).append(el);
+      (side ? left : right).push(el);
+      return el;
+    });
+    into.dataset.layout = id;
+    mover.leaps = leaps;
+    presser.heavySwipe = heavySwipe;
+  }
 
   const pads = HANDS.map(() => REST);
   const tell: Tell = (hand, pad, at) => {
@@ -66,6 +89,8 @@ export function mountThumbs(into: HTMLElement, changed: Tell): Thumbs {
   // ---------- The left half ----------
   let thumb: number | null = null;
   stick.addEventListener('pointerdown', (e) => {
+    const key = left.find((el) => el.contains(e.target as Node));
+    if (key) return void press(stick, key.dataset.key as Button, e);
     if (thumb !== null) return;
     stick.setPointerCapture(e.pointerId);
     thumb = e.pointerId;
@@ -73,7 +98,7 @@ export function mountThumbs(into: HTMLElement, changed: Tell): Thumbs {
     show();
   });
   stick.addEventListener('pointermove', (e) => {
-    if (thumb !== e.pointerId) return;
+    if (thumb !== e.pointerId) return drag(e);
     // Between two frames there may have been several. A quick swipe needs them all.
     const all = e.getCoalescedEvents?.() ?? [];
     for (const p of all.length ? all : [e]) mover.move(p.clientX, p.clientY, p.timeStamp);
@@ -81,7 +106,7 @@ export function mountThumbs(into: HTMLElement, changed: Tell): Thumbs {
   });
   for (const end of ['pointerup', 'pointercancel'] as const)
     stick.addEventListener(end, (e) => {
-      if (thumb !== e.pointerId) return;
+      if (thumb !== e.pointerId) return letGo(e);
       thumb = null;
       mover.lift(e.timeStamp);
       show();
@@ -94,34 +119,43 @@ export function mountThumbs(into: HTMLElement, changed: Tell): Thumbs {
       const { left, top, width, height } = el.getBoundingClientRect();
       return Math.hypot((e.clientX - left - width / 2) / width, (e.clientY - top - height / 2) / height);
     };
-    return buttons.reduce((a, b) => (off(b) < off(a) ? b : a)).dataset.key as Button;
+    return right.reduce((a, b) => (off(b) < off(a) ? b : a)).dataset.key as Button;
   }
-  keys.addEventListener('pointerdown', (e) => {
-    keys.setPointerCapture(e.pointerId);
-    presser.down(e.pointerId, under(e), e.clientX, e.clientY, e.timeStamp);
+  function press(zone: HTMLElement, button: Button, e: PointerEvent): void {
+    zone.setPointerCapture(e.pointerId);
+    presser.down(e.pointerId, button, e.clientX, e.clientY, e.timeStamp);
     show();
-  });
-  keys.addEventListener('pointermove', (e) => {
+  }
+  function drag(e: PointerEvent): void {
     presser.move(e.pointerId, e.clientX, e.clientY, e.timeStamp);
     show();
-  });
-  for (const end of ['pointerup', 'pointercancel'] as const)
-    keys.addEventListener(end, (e) => {
-      presser.lift(e.pointerId, e.timeStamp);
-      show();
-    });
+  }
+  function letGo(e: PointerEvent): void {
+    presser.lift(e.pointerId, e.timeStamp);
+    show();
+  }
+  keys.addEventListener('pointerdown', (e) => press(keys, under(e), e));
+  keys.addEventListener('pointermove', drag);
+  for (const end of ['pointerup', 'pointercancel'] as const) keys.addEventListener(end, letGo);
 
   // Otherwise a long press selects or magnifies, and a swipe from the edge can leave the page.
   into.addEventListener('touchstart', (e) => (e.target as Element).closest('.stick, .keys') && e.preventDefault(), { passive: false });
   into.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  const release = () => {
+    const now = performance.now();
+    thumb = null;
+    mover.drop(now);
+    presser.drop(now);
+    show();
+  };
+  lay(chosenLayout());
   return {
-    release: () => {
-      const now = performance.now();
-      thumb = null;
-      mover.drop(now);
-      presser.drop(now);
-      show();
+    release,
+    use: (id) => {
+      release();
+      lay(id);
+      localStorage.setItem(CHOSEN, id);
     },
   };
 }

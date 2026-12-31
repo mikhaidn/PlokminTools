@@ -1,7 +1,7 @@
 /** What the phone and the screen say to each other. It comes from another device, so every message is checked. */
 import type { FromCast } from '../../src/motion/mirror.ts';
 import { HANDS, type Hand } from './gestures.ts';
-import { ALL_BUTTONS, MOST, STOCKS, type Pad, type Player } from './rules.ts';
+import { ALL_BUTTONS, isFighter, MOST, STOCKS, type FighterKind, type Pad, type Player } from './rules.ts';
 
 export type FromPhone =
   /** The controller from `at` on, on the screen's clock. Without `at`, from now on. `hand` is the part of it that this is: see Input. `near`: they look at the phone, so the TV's delay is nothing to them. */
@@ -10,6 +10,8 @@ export type FromPhone =
   | { k: 'start' }
   | { k: 'reset' }
   | { k: 'targets' }
+  /** Whom they want to play. */
+  | { k: 'fighter'; kind: FighterKind }
   /** On to the next stage. */
   | { k: 'stage' }
   /** A finger landing during the check of the TV's delay. */
@@ -27,6 +29,10 @@ export interface PhoneView {
   stocks: number;
   /** How many stocks everybody started with. */
   most: number;
+  /** Whom they play, or will. */
+  fighter: FighterKind;
+  /** Whether changing that now would do anything. */
+  swap: boolean;
   /** What the next fight's stage is called. */
   stage: string;
   title: string;
@@ -62,6 +68,8 @@ export function readFromPhone(data: unknown): FromPhone | null {
     case 'ping':
     case 'tap':
       return time(m.at) ? { k: m.k, at: m.at } : null;
+    case 'fighter':
+      return isFighter(m.kind) ? { k: 'fighter', kind: m.kind } : null;
     case 'start':
     case 'reset':
     case 'targets':
@@ -76,10 +84,10 @@ export function readToPhone(data: unknown): ToPhone | null {
   const m = fields(data);
   switch (m?.k) {
     case 'view': {
-      const { player, playing, practice, damage, stocks, most, stage, title, detail, names, best, shared } = m;
-      if (!(player === null || (num(player, 0, MOST - 1) && Number.isInteger(player))) || typeof playing !== 'boolean' || typeof practice !== 'boolean') return null;
+      const { player, playing, practice, damage, stocks, most, fighter, swap, stage, title, detail, names, best, shared } = m;
+      if (!(player === null || (num(player, 0, MOST - 1) && Number.isInteger(player))) || typeof playing !== 'boolean' || typeof practice !== 'boolean' || !isFighter(fighter) || typeof swap !== 'boolean') return null;
       if (!Array.isArray(names) || names.length > MOST || !names.every((name): name is string | null => name === null || words(name)) || !(best === null || time(best)) || typeof shared !== 'boolean') return null;
-      return (damage === null || num(damage, 0, 999)) && num(stocks, 0, STOCKS) && num(most, 1, STOCKS) && words(stage) && words(title) && words(detail) ? { k: 'view', player, playing, practice, damage, stocks, most, stage, title, detail, names, best, shared } : null;
+      return (damage === null || num(damage, 0, 999)) && num(stocks, 0, STOCKS) && num(most, 1, STOCKS) && words(stage) && words(title) && words(detail) ? { k: 'view', player, playing, practice, damage, stocks, most, fighter, swap, stage, title, detail, names, best, shared } : null;
     }
     case 'pong':
       return time(m.at) && time(m.now) ? { k: 'pong', at: m.at, now: m.now } : null;

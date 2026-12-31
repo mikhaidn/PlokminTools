@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FEEL, LEAP, MoveThumb, PressThumb, STICK, type Hand } from './gestures.ts';
-import { bit, type Pad } from './rules.ts';
+import { bit, REST, type Pad } from './rules.ts';
 
 let said: { hand: Hand; pad: Pad; at: number }[] = [];
 const tell = (hand: Hand, pad: Pad, at: number) => void said.push({ hand, pad, at });
@@ -135,4 +135,54 @@ describe('the thumb that presses', () => {
     thumb.down(2, 'shield', 0, 0, 300);
     expect(said.at(-1)).toMatchObject({ at: 300, pad: { b: bit('heavy') | bit('shield') } });
   });
+
+  it('hops on a tap of Jump and jumps on a hold, at once, whatever else is down', () => {
+    const thumb = new PressThumb(tell);
+    thumb.down(1, 'special', 0, 0, 80);
+    thumb.down(2, 'jump', 0, 0, 100);
+    expect(said).toEqual([{ hand: LEAP, at: 100, pad: { ...REST, b: bit('jump') } }]);
+    thumb.lift(2, 180);
+    // Let go of before the feet leave the ground, 4 ticks in, though the finger took longer.
+    expect(said.at(-1)).toMatchObject({ hand: LEAP, pad: { b: 0 } });
+    expect(((said.at(-1)!.at - 100) * 60) / 1000).toBeLessThan(4);
+    thumb.down(3, 'jump', 0, 0, 300);
+    thumb.move(3, 40, 0, 350);
+    thumb.lift(3, 500);
+    expect(said.at(-1)).toMatchObject({ hand: LEAP, at: 500, pad: { b: 0 } });
+    expect(said.every((s) => s.hand === LEAP)).toBe(true);
+  });
+
+  it('makes a swiped Hit a heavy one, where there is no button for that, and a tap or a hold not', () => {
+    const thumb = new PressThumb(tell);
+    thumb.heavySwipe = true;
+    thumb.down(1, 'hit', 0, 0, 100);
+    thumb.move(1, 30, 0, 130);
+    expect(said.at(-1)).toMatchObject({ at: 100, pad: { cx: 1, b: bit('heavy') } });
+    expect(thumb.held).toEqual([{ button: 'hit', aim: { x: 1, y: 0 } }]);
+    thumb.lift(1, 160);
+    thumb.down(2, 'hit', 0, 0, 200);
+    thumb.wait(330);
+    expect(said.at(-1)).toMatchObject({ at: 200, pad: { b: bit('hit') } });
+    // Too late to be another hit.
+    thumb.move(2, 30, 0, 360);
+    expect(said.at(-1)).toMatchObject({ pad: { cx: 1, b: bit('hit') } });
+  });
+
+  it('grabs at once with a button of its own, and says where to throw them', () => {
+    const thumb = new PressThumb(tell);
+    thumb.down(1, 'grab', 0, 0, 100);
+    expect(said.at(-1)).toMatchObject({ at: 100, pad: { b: bit('grab') } });
+    thumb.move(1, -30, 0, 400);
+    expect(said.at(-1)).toMatchObject({ at: 400, pad: { cx: -1, b: bit('grab') } });
+  });
+});
+
+it('without jumps on the left thumb, up is only up', () => {
+  const thumb = new MoveThumb(tell);
+  thumb.leaps = false;
+  thumb.down(100, 400, 1000);
+  for (let i = 1; i <= 5; i++) thumb.move(100, 400 - 18 * i, 1000 + i * FRAME);
+  thumb.wait(1300);
+  expect(leaps()).toEqual([]);
+  expect(said.at(-1)!.pad.y).toBeGreaterThan(0.9);
 });

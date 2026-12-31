@@ -12,17 +12,26 @@ describe('messages from another device', () => {
   });
 
   it('nonsense doesn’t', () => {
-    for (const bad of [null, 7, 'pad', {}, { k: 'pad' }, { k: 'pad', seq: 0, at: 1, x: 2, y: 0, b: 0 }, { k: 'pad', seq: 0, at: 1, x: 0, y: 0, b: 1.5 }, { k: 'pad', seq: 0, at: 1, x: NaN, y: 0, b: 0 }, { k: 'pad', seq: 0, at: 1, x: 0, y: 0, b: 4096 }, { k: 'ping' }, { k: 'tap', at: 'x' }]) {
+    for (const bad of [null, 7, 'pad', {}, { k: 'pad' }, { k: 'pad', seq: 0, at: 1, x: 2, y: 0, b: 0 }, { k: 'pad', seq: 0, at: 1, x: 0, y: 0, b: 1.5 }, { k: 'pad', seq: 0, at: 1, x: NaN, y: 0, b: 0 }, { k: 'pad', seq: 0, at: 1, x: 0, y: 0, b: 4096 }, { k: 'ping' }, { k: 'tap', at: 'x' }, { k: 'fighter', kind: 'nobody' }]) {
       expect(readFromPhone(bad), JSON.stringify(bad)).toBeNull();
     }
     for (const bad of [null, { k: 'view' }, { k: 'feel', what: 'tickle', force: 1 }, { k: 'pong', at: 1 }, { k: 'taps' }]) expect(readToPhone(bad), JSON.stringify(bad)).toBeNull();
+  });
+
+  it('a phone says whom it plays, and hears when that can change', () => {
+    expect(readFromPhone({ k: 'fighter', kind: 'glazier', more: 1 })).toEqual({ k: 'fighter', kind: 'glazier' });
+    const chosen = { best: null, shared: true, fighter: 'glazier' } as const;
+    expect(viewFor(initialFight(), 0, 2, [], 'Slab', chosen)).toMatchObject({ fighter: 'glazier', swap: true });
+    const s = stepFight(initialFight(), [{ k: 'start', kinds: ['rigger', 'glazier'] }]);
+    expect(viewFor(s, 0, 2, [], 'Slab', chosen)).toMatchObject({ fighter: 'rigger', swap: true });
+    expect(viewFor({ ...s, phase: 'play' }, 1, 2, [], 'Slab')).toMatchObject({ fighter: 'glazier', swap: false });
   });
 
   it('what a phone is shown survives the trip', () => {
     const view = viewFor(initialFight(), 0, 2, ['Ana', 'Ben'], 'Lifts');
     expect(view.detail).toBe('Against Ben');
     expect(readToPhone(JSON.parse(JSON.stringify(view)))).toEqual(view);
-    for (const more of [{ names: [4] }, { best: 'fast' }, { shared: 0 }]) expect(readToPhone({ ...view, ...more })).toBeNull();
+    for (const more of [{ names: [4] }, { best: 'fast' }, { shared: 0 }, { fighter: 'sandbag' }, { swap: 1 }]) expect(readToPhone({ ...view, ...more })).toBeNull();
     expect(readToPhone({ ...view, player: 7 })).toMatchObject({ player: 7 });
     for (const player of [8, -1, 0.5]) expect(readToPhone({ ...view, player })).toBeNull();
   });

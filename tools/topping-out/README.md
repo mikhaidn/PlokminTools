@@ -32,17 +32,43 @@ It is in the [Game Lobby](../lobby/README.md) too, with room for everybody in th
 | Move | Left thumb: slide to walk, flick to dash | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Arrows | Left stick or cross |
 | Hit | Hit, tapped or swiped | <kbd>F</kbd> or <kbd>J</kbd> | <kbd>,</kbd> | A |
 | Special | Special, tapped or swiped | <kbd>G</kbd> or <kbd>K</kbd> | <kbd>.</kbd> | B |
-| Heavy | Heavy, swiped or held | <kbd>H</kbd> or <kbd>L</kbd> | <kbd>/</kbd> | Right stick |
-| Jump | Left thumb: swipe up, short for a hop | <kbd>Space</kbd> | <kbd>;</kbd> | X or Y |
+| Heavy hit | Hit, swiped. Kept down, it winds up | A direction and Hit at once | A direction and Hit at once | Right stick |
+| Jump | Jump: a tap for a hop, held for a jump | <kbd>Space</kbd> | <kbd>;</kbd> | X or Y |
 | Shield | Shield, held. Swiped, it rolls or dodges | <kbd>E</kbd> or <kbd>I</kbd> | <kbd>'</kbd> | LB or a trigger |
-| Grab | Tap Heavy, or swipe Shield up | Shield and Hit | Shield and Hit | RB |
+| Grab | Grab, or swipe Shield up | <kbd>H</kbd> or <kbd>L</kbd> | <kbd>/</kbd> | RB |
 
-- **Hit** and **Heavy** change with the stick, and again in the air. A direction and Hit at the same moment is a heavy hit too. Hold it on the ground to wind it up.
-- **Holding somebody,** Hit, Heavy or Grab is a knee, and any direction throws them.
-- **On a phone,** the direction is where you swipe the button. The left thumb is free to go somewhere else.
-- **Special** fires a rivet. Sideways it is a charge, up is the winch, which flies the way the stick points, and down is a flash of the welder.
-- **Getting back.** One more jump in the air, then the winch. The edges with stripes can be caught, once you are falling. The winch takes hold of one as far away as it flies, wherever it is aimed. Hold down if you would rather it did not.
+- **Hit** changes with the stick, and again in the air. A direction and Hit at the same moment is a heavy hit. Hold it on the ground to wind it up.
+- **Holding somebody,** Hit or Grab is a knee, and any direction throws them.
+- **On a phone,** the direction is where you swipe the button. The left thumb is free to go somewhere else. For a lighter hit that way, lean the left thumb and tap.
+- **Special** is different for each fighter: see below.
+- **Getting back.** One more jump in the air, then Special upwards. The edges with stripes can be caught, once you are falling. The Rigger's winch takes hold of one as far away as it flies, wherever it is aimed. Hold down if you would rather it did not.
 - **Shield** wears down, and breaks. With the stick it rolls or dodges. In the air it is a dodge in any direction.
+
+### Fighters
+
+Choose one beside your name, or on your phone. **Grab** changes it too, until the fight begins and while the hook brings you back in. Every device remembers its own.
+
+| | Rigger | Glazier |
+| --- | --- | --- |
+| | Steady. The winch forgives a lot | Jumps highest, falls fastest, and is light |
+| Special | A rivet | A laser |
+| Sideways | A charge | **Slip:** across half the slab before anybody has seen it |
+| Up | The winch, which finds the edge | **Torch:** burns for a moment, then flies any way the stick points. It finds nothing by itself |
+| Down | A flash of the welder | **Shine:** a mirror that hits at once, is kicked out ahead and comes back. It knocks people straight up, and sends shots back |
+| At the side of the slab | | Jumps off it, once: push away from it, or press Jump with no jump left |
+
+**Pillars.** The Glazier's shine can be jumped out of at once, and the down air is out early and strikes down. So: shine, jump, down air, land with a shield, shine. Fresh opponents are in it for a while, and longer if you follow where they push the stick. From about 60% they land out of it. Laser while landing from a hop to get close enough.
+
+### Buttons on glass
+
+Four layouts to compare, on the start screen of a phone or with **Layout** on the controller.
+
+| | |
+| --- | --- |
+| **Arc** | Hit under the thumb, and the rest around it. Special, Jump and Hit are one roll of the thumb, which is what pillars ask for |
+| **Rows** | Large and without gaps, to find without looking while your eyes are on the TV |
+| **Shoulders** | Shield and Grab at the top on either side, as on a controller |
+| **Classic** | The first one: Heavy instead of Jump and Grab. The left thumb jumps by swiping up, a tap on Heavy grabs, and Hit, swiped, is a lighter hit |
 
 A gamepad can be paired with the big screen's device or with a phone. In the [lobby](../lobby/README.md), both work too.
 
@@ -56,13 +82,13 @@ A gamepad can be paired with the big screen's device or with a phone. In the [lo
 
 ### For people who have done this before
 
-- Tap jump for a hop, hold it for a jump. Down while falling falls faster. Down on a plank drops through it.
+- Down while falling falls faster. Down on a plank drops through it.
 - An air dodge into the ground slides. Straight out of a jump, sideways is enough. On a phone, swipe diagonally down: the flatter, the further it goes. In the air, the left thumb only steers and fast falls.
 - A rivet that is out before you land costs no landing time. Nor does a move in the air that has not begun to hit, or is almost over.
-- The crouch before a jump can become a grab, the winch or an upwards heavy hit.
+- The crouch before a jump can become a grab, the special upwards or an upwards heavy hit.
 - Shield up to 8 ticks before landing halves the landing of a move. A white flash says it worked.
 - Shield before hitting the ground out of a tumble lands you on your feet, or rolls with the stick.
-- The welder's flash hits on its first tick and can be jumped out of.
+- The welder's flash and the shine hit on their first tick and can be jumped out of.
 - Pushing the stick across the way you're flying bends it by up to 18 degrees. Ducking takes a third off a hit.
 - `boxes` in the command palette shows where hits land. Against the Sandbag, hits in a row it couldn't have got out of are counted. <kbd>R</kbd> puts it back.
 
@@ -71,11 +97,13 @@ A gamepad can be paired with the big screen's device or with a phone. In the [lo
 ```
 rules.ts, site.ts    what everything agrees on; the stages, in three sizes each
 stages.ts            the pictures to choose one from
-moves.ts             every hit as data: when, where, how hard
+moves.ts             every hit as data: when, where, how hard, and who does what another way
 fight.ts             pure rules: (state, inputs) -> state at 60 Hz
 devices.ts           keys and gamepads as a pad; which device is which player
 gestures.ts          what thumbs on glass mean: points and times -> pads
-thumbs.ts            the left half and the four buttons, drawn and wired up
+layouts.ts           where the buttons are, four ways
+thumbs.ts            the left half and the buttons, drawn and wired up
+pickers.ts           choosing a fighter and a layout on this very screen
 targets.ts           target test: where they are, and the time
 wire.ts              what the phone and the screen say, checked on arrival
 pack.ts              the whole fight as a message, for the phones that run it too
@@ -98,8 +126,8 @@ Pairing, seats and rollback come from [src/motion](../../src/motion/README.md), 
 
 ## Limits
 
-- The numbers in `moves.ts` and at the top of `fight.ts` were set by calculation and scripted fights. They need people.
-- There is one fighter, in eight colours, and three places to fight, in three sizes each. No teams.
+- The numbers in `moves.ts` and at the top of `fight.ts` were set by calculation and scripted fights. They need people. So do the layouts: they have only been under a mouse and scripted touches.
+- There are two fighters, in eight colours, and three places to fight, in three sizes each. No teams.
 - With more than two it has only been played by scripts, not by people.
 - Some keyboards miss keys when many are down at once, which two people sharing one will notice.
 - There is no computer opponent.

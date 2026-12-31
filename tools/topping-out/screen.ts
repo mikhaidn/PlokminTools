@@ -16,14 +16,16 @@ import { deviceOfKey, GAMEPAD_START, KEY_DEVICES, padOfGamepad, padOfKeys, Playe
 import { initialFight, OVER, stepFight, type Fight } from './fight.ts';
 import { HANDS, type Hand } from './gestures.ts';
 import { mountHud, tagsFor } from './hud.ts';
-import { bit, MOST, MS_PER_TICK, REST, samePad, STOCKS, type FightEvent, type Input, type Kind, type Pad, type Player } from './rules.ts';
+import { bit, FIGHTER_NAMES, FIGHTERS, isFighter, MOST, MS_PER_TICK, otherFighter, REST, samePad, STOCKS, type FightEvent, type FighterKind, type Input, type Kind, type Pad, type Player } from './rules.ts';
 import { TUNE } from './music.ts';
 import { packFight } from './pack.ts';
 import { buzz, play } from './sound.ts';
 import { callFor, deviceName, lasted, panelFor, viewFor, type Names } from './text.ts';
 import { clockText } from './targets.ts';
 import { choiceName, CHOICES, isChoice, mountStages, nextChoice, stageFor, type Choice } from './stages.ts';
-import { mountThumbs } from './thumbs.ts';
+import { isLayout, LAYOUT_IDS, LAYOUTS } from './layouts.ts';
+import { mountFighters, mountLayouts } from './pickers.ts';
+import { chosenLayout, mountThumbs } from './thumbs.ts';
 import type { StageId } from './site.ts';
 import { SiteView } from './view.ts';
 import { readFromPhone, type Said } from './wire.ts';
@@ -32,6 +34,7 @@ import { readFromPhone, type Said } from './wire.ts';
 const WINDOW = 30;
 const BEST = 'plokmin:topping-out:targets';
 const STAGE = 'plokmin:topping-out:stage';
+const FIGHTER = 'plokmin:topping-out:fighter';
 /** After a pause longer than this the fight goes on where it was instead of catching up. */
 const MAX_CATCH_UP = 20;
 /** A keyboard nobody has touched for this long has been left, so a phone can have its place. */
@@ -101,6 +104,8 @@ export function startScreen(): void {
     if (players.join(device, (d) => performance.now() - (touched.get(d) ?? 0) > LEFT_MS) === null) return;
     for (const hand of HANDS) last.delete(`${device}/${hand}`);
     touched.set(device, performance.now());
+    const player = players.of(device)!;
+    if (idle()) now({ k: 'fighter', player, kind: fighterOf(device) });
     // Somebody to fight at last: the Sandbag can go.
     if (!idle() && sim.state.practice && !sim.state.run && players.count > 1) start();
     showPlayers();
@@ -108,8 +113,36 @@ export function startScreen(): void {
 
   function leave(device: Device): void {
     players.leave(device);
+    // Whoever has this seat next is somebody else.
+    fighters.delete(device);
     showPlayers();
   }
+
+  /** Whom each of them plays. A phone remembers that itself, and this screen remembers it for the rest. */
+  const fighters = new Map<Device, FighterKind>();
+  const memoryOf = (device: Device) => (device === 'touch' || device === 'keys' ? FIGHTER : `${FIGHTER}:${device}`);
+  function fighterOf(device: Device): FighterKind {
+    const known = fighters.get(device);
+    if (known) return known;
+    const stored = seatOf(device) === null ? localStorage.getItem(memoryOf(device)) : null;
+    const kind = isFighter(stored) ? stored : 'rigger';
+    // Looked up once: a phone's page in the same browser keeps its own under the same name.
+    fighters.set(device, kind);
+    return kind;
+  }
+  function remember(device: Device, kind: FighterKind): void {
+    fighters.set(device, kind);
+    if (seatOf(device) === null) localStorage.setItem(memoryOf(device), kind);
+    showPlayers();
+  }
+  function playAs(device: Device, kind: FighterKind): void {
+    remember(device, kind);
+    const player = players.of(device);
+    if (player !== null) now({ k: 'fighter', player, kind });
+    else if (!players.count && idle()) now({ k: 'fighter', player: 0, kind });
+  }
+  /** Whoever plays here before anybody has touched anything. */
+  const firstDevice = (): Device => players.who[0] ?? (handheld ? 'touch' : 'keys');
 
   const stored = localStorage.getItem(STAGE);
   let choice: Choice = isChoice(stored) ? stored : 'slab';
@@ -123,8 +156,8 @@ export function startScreen(): void {
 
   function begin(kinds: readonly Kind[], stage: StageId, stocks?: number): void {
     if (phones.inLobby) players.bySeat();
-    if (!players.count) players.join(handheld ? 'touch' : 'keys');
-    now({ k: 'start', kinds, stage, ...(stocks && { stocks }) });
+    if (!players.count) players.join(firstDevice());
+    now({ k: 'start', kinds: kinds.map((kind, p) => (isFighter(kind) && players.who[p] ? fighterOf(players.who[p]) : kind)), stage, ...(stocks && { stocks }) });
     showPlayers();
   }
   const start = (count = players.count, on = choice, stocks?: number) => begin(count > 1 ? Array.from({ length: Math.min(count, MOST) }, (): Kind => 'rigger') : ['rigger', 'sandbag'], stageFor(on), stocks);
@@ -154,6 +187,8 @@ export function startScreen(): void {
     music: TUNE,
     qr: $<HTMLCanvasElement>('#qr'),
     joined: (seat) => {
+      // Computer players are one of each, in turns.
+      if (phones.isCom(seat)) fighters.set(`phone-${seat}`, FIGHTERS[seat % FIGHTERS.length]!);
       join(`phone-${seat}`);
       cast.greet(seat);
       if (hearTap) tell(seat, { k: 'taps', on: true });
@@ -171,6 +206,7 @@ export function startScreen(): void {
       const msg = readFromPhone(data);
       if (msg?.k === 'ping') tell(seat, { k: 'pong', at: msg.at, now: performance.now() });
       else if (msg?.k === 'pad') hold(`phone-${seat}`, msg.pad, Math.min(performance.now(), msg.at ?? Infinity), msg.hand, msg.seq, msg.near);
+      else if (msg?.k === 'fighter') playAs(`phone-${seat}`, msg.kind);
       else if (msg?.k === 'tap') hearTap?.(seat, msg.at);
       else if (msg?.k === 'stage') idle() && players.of(`phone-${seat}`) === 0 && choose(nextChoice(choice));
       else if ((msg?.k === 'start' || msg?.k === 'reset' || msg?.k === 'targets') && players.of(`phone-${seat}`) !== null) void palette.exec(msg.k);
@@ -198,7 +234,7 @@ export function startScreen(): void {
   const sent = new Map<Seat, string>();
   function tellPhones(s: Fight, time: number, held = false): void {
     for (const seat of pages()) {
-      const msg = viewFor(s, players.of(`phone-${seat}`), players.count, names(), choiceName(choice), { best, shared: !handheld });
+      const msg = viewFor(s, players.of(`phone-${seat}`), players.count, names(), choiceName(choice), { best, shared: !handheld, fighter: fighterOf(`phone-${seat}`) });
       const key = JSON.stringify(msg);
       if (sent.get(seat) === key) continue;
       sent.set(seat, key);
@@ -225,6 +261,20 @@ export function startScreen(): void {
         if (!isChoice(c)) throw new Error(`Choose one of ${CHOICES.join(', ')}`);
         choose(c);
         return `Stage: ${choiceName(c)}`;
+      } },
+      { id: 'fighter', title: 'Choose who a player is: before a fight, against the Sandbag, or for the next one', args: `<${FIGHTERS.join(' | ')}> [1 to 8]`, run: (a) => {
+        const [kind, place = '1'] = a.trim().toLowerCase().split(/\s+/);
+        if (!isFighter(kind)) throw new Error(`Choose one of ${FIGHTERS.join(', ')}`);
+        const device = place === '1' ? firstDevice() : players.who[Number(place) - 1];
+        if (!device) throw new Error('Nobody has that place');
+        playAs(device, kind);
+      } },
+      { id: 'layout', title: 'Lay out the buttons on this screen', args: `<${LAYOUT_IDS.join(' | ')}>`, run: (a) => {
+        const id = a.trim().toLowerCase();
+        if (!isLayout(id)) throw new Error(`Choose one of ${LAYOUT_IDS.join(', ')}`);
+        thumbs.use(id);
+        showLayout(id);
+        return `${LAYOUTS[id].name}: ${LAYOUTS[id].about}`;
       } },
       { id: 'reset', title: 'Put the Sandbag back, or start target test over', enabled: () => !idle() && sim.state.practice, run: () => void now({ k: 'reset' }) },
       { id: 'leave', title: 'Take a player out', args: '<1 to 8>', enabled: idle, run: (a) => {
@@ -314,6 +364,9 @@ export function startScreen(): void {
     touched.set('touch', at);
     hold('touch', pad, at, hand);
   });
+  const showLayout = mountLayouts($('#layouts'), (id) => thumbs.use(id));
+  showLayout(chosenLayout());
+  const showFighter = mountFighters($('#fighters'), (kind) => playAs('touch', kind));
 
   // ---------- Words and numbers ----------
 
@@ -328,6 +381,7 @@ export function startScreen(): void {
     const own = players.of('touch') !== null;
     stage.toggleAttribute('data-here', here());
     stage.toggleAttribute('data-own', own);
+    showFighter(fighterOf('touch'));
     phoneState.hidden = here();
     // How the thumbs work comes before the code when they are what you play with.
     if (own) $('.starts').after(tips);
@@ -341,7 +395,10 @@ export function startScreen(): void {
         const label = device ? (names()[p] ?? `Player ${p + 1}`) : p ? 'Sandbag' : 'You';
         const with_ = device ? deviceName(device) : p ? 'until somebody joins' : handheld ? 'press Practise' : 'press any key, or join with a phone';
         const kick = device && !device.startsWith('phone') ? [h('button', { type: 'button', className: 'btn btn-ghost btn-sm', dataset: { cmd: `leave ${p + 1}` }, ariaLabel: `Take out ${label}` }, '✕')] : [];
-        return h('li', { dataset: { player: String(p + 1) } }, h('strong', {}, label), h('span', { className: 'muted text-sm' }, with_), ...kick);
+        const own = device ?? (p ? null : firstDevice());
+        const other = own && otherFighter(fighterOf(own));
+        const swap = own && other ? [h('button', { type: 'button', className: 'btn btn-sm swap', dataset: { cmd: `fighter ${other} ${p + 1}` }, title: `Play as the ${FIGHTER_NAMES[other].name} instead` }, FIGHTER_NAMES[fighterOf(own)].name)] : [];
+        return h('li', { dataset: { player: String(p + 1) } }, h('strong', {}, label), h('span', { className: 'muted text-sm' }, with_), ...swap, ...kick);
       }),
       ...(players.count && players.count < MOST && canPlayHere() ? [h('li', {}, h('button', { type: 'button', className: 'btn btn-sm', dataset: { cmd: 'play-here-too' } }, 'Play on this screen too'))] : []),
     );
@@ -407,6 +464,10 @@ export function startScreen(): void {
   function hear(e: FightEvent): void {
     play(e);
     view.happened(e);
+    if (e.kind === 'swap') {
+      const [device, kind] = [players.who[e.player], sim.state.fighters[e.player]?.kind];
+      if (device && isFighter(kind)) remember(device, kind);
+    }
     const feel = (p: Player, what: 'hit' | 'struck' | 'out') => {
       const seat = seatOf(players.who[p]);
       if (seat !== null) tell(seat, { k: 'feel', what, force: Math.min(1, e.power) });

@@ -1,7 +1,7 @@
 /** What lies over the picture of a fight, on the big screen and on a phone: a card for everybody, and what is called out. */
 import { h } from '../../src/shared/dom.ts';
 import type { Fight } from './fight.ts';
-import { MOST } from './rules.ts';
+import { FIGHTER_NAMES, isFighter, MOST } from './rules.ts';
 import { clockText, howMany } from './targets.ts';
 import { nameOf, type Call, type Names } from './text.ts';
 import type { SiteView } from './view.ts';
@@ -19,9 +19,10 @@ export function mountHud(cardsBox: HTMLElement, callBox: HTMLElement, thumbsBox:
     const damage = h('strong', { className: 'damage' });
     const name = h('span', { className: 'name' });
     const stocks = h('span', { className: 'stocks' });
-    const card = h('div', { className: 'card', dataset: { player: String(p + 1) }, hidden: true }, h('div', { className: 'card-top' }, name, stocks), damage);
+    const fighter = h('span', { className: 'fighter' });
+    const card = h('div', { className: 'card', dataset: { player: String(p + 1) }, hidden: true }, h('div', { className: 'card-top' }, name, stocks), damage, fighter);
     cardsBox.append(card);
-    return { card, damage, name, stocks };
+    return { card, damage, name, stocks, fighter };
   });
 
   return {
@@ -33,12 +34,15 @@ export function mountHud(cardsBox: HTMLElement, callBox: HTMLElement, thumbsBox:
         detail.textContent = call.detail;
       }
       cardsBox.toggleAttribute('data-crowd', s.fighters.length > 2);
-      cards.forEach(({ card, damage, name, stocks }, p) => {
+      cards.forEach(({ card, damage, name, stocks, fighter }, p) => {
         const f = s.fighters[p];
         card.hidden = !f || f.kind === 'nobody';
         if (!f) return;
         card.classList.toggle('is-out', !s.practice && f.stocks <= 0);
         name.textContent = nameOf(s, p, names);
+        // Until it begins, there is still time for somebody else.
+        fighter.hidden = s.phase !== 'ready' || !isFighter(f.kind);
+        if (isFighter(f.kind)) fighter.textContent = `${FIGHTER_NAMES[f.kind].name}${s.fighters.length > 2 ? '' : ' · Grab to change'}`;
         if (s.run) {
           // The card shows the clock instead.
           damage.style.setProperty('--hurt', '0');

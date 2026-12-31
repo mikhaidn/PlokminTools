@@ -27,7 +27,23 @@ export function play({ kind, power }: Pick<FightEvent, 'kind' | 'power'>): void 
     case 'break':
       noise(3600, 0.3, 1);
       return tone(900, 90, 0.5, 0.4, 'sawtooth');
+    case 'shine':
+      tone(1480, 2100, 0.12, 0.22, 'triangle');
+      return tone(2220, 1700, 0.16, 0.1, 'square');
+    case 'mirror':
+      tone(1200, 2600, 0.14, 0.25, 'triangle');
+      return noise(5200, 0.08, 0.5);
+    case 'flare':
+      noise(500 + power * 500, 0.18 + power * 0.3, 0.6 + power * 0.7);
+      return tone(120, 80 + power * 120, 0.2 + power * 0.2, 0.2, 'sawtooth');
+    case 'wall':
+      noise(700, 0.06, 0.6);
+      return tone(240, 480, 0.09, 0.14, 'triangle');
+    case 'swap':
+      return tone(560, 840, 0.1, 0.18, 'triangle');
     case 'shot':
+      // The laser has no kick to it.
+      if (!power) return tone(1900, 420, 0.13, 0.16, 'square');
       noise(2600, 0.05, 0.7);
       return tone(700, 200, 0.06, 0.3, 'square');
     case 'weld':
