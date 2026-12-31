@@ -143,6 +143,41 @@ test('player 1 chooses the stage, on the page or on the phone, and it is remembe
   await expect(page.locator('#site')).toHaveAttribute('data-stage', 'lifts');
 });
 
+test('whom you play is chosen on the page, on the phone, or with Grab, and is remembered', async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await page.goto(PAGE);
+  await page.keyboard.press('w');
+  await page.locator('#who').getByRole('button', { name: 'Rigger' }).click();
+  await page.reload();
+  await page.keyboard.press('w');
+  await expect(page.locator('#who').getByRole('button', { name: 'Glazier' })).toBeVisible();
+
+  // In the same browser, so it is the same somebody who remembers.
+  const ana = await join(page, context, 'Ana');
+  await ana.getByRole('button', { name: 'Fighter: Glazier' }).click();
+  await expect(ana.getByRole('button', { name: 'Fighter: Rigger' })).toBeVisible();
+  await expect(page.locator('#who li').nth(1)).toContainText('Rigger');
+  await ana.reload();
+  await expect(ana.getByRole('button', { name: 'Fighter: Rigger' })).toBeVisible({ timeout: 15_000 });
+  await ana.getByRole('button', { name: 'Fighter: Rigger' }).click();
+  await expect(page.locator('#who li').nth(1)).toContainText('Glazier');
+
+  await page.bringToFront();
+  await page.keyboard.press('Enter');
+  const fighters = page.locator('.card .fighter');
+  await expect(fighters.nth(1)).toHaveText(/^Glazier/);
+  await page.keyboard.press('h', { delay: 50 });
+  await expect(fighters.nth(0)).toHaveText(/^Rigger/);
+  await expect(stage(page)).toHaveAttribute('data-phase', 'play', { timeout: 10_000 });
+  await expect(fighters.nth(0)).toBeHidden();
+  await expect(ana.getByRole('button', { name: /^Fighter/ })).toBeHidden();
+  // The laser stings a little less than the rivet.
+  await press(ana, 'special');
+  await expect(damage(page, 1)).toHaveText('3%');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#who li').nth(0)).toContainText('Rigger');
+});
+
 test('two people share a keyboard', async ({ page }) => {
   await page.goto(PAGE);
   await page.keyboard.press('w');
@@ -191,6 +226,42 @@ test.describe('on one phone alone', () => {
     await expect(page.locator('[data-key="special"] .is-aimed')).toHaveCount(1);
     await send('touchEnd');
     await expect(page.locator('.key.is-down')).toHaveCount(0);
+  });
+});
+
+test.describe('the buttons on glass', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  test('can be laid out another way, and do what they say', async ({ page }) => {
+    await page.goto(PAGE);
+    await page.locator('#fighters label', { hasText: 'Glazier' }).tap();
+    for (const [name, count] of [['Shoulders', 5], ['Classic', 4], ['Rows', 5]] as const) {
+      await page.locator('#layouts label', { hasText: name }).tap();
+      await expect(page.locator('#thumbs .key')).toHaveCount(count);
+    }
+    await page.reload();
+    await expect(page.getByRole('radio', { name: 'Rows' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'Glazier' })).toBeChecked();
+    await page.locator('#layouts label', { hasText: 'Shoulders' }).tap();
+    await page.getByRole('button', { name: 'Practise' }).tap();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'play');
+
+    // Shield is on the left, with the stick still free, and lights up while it is held.
+    const middle = async (selector: string) => {
+      const { x, y, width, height } = (await page.locator(`#thumbs ${selector}`).boundingBox())!;
+      return { x: x + width / 2, y: y + height / 2 };
+    };
+    const touch = await page.context().newCDPSession(page);
+    const send = (type: string, ...touchPoints: { x: number; y: number; id: number }[]) => touch.send('Input.dispatchTouchEvent' as never, { type, touchPoints } as never);
+    const [shield, jump, stick] = [{ ...(await middle('[data-key="shield"]')), id: 1 }, { ...(await middle('[data-key="jump"]')), id: 2 }, { x: 150, y: 300, id: 3 }];
+    await send('touchStart', shield);
+    await send('touchStart', shield, jump);
+    await send('touchStart', shield, jump, stick);
+    await expect(page.locator('#thumbs .key.is-down')).toHaveCount(2);
+    await expect(page.locator('#thumbs .stick')).toHaveClass(/is-held/);
+    await send('touchEnd');
+    await expect(page.locator('#thumbs .key.is-down')).toHaveCount(0);
+    await page.locator('#thumbs [data-key="special"]').tap();
+    await expect(damage(page, 2)).toHaveText('3%');
   });
 });
 
@@ -305,7 +376,10 @@ test('the lobby puts two on the slab, and hears who won', async ({ page, context
   await ana.getByRole('button', { name: 'Topping Out Up to 8 people' }).click();
   await expect(page.locator('.world.is-ahead')).toContainText('Topping Out');
   await ana.getByRole('button', { name: 'Lifts' }).click();
+  // Whom they played last time: both, because here they share a browser.
+  await ben.evaluate(() => localStorage.setItem('plokmin:topping-out:fighter', 'glazier'));
   await ana.getByRole('button', { name: 'Start Topping Out' }).click();
+  await expect(page.frameLocator('#frame iframe').locator('.card:visible .fighter')).toHaveText([/^Glazier/, /^Glazier/], { timeout: 20_000 });
 
   const fight = page.frameLocator('#frame iframe');
   await expect(fight.locator('.stage')).toHaveAttribute('data-phase', 'play', { timeout: 20_000 });

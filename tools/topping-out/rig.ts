@@ -1,7 +1,7 @@
-/** How a rigger holds themselves: a pose for everything in the fight, worked out from the state alone. Units, from the feet, facing right. */
+/** How everybody holds themselves: a pose for everything in the fight, worked out from the state alone. Units, from the feet, facing right. */
 import type { Act, Fighter } from './fight.ts';
-import { PUMMEL, THROWS, WINCH, type MoveName } from './moves.ts';
-import { clamp, mix } from './rules.ts';
+import { FLIGHTS, PUMMEL, THROWS, type MoveName } from './moves.ts';
+import { clamp, mix, type Kind } from './rules.ts';
 
 export interface Pose {
   /** Hips. */
@@ -53,6 +53,17 @@ const MOVES: Partial<Record<MoveName, { from: Pose; frames: Frames }>> = {
   winch: { from: AIR, frames: [[0, { hy: 5 }], [10, { hy: 4.8, ax: 2, ay: 14, lean: 0, nod: -20 }], [14, { hy: 7, ax: 0.4, ay: 17.4, bx: -2, by: 8, lean: 0, nod: -18, fx: 1, fy: 0, gx: -1.2, gy: -0.6, tool: 250 }], [40, { hy: 7, ax: 0.4, ay: 17.4, bx: -2, by: 8, lean: 0, nod: -18, fx: 1, fy: 0, gx: -1.2, gy: -0.6, tool: 250 }]] },
   weld: { from: STAND, frames: [[0, DUCK], [1, { hy: 5.4, lean: 12, ax: 6.4, ay: 8, bx: 6, by: 9, tool: 80, nod: -8 }], [10, { hy: 5.4, lean: 12, ax: 6.4, ay: 8, bx: 6, by: 9, tool: 80 }], [26, {}]] },
   grab: { from: STAND, frames: [[0, {}], [4, { ax: 0, ay: 8, bx: 0, by: 8.6, tool: 200 }], [7, { ax: 8.4, ay: 8, bx: 8, by: 9.4, tool: 200, lean: 28, hx: 1.6, fx: 5 }], [11, { ax: 7.6, ay: 8, bx: 7.4, by: 9.4, tool: 200, lean: 26, hx: 1.4, fx: 5 }], [32, {}]] },
+  laser: { from: STAND, frames: [[0, {}], [6, { bx: 7.8, by: 9.2, lean: 2 }], [9, { bx: 7.8, by: 9.2, lean: 2 }], [11, { bx: 6.6, by: 9.8, lean: -6 }], [17, { bx: 7.4, by: 9.2, lean: 0 }], [30, {}]] },
+  slip: { from: STAND, frames: [[0, DUCK], [11, { ...DUCK, ax: -4.4, ay: 6, bx: -4, by: 7, lean: 48, hx: -1.6, tool: 200 }], [13, { hy: 6.2, lean: 76, ax: -5, ay: 7.4, bx: -5, by: 8.6, fx: -4, fy: 4.4, gx: -7, gy: 2.8, tool: 184 }], [19, { hy: 6.2, lean: 76, ax: -5, ay: 7.4, bx: -5, by: 8.6, fx: -4, fy: 4.4, gx: -7, gy: 2.8, tool: 184 }], [23, { hy: 4.8, lean: -16, ax: -3, ay: 10, bx: 4, by: 9, fx: 5.4, gx: -3.6, tool: 150 }], [42, {}]] },
+  torch: { from: AIR, frames: [[0, { hy: 5.2 }], [6, { hy: 5.2, ax: 2.6, ay: 9.4, bx: 1.4, by: 10.4, lean: 6, nod: -8, fx: 2.2, fy: 1.6, gx: -1.6, gy: 1.2, tool: 100 }], [25, { hy: 4.8, ax: 2.2, ay: 9, bx: 1.2, by: 10, lean: 10, nod: -4, fx: 2, fy: 1.8, gx: -1.4, gy: 1.6, tool: 100 }], [27, { hy: 7, ax: 0.6, ay: 17, bx: -0.8, by: 16.4, lean: 0, nod: -14, fx: 0.8, fy: 0, gx: -0.9, gy: -0.6, tool: 90 }], [60, { hy: 7, ax: 0.6, ay: 17, bx: -0.8, by: 16.4, lean: 0, nod: -14, fx: 0.8, fy: 0, gx: -0.9, gy: -0.6, tool: 90 }]] },
+  shine: { from: STAND, frames: [[0, { hy: 5.8, fx: 3, fy: 3 }], [1, { hy: 6, lean: -10, fx: 5, fy: 4 }], [3, { hy: 6.6, hx: -0.8, lean: -24, fx: 8, fy: 5.8, ax: -1.4, ay: 9, bx: -5, by: 9.6, tool: 120 }], [9, { hy: 6.4, hx: -0.8, lean: -20, fx: 7.4, fy: 5.2, ax: -1.4, ay: 9, bx: -5, by: 9.6, tool: 120 }], [15, { hy: 6, lean: -4, fx: 3.6, fy: 0.6 }], [20, { hy: 5.6, lean: 6, fx: 6.4, fy: 2.6 }], [30, {}]] },
+};
+/** Mostly feet, where the Rigger swings the spanner. */
+const GLAZIER: typeof MOVES = {
+  up: { from: STAND, frames: [[0, {}], [4, { hy: 5.2, lean: 18, fx: 1 }], [5, { hy: 6, hx: -0.6, lean: -28, fx: 6, fy: 9.4 }], [8, { hy: 7, hx: -0.4, lean: -56, fx: 1.4, fy: 14, ax: -6, ay: 6, bx: -5, by: 5 }], [12, { hy: 7, hx: 0, lean: -66, fx: -4.4, fy: 12.4, ax: -6, ay: 5, bx: -5, by: 5 }], [25, {}]] },
+  down: { from: STAND, frames: [[0, DUCK], [4, { ...DUCK, fx: 1, fy: 1 }], [6, { ...DUCK, hy: 3.8, lean: -24, fx: 7.6, fy: 1.2, ax: -4, ay: 3, bx: -5, by: 3 }], [10, { ...DUCK, hy: 3.8, lean: -20, fx: 7.6, fy: 1.6, ax: -4, ay: 3, bx: -5, by: 3 }], [27, DUCK]] },
+  airBack: { from: AIR, frames: [[0, {}], [2.5, { gx: 0, gy: 5, lean: 14 }], [4, { gx: -7.6, gy: 8.4, fx: 2, fy: 4, lean: 58, hx: -0.6, hy: 8 }], [16, { gx: -7.2, gy: 8, fx: 2, fy: 4, lean: 52, hx: -0.6, hy: 8 }], [34, {}]] },
+  airDown: { from: AIR, frames: [[0, {}], [3.5, { fx: 2.4, fy: 5.4, gx: 0.4, gy: 5, ax: -4, ay: 12, bx: 4, by: 12 }], [5, { hy: 6.8, lean: -4, fx: 1.2, fy: -1, gx: -0.4, gy: -0.6, ax: -5, ay: 13, bx: 5, by: 13, tool: 140 }], [22, { hy: 6.8, lean: -4, fx: 1.2, fy: -0.8, gx: -0.4, gy: -0.4, ax: -5, ay: 13, bx: 5, by: 13, tool: 140 }], [40, {}]] },
 };
 
 const smooth = (v: number) => clamp(v) ** 2 * (3 - 2 * clamp(v));
@@ -81,9 +92,10 @@ export function poseOf(f: Fighter, time: number): Pose {
   if (f.act === 'move' && f.move) {
     const release = THROWS[f.move];
     if (release) return throwing(f.move, clamp(t / release.at), clamp((t - release.at) / 10));
-    const { from, frames } = MOVES[f.move]!;
+    const { from, frames } = (f.kind === 'glazier' && GLAZIER[f.move]) || MOVES[f.move]!;
+    const flight = FLIGHTS[f.move];
     const pose = play(f.floor === null && from === STAND ? AIR : from, frames, t);
-    if (f.move === 'winch' && t >= WINCH.at) pose.spin = 90 - (Math.atan2(f.aim.y, f.aim.x * f.face) * 180) / Math.PI;
+    if (flight && t >= flight.at) pose.spin = 90 - (Math.atan2(f.aim.y, f.aim.x * f.face) * 180) / Math.PI;
     if (f.charge) pose.hx += Math.sin(time * 2.4) * 0.25;
     return pose;
   }
@@ -143,10 +155,13 @@ function throwing(move: MoveName, k: number, after: number): Pose {
 }
 
 /** Which limb leaves a streak behind it. */
-export const STREAKS: Partial<Record<MoveName, 'tool' | 'front' | 'back' | 'fist'>> = {
+type Limb = 'tool' | 'front' | 'back' | 'fist';
+const STREAKS: Partial<Record<MoveName, Limb>> = {
   jab: 'fist', jab2: 'tool', side: 'tool', up: 'tool', down: 'tool', heavySide: 'tool', heavyUp: 'tool', heavyDown: 'tool',
   airNeutral: 'front', airForward: 'tool', airBack: 'back', airUp: 'tool', airDown: 'tool', haul: 'tool',
 };
+const GLAZIER_STREAKS: typeof STREAKS = { up: 'front', down: 'front', airDown: 'front' };
+export const streakOf = (kind: Kind, move: MoveName): Limb | undefined => (kind === 'glazier' && GLAZIER_STREAKS[move]) || STREAKS[move];
 
 type P = readonly [x: number, y: number];
 export interface Joints {

@@ -1,7 +1,7 @@
 /** A whole fight as a message, so that a phone can run it too: see src/motion/mirror.ts. It comes from another device, so it is checked. */
 import { ACTS, type Act, type Fight, type Fighter, type Shot } from './fight.ts';
-import { MOVES } from './moves.ts';
-import { ALL_BUTTONS, BUTTONS, MOST, STOCKS, type Input, type Kind, type Pad, type Player } from './rules.ts';
+import { MOVES, SHOT_KINDS } from './moves.ts';
+import { ALL_BUTTONS, BUTTONS, FIGHTERS, isFighter, MOST, STOCKS, type Input, type Kind, type Pad, type Player } from './rules.ts';
 import { STAGE_IDS, STAGES, type Site, type StageId } from './site.ts';
 import { ALL_TARGETS, type Run } from './targets.ts';
 
@@ -23,11 +23,11 @@ const all = (v: unknown, names: readonly string[], fine: (v: unknown) => boolean
 const pick = <T>(from: object, names: readonly (keyof T)[]): T => Object.fromEntries(names.map((name) => [name, (from as T)[name]])) as T;
 
 const isPlayer = (v: unknown): v is Player => whole(v, 0, MOST - 1);
-const KINDS: readonly Kind[] = ['rigger', 'sandbag', 'nobody'];
+const KINDS: readonly Kind[] = [...FIGHTERS, 'sandbag', 'nobody'];
 const isPad = (v: unknown): v is Pad => all(v, ['x', 'y', 'cx', 'cy'], (n) => num(n, -1, 1)) && whole(v.b, 0, ALL_BUTTONS);
 
 const NUMBERS = ['t', 'wait', 'x', 'y', 'vx', 'vy', 'kx', 'ky', 'jumps', 'damage', 'stocks', 'shield', 'freeze', 'safe', 'cool', 'struck', 'charge', 'flickX', 'flickY', 'flickC'] as const;
-const FLAGS = ['fast', 'stalled', 'slid'] as const;
+const FLAGS = ['fast', 'stalled', 'walled', 'slid'] as const;
 const REST_OF_IT = ['kind', 'act', 'move', 'face', 'floor', 'launch', 'partner', 'aim', 'hook', 'pad', 'hands', 'swipe', 'since', 'combo'] as const;
 const FIGHTER: readonly (keyof Fighter)[] = [...NUMBERS, ...FLAGS, ...REST_OF_IT];
 
@@ -56,7 +56,7 @@ export function readFight(data: unknown): Fight | null {
   if (!Array.isArray(s.fighters) || s.fighters.length < 2 || s.fighters.length > MOST || !Array.isArray(s.shots) || s.shots.length > 100) return null;
   const fighters = s.fighters.map((f) => readFighter(f, site.floors.length));
   if (!fighters.every((f) => f !== null) || fighters.some((f) => f.partner !== null && f.partner >= fighters.length) || (s.winner !== null && (s.winner as Player) >= fighters.length)) return null;
-  if (!s.shots.every((shot) => all(shot, ['x', 'y', 'vx', 'life'], (n) => num(n)) && isPlayer(shot.owner))) return null;
+  if (!s.shots.every((shot) => all(shot, ['x', 'y', 'vx', 'life'], (n) => num(n)) && isPlayer(shot.owner) && oneOf(SHOT_KINDS, shot.kind))) return null;
   const said = fields(s.said);
   if (!said || Object.keys(said).length > 500 || !Object.values(said).every(count)) return null;
   return {
@@ -79,6 +79,8 @@ export function readInput(data: unknown): Input | null {
       if (!(stage === undefined || oneOf<StageId>(STAGE_IDS, stage)) || !(stocks === undefined || whole(stocks, 1, STOCKS))) return null;
       return { k: 'start', kinds: kinds as Kind[], ...(stage && { stage }), ...(stocks && { stocks }) };
     }
+    case 'fighter':
+      return isPlayer(i.player) && isFighter(i.kind) ? { k: 'fighter', player: i.player, kind: i.kind } : null;
     case 'pad': {
       const { player, pad, hand = 0 } = i;
       return isPlayer(player) && isPad(pad) && (hand === 0 || hand === 1 || hand === 2) ? { k: 'pad', player, pad: pick<Pad>(pad, ['x', 'y', 'cx', 'cy', 'b']), hand } : null;

@@ -11,7 +11,8 @@ describe('keys', () => {
     expect(deviceOfKey('Escape')).toBeNull();
     const down = new Set(['KeyD', 'KeyJ', 'ArrowLeft', 'Slash']);
     expect(padOfKeys('keys', down)).toEqual({ ...REST, x: 1, b: bit('hit') });
-    expect(padOfKeys('arrows', down)).toEqual({ ...REST, x: -1, b: bit('heavy') });
+    expect(padOfKeys('arrows', down)).toEqual({ ...REST, x: -1, b: bit('grab') });
+    expect(padOfKeys('keys', new Set(['KeyH']))).toEqual({ ...REST, b: bit('grab') });
   });
 
   it('go no further on a diagonal, and nowhere with both sides down', () => {

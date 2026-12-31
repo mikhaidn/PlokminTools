@@ -39,9 +39,9 @@
             <p id="pair-text" class="text-sm"></p>
             <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
             <ul class="tips text-sm muted">
-              <li><strong>Left thumb.</strong> Slide to walk, flick to dash, swipe up to hop or jump. Diagonally down slides, further when it is flatter.</li>
-              <li><strong>Right thumb.</strong> Tap or swipe: every button does something else in each direction. A tap on Heavy grabs: tap again to knee them, and go any direction to throw.</li>
-              <li><strong>Getting back.</strong> Jump again in the air, then Special upwards. It takes hold of an edge nearby.</li>
+              <li><strong>Left thumb.</strong> Slide to walk, flick to dash. Diagonally down slides, further when it is flatter.</li>
+              <li><strong>Right thumb.</strong> Tap Jump for a hop, hold it for a jump. Hit and Special do something else in each direction, and Hit is a heavy hit when it is swiped. After a grab, tap to knee them, and go any direction to throw.</li>
+              <li><strong>Getting back.</strong> Jump again in the air, then Special upwards. The Rigger’s winch takes hold of an edge nearby. The Glazier’s torch flies where the left thumb points.</li>
             </ul>
           </div>
           <div class="setup stack">
@@ -52,6 +52,8 @@
               <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Practise <kbd>↵</kbd></button>
               <button class="btn start" type="button" data-cmd="targets">Target test <kbd>T</kbd></button>
             </div>
+            <fieldset id="fighters" class="stages fighters"><legend>Fighter</legend></fieldset>
+            <fieldset id="layouts" class="stages"><legend>Buttons</legend></fieldset>
             <fieldset id="stages" class="stages"><legend>Stage</legend></fieldset>
             <p id="best" class="text-sm muted" hidden></p>
             <table class="controls text-sm">
@@ -62,7 +64,8 @@
                 <tr><th scope="row">Left thumb</th><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></td><td>Left stick</td></tr>
                 <tr><th scope="row">Hit</th><td><kbd>F</kbd> or <kbd>J</kbd></td><td><kbd>,</kbd></td><td>A</td></tr>
                 <tr><th scope="row">Special</th><td><kbd>G</kbd> or <kbd>K</kbd></td><td><kbd>.</kbd></td><td>B</td></tr>
-                <tr><th scope="row">Heavy</th><td><kbd>H</kbd> or <kbd>L</kbd></td><td><kbd>/</kbd></td><td>Right stick</td></tr>
+                <tr><th scope="row">Grab</th><td><kbd>H</kbd> or <kbd>L</kbd></td><td><kbd>/</kbd></td><td>RB</td></tr>
+                <tr><th scope="row">Heavy hit</th><td colspan="2">A direction and Hit at once</td><td>Right stick</td></tr>
                 <tr><th scope="row">Jump</th><td><kbd>Space</kbd></td><td><kbd>;</kbd></td><td>X or Y</td></tr>
                 <tr><th scope="row">Shield</th><td><kbd>E</kbd> or <kbd>I</kbd></td><td><kbd>'</kbd></td><td>LB or triggers</td></tr>
               </tbody>
@@ -109,8 +112,10 @@
           <button id="pad-start" class="btn btn-primary" type="button" data-cmd="start" hidden>Start</button>
           <button id="pad-targets" class="btn" type="button" data-cmd="targets" hidden>Target test</button>
           <button id="pad-stage" class="btn" type="button" data-cmd="stage" hidden></button>
+          <button id="pad-fighter" class="btn" type="button" data-cmd="fighter"></button>
           <button id="pad-reset" class="btn" type="button" data-cmd="reset" hidden>Reset Sandbag</button>
           <button id="pad-look" class="btn" type="button" data-cmd="look">Buttons only</button>
+          <button id="pad-layout" class="btn" type="button" data-cmd="layout"></button>
         </div>
         <div id="pad-thumbs" class="thumbs"></div>
       </section>

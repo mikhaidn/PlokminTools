@@ -1,14 +1,14 @@
 /** Draws the fight on a canvas. Reads states, never changes them; what it remembers is only for looks. */
 import { BODY, HANG, liveHits, shieldSize, type Fight, type Fighter } from './fight.ts';
-import { MOVES, SHOT, WINCH } from './moves.ts';
-import { blend, joints, poseOf, STREAKS, type Joints, type Pose } from './rig.ts';
+import { moveOf, paneAt, PANE, SHOTS, TORCH, WINCH } from './moves.ts';
+import { blend, joints, poseOf, streakOf, type Joints, type Pose } from './rig.ts';
 import { clamp, mix, MOST, type FightEvent, type Player } from './rules.ts';
 import { isUp, spotOf, TARGET_SIZE, TARGETS } from './targets.ts';
 import { centreOf, DEPTH, heightOf, siteFor, SLAB, STAGE_IDS, topOf, type Site, type StageId } from './site.ts';
 
 type P = readonly [x: number, y: number];
 
-const COLORS = ['sky', 'haze', 'sun', 'far', 'mid', 'near', 'glass', 'concrete', 'concrete-low', 'steel', 'steel-low', 'timber', 'timber-low', 'warn', 'rope', 'ink', 'denim', 'denim-low', 'boot', 'glove', 'hat', 'band', 'metal', 'skin-1', 'skin-2', 'skin-3', 'skin-4', 'sack', 'sack-low', 'patch', 'spark', 'dust'] as const;
+const COLORS = ['sky', 'haze', 'sun', 'far', 'mid', 'near', 'glass', 'concrete', 'concrete-low', 'steel', 'steel-low', 'timber', 'timber-low', 'warn', 'rope', 'ink', 'denim', 'denim-low', 'boot', 'glove', 'hat', 'band', 'metal', 'skin-1', 'skin-2', 'skin-3', 'skin-4', 'sack', 'sack-low', 'patch', 'spark', 'dust', 'suit', 'suit-low', 'mask', 'pane', 'laser', 'flame'] as const;
 type Colors = Record<(typeof COLORS)[number], string>;
 
 /** A short-lived something: dust, sparks, sand. Its life is in milliseconds. */
@@ -24,7 +24,7 @@ interface Bit {
   fall: number;
 }
 interface Flash {
-  kind: 'hit' | 'ring' | 'weld' | 'beam' | 'shine';
+  kind: 'hit' | 'ring' | 'weld' | 'beam' | 'shine' | 'pane';
   x: number;
   y: number;
   angle: number;
@@ -140,6 +140,11 @@ export class SiteView {
     }
     if (e.kind === 'guard') this.flashes.push({ kind: 'ring', x: e.x, y: e.y, angle: 0, power: 0.25 + e.power * 0.3, color, life: 200, full: 200 });
     if (e.kind === 'weld') this.flashes.push({ kind: 'weld', x: e.x, y: e.y + 8, angle: Math.random() * 6, power: 1, color, life: 190, full: 190 });
+    if (e.kind === 'shine') this.flashes.push({ kind: 'pane', x: e.x, y: e.y + 8, angle: 0, power: 1, color, life: 210, full: 210 });
+    if (e.kind === 'mirror') this.flashes.push({ kind: 'pane', x: e.x, y: e.y, angle: 0, power: 0.6, color: this.c.spark, life: 260, full: 260 });
+    if (e.kind === 'flare') this.flashes.push({ kind: 'ring', x: e.x, y: e.y + 8, angle: 0, power: 0.3 + e.power * 0.5, color: this.c.flame, life: 260, full: 260 });
+    if (e.kind === 'swap') this.flashes.push({ kind: 'ring', x: e.x, y: e.y, angle: 0, power: 0.7, color, life: 260, full: 260 });
+    if (e.kind === 'wall') for (let i = 0; i < 7; i++) this.puff(e.x, e.y + 2 + i * 1.6, Math.cos(e.angle) * -6, 4 - Math.random() * 14, 1.2 + Math.random() * 1.4, this.c.dust, 320, 0);
     if (e.kind === 'clean' || e.kind === 'tech') this.flashes.push({ kind: 'shine', x: e.x, y: e.y, angle: 0, power: 1, color: this.c.hat, life: 220, full: 220 });
     if (e.kind === 'break') {
       this.flashes.push({ kind: 'ring', x: e.x, y: e.y + 8, angle: 0, power: 1.2, color, life: 450, full: 450 });
@@ -410,12 +415,15 @@ export class SiteView {
     const speed = Math.hypot(s.kx, s.ky);
     if (speed > 1.5 && Math.random() < f.ms / 22) this.puff(x, y + 8, 0, 0, 1.4 + speed * 0.5, s.kind === 'sandbag' ? this.c.sack : this.c.dust, 340, 0);
     if (s.act === 'ride') this.hook(x, y);
+    if (s.act === 'move' && s.move === 'slip') this.smear(p, s, x, y);
+    if (s.act === 'move' && s.move === 'torch' && s.t < TORCH.until + 3) this.flames(s, x, y, f.ms);
     ctx.save();
     // Nothing can hit them right now.
     if (s.safe > 2) ctx.globalAlpha = 0.62 + 0.3 * Math.sin(time * 0.9);
     if (s.kind === 'sandbag') this.sandbag(s, x + tremble, y, f.ms, speed);
     else this.rigger(p, s, f.to.site, x + tremble, y, time, f.ms);
     ctx.restore();
+    if (s.act === 'move' && s.move === 'shine') this.pane(p, s, x, y, time);
     if (s.act === 'shield') this.bubble(p, s, x, y);
     if (s.act === 'dazed') this.stars(x, y + 19, time);
   }
@@ -469,6 +477,76 @@ export class SiteView {
     ctx.stroke();
   }
 
+  /** Where somebody has just been, all at once. */
+  private smear(p: Player, s: Fighter, x: number, y: number): void {
+    const [from, to] = moveOf(s.kind, 'slip').push!;
+    if (s.t < from || s.t > to + 8) return;
+    const { ctx } = this;
+    const long = Math.min(s.t - from + 1, to - from + 1) * 11 * clamp((to + 9 - s.t) / 8);
+    for (const [up, wide, color, solid] of [[3, 1.6, this.c.pane, 0.5], [6.5, 3.4, this.players[p]!, 0.6], [9.5, 2.4, this.c.pane, 0.75], [12.5, 1.2, this.players[p]!, 0.5]] as const) {
+      ctx.globalAlpha = solid;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x, y + up - wide / 2);
+      ctx.lineTo(x - s.face * long, y + up);
+      ctx.lineTo(x, y + up + wide / 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  private flames(s: Fighter, x: number, y: number, ms: number): void {
+    const { ctx, c } = this;
+    const flying = s.t >= TORCH.at;
+    const way = flying ? Math.atan2(s.aim.y, s.aim.x) : Math.PI / 2;
+    const size = flying ? 1 : 0.35 + (0.5 * s.t) / TORCH.at;
+    ctx.save();
+    ctx.translate(x, y + 8);
+    ctx.rotate(way);
+    for (const [big, color] of [[1, c.flame], [0.68, c.spark], [0.36, c.hat]] as const) {
+      const flicker = 1 + Math.sin(s.t * 2.3 + big * 9) * 0.12;
+      ctx.globalAlpha = 0.82;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(-(flying ? 27 : 9) * big * size * flicker, 0);
+      ctx.quadraticCurveTo(-4 * big, -10 * big * size, 9 * big * size, -5 * big * size);
+      ctx.quadraticCurveTo(15 * big * size * flicker, 0, 9 * big * size, 5 * big * size);
+      ctx.quadraticCurveTo(-4 * big, 10 * big * size, -(flying ? 27 : 9) * big * size * flicker, 0);
+      ctx.fill();
+    }
+    ctx.restore();
+    if (Math.random() < ms / 20) this.puff(x - Math.cos(way) * 8 * size, y + 8 - Math.sin(way) * 8 * size, (Math.random() - 0.5) * 30, 10 + Math.random() * 20, 0.8 + Math.random() * 1.4, Math.random() < 0.5 ? c.flame : c.spark, 320, -40);
+  }
+
+  /** The mirror on its way out or back: a square of glass on edge, with a sucker in the middle to kick it by. */
+  private pane(p: Player, s: Fighter, x: number, y: number, time: number): void {
+    const ahead = paneAt(s.t);
+    if (ahead === null) return;
+    const { ctx, c } = this;
+    const at = x + s.face * ahead;
+    ctx.globalAlpha = 0.45;
+    this.limb([[at - s.face * 9, y + PANE.y], [at, y + PANE.y]], 2.4, c.pane);
+    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.translate(at, y + PANE.y);
+    ctx.rotate(-s.face * time * 0.32);
+    const square = (r: number, color: string) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) ctx.lineTo(Math.cos((i * Math.PI) / 2) * r, Math.sin((i * Math.PI) / 2) * r);
+      ctx.fill();
+    };
+    square(6.9, c.ink);
+    square(6, this.players[p]!);
+    square(4.9, c.pane);
+    ctx.globalAlpha = 0.85;
+    this.limb([[-1.8, 0.8], [0.8, -1.8]], 0.7, c.hat);
+    this.limb([[-0.6, 2.2], [2.2, -0.6]], 0.45, c.hat);
+    ctx.globalAlpha = 1;
+    this.dot([0, 0], 1.25, c.ink);
+    ctx.restore();
+  }
+
   private rigger(p: Player, s: Fighter, site: Site, x: number, y: number, time: number, ms: number): void {
     const { ctx, c } = this;
     const target = poseOf(s, time);
@@ -482,6 +560,11 @@ export class SiteView {
     if (s.act === 'move' && s.move === 'winch' && s.t >= WINCH.at && s.t < WINCH.until + 4) this.cable(s, j, site);
 
     const jacket = this.players[p]!;
+    // The Glazier is slighter, in one dark suit under a waistcoat, and carries a squeegee.
+    const slim = s.kind === 'glazier';
+    const wide = slim ? 3.7 : 4.4;
+    const [near1, far1, sleeve] = slim ? [c.suit, c['suit-low'], c.suit] : [c.denim, c['denim-low'], jacket];
+    const hold = (color: string, extra: number) => (slim ? this.squeegee(j.tool, color, extra) : this.spanner(j.tool, color, extra));
     const [front, back] = j.arms;
     const [near, far] = j.legs;
     const shoulder: P = [mix(j.hip[0], j.neck[0], 0.86), mix(j.hip[1], j.neck[1], 0.86)];
@@ -501,32 +584,39 @@ export class SiteView {
     this.limb(boot(far), 2.2 + ink, c.ink);
     this.limb(boot(near), 2.3 + ink, c.ink);
     this.limb([shoulder, ...back], 1.9 + ink, c.ink);
-    this.limb(body, 4.4 + ink, c.ink);
-    this.spanner(j.tool, c.ink, ink);
+    this.limb(body, wide + ink, c.ink);
+    hold(c.ink, ink);
     this.limb([shoulder, ...front], 2 + ink, c.ink);
     ctx.fillStyle = c.ink;
     ctx.beginPath();
     ctx.arc(...j.head, HEAD + ink / 2, 0, 7);
     ctx.fill();
 
-    this.limb([shoulder, ...back], 1.9, jacket);
+    this.limb([shoulder, ...back], 1.9, sleeve);
     this.limb([shoulder, ...back], 1.9, 'rgb(0 0 0 / 0.28)');
     this.dot(back[1], 1.15, c.glove);
-    if (s.act === 'move' && s.move === 'rivet') this.gun(back[1], s.face);
-    this.limb([j.hip, ...far], 2.1, c['denim-low']);
+    if (s.act === 'move' && (s.move === 'rivet' || s.move === 'laser')) this.gun(back[1], s.face);
+    this.limb([j.hip, ...far], 2.1, far1);
     this.limb(boot(far), 2.2, c.boot);
-    this.limb([j.hip, ...near], 2.3, c.denim);
+    this.limb([j.hip, ...near], 2.3, near1);
     this.limb(boot(near), 2.3, c.boot);
-    this.limb(body, 4.4, jacket);
+    this.limb(body, wide, jacket);
     // Hi-vis.
     const [bx, by] = [mix(j.hip[0], j.neck[0], 0.42), mix(j.hip[1], j.neck[1], 0.42)];
     const across = Math.atan2(j.neck[1] - j.hip[1], j.neck[0] - j.hip[0]) + Math.PI / 2;
     ctx.lineCap = 'butt';
-    this.limb([[bx - Math.cos(across) * 2.2, by - Math.sin(across) * 2.2], [bx + Math.cos(across) * 2.2, by + Math.sin(across) * 2.2]], 1.3, c.band);
+    const [bandX, bandY] = [(Math.cos(across) * wide) / 2, (Math.sin(across) * wide) / 2];
+    if (slim) {
+      // A tool belt low down, instead.
+      const [low, lower] = [mix(j.hip[0], j.neck[0], 0.08), mix(j.hip[1], j.neck[1], 0.08)];
+      this.limb([[low - bandX, lower - bandY], [low + bandX, lower + bandY]], 1.2, c.suit);
+    } else this.limb([[bx - bandX, by - bandY], [bx + bandX, by + bandY]], 1.3, c.band);
     ctx.lineCap = 'round';
-    this.head(j, s.face, c[SKINS[p % SKINS.length]!], jacket, s.act === 'hurt' || s.act === 'tumble' || s.act === 'dazed' || s.act === 'held');
-    this.spanner(j.tool, c.metal, 0);
-    this.limb([shoulder, ...front], 2, jacket);
+    const hurt = s.act === 'hurt' || s.act === 'tumble' || s.act === 'dazed' || s.act === 'held';
+    if (slim) this.mask(j, s.face, jacket, hurt, clamp((Math.hypot(s.vx + s.kx, s.vy + s.ky) - 0.5) / 3), time);
+    else this.head(j, s.face, c[SKINS[p % SKINS.length]!], jacket, hurt);
+    hold(c.metal, 0);
+    this.limb([shoulder, ...front], 2, sleeve);
     this.dot(front[1], 1.25, c.glove);
   }
 
@@ -580,6 +670,66 @@ export class SiteView {
     ctx.restore();
   }
 
+  /** A welder's mask that comes to a point in front, with mirrors for eyes and three quills swept back over it, which the wind lays flat. */
+  private mask(j: Joints, face: number, quills: string, hurt: boolean, wind: number, time: number): void {
+    const { ctx, c } = this;
+    ctx.save();
+    ctx.translate(...j.head);
+    ctx.scale(face, 1);
+    ctx.rotate(-j.tip);
+    const flutter = Math.sin(time / 3) * 0.35 * wind;
+    for (const [i, [long, up]] of ([[5.4, 4.4], [6.4, 2.6], [5.2, 0.7]] as const).entries()) {
+      ctx.beginPath();
+      ctx.moveTo(0.6 - i * 0.7, 2.7 - i * 0.5);
+      ctx.quadraticCurveTo(-2.6, up * (1 - wind * 0.3) + 0.9, -long, up * (1 - wind * 0.55) + flutter);
+      ctx.quadraticCurveTo(-2.8, up * (1 - wind * 0.4) - 0.9, -1.9, 0.9 - i * 0.7);
+      ctx.closePath();
+      ctx.strokeStyle = c.ink;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = quills;
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(-0.1, 0.1, 2.75, 0.62, 5.2);
+    ctx.lineTo(2.9, -1.7);
+    ctx.quadraticCurveTo(4.6, -1.5, 5, -2.2);
+    ctx.quadraticCurveTo(4.9, 0.6, 2.2, 1.7);
+    ctx.closePath();
+    ctx.strokeStyle = c.ink;
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.fillStyle = c.mask;
+    ctx.fill();
+    ctx.fillStyle = c.warn;
+    ctx.beginPath();
+    ctx.moveTo(2.6, -1.55);
+    ctx.quadraticCurveTo(4.6, -1.5, 5, -2.2);
+    ctx.quadraticCurveTo(4.95, -0.1, 3.1, 1.1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = hurt ? c.ink : c.pane;
+    ctx.strokeStyle = c.ink;
+    ctx.lineWidth = 0.4;
+    ctx.beginPath();
+    ctx.moveTo(-0.5, 0.9);
+    ctx.lineTo(2.5, 0.35);
+    ctx.lineTo(2.1, -0.85);
+    ctx.lineTo(-0.1, -0.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** A handle with a blade across the end. */
+  private squeegee([hand, end]: readonly [P, P], color: string, extra: number): void {
+    const a = Math.atan2(end[1] - hand[1], end[0] - hand[0]);
+    const at = (along: number, side: number): P => [end[0] + Math.cos(a) * along - Math.sin(a) * side, end[1] + Math.sin(a) * along + Math.cos(a) * side];
+    this.limb([[hand[0] - Math.cos(a) * 1.4, hand[1] - Math.sin(a) * 1.4], at(-0.6, 0)], 0.95 + extra, color);
+    this.limb([at(0, -2.7), at(0, 2.7)], 1.15 + extra, extra ? color : this.c.pane);
+  }
+
   /** A shaft with an open jaw at the end. */
   private spanner([hand, end]: readonly [P, P], color: string, extra: number): void {
     const { ctx } = this;
@@ -618,8 +768,8 @@ export class SiteView {
 
   /** What a swing leaves in the air: where the end of it was over the last few ticks, narrowing to nothing. */
   private streak(s: Fighter, x: number, y: number, time: number): void {
-    const which = s.act === 'move' && s.move ? STREAKS[s.move] : undefined;
-    const hits = which ? MOVES[s.move!].hits : [];
+    const which = s.act === 'move' && s.move ? streakOf(s.kind, s.move) : undefined;
+    const hits = which ? moveOf(s.kind, s.move!).hits : [];
     const current = hits.findLast((h) => s.t >= h.from && s.t <= h.to + 3);
     if (!which || !current) return;
     const outer: P[] = [];
@@ -756,11 +906,19 @@ export class SiteView {
     for (const shot of f.to.shots) {
       const x = shot.x - shot.vx * (1 - f.part);
       const way = Math.sign(shot.vx);
+      if (shot.kind === 'laser') {
+        ctx.globalAlpha = 0.45;
+        this.limb([[x - way * 11, shot.y], [x + way * 2, shot.y]], 2.6, this.players[shot.owner]!);
+        ctx.globalAlpha = 1;
+        this.limb([[x - way * 10, shot.y], [x + way * 1.6, shot.y]], 1.3, c.laser);
+        this.limb([[x - way * 8, shot.y], [x + way, shot.y]], 0.5, c.hat);
+        continue;
+      }
       ctx.globalAlpha = 0.5;
       this.limb([[x - way * 9, shot.y], [x, shot.y]], 1, c.spark);
       ctx.globalAlpha = 1;
-      this.limb([[x - way * 2, shot.y], [x + way * SHOT.r, shot.y]], 2.2, c.ink);
-      this.limb([[x - way * 2, shot.y], [x + way * SHOT.r, shot.y]], 1.2, c.metal);
+      this.limb([[x - way * 2, shot.y], [x + way * SHOTS[shot.kind].r, shot.y]], 2.2, c.ink);
+      this.limb([[x - way * 2, shot.y], [x + way * SHOTS[shot.kind].r, shot.y]], 1.2, c.metal);
       this.dot([x - way * 2.2, shot.y + Math.sin(time) * 0.1], 1.3, this.players[shot.owner]!);
     }
   }
@@ -809,6 +967,18 @@ export class SiteView {
         this.dot([0, 0], 10, 'rgb(255 255 255 / 0.55)');
         this.burst(13, 6, k, f.color);
         this.burst(9, 4, k, c.hat);
+      } else if (f.kind === 'pane') {
+        // Light off a mirror: a square on its corner that opens up.
+        const r = (7 + 9 * Math.sqrt(k)) * f.power;
+        const corners = [0, 1, 2, 3, 4].map((i): P => [Math.cos((i * Math.PI) / 2) * r, Math.sin((i * Math.PI) / 2) * r]);
+        ctx.globalAlpha = 0.5 * (1 - k);
+        ctx.fillStyle = c.pane;
+        ctx.beginPath();
+        for (const corner of corners) ctx.lineTo(...corner);
+        ctx.fill();
+        ctx.globalAlpha = 1 - k;
+        this.limb(corners, 2.2 * (1 - k) + 0.3, f.color);
+        this.limb(corners.map(([x, y]): P => [x * 0.62, y * 0.62]), 1.2 * (1 - k) + 0.2, c.hat);
       } else if (f.kind === 'shine') {
         ctx.globalAlpha = 1 - k;
         this.limb([[-4 - k * 10, 0.6], [4 + k * 10, 0.6]], 1.4 * (1 - k), f.color);

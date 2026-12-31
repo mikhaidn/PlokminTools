@@ -10,8 +10,17 @@ export const STOCKS = 3;
 export const MOST = 8;
 /** Counts from 0. */
 export type Player = number;
+/** Whom people can play. */
+export const FIGHTERS = ['rigger', 'glazier'] as const;
+export type FighterKind = (typeof FIGHTERS)[number];
+export const FIGHTER_NAMES: Record<FighterKind, { name: string; about: string }> = {
+  rigger: { name: 'Rigger', about: 'A spanner, and a winch that finds the edge by itself' },
+  glazier: { name: 'Glazier', about: 'Fast and light: knocks them up with a mirror, and strikes them down' },
+};
+export const isFighter = (v: unknown): v is FighterKind => FIGHTERS.includes(v as FighterKind);
+export const otherFighter = (kind: FighterKind): FighterKind => FIGHTERS[(FIGHTERS.indexOf(kind) + 1) % FIGHTERS.length]!;
 /** The Sandbag takes whatever is coming and does nothing back. `nobody` is an empty place, for target test. */
-export type Kind = 'rigger' | 'sandbag' | 'nobody';
+export type Kind = FighterKind | 'sandbag' | 'nobody';
 
 /** `slide` is a jump straight into an air dodge along the ground, and nothing in the air, `cx` and `cy` say which way. Only a thumb swiping diagonally down has it. */
 export const BUTTONS = ['hit', 'special', 'heavy', 'jump', 'shield', 'grab', 'slide'] as const;
@@ -37,10 +46,12 @@ export type Input =
   | { k: 'stop' }
   /** Puts the Sandbag back in the middle, unhurt. In target test, starts the run again. */
   | { k: 'reset' }
+  /** Somebody else for this player: before a fight, against the Sandbag, or while they wait to come back. Otherwise it does nothing. */
+  | { k: 'fighter'; player: Player; kind: FighterKind }
   /** What a controller looks like from now on. Thumbs on glass say it in parts, a `hand` each, which add up. */
   | { k: 'pad'; player: Player; pad: Pad; hand?: 0 | 1 | 2 };
 
-export type EventKind = 'ready' | 'go' | 'jump' | 'land' | 'swing' | 'hit' | 'guard' | 'break' | 'clean' | 'shot' | 'weld' | 'grab' | 'throw' | 'ledge' | 'tech' | 'out' | 'over' | 'target';
+export type EventKind = 'ready' | 'go' | 'jump' | 'land' | 'swing' | 'hit' | 'guard' | 'break' | 'clean' | 'shot' | 'weld' | 'shine' | 'mirror' | 'flare' | 'wall' | 'swap' | 'grab' | 'throw' | 'ledge' | 'tech' | 'out' | 'over' | 'target';
 
 export interface FightEvent {
   /** The same event keeps its id when history is replayed, so it is heard once. */

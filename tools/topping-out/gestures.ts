@@ -60,6 +60,8 @@ const fine = (v: number) => {
  * is a dash, a swipe up is a jump, and a swipe diagonally down is a slide along the ground, at that angle.
  */
 export class MoveThumb {
+  /** Whether a swipe up is a jump. Without it, up is only up. */
+  leaps = true;
   private readonly tell: Tell;
   private points: Point[] = [];
   /** Where the stick's middle is. It comes along behind the thumb. */
@@ -164,6 +166,7 @@ export class MoveThumb {
 
   /** `over`: the thumb has stopped, so the speed that counts is that of the whole swipe. */
   private up(x: number, y: number, t: number, over = false): void {
+    if (!this.leaps) return;
     if (this.leap) {
       if (y < this.leap.top) Object.assign(this.leap, { top: y, last: t });
       else if (y > this.leap.top + 6) this.endLeap(t);
@@ -237,10 +240,18 @@ const PLAIN_MS = 110;
 /** Heavy is a grab when it is only tapped, so it gets longer to be a tap. */
 const GRAB_MS = 170;
 
-/** The right thumb: four big buttons, each of which can be tapped, held, or swiped. Heavy, tapped, is a grab. */
+/** Jump let go of before this was a tap, which is a hop. */
+const TAP_MS = 110;
+/** What these mean doesn't depend on what the finger does next, so they count at once. Which way comes after. */
+const AT_ONCE: ReadonlySet<Button> = new Set<Button>(['shield', 'grab', 'jump']);
+
+/** The right thumb: big buttons, each of which can be tapped, held, or swiped. Heavy, tapped, is a grab. */
 export class PressThumb {
+  /** Whether Hit, swiped, is a heavy hit. */
+  heavySwipe = false;
   private readonly tell: Tell;
-  private readonly fingers = new Map<number, { button: Button; from: Point; said: boolean; aim: { x: number; y: number } }>();
+  /** `key` is what is under the finger, and `button` what it has turned out to mean. */
+  private readonly fingers = new Map<number, { key: Button; button: Button; from: Point; said: boolean; aim: { x: number; y: number } }>();
 
   constructor(tell: Tell) {
     this.tell = tell;
@@ -251,23 +262,25 @@ export class PressThumb {
   }
   /** What is down, and which way it has been swiped. */
   get held(): { button: Button; aim: { x: number; y: number } }[] {
-    return [...this.fingers.values()].map(({ button, aim }) => ({ button, aim }));
+    return [...this.fingers.values()].map(({ key, aim }) => ({ button: key, aim }));
   }
 
   down(id: number, button: Button, x: number, y: number, t: number): void {
-    // A shield is up at once. Which way comes after.
-    this.fingers.set(id, { button, from: { x, y, t }, said: button === 'shield', aim: { x: 0, y: 0 } });
-    if (button === 'shield') this.say(t);
+    this.fingers.set(id, { key: button, button, from: { x, y, t }, said: AT_ONCE.has(button), aim: { x: 0, y: 0 } });
+    // A jump goes its own way, so that letting go of it can be dated back past the other buttons.
+    if (button === 'jump') this.tell(LEAP, { ...REST, b: bit('jump') }, t);
+    else if (AT_ONCE.has(button)) this.say(t);
   }
 
   move(id: number, x: number, y: number, t: number): void {
     const f = this.fingers.get(id);
-    if (!f) return;
+    if (!f || f.button === 'jump') return;
     const [dx, dy] = [x - f.from.x, f.from.y - y];
     const far = Math.hypot(dx, dy);
     if (far < FEEL.swipe) return;
     f.aim = { x: fine(dx / far), y: fine(dy / far) };
     const at = f.said ? t : f.from.t;
+    if (!f.said && f.button === 'hit' && this.heavySwipe) f.button = 'heavy';
     f.said = true;
     this.say(at);
   }
@@ -289,16 +302,18 @@ export class PressThumb {
       this.say(f.from.t);
     }
     this.fingers.delete(id);
-    this.say(t);
+    if (f.button === 'jump') this.tell(LEAP, REST, t - f.from.t < TAP_MS ? f.from.t + HOP_MS : t);
+    else this.say(t);
   }
 
   drop(t: number): void {
+    if ([...this.fingers.values()].some((f) => f.button === 'jump')) this.tell(LEAP, REST, t);
     this.fingers.clear();
     this.say(t);
   }
 
   private say(at: number): void {
-    const down = [...this.fingers.values()].filter((f) => f.said);
+    const down = [...this.fingers.values()].filter((f) => f.said && f.button !== 'jump');
     const aim = down.findLast((f) => f.aim.x || f.aim.y)?.aim ?? { x: 0, y: 0 };
     this.tell(BUTTONS_HAND, { ...REST, cx: aim.x, cy: aim.y, b: down.reduce((b, f) => b | bit(f.button), 0) }, at);
   }

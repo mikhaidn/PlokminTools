@@ -39,6 +39,12 @@
   --to-patch: #8b9c74;
   --to-spark: #ffe14a;
   --to-dust: #f3efe4;
+  --to-suit: #39415a;
+  --to-suit-low: #262c40;
+  --to-mask: #55617d;
+  --to-pane: #a9ecf5;
+  --to-laser: #ff2f55;
+  --to-flame: #ff7a21;
   --stencil: 'Saira Stencil One', var(--font-sans);
 }
 
@@ -180,6 +186,15 @@
 .stocks .is-left {
   opacity: 1;
 }
+.card .fighter {
+  display: block;
+  padding-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.card .fighter[hidden] {
+  display: none;
+}
 .net-stats {
   top: var(--space-3);
   bottom: auto;
@@ -223,6 +238,9 @@
 }
 .who .btn {
   margin-left: auto;
+}
+.who .btn + .btn {
+  margin-left: 0;
 }
 :is(.card, .who li)[data-player='2'] {
   border-color: var(--player-2);
@@ -295,6 +313,36 @@
   outline: 3px solid var(--text);
   outline-offset: 2px;
 }
+.layout-view {
+  aspect-ratio: 8.8 / 5.3;
+  background: var(--to-ink);
+}
+.fighters {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.fighter-about {
+  display: grid;
+  gap: 2px;
+  height: 100%;
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+}
+.fighters label {
+  display: block;
+}
+.fighters :checked + .fighter-about {
+  outline: 3px solid var(--accent);
+}
+.fighters :focus-visible + .fighter-about {
+  outline: 3px solid var(--text);
+}
+/* Only for whoever plays on this very screen. Everybody else chooses in the list, or on their phone. */
+.stage:not([data-own]) #layouts,
+.stage:not([data-here]) #fighters {
+  display: none;
+}
 .controls {
   width: 100%;
   border-collapse: collapse;
@@ -344,7 +392,7 @@
   inset: auto 0 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  height: calc(var(--u) * 4.7 + env(safe-area-inset-bottom));
+  height: calc(var(--u) * var(--tall, 5) + env(safe-area-inset-bottom));
   color: var(--to-hat);
   touch-action: none;
   user-select: none;
@@ -381,23 +429,30 @@
   border-radius: 50%;
   background: var(--to-hat);
 }
-.keys {
-  display: grid;
-  grid-template: repeat(2, calc(var(--u) * 2.1)) / repeat(2, minmax(0, calc(var(--u) * 2.5)));
-  gap: calc(var(--u) * 0.16);
-  place-content: end;
-  padding: 0 max(calc(var(--u) * 0.16), env(safe-area-inset-right)) calc(var(--u) * 0.16 + env(safe-area-inset-bottom)) 0;
-}
 .key {
-  position: relative;
+  /* Where and how large it is comes from layouts.ts, in units of --u. */
+  --in: max(0px, env(safe-area-inset-right));
+  position: absolute;
+  right: calc(var(--u) * (var(--x) - var(--w) / 2) + var(--in));
+  bottom: calc(var(--u) * (var(--y) - var(--h) / 2) + env(safe-area-inset-bottom));
+  width: calc(var(--u) * var(--w));
+  height: calc(var(--u) * var(--h));
   container-type: size;
   display: grid;
   place-content: center;
   font-family: var(--stencil);
-  font-size: calc(var(--u) * 0.38);
+  font-size: calc(var(--u) * min(0.4, var(--w) * 0.2));
   color: var(--to-ink);
   background: var(--to-hat);
   border-radius: calc(var(--u) * 0.4);
+}
+.key.is-round {
+  border-radius: 50%;
+}
+.key.is-left {
+  --in: max(0px, env(safe-area-inset-left));
+  right: auto;
+  left: calc(var(--u) * (var(--x) - var(--w) / 2) + var(--in));
 }
 .key b {
   font-weight: 400;
@@ -429,6 +484,12 @@
 .key[data-key='heavy'] {
   background: var(--player-1);
 }
+.key[data-key='jump'] {
+  background: var(--player-3);
+}
+.key[data-key='grab'] {
+  background: var(--player-1);
+}
 .key[data-key='shield'] {
   background: var(--player-2);
 }
@@ -438,9 +499,6 @@
 @media (orientation: landscape) {
   :is(.stage, .has-fight) .thumbs :is(.key, .ring) {
     opacity: 0.6;
-  }
-  :is(.stage, .has-fight) .keys {
-    grid-template-columns: repeat(2, calc(var(--u) * 2.1));
   }
 }
 /* Upright, the thumbs get a floor of their own under the picture. */
@@ -662,11 +720,6 @@ html[data-lobby] :is(#pad-start, #pad-targets, #pad-stage) {
     margin: 28px 0 0;
   }
 }
-@media (orientation: portrait) {
-  .pad-page:not(.has-fight) .keys {
-    grid-template-rows: repeat(2, calc(var(--u) * 2.9));
-  }
-}
 .pad-page[data-taps] .pad-taps {
   position: absolute;
   inset: 0;
@@ -691,7 +744,9 @@ html[data-lobby] :is(#pad-start, #pad-targets, #pad-stage) {
   visibility: visible;
 }
 .pad-page:not(.has-fight) :is(.cards, .call),
-.has-fight :is(.pad-link, .pad-top > :not(#pad-reset, #pad-look)) {
+.has-fight :is(.pad-link, .pad-top > :not(#pad-reset, #pad-look, #pad-fighter, #pad-layout)),
+.pad-page.has-fight:not([data-swap]) #pad-layout,
+.pad-page:not([data-swap]) #pad-fighter {
   display: none;
 }
 /* Between the cards and the thumbs. */
@@ -704,10 +759,18 @@ html[data-lobby] :is(#pad-start, #pad-targets, #pad-stage) {
   margin: 0;
   padding: 0;
 }
+/* On its side, the corners are for thumbs. */
+@media (orientation: landscape) {
+  .has-fight .pad-top {
+    right: 50%;
+    flex-wrap: nowrap;
+    translate: 50%;
+  }
+}
 @media (orientation: portrait) {
   .has-fight .pad-top {
     top: auto;
-    bottom: calc(4.7 * clamp(38px, min(11.6vw, 17vh), 62px) + env(safe-area-inset-bottom) + var(--space-2));
+    bottom: calc(5 * clamp(38px, min(11.6vw, 17vh), 62px) + env(safe-area-inset-bottom) + var(--space-2));
   }
 }
 .has-fight .pad-top .btn {

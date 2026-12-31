@@ -11,12 +11,12 @@ type Does = Button | 'left' | 'right' | 'up' | 'down';
 const KEYS: Record<'keys' | 'arrows', Record<string, Does>> = {
   keys: {
     KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', Space: 'jump',
-    KeyF: 'hit', KeyG: 'special', KeyH: 'heavy', KeyE: 'shield',
-    KeyJ: 'hit', KeyK: 'special', KeyL: 'heavy', KeyI: 'shield',
+    KeyF: 'hit', KeyG: 'special', KeyH: 'grab', KeyE: 'shield',
+    KeyJ: 'hit', KeyK: 'special', KeyL: 'grab', KeyI: 'shield',
   },
   arrows: {
     ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Semicolon: 'jump',
-    Comma: 'hit', Period: 'special', Slash: 'heavy', Quote: 'shield',
+    Comma: 'hit', Period: 'special', Slash: 'grab', Quote: 'shield',
   },
 };
 export const KEY_DEVICES = ['keys', 'arrows'] as const;
@@ -27,7 +27,7 @@ export function padOfKeys(device: 'keys' | 'arrows', down: ReadonlySet<string>):
   const x = Number(on.has('right')) - Number(on.has('left'));
   const y = Number(on.has('up')) - Number(on.has('down'));
   const k = x && y ? Math.SQRT1_2 : 1;
-  const b = (['hit', 'special', 'heavy', 'jump', 'shield'] as const).reduce((sum, name) => sum | (on.has(name) ? bit(name) : 0), 0);
+  const b = (['hit', 'special', 'jump', 'shield', 'grab'] as const).reduce((sum, name) => sum | (on.has(name) ? bit(name) : 0), 0);
   return { ...REST, x: x * k, y: y * k, b };
 }
 

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Rollback } from '../../src/motion/rollback.ts';
 import { GAMES } from '../lobby/games.ts';
-import { bend, HANG, initialFight, knockback, SHIELD, stepFight, type Fight, type Fighter } from './fight.ts';
+import { bend, HANG, initialFight, knockback, SHIELD, stepFight, type Fight } from './fight.ts';
 import { MOVES } from './moves.ts';
-import { bit, REST, STOCKS, type Button, type Input, type Kind, type Pad, type Player } from './rules.ts';
+import { bit, REST, STOCKS, type Input, type Kind, type Pad, type Player } from './rules.ts';
+import { pad, Ring } from './fight-testing.ts';
 import { heightOf, over, siteFor, SLAB, STAGE_IDS, topOf, type StageId } from './site.ts';
 import { CHOICES, choiceName, stageFor } from './stages.ts';
 import { lasted } from './text.ts';
@@ -11,45 +12,6 @@ import { lasted } from './text.ts';
 const { floors: FLOORS, edge: EDGE } = siteFor(2);
 
 const riggers = (count: number) => Array.from({ length: count }, (): Kind => 'rigger');
-const pad = (x = 0, y = 0, ...buttons: Button[]): Pad => ({ ...REST, x, y, b: buttons.reduce((b, name) => b | bit(name), 0) });
-
-/** A fight to poke at: hold a pad for some ticks, or put somebody somewhere. */
-class Ring {
-  s: Fight;
-  constructor(kinds: readonly Kind[] = ['rigger', 'sandbag']) {
-    this.s = stepFight(initialFight(), [{ k: 'start', kinds }]);
-    while (this.s.phase === 'ready') this.step();
-  }
-  get me(): Fighter {
-    return this.s.fighters[0]!;
-  }
-  get foe(): Fighter {
-    return this.s.fighters[1]!;
-  }
-  step(...inputs: Input[]): this {
-    this.s = stepFight(this.s, inputs);
-    return this;
-  }
-  hold(p: Pad, ticks = 1, player: Player = 0): this {
-    this.step({ k: 'pad', player, pad: p });
-    for (let i = 1; i < ticks; i++) this.step();
-    return this;
-  }
-  tap(...buttons: Button[]): this {
-    return this.hold(pad(0, 0, ...buttons), 2).hold(REST);
-  }
-  put(player: Player, change: Partial<Fighter>): this {
-    this.s = { ...this.s, fighters: this.s.fighters.map((f, p) => (p === player ? { ...f, ...change } : f)) };
-    return this;
-  }
-  /** Until it is so, or a few seconds have gone by. */
-  until(so: (r: Ring) => boolean, ticks = 400): this {
-    for (let i = 0; i < ticks && !so(this); i++) this.step();
-    expect(so(this)).toBe(true);
-    return this;
-  }
-}
-
 describe('a direction and a hit at once', () => {
   const swing = (...steps: [Pad, number][]) => steps.reduce((r, [p, ticks]) => r.hold(p, ticks), new Ring()).me.move;
   it('is a heavy hit, whichever comes first', () => {
@@ -289,7 +251,7 @@ describe('hitting', () => {
       if (!hit) continue;
       const air = name.startsWith('air');
       const r = new Ring().put(0, { x: 0, y: air ? 30 : 0, floor: air ? null : SLAB, act: 'move', move: name as keyof typeof MOVES, t: 0 });
-      r.put(1, { x: hit.x + (name === 'dashing' ? 10 : name === 'heavySide' ? 3 : 0), y: Math.max(0, (air ? 30 : 0) + hit.y - 8), floor: hit.y > 14 || air ? null : SLAB, act: 'air' });
+      r.put(1, { x: hit.x + (name === 'dashing' ? 10 : name === 'heavySide' ? 3 : name === 'slip' ? 24 : 0), y: Math.max(0, (air ? 30 : 0) + hit.y - 8), floor: hit.y > 14 || air ? null : SLAB, act: 'air' });
       if (r.foe.floor === SLAB) r.put(1, { act: 'stand' });
       for (let i = 0; i < 24; i++) {
         if (r.foe.floor === null && !r.foe.damage) r.put(1, { vy: 0 });
@@ -610,7 +572,7 @@ describe('late inputs', () => {
   }
   const run = (late: number, seed: number, count = 2, stage: StageId = 'slab') => {
     const sim = new Rollback<Fight, Input>(initialFight(), stepFight, 30);
-    sim.add({ tick: 0, source: 'screen', seq: 0, data: { k: 'start', kinds: riggers(count), stage } });
+    sim.add({ tick: 0, source: 'screen', seq: 0, data: { k: 'start', kinds: riggers(count).map((kind, p) => (p % 2 ? 'glazier' : kind)), stage } });
     const presses = masher(seed, count);
     for (let t = 0; t < 2000; t++) {
       presses.forEach((p, seq) => p.tick + (late ? (seq * 7) % late : 0) === t && sim.add({ tick: p.tick, source: `p${p.player}`, seq, data: { k: 'pad', player: p.player, pad: p.pad } }));
