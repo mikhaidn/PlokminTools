@@ -90,6 +90,8 @@ export function startLobby(): () => boolean {
   let room = R.emptyRoom(GAMES[0]!.slug);
   if (saved) {
     room = R.back(saved.room);
+    // It may be from before a deploy that took this game away.
+    if (!posterBy(room.pick)) room = R.pick(room, GAMES[0]!.slug);
     for (const p of room.people) {
       room = R.setHere(room, p.n, false);
       quietSince.set(p.n, performance.now());

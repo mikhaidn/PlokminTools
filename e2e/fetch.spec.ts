@@ -163,32 +163,3 @@ test('without a camera it says so, and what to do instead', async ({ page }) => 
   await expect(page.locator('.toast', { hasText: 'There is no camera here' })).toBeVisible();
   await expect(page.locator('#panel')).toBeVisible();
 });
-
-test('in the lobby, phones take over when the camera won’t, and the host can skip a hole', async ({ page, context }) => {
-  test.setTimeout(90_000);
-  await context.addInitScript(() => {
-    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('', 'NotAllowedError'));
-  });
-  await page.goto('./tools/lobby/');
-  await expect(page.locator('#code span')).toHaveCount(4);
-  const code = (await page.locator('#code').innerText()).replace(/\s/g, '');
-  const phone = await context.newPage();
-  await phone.setViewportSize({ width: 390, height: 780 });
-  await phone.goto('./join/');
-  await phone.getByLabel('Letters on the big screen').fill(code);
-  await phone.getByLabel('Your name').fill('Ana');
-  await phone.getByRole('button', { name: 'Join' }).click();
-  await expect(phone.locator('#phone')).toHaveClass(/is-linked/, { timeout: 15_000 });
-  await phone.getByRole('button', { name: 'Bare Hands' }).click();
-  await phone.getByRole('button', { name: 'Fetch', exact: true }).click();
-  await phone.getByRole('button', { name: 'Start Fetch' }).click();
-  const tv = page.frameLocator('#frame iframe');
-  await expect(tv.locator('.stage')).toHaveAttribute('data-phase', 'playing', { timeout: 20_000 });
-  await expect(tv.locator('.toast')).toContainText('Your phones are the discs instead');
-  await expect(tv.locator('#score-1')).toContainText('Ana');
-  await expect(phone.frameLocator('#frame iframe').getByRole('button', { name: 'Pick up the disc' })).toBeVisible();
-  const hole = await tv.locator('#head').innerText();
-  await phone.getByRole('button', { name: 'Menu' }).click();
-  await phone.getByRole('button', { name: 'Go on to the next hole' }).click();
-  await expect(tv.locator('#head')).not.toHaveText(hole, { timeout: 15_000 });
-});

@@ -9,6 +9,8 @@ const OUT = '.e2e-dist';
 
 export default defineConfig({
   testDir: 'e2e',
+  // Broken and retired, so nobody needs its tests. The ones in tools/fetch are left out in vite.config.ts.
+  testIgnore: 'fetch.spec.ts',
   fullyParallel: true,
   reporter: process.env.CI ? 'github' : 'list',
   use: {

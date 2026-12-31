@@ -83,6 +83,8 @@ export interface Game {
   scoreText?(score: number): string;
   /** Shares a poster with the others of its kind (KINDS). One that is played hands-free unless somebody changes that is of the kind "camera" by itself. */
   kind?: string;
+  /** Not offered for now, here or in Bare Hands. Say so in src/tools.ts too. */
+  retired?: true;
   options: readonly Option[];
   /** Anything else the host can do while it is played. The game gets the id in `action`. */
   actions?: readonly { id: string; name: string }[];
@@ -109,7 +111,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 /** For games where people answer what they see. The game's page runs its `check-delay`. */
 const DELAY = { id: 'delay', name: 'Check the TV’s delay' };
 
-export const GAMES: readonly Game[] = [
+const ALL: readonly Game[] = [
   {
     slug: 'return-machine', name: 'Tennis', about: 'Your phone is a racket', fewest: 1, seats: 2, hash: 'racket', thing: 'racket', prop: 'racket', art: tennis, focus: '46%',
     options: [
@@ -173,7 +175,7 @@ export const GAMES: readonly Game[] = [
     actions: [{ id: 'camera', name: 'Check the camera' }],
   },
   {
-    slug: 'fetch', name: 'Fetch', about: 'Frisbee golf with a dog, by camera', fewest: 1, seats: 2, hash: 'disc', thing: 'disc', prop: 'disc', art: fetch, focus: '60%',
+    slug: 'fetch', retired: true, name: 'Fetch', about: 'Frisbee golf with a dog, by camera', fewest: 1, seats: 2, hash: 'disc', thing: 'disc', prop: 'disc', art: fetch, focus: '60%',
     options: [
       { id: 'by', name: 'Discs', values: [{ value: 'camera', name: 'Bare hands, by camera' }, { value: 'phones', name: 'Phones' }], usual: 'camera' },
       { id: 'holes', name: 'Holes', values: [{ value: '3', name: '3' }, { value: '6', name: '6' }, { value: '9', name: '9' }, { value: 'practice', name: 'Practice' }], usual: '3' },
@@ -247,6 +249,8 @@ export const GAMES: readonly Game[] = [
     options: [{ id: 'rounds', name: 'Rounds', values: [{ value: '4', name: '4' }, { value: '6', name: '6' }, { value: '8', name: '8' }], usual: '6' }, COMS, SKILL],
   },
 ];
+
+export const GAMES: readonly Game[] = ALL.filter((g) => !g.retired);
 
 /** In the order of the games. A kind hangs where its first game is. */
 export const POSTERS: readonly Poster[] = GAMES.flatMap((game, i): Poster[] => {
