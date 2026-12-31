@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1d2a44" />
+    <meta name="description" content="A snowman, an ice hammer and one mountain. Swing him up to where it is cold." />
+    <title>Meltdown · Plokmin Tools</title>
+    <link rel="icon" href="/icons/meltdown.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/meltdown-192.png" />
+    <link rel="manifest" href="/tools/meltdown/manifest.webmanifest" />
+  </head>
+  <body>
+    <div id="screen" class="app">
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Meltdown</h1>
+        <span class="spacer"></span>
+        <button id="pause" class="btn btn-sm" type="button" data-cmd="pause" hidden>Pause <kbd>Esc</kbd></button>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main stage" data-phase="idle">
+        <canvas id="mountain" role="img" aria-label="A snowman with an ice hammer on the side of a mountain"></canvas>
+        <p id="altitude" class="altitude" hidden><strong id="height"></strong><span id="detail"></span></p>
+        <div id="call" class="call" role="status" aria-live="polite" hidden>
+          <strong id="call-title"></strong>
+          <span id="call-detail"></span>
+        </div>
+        <button id="level" class="btn level" type="button" data-cmd="recenter" hidden>Recenter</button>
+
+        <section id="panel" class="panel" aria-labelledby="panel-title">
+          <div class="setup stack">
+            <h2 id="panel-title"></h2>
+            <p id="panel-text" class="muted"></p>
+            <div class="row starts">
+              <button id="start" class="btn btn-primary start" type="button" data-cmd="climb"></button>
+              <button id="again" class="btn start" type="button" data-cmd="start-over" hidden></button>
+            </div>
+            <fieldset id="scheme" class="scheme" hidden>
+              <legend>How to swing</legend>
+              <label><input type="radio" name="controls" value="drag" /><strong>Drag</strong><span>Your thumb, anywhere on the screen</span></label>
+              <label><input type="radio" name="controls" value="tilt" /><strong>Tilt</strong><span>The whole phone, like a tray</span></label>
+            </fieldset>
+            <label id="sensitivity" class="sensitivity" hidden>How far the hammer goes for how little
+              <input type="range" min="0.5" max="2" step="0.05" />
+            </label>
+            <ul class="tips text-sm muted">
+              <li><strong>The hammer follows your hand.</strong> When its head is against something, he moves instead.</li>
+              <li><strong>Push down to go up.</strong> Slowly to climb onto the hammer, quickly to fly.</li>
+              <li><strong>Hook an edge and pull.</strong> The head grips rock, wood and snow. It hardly grips ice.</li>
+              <li><strong>Nobody catches you.</strong> Your place is kept when you leave, wherever that is.</li>
+            </ul>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

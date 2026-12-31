@@ -224,6 +224,14 @@ export const tools: Tool[] = [
     tags: ['platformer', 'rage', 'challenge', 'hard', 'speedrun', 'game', 'practice', 'topping out', 'keyboard', 'gamepad', 'touch', 'one phone'],
     status: 'beta',
   },
+  {
+    slug: 'meltdown',
+    name: 'Meltdown',
+    description: 'A snowman with no legs, an ice hammer and one mountain. Swing him up to where it is cold, by dragging or by tilting your phone. If you fall, you fall.',
+    icon: '⛄',
+    tags: ['climbing', 'hammer', 'getting over it', 'physics', 'rage', 'challenge', 'hard', 'game', 'gyro', 'tilt', 'touch', 'mouse', 'one phone'],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 
