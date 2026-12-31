@@ -244,6 +244,9 @@ test.describe('the buttons on glass', () => {
     await page.locator('#layouts label', { hasText: 'Shoulders' }).tap();
     await page.getByRole('button', { name: 'Practise' }).tap();
     await expect(stage(page)).toHaveAttribute('data-phase', 'play');
+    // First, while they are still where they began and look at the Sandbag.
+    await page.locator('#thumbs [data-key="special"]').tap();
+    await expect(damage(page, 2)).toHaveText('3%');
 
     // Shield is on the left, with the stick still free, and lights up while it is held.
     const middle = async (selector: string) => {
@@ -260,8 +263,6 @@ test.describe('the buttons on glass', () => {
     await expect(page.locator('#thumbs .stick')).toHaveClass(/is-held/);
     await send('touchEnd');
     await expect(page.locator('#thumbs .key.is-down')).toHaveCount(0);
-    await page.locator('#thumbs [data-key="special"]').tap();
-    await expect(damage(page, 2)).toHaveText('3%');
   });
 });
 
