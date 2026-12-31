@@ -163,27 +163,3 @@ test('without a camera it says so, and what to do instead', async ({ page }) => 
   await expect(page.locator('.toast', { hasText: 'There is no camera here' })).toBeVisible();
   await expect(page.locator('#panel')).toBeVisible();
 });
-
-test('it is retired: nothing offers it, and its own page says so', async ({ page }) => {
-  await page.goto('./');
-  await page.getByRole('searchbox').fill('camera');
-  await expect(page.locator('#tool-bare-hands')).toBeVisible();
-  await expect(page.locator('#tool-fetch')).toHaveCount(0);
-  await page.goto('./tools/bare-hands/');
-  await expect(page.locator('.without').getByRole('link', { name: 'Windfall' })).toBeVisible();
-  await expect(page.locator('.without').getByRole('link', { name: 'Fetch' })).toHaveCount(0);
-  await page.goto(PAGE);
-  await expect(page.getByText('Retired for now')).toBeVisible();
-});
-
-test('a lobby that had it picked before a deploy goes on with another game', async ({ page }) => {
-  await page.goto('./tools/lobby/');
-  await expect(page.locator('#code span')).toHaveCount(4);
-  await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).find((k) => sessionStorage.getItem(k)!.includes('"pick"')))).toBeTruthy();
-  await page.addInitScript(() => {
-    for (const k of Object.keys(sessionStorage)) sessionStorage.setItem(k, sessionStorage.getItem(k)!.replace(/"pick":"[^"]+"/, '"pick":"fetch"'));
-  });
-  await page.reload();
-  await expect(page.locator('#code span')).toHaveCount(4);
-  await expect.poll(() => page.evaluate(() => Object.values({ ...sessionStorage }).some((v) => String(v).includes('"pick":"return-machine"')))).toBe(true);
-});

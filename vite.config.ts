@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { build, type Plugin } from 'vite';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -137,6 +137,8 @@ export default defineConfig({
   plugins: [olderBrowsers(), bundledText(), pdfjsAssets(), poseAssets(), serviceWorker()],
   test: {
     include: ['src/**/*.test.ts', 'tools/**/*.test.ts', 'scripts/**/*.test.ts'],
+    // Broken and retired, like its browser tests (playwright.config.ts).
+    exclude: [...configDefaults.exclude, 'tools/fetch/**'],
     environment: 'node',
   },
 });

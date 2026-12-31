@@ -624,3 +624,15 @@ test('the mouse runs the big screen, without being one of the players', async ({
   await expect(page.locator('#lobby')).toBeVisible();
   await expect(page.locator('#menu')).toBeHidden();
 });
+
+test('a lobby whose game was retired by a deploy goes on with another one', async ({ page }) => {
+  await page.goto('./tools/lobby/');
+  await expect(page.locator('#code span')).toHaveCount(4);
+  await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).find((k) => sessionStorage.getItem(k)!.includes('"pick"')))).toBeTruthy();
+  await page.addInitScript(() => {
+    for (const k of Object.keys(sessionStorage)) sessionStorage.setItem(k, sessionStorage.getItem(k)!.replace(/"pick":"[^"]+"/, '"pick":"fetch"'));
+  });
+  await page.reload();
+  await expect(page.locator('#code span')).toHaveCount(4);
+  await expect.poll(() => page.evaluate(() => Object.values({ ...sessionStorage }).some((v) => String(v).includes('"pick":"return-machine"')))).toBe(true);
+});

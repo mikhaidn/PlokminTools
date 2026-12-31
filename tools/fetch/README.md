@@ -1,6 +1,6 @@
 # Fetch
 
-> **Retired for now**, because throwing doesn't work well enough. The list of tools, the command palette, Bare Hands and the Game Lobby leave it out, and its page still opens for whoever has the address. To offer it again, take `retired` out of its entries in `src/tools.ts` and `tools/lobby/games.ts`.
+> **Broken, and retired for now**, because throwing doesn't work well enough. The list of tools, the command palette, Bare Hands and the Game Lobby leave it out, and its page still opens for whoever has the address. To offer it again, take `retired` out of its entries in `src/tools.ts` and `tools/lobby/games.ts`, and the note out of its page. Its tests don't run either: `playwright.config.ts` and `vite.config.ts` leave them out.
 
 Frisbee golf in a birch wood, with a dog that runs after every disc. You take a disc out of the air with your bare hand and throw it at the basket.
 
