@@ -13,15 +13,16 @@ import { registerServiceWorker } from '../../src/shared/pwa.ts';
 import { styled } from '../../src/shared/styled.ts';
 import { deviceOfKey, GAMEPAD_START, KEY_DEVICES, padOfGamepad, padOfKeys } from '../topping-out/devices.ts';
 import { TUNE } from '../topping-out/music.ts';
-import { MS_PER_TICK, REST, samePad, type Pad } from '../topping-out/rules.ts';
+import { mountFighters } from '../topping-out/pickers.ts';
+import { FIGHTERS, isFighter, MS_PER_TICK, REST, samePad, type FighterKind, type Pad } from '../topping-out/rules.ts';
 import { play } from '../topping-out/sound.ts';
 import { clockText } from '../topping-out/targets.ts';
 import { mountThumbs } from '../topping-out/thumbs.ts';
-import { initialClimb, stepClimb, type Climb, type Input } from './climb.ts';
+import { initialClimb, planHere, PLANS, stepClimb, type Climb, type Input } from './climb.ts';
 import { FLOORS } from './floors.ts';
 import { climbed, read, toppedOut, type Progress } from './progress.ts';
 import { sound } from './sound.ts';
-import { accidents, lineFor } from './text.ts';
+import { accidents, CLIMBERS, lineFor } from './text.ts';
 import { TowerView } from './view.ts';
 
 /** Half a second of history: what a thumb is doing is only clear a moment after it began. */
@@ -46,7 +47,7 @@ function start(): void {
 
   // ---------- Simulation and clock ----------
 
-  const sim = new Rollback<Climb, Input>(initialClimb(chosen), stepClimb, WINDOW);
+  const sim = new Rollback<Climb, Input>(initialClimb(chosen, kept.who), stepClimb, WINDOW);
   let origin = performance.now();
   let inputs = 0;
   const tickAt = (time: number) => (time - origin) / MS_PER_TICK;
@@ -71,6 +72,11 @@ function start(): void {
     fromBelow = floor === 0;
     now({ k: 'floor', floor });
   }
+  function playAs(who: FighterKind): void {
+    keep({ ...kept, who });
+    now({ k: 'who', who });
+    shown = '';
+  }
   const palette = installPalette(
     [
       { id: 'start', title: 'Climb', enabled: idle, run: () => climb(chosen) },
@@ -79,6 +85,10 @@ function start(): void {
         if (!Number.isInteger(n) || n < 1 || n > FLOORS.length) throw new Error(`Give a floor from 1 to ${FLOORS.length}`);
         if (n > kept.open) throw new Error(`Floor ${n} isn’t open yet. You are up to ${kept.open}`);
         climb(n - 1);
+      } },
+      { id: 'fighter', title: 'Climb as somebody else', args: `<${FIGHTERS.join(' or ')}>`, enabled: idle, run: (a) => {
+        if (!isFighter(a)) throw new Error(`Give ${FIGHTERS.join(' or ')}`);
+        playAs(a);
       } },
       { id: 'retry', title: 'Start this floor over (that is an accident too)', enabled: () => sim.state.phase === 'play', run: () => void now({ k: 'retry' }) },
       { id: 'stop', title: 'Back to the floors', enabled: () => !idle(), run: () => void now({ k: 'stop' }) },
@@ -140,15 +150,19 @@ function start(): void {
 
   // ---------- Words and numbers ----------
 
+  const showFighter = mountFighters($('#fighters'), playAs, (who) => CLIMBERS[who]);
   function showFloors(): void {
-    const next = kept.best[chosen] === null && !kept.tower ? (chosen ? 'Keep climbing' : 'Start climbing') : 'Climb again';
-    $('#panel-title').textContent = kept.tower ? 'Topped out' : 'Twelve floors to the top';
-    $('#panel-text').textContent = kept.tower ? `Your best climb of the whole tower: ${accidents(kept.tower.falls)}, ${clockText(kept.tower.ticks)}.` : 'Get to the hook. Everything else on the site wants you to stay down here.';
+    const { best: quickest, tower } = kept.runs[kept.who];
+    showFighter(kept.who);
+    stage.dataset.who = kept.who;
+    const next = quickest[chosen] === null && !tower ? (chosen ? 'Keep climbing' : 'Start climbing') : 'Climb again';
+    $('#panel-title').textContent = tower ? 'Topped out' : 'Thirteen floors to the top';
+    $('#panel-text').textContent = tower ? `Your best climb of the whole tower: ${accidents(tower.falls)}, ${clockText(tower.ticks)}.` : 'Get to the hook. Everything else on the site wants you to stay down here.';
     $('#start').replaceChildren(`${next}: floor ${chosen + 1} `, h('kbd', {}, '↵'));
     $('#floors').replaceChildren(
-      ...FLOORS.map(({ name }, i) => {
+      ...PLANS[kept.who].map(({ floor: { name } }, i) => {
         const open = i < kept.open;
-        const best = kept.best[i];
+        const best = quickest[i];
         const button = h('button', { type: 'button', disabled: !open, dataset: { cmd: `floor ${i + 1}` } }, h('strong', {}, open ? `${i + 1}. ${name}` : `${i + 1}. Locked`), h('span', {}, best != null ? `Best ${clockText(best)}` : open ? 'Not climbed yet' : `Climb floor ${i} first`));
         if (i === chosen) button.setAttribute('aria-current', 'true');
         return button;
@@ -162,7 +176,7 @@ function start(): void {
     const line = c.phase === 'dead' || (c.phase === 'play' && c.tries > 0 && c.t < 70);
     const call =
       c.phase === 'top' ? ['Topped out', fromBelow ? `${FLOORS.length} floors, ${accidents(c.falls)}, ${clockText(c.total)}` : `${accidents(c.falls)} on the way`]
-      : note ? [FLOORS[c.floor]!.name, FLOORS[c.floor]!.note]
+      : note ? [planHere(c).floor.name, planHere(c).floor.note]
       : line ? ['', lineFor(lastHow, c.falls - 1)]
       : null;
     if (c.phase !== 'idle') $('#where-time').textContent = clockText(c.t);
@@ -210,9 +224,9 @@ function start(): void {
         navigator.vibrate?.(70);
         if (padInUse !== null) rumble(ownPads, padInUse, 0.8);
       }
-      if (n.kind === 'hook') keep(climbed(kept, c.floor, c.t));
+      if (n.kind === 'hook') keep(climbed(kept, c.who, c.floor, c.t));
       if (n.kind === 'hook' && c.floor + 1 < FLOORS.length) chosen = c.floor + 1;
-      if (n.kind === 'top' && fromBelow) keep(toppedOut(kept, c.falls, c.total));
+      if (n.kind === 'top' && fromBelow) keep(toppedOut(kept, c.who, c.falls, c.total));
     }
     if (c.phase !== 'play' || c.t < 4) return;
     for (const e of c.fight.events) {

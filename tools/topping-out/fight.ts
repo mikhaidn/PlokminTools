@@ -145,7 +145,7 @@ const GRIP = 0.11;
 const DASH_TICKS = 13;
 const SQUAT = 4;
 /** Off the side of the slab: away from it, as high as a jump in the air. */
-const WALL = { reach: 5, out: 1.5, cool: 16 };
+export const WALL = { reach: 5, out: 1.5, cool: 16 };
 const DODGE_SPEED = 2.75;
 export const SHIELD = 60;
 /** A press still counts this many ticks later. */
@@ -664,6 +664,7 @@ function drift(f: Fighter): void {
 /** The side of the slab within reach of a foot, for those who can jump off it: 1 for the right one, -1 for the left. */
 function wallBy(f: Fighter, site: Site): 1 | -1 | 0 {
   if (!BUILDS[f.kind].walls || f.walled) return 0;
+  if (site.wall !== undefined) return site.wall;
   const side = f.x < 0 ? -1 : 1;
   const out = f.x * side - site.floors[SLAB]!.half;
   return out > 0 && out < WALL.reach && f.y < -1 && f.y + TALL > -DEPTH ? side : 0;

@@ -21,7 +21,7 @@
         <button id="stop" class="btn btn-sm" type="button" data-cmd="stop" hidden>Floors <kbd>Esc</kbd></button>
         <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
       </header>
-      <main class="app-main stage" data-phase="idle">
+      <main class="app-main stage" data-phase="idle" data-here>
         <canvas id="tower" role="img" aria-label="A floor of an unfinished tower, high above a city"></canvas>
         <div id="sign" class="sign" hidden>
           <span class="sign-words">Floors since last accident</span>
@@ -42,6 +42,7 @@
             <div class="row starts">
               <button id="start" class="btn btn-primary start" type="button" data-cmd="start"></button>
             </div>
+            <fieldset id="fighters" class="stages fighters"><legend>Who climbs</legend></fieldset>
             <div id="floors" class="floors" role="group" aria-label="Floors"></div>
             <table class="controls text-sm">
               <thead>
@@ -51,13 +52,16 @@
                 <tr><th scope="row">Move</th><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</td><td>Left stick</td></tr>
                 <tr><th scope="row">Jump, and again in the air</th><td><kbd>Space</kbd>, a tap for a hop</td><td>X or Y</td></tr>
                 <tr><th scope="row">Dodge through danger</th><td><kbd>E</kbd> or <kbd>I</kbd> and a direction</td><td>LB or a trigger</td></tr>
-                <tr><th scope="row">Winch, from floor 5</th><td>Up and <kbd>G</kbd> or <kbd>K</kbd></td><td>Up and B</td></tr>
-                <tr><th scope="row">Rivet, from floor 5</th><td><kbd>G</kbd> or <kbd>K</kbd></td><td>B</td></tr>
+                <tr class="glazier"><th scope="row">Kick off a wall</th><td>Away from it and <kbd>Space</kbd></td><td>Away and X or Y</td></tr>
+                <tr><th scope="row"><span class="rigger">Winch</span><span class="glazier">Torch</span>, from floor 5</th><td>Up and <kbd>G</kbd> or <kbd>K</kbd></td><td>Up and B</td></tr>
+                <tr class="glazier"><th scope="row">Slip ahead, from floor 5</th><td>Sideways and <kbd>G</kbd> or <kbd>K</kbd></td><td>Sideways and B</td></tr>
+                <tr><th scope="row"><span class="rigger">Rivet</span><span class="glazier">Laser</span>, from floor 5</th><td><kbd>G</kbd> or <kbd>K</kbd></td><td>B</td></tr>
               </tbody>
             </table>
             <ul class="tips text-sm muted">
               <li><strong>Everything is the same every time.</strong> What got you once will be there again.</li>
               <li><strong>While you flash, nothing can hurt you.</strong> Dodge into it, not away from it.</li>
+              <li class="glazier"><strong>Walls are for kicking.</strong> Once, until you land again. The torch goes where the stick points when it takes off.</li>
               <li class="touch"><strong>Two thumbs.</strong> The left one moves, the right one has the buttons. Swipe a button to aim it.</li>
             </ul>
           </div>

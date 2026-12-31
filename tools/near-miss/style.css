@@ -66,6 +66,10 @@
 }
 
 /* ---------- Between climbs ---------- */
+.stage:not([data-who='glazier']) .glazier,
+.stage[data-who='glazier'] .rigger {
+  display: none;
+}
 .stage .panel {
   grid-template-columns: minmax(0, 560px);
 }
