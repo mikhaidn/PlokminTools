@@ -19,6 +19,8 @@ export interface Site {
   floors: readonly Floor[];
   /** Past these, you're out. */
   edge: { side: number; top: number; bottom: number };
+  /** Where there are more walls than the sides of the slab: which side of one the fighter is close to. 1 is its right. */
+  wall?: 1 | -1 | 0;
 }
 
 export const SLAB = 0;

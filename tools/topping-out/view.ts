@@ -307,12 +307,16 @@ export class SiteView {
     ];
   }
 
+  /** How much of the picture the city goes down by, at most, for somebody high up. */
+  protected sink = 0.12;
+
   private city(): void {
     const { ctx, w, h, cam } = this;
     this.layers.forEach((layer, i) => {
       const depth = [0.02, 0.05, 0.1][i]!;
       const x = -w * 0.125 - clamp(cam.x * depth * 4, -w * 0.12, w * 0.12);
-      const y = clamp((cam.y - 26) * depth * 5, -h * 0.02, h * 0.12) - h * 0.02;
+      // The sky has nothing behind it, so that one never leaves the top.
+      const y = Math.min(i ? h : 0, clamp((cam.y - 26) * depth * 5, -h * 0.02, h * this.sink) - h * 0.02);
       ctx.drawImage(layer, x, y, w * 1.25, h * 1.15);
     });
   }

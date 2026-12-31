@@ -10,6 +10,8 @@ export const KEYS: Readonly<Record<string, readonly [x: number, y: number, b?: B
   '<': [-1, 0, 'shield'], '>': [1, 0, 'shield'], '^': [0, 1, 'shield'], '{': [-D, -D, 'shield'], '}': [D, -D, 'shield'],
   w: [0, 1, 'special'], q: [-D, D, 'special'], e: [D, D, 'special'], a: [-1, 0, 'special'], s: [1, 0, 'special'],
   x: [0, 0, 'special'], z: [0, 0, 'hit'],
+  // Only for steering the torch.
+  t: [-D, D], y: [D, D],
 };
 export function padOf(key: string): Pad {
   const [x, y, b] = KEYS[key]!;

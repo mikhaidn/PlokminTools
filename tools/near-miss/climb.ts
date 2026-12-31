@@ -1,18 +1,21 @@
 /**
- * The climb as a pure `(state, inputs) -> state` at 60 Hz. How a rigger moves is Topping Out's own fight, with nobody
+ * The climb as a pure `(state, inputs) -> state` at 60 Hz. How a fighter moves is Topping Out's own fight, with nobody
  * else in it: every tick it is told what is around them as one of its stages, and what a stage doesn't have (walls,
  * ceilings, things that kill) is seen to here afterwards.
  */
-import { BODY, initialFight, liveHits, stepFight, type Fight, type Fighter, type Shot } from '../topping-out/fight.ts';
+import { BODY, BUILDS, initialFight, liveHits, stepFight, WALL, type Fight, type Fighter, type Shot } from '../topping-out/fight.ts';
 import { WINCH } from '../topping-out/moves.ts';
-import { bit, clamp, type FightEvent, type Pad } from '../topping-out/rules.ts';
+import { bit, clamp, FIGHTERS, type FighterKind, type FightEvent, type Pad } from '../topping-out/rules.ts';
 import { siteFor, type Site } from '../topping-out/site.ts';
 import { FLOORS } from './floors.ts';
 import { dropAt, DROPS, floodAt, inZone, liftAt, nailsAt, planOf, popOut, SAW, sawAt, spikes, TILE, wireAt, wireEnd, WIDE, type Box, type Hold, type Plan, type Way } from './plan.ts';
 
 /** What got them. */
 export type Cause = 'fell' | 'rebar' | 'saw' | 'loo' | 'beam' | 'bucket' | 'nail' | 'wire' | 'flood';
-export type Input = { k: 'pad'; pad: Pad; hand?: 0 | 1 | 2 } | { k: 'floor'; floor: number } | { k: 'retry' } | { k: 'stop' };
+export type Input = { k: 'pad'; pad: Pad; hand?: 0 | 1 | 2 } | { k: 'floor'; floor: number }
+  /** Somebody else to climb with. Only between climbs. */
+  | { k: 'who'; who: FighterKind }
+  | { k: 'retry' } | { k: 'stop' };
 export type NoiseKind = 'dead' | 'back' | 'hook' | 'shy' | 'trip' | 'loose' | 'crash' | 'pop' | 'glass' | 'smash' | 'gate' | 'top';
 export interface Noise {
   id: string;
@@ -29,6 +32,8 @@ export interface Climb {
   /** Ticks into `dead` or `up`. */
   clock: number;
   floor: number;
+  /** Who is climbing. */
+  who: FighterKind;
   /** Ticks into this try. Every trap goes by it, so every try is the same. */
   t: number;
   /** Where the fighter is, in the units of the map. */
@@ -78,36 +83,43 @@ const TALL = 16;
 const EPS = 1e-6;
 const SHY_TICKS = 16;
 const GRAB_HOOK = 8;
+/** Whoever goes further than this in a tick is looked at on the way too. Only the slip is that fast. */
+const STRIDE = 4;
+/** This far below the top of something, a slip still ends up on it. */
+const LIP = 1.6;
 
-export const PLANS: readonly Plan[] = FLOORS.map(planOf);
+const plansFor = (who: FighterKind): readonly Plan[] => FLOORS.map(({ instead, ...floor }) => planOf({ ...floor, ...instead?.[who] }));
+/** Some floors are built another way for one of them. */
+export const PLANS = Object.fromEntries(FIGHTERS.map((who) => [who, plansFor(who)])) as Record<FighterKind, readonly Plan[]>;
+export const planHere = (c: Pick<Climb, 'floor' | 'who'>): Plan => PLANS[c.who][c.floor]!;
 
 /** Far too large to leave. What is past the edge is seen to here. */
 const EDGE = { side: 1e6, top: 1e6, bottom: -1e6 };
-const seen = (floor: number): Site => ({ ...siteFor(2, FLOORS[floor]!.hour), edge: EDGE });
+const seen = (plan: Plan): Site => ({ ...siteFor(2, plan.floor.hour), edge: EDGE });
 const FRESH: Fighter = initialFight().fighters[0]!;
 
-const fightOn = (floor: number, before?: Fighter): Fight => {
-  const { start: { x, y }, tops } = PLANS[floor]!;
+const fightOn = (plan: Plan, kind: FighterKind, before?: Fighter): Fight => {
+  const { start: { x, y }, tops } = plan;
   const under = tops.findIndex((t) => t.y === y && x > t.x0 && x < t.x1);
   // As if the stick had only just gone over, so that whoever is holding it already is off at once.
-  const ready = { x, y, face: x > WIDE / 2 ? (-1 as const) : (1 as const), floor: under + 1, act: 'stand' as const, flickX: 0 };
+  const ready = { x, y, face: x > WIDE / 2 ? (-1 as const) : (1 as const), floor: under + 1, act: 'stand' as const, flickX: 0, kind };
   return {
-    ...initialFight(), phase: 'play', site: seen(floor),
+    ...initialFight(), phase: 'play', site: seen(plan),
     fighters: [{ ...FRESH, since: FRESH.since.slice(), ...ready, ...(before && { pad: before.pad, hands: before.hands }) }],
   };
 };
-const freshTry = (floor: number, before?: Fighter) => ({
-  phase: 'play' as const, clock: 0, floor, t: 0, fight: fightOn(floor, before), trips: PLANS[floor]!.things.map(() => -1), gone: PLANS[floor]!.loose.map(() => -1),
+const freshTry = (floor: number, who: FighterKind, before?: Fighter, plan = PLANS[who][floor]!) => ({
+  phase: 'play' as const, clock: 0, floor, who, t: 0, fight: fightOn(plan, who, before), trips: plan.things.map(() => -1), gone: plan.loose.map(() => -1),
   broken: [], opened: -1, spot: 0, spotAt: -99, grip: null, how: null,
 });
-const freshFloor = (floor: number, before?: Fighter) => ({ ...freshTry(floor, before), smudged: [], tries: 0, spent: 0, hats: [] });
+const freshFloor = (floor: number, who: FighterKind, before?: Fighter) => ({ ...freshTry(floor, who, before), smudged: [], tries: 0, spent: 0, hats: [] });
 
-export const initialClimb = (floor = 0): Climb => ({ tick: 0, ...freshFloor(floor), phase: 'idle', falls: 0, streak: 0, total: 0, noises: [], said: 0 });
+export const initialClimb = (floor = 0, who: FighterKind = 'rigger'): Climb => ({ tick: 0, ...freshFloor(floor, who), phase: 'idle', falls: 0, streak: 0, total: 0, noises: [], said: 0 });
 export const riggerOf = (c: Climb): Fighter => c.fight.fighters[0]!;
 
 /** Where the hook is, on its way from one place to the next. */
-export function hookAt(c: Pick<Climb, 'floor' | 'spot' | 'spotAt'>, t: number): { x: number; y: number; moving: boolean } {
-  const { spots } = PLANS[c.floor]!;
+export function hookAt(c: Pick<Climb, 'floor' | 'who' | 'spot' | 'spotAt'>, t: number): { x: number; y: number; moving: boolean } {
+  const { spots } = planHere(c);
   const to = spots[c.spot]!;
   const from = spots[Math.max(0, c.spot - 1)]!;
   const k = clamp((t - c.spotAt) / SHY_TICKS);
@@ -146,7 +158,7 @@ const walls = (c: Climb, plan: Plan, t: number): readonly Box[] => [
 const bodyIn = (boxes: readonly Box[], x: number, y: number): Box | undefined => boxes.find((b) => x + HALF > b.x0 + EPS && x - HALF < b.x1 - EPS && y + TALL > b.y0 + EPS && y < b.y1 - EPS);
 const pointIn = (boxes: readonly Box[], x: number, y: number): Box | undefined => boxes.find((b) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1);
 
-/** Nothing solid between a rigger and the edge they reach for. */
+/** Nothing solid between somebody and the edge they reach for. */
 function clear(boxes: readonly Box[], from: { x: number; y: number }, to: { x: number; y: number }): boolean {
   const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 4);
   for (let i = 1; i <= steps; i++) if (bodyIn(boxes, from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps)) return false;
@@ -154,6 +166,15 @@ function clear(boxes: readonly Box[], from: { x: number; y: number }, to: { x: n
 }
 /** Feet while hanging, as Topping Out has it. */
 const hangAt = (h: Hold) => ({ x: h.x + h.side * 3.2, y: h.y - 14.5 });
+
+/** Which side of a wall they are close enough to for kicking off it. */
+function wallBeside(boxes: readonly Box[], f: Fighter): 1 | -1 | 0 {
+  if (!BUILDS[f.kind].walls) return 0;
+  const by = (way: 1 | -1) => (way > 0 ? f.x < WALL.reach : f.x > WIDE - WALL.reach) || bodyIn(boxes, f.x - way * (WALL.reach - HALF), f.y) !== undefined;
+  // In a shaft it is the wall behind them, away from where they want to go.
+  const first = f.pad.x < 0 ? -1 : 1;
+  return by(first) ? first : by(-first as 1 | -1) ? (-first as 1 | -1) : 0;
+}
 
 /** Topping Out's fighters know one slab with two edges. Here it is whichever edge is in reach. */
 function reachable(c: Climb, plan: Plan, f: Fighter, boxes: readonly Box[]): number | null {
@@ -180,10 +201,11 @@ export function stepClimb(prev: Climb, inputs: readonly Input[]): Climb {
   for (const input of inputs) {
     if (input.k === 'pad') pads.push(input);
     else if (input.k === 'stop') c.phase = 'idle';
-    else if (input.k === 'floor' && FLOORS[input.floor]) Object.assign(c, freshFloor(input.floor, riggerOf(c)), { falls: 0, streak: 0, total: 0 });
+    else if (input.k === 'floor' && FLOORS[input.floor]) Object.assign(c, freshFloor(input.floor, c.who, riggerOf(c)), { falls: 0, streak: 0, total: 0 });
+    else if (input.k === 'who' && c.phase === 'idle') Object.assign(c, freshFloor(c.floor, input.who, riggerOf(c)), { phase: 'idle' });
     else if (input.k === 'retry' && c.phase === 'play') lose(c, null);
   }
-  const { legs } = FLOORS[c.floor]!;
+  const { legs } = planHere(c).floor;
   const mask = legs ? ~bit('special') : ~0;
   const told = pads.map(({ pad, hand }) => ({ k: 'pad' as const, player: 0, hand, pad: { ...pad, b: pad.b & mask } }));
 
@@ -192,13 +214,14 @@ export function stepClimb(prev: Climb, inputs: readonly Input[]): Climb {
   // They still say what their thumbs are doing, for when it goes on.
   const before = riggerOf(c).pad.b;
   const still = stepFight({ ...c.fight, phase: 'idle' }, told);
-  c.fight = { ...still, phase: c.fight.phase, fighters: still.fighters.map((f) => ({ ...f, kind: 'rigger' })) };
+  // Grab swaps fighters over there. Here they are who they are.
+  c.fight = { ...still, phase: c.fight.phase, fighters: still.fighters.map((f) => ({ ...f, kind: c.who })) };
   if (c.phase === 'play') return c;
   c.clock++;
   const pressed = (riggerOf(c).pad.b & ~before) !== 0;
   if (c.phase === 'dead' && (c.clock >= DEAD || (pressed && c.clock >= HURRY))) {
     const spent = c.spent;
-    Object.assign(c, freshTry(c.floor, riggerOf(c)), { spent });
+    Object.assign(c, freshTry(c.floor, c.who, riggerOf(c)), { spent });
     noise(c, 'back', riggerOf(c));
   } else if (c.phase === 'up') {
     const f = { ...riggerOf(c) };
@@ -206,7 +229,7 @@ export function stepClimb(prev: Climb, inputs: readonly Input[]): Climb {
     f.y += 0.02 * c.clock + (c.clock > 14 ? (c.clock - 14) * 0.11 : 0);
     c.fight = { ...c.fight, fighters: [f] };
     if (c.clock >= RIDE) {
-      if (FLOORS[c.floor + 1]) Object.assign(c, freshFloor(c.floor + 1, f));
+      if (FLOORS[c.floor + 1]) Object.assign(c, freshFloor(c.floor + 1, c.who, f));
       else {
         c.phase = 'top';
         c.clock = 0;
@@ -233,7 +256,7 @@ function lose(c: Climb, how: Cause | null): void {
 }
 
 function play(prev: Climb, told: readonly ({ k: 'pad'; player: number; hand: 0 | 1 | 2 | undefined; pad: Pad })[]): Climb {
-  const plan = PLANS[prev.floor]!;
+  const plan = planHere(prev);
   const c: Climb = { ...prev, t: prev.t + 1, spent: prev.spent + 1, total: prev.total + 1 };
   const { t } = c;
   const f: Fighter = { ...riggerOf(prev) };
@@ -269,6 +292,7 @@ function play(prev: Climb, told: readonly ({ k: 'pad'; player: number; hand: 0 |
   }
   const site: Site = {
     ...prev.fight.site,
+    wall: f.floor === null ? wallBeside(boxes, f) : 0,
     floors: [{ x: 0, half, y: 0, thin: false }, ...now.map((l, i) => {
       const { x0, x1 } = i === here ? reach! : l;
       return { x: (x0 + x1) / 2 - ox, half: (x1 - x0) / 2, y: l.y - oy, thin: l.thin };
@@ -276,7 +300,7 @@ function play(prev: Climb, told: readonly ({ k: 'pad'; player: number; hand: 0 |
   };
   const moved = (s: Shot, by: 1 | -1): Shot => ({ ...s, x: s.x - ox * by, y: s.y - oy * by });
   const next = stepFight({ ...prev.fight, phase: 'play', run: null, site, shots: prev.fight.shots.map((s) => moved(s, 1)), fighters: [{ ...f, x: f.x - ox, y: f.y - oy }] }, told);
-  const g: Fighter = { ...next.fighters[0]!, kind: 'rigger' };
+  const g: Fighter = { ...next.fighters[0]!, kind: c.who };
   g.x += ox;
   g.y += oy;
   if (g.floor === 0) g.floor = hold ? hold.top + 1 : null;
@@ -286,6 +310,18 @@ function play(prev: Climb, told: readonly ({ k: 'pad'; player: number; hand: 0 |
   // ---------- Walls and ceilings ----------
   if (g.act !== 'hang' && g.act !== 'climb') {
     const from = { x: f.x, y: f.y };
+    // Too fast to look only at where they end up.
+    const strides = Math.ceil(Math.abs(g.x - from.x) / STRIDE);
+    for (let i = 1; i < strides || (strides > 1 && i === strides); i++) {
+      const x = from.x + ((g.x - from.x) * i) / strides;
+      const hit = bodyIn(boxes, x, g.y);
+      if (!hit) continue;
+      if (hit.y1 - g.y < LIP && !bodyIn(boxes, x, hit.y1)) g.y = hit.y1;
+      else {
+        g.x = x;
+        break;
+      }
+    }
     const level = g.floor !== null ? g.y : from.y;
     const wall = bodyIn(boxes, g.x, level);
     if (wall) {
@@ -326,7 +362,10 @@ function play(prev: Climb, told: readonly ({ k: 'pad'; player: number; hand: 0 |
   targets(c, plan, g);
   spring(c, plan, g);
 
-  const how = danger(c, plan, g);
+  // Nor does anybody get past a saw by being quick.
+  const strides = Math.max(1, Math.ceil(Math.abs(g.x - f.x) / STRIDE));
+  let how: Cause | null = null;
+  for (let i = 1; i <= strides && !how; i++) how = danger(c, plan, i < strides ? { ...g, x: f.x + ((g.x - f.x) * i) / strides } : g);
   if (how) {
     lose(c, how);
     return c;
@@ -392,7 +431,7 @@ function spring(c: Climb, plan: Plan, g: Fighter): void {
     if (s.k !== 'drop' && s.k !== 'pop') continue;
     const since = c.trips[s.id]!;
     if (since < 0) {
-      if (!inZone(s.zone, g.x, g.y)) continue;
+      if (!inZone(s.zone, plan.rows, g.x, g.y)) continue;
       c.trips = c.trips.map((v, i) => (i === s.id ? c.t : v));
       noise(c, 'trip', s);
     } else if (s.k === 'pop' && c.t - since === (s.delay ?? 8)) noise(c, 'pop', s);
@@ -400,7 +439,7 @@ function spring(c: Climb, plan: Plan, g: Fighter): void {
   }
 }
 
-/** What can be hit of a rigger is smaller than a rigger: an upright line, this thick. */
+/** What can be hit of them is smaller than they are: an upright line, this thick. */
 const BONE = 2.1;
 /** The solver walks around with more room than anybody needs, so that the way it finds isn't a matter of a hair. */
 export const care = { more: 0 };
@@ -413,8 +452,8 @@ function danger(c: Climb, plan: Plan, g: Fighter): Cause | null {
   if (plan.floor.flood && g.y + 4 < floodAt(plan.floor, t)) return 'flood';
   // Whoever is flashing can't be hit. The same goes for Topping Out.
   if (g.safe > 0) return null;
-  const low = g.y + BODY.rigger.low + 0.4;
-  const top = g.act === 'crouch' ? g.y + 6 : g.y + BODY.rigger.top - 0.4;
+  const low = g.y + BODY[g.kind].low + 0.4;
+  const top = g.act === 'crouch' ? g.y + 6 : g.y + BODY[g.kind].top - 0.4;
   const inBox = (b: Box) => g.x + bone > b.x0 && g.x - bone < b.x1 && top + bone > b.y0 && low - bone < b.y1;
   const inBall = (x: number, y: number, r: number) => Math.hypot(x - g.x, y - clamp(y, low, top)) < r + bone;
 

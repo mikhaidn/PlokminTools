@@ -13,8 +13,8 @@ function mount<T extends string>(box: HTMLElement, name: string, all: readonly T
   return (value) => inputs.forEach((input) => (input.checked = input.value === value));
 }
 
-export const mountFighters = (box: HTMLElement, pick: (kind: FighterKind) => void) =>
-  mount(box, 'fighter', FIGHTERS, (kind) => [h('span', { className: 'fighter-about' }, h('strong', {}, FIGHTER_NAMES[kind].name), h('span', { className: 'muted' }, FIGHTER_NAMES[kind].about))], pick);
+export const mountFighters = (box: HTMLElement, pick: (kind: FighterKind) => void, about = (kind: FighterKind) => FIGHTER_NAMES[kind].about) =>
+  mount(box, 'fighter', FIGHTERS, (kind) => [h('span', { className: 'fighter-about' }, h('strong', {}, FIGHTER_NAMES[kind].name), h('span', { className: 'muted' }, about(kind)))], pick);
 
 /** Half a phone's width for each thumb, in the measure of layouts.ts. */
 const HALF = 4.4;

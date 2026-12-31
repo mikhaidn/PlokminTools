@@ -1,9 +1,11 @@
 /** What a floor is made of: a map in letters, and the things in it that move. Everything here is a pure function of time. */
+import type { FighterKind } from '../topping-out/rules.ts';
 import type { StageId } from '../topping-out/site.ts';
 
 /** One letter of a map is this wide and tall. A rigger is one letter wide and two tall. */
 export const TILE = 8;
 export const COLS = 30;
+/** As many as fit on a screen. A floor can have more: then the picture follows them up. */
 export const ROWS = 17;
 export const WIDE = COLS * TILE;
 export const HIGH = ROWS * TILE;
@@ -45,6 +47,8 @@ export interface Floor {
   shy?: { near: number; spots: readonly Cell[] };
   /** Wet concrete comes up from below, from this tick on, this much a tick. */
   flood?: { from: number; speed: number };
+  /** What is different when somebody else climbs it. */
+  instead?: Partial<Record<FighterKind, Partial<Omit<Floor, 'instead'>>>>;
 }
 
 export interface Box {
@@ -81,6 +85,9 @@ export type Loose = Box & { fake: boolean; deep: number };
 
 export interface Plan {
   floor: Floor;
+  /** How tall it is, in letters and in units. */
+  rows: number;
+  high: number;
   solids: readonly Box[];
   gates: readonly Box[];
   glass: readonly Box[];
@@ -96,9 +103,7 @@ export interface Plan {
   spots: readonly { x: number; y: number }[];
 }
 
-export const middle = (col: number, row: number): { x: number; y: number } => ({ x: (col + 0.5) * TILE, y: (ROWS - row - 0.5) * TILE });
-const cellBox = (col: number, row: number): Box => ({ x0: col * TILE, x1: (col + 1) * TILE, y0: (ROWS - row - 1) * TILE, y1: (ROWS - row) * TILE });
-export const inZone = ([c0, r0, c1, r1]: Zone, x: number, y: number): boolean => x >= c0 * TILE && x <= (c1 + 1) * TILE && y >= (ROWS - r1 - 1) * TILE && y < (ROWS - r0) * TILE;
+export const inZone = ([c0, r0, c1, r1]: Zone, rows: number, x: number, y: number): boolean => x >= c0 * TILE && x <= (c1 + 1) * TILE && y >= (rows - r1 - 1) * TILE && y < (rows - r0) * TILE;
 
 const REBAR: Readonly<Record<string, Way>> = { '^': 'up', v: 'down', '<': 'left', '>': 'right' };
 const AHEAD: Readonly<Record<Way, readonly [number, number]>> = { up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0] };
@@ -113,10 +118,13 @@ export function spikes(b: Box, way: Way, out = 1): Box {
 }
 
 export function planOf(floor: Floor): Plan {
+  const rowsHere = floor.map.length;
+  const middle = (col: number, row: number): { x: number; y: number } => ({ x: (col + 0.5) * TILE, y: (rowsHere - row - 0.5) * TILE });
+  const cellBox = (col: number, row: number): Box => ({ x0: col * TILE, x1: (col + 1) * TILE, y0: (rowsHere - row - 1) * TILE, y1: (rowsHere - row) * TILE });
   const at = (col: number, row: number) => floor.map[row]?.[col] ?? '.';
   const hard = (col: number, row: number) => '#%?G'.includes(at(col, row));
   const cells = floor.map.flatMap((line, row) => [...line].map((ch, col) => ({ ch, col, row })));
-  if (floor.map.length !== ROWS || floor.map.some((line) => line.length !== COLS)) throw new Error(`${floor.name}: the map has to be ${COLS} by ${ROWS}`);
+  if (rowsHere < ROWS || floor.map.some((line) => line.length !== COLS)) throw new Error(`${floor.name}: the map has to be ${COLS} wide, and at least ${ROWS} high`);
   const find = (ch: string) => cells.filter((c) => c.ch === ch);
   const only = (ch: string) => {
     const [c, more] = find(ch);
@@ -127,7 +135,7 @@ export function planOf(floor: Floor): Plan {
   /** As few boxes as it takes, near enough: rows first, then rows of the same width on top of each other. */
   const boxes = (kinds: string): Box[] => {
     const open: Box[] = [];
-    for (let row = 0; row < ROWS; row++) {
+    for (let row = 0; row < rowsHere; row++) {
       for (let col = 0; col < COLS; col++) {
         if (!kinds.includes(at(col, row))) continue;
         const from = col;
@@ -145,7 +153,7 @@ export function planOf(floor: Floor): Plan {
   const holds: Hold[] = [];
   const loose: Loose[] = [];
   const rows = (kinds: string, bare: boolean, make: (from: number, to: number, row: number) => void) => {
-    for (let row = 0; row < ROWS; row++)
+    for (let row = 0; row < rowsHere; row++)
       for (let col = 0; col < COLS; col++) {
         const fits = (c: number) => c < COLS && kinds.includes(at(c, row)) && !(bare && hard(c, row - 1));
         if (!fits(col)) continue;
@@ -154,7 +162,7 @@ export function planOf(floor: Floor): Plan {
         make(from, col, row);
       }
   };
-  const top = (from: number, to: number, row: number): Top => ({ x0: from * TILE, x1: (to + 1) * TILE, y: (ROWS - row) * TILE, thin: false, loose: null, lift: null, gate: false, glass: false });
+  const top = (from: number, to: number, row: number): Top => ({ x0: from * TILE, x1: (to + 1) * TILE, y: (rowsHere - row) * TILE, thin: false, loose: null, lift: null, gate: false, glass: false });
   rows('#%?', true, (from, to, row) => {
     const t = { ...top(from, to, row), glass: at(from, row) === '?' };
     if (floor.map[row]!.slice(from, to + 1).includes('?') && /[#%]/.test(floor.map[row]!.slice(from, to + 1))) throw new Error(`${floor.name}: glass next to concrete gives itself away at ${from}, ${row}`);
@@ -183,19 +191,19 @@ export function planOf(floor: Floor): Plan {
     if (!thing) throw new Error(`${floor.name}: nothing says what ${ch} is`);
     const id = things.length;
     things.push({ ...thing, ...middle(col, row), id });
-    if (thing.k === 'lift') tops.push({ x0: col * TILE, x1: (col + thing.wide) * TILE, y: (ROWS - row) * TILE, thin: true, loose: null, lift: id, gate: false, glass: false });
+    if (thing.k === 'lift') tops.push({ x0: col * TILE, x1: (col + thing.wide) * TILE, y: (rowsHere - row) * TILE, thin: true, loose: null, lift: id, gate: false, glass: false });
   }
   const reach = things.map((t) => {
     if (t.k !== 'nailer' && t.k !== 'drop') return 0;
     const [dx, dy] = AHEAD[t.k === 'drop' ? 'down' : t.way];
-    let [col, row] = [Math.floor(t.x / TILE), ROWS - 1 - Math.floor(t.y / TILE)];
+    let [col, row] = [Math.floor(t.x / TILE), rowsHere - 1 - Math.floor(t.y / TILE)];
     let far = 0;
     // A nailer sits in the wall, so its own letter doesn't count.
     do {
       col += dx;
       row -= dy;
       far += TILE;
-    } while (col >= 0 && col < COLS && row >= 0 && row < ROWS && !hard(col, row));
+    } while (col >= 0 && col < COLS && row >= 0 && row < rowsHere && !hard(col, row));
     return far - TILE / 2;
   });
 
@@ -203,12 +211,12 @@ export function planOf(floor: Floor): Plan {
   const hook = only('H');
   if (!hard(start.col, start.row + 1)) throw new Error(`${floor.name}: S has to stand on something`);
   return {
-    floor, tops, holds, loose, things, reach,
+    floor, rows: rowsHere, high: rowsHere * TILE, tops, holds, loose, things, reach,
     solids: boxes('#%'),
     gates: boxes('G'),
     glass: find('?').map(({ col, row }) => cellBox(col, row)),
     rebar: cells.filter(({ ch }) => ch in REBAR).map(({ ch, col, row }) => ({ ...cellBox(col, row), way: REBAR[ch]! })),
-    start: { x: (start.col + 0.5) * TILE, y: (ROWS - start.row - 1) * TILE },
+    start: { x: (start.col + 0.5) * TILE, y: (rowsHere - start.row - 1) * TILE },
     spots: [middle(hook.col, hook.row), ...(floor.shy?.spots ?? []).map(([c, r]) => middle(c, r))],
   };
 }

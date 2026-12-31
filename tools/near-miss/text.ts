@@ -1,5 +1,11 @@
 /** The foreman's words. */
+import type { FighterKind } from '../topping-out/rules.ts';
 import type { Cause } from './climb.ts';
+
+export const CLIMBERS: Readonly<Record<FighterKind, string>> = {
+  rigger: 'Steady, with a winch that takes hold of striped edges by itself',
+  glazier: 'Jumps higher, kicks off walls, and flies a torch any way you point it',
+};
 
 const LINES: Readonly<Record<Cause | 'gave-up', readonly string[]>> = {
   fell: ['That was the edge.', 'Down is the other way.', 'We do have stairs planned.', 'Mind the gap. Any gap.'],

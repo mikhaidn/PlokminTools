@@ -4,7 +4,7 @@ import type { Joints } from '../topping-out/rig.ts';
 import { clamp, mix } from '../topping-out/rules.ts';
 import type { Site } from '../topping-out/site.ts';
 import { SiteView, type Frame } from '../topping-out/view.ts';
-import { hookAt, LOOSE, PLANS, riggerOf, SUMMIT, TARGET, type Climb, type Noise } from './climb.ts';
+import { hookAt, LOOSE, planHere, riggerOf, SUMMIT, TARGET, type Climb, type Noise } from './climb.ts';
 import { dropAt, DROPS, floodAt, HIGH, liftAt, nailsAt, popOut, SAW, sawAt, TILE, wayTo, wireAt, wireEnd, WIDE, type Box, type Loose, type Placed, type Way } from './plan.ts';
 
 export interface ClimbFrame extends Pick<Frame, 'part' | 'ms' | 'boxes'> {
@@ -21,6 +21,9 @@ const CAP = 2;
 
 export class TowerView extends SiteView {
   private now!: Climb;
+  /** Of this floor. */
+  private high = HIGH;
+  protected override sink = 0.4;
   private part = 1;
   /** Ticks into the try, in between ticks too. */
   private t = 0;
@@ -33,6 +36,7 @@ export class TowerView extends SiteView {
 
   drawClimb(f: ClimbFrame): void {
     this.now = f.to;
+    this.high = planHere(f.to).high;
     this.part = f.part;
     this.t = f.to.phase === 'play' ? Math.max(0, f.to.t - 1 + f.part) : f.to.t;
     // A new try starts where it starts, not on the way there from the last one.
@@ -82,7 +86,7 @@ export class TowerView extends SiteView {
     const [left, right] = [-margin + wide / 2, WIDE + margin - wide / 2];
     const spare = this.w / 2 - (WIDE / 2 + margin) * scale;
     const shift = clamp(this.aside - spare, 0, Math.max(0, spare)) / scale;
-    const to = { x: left >= right ? WIDE / 2 + shift : clamp(x, left, right), y: deep >= high ? HIGH + margin - deep / 2 : clamp(y + 10, -margin - this.under + deep / 2, HIGH + margin - deep / 2) };
+    const to = { x: left >= right ? WIDE / 2 + shift : clamp(x, left, right), y: deep >= this.high + margin * 2 + this.under ? this.high + margin - deep / 2 : clamp(y + (this.high > HIGH ? 22 : 10), -margin - this.under + deep / 2, this.high + margin - deep / 2) };
     // A new try is somewhere else at once: nobody waits for the picture.
     const k = this.now.phase === 'play' && this.now.t < 3 ? 1 : 1 - Math.exp(-f.ms / 110);
     this.cam = { x: mix(this.cam.x, to.x, k), y: mix(this.cam.y, to.y, k), wide };
@@ -91,7 +95,7 @@ export class TowerView extends SiteView {
   }
 
   protected override cable(s: Fighter, j: Joints, site: Site): void {
-    const hold = s.hook && this.now.grip !== null ? PLANS[this.now.floor]!.holds[this.now.grip] : undefined;
+    const hold = s.hook && this.now.grip !== null ? planHere(this.now).holds[this.now.grip] : undefined;
     if (!hold) return super.cable({ ...s, hook: 0 }, j, site);
     const hand = j.arms[0][1];
     this.limb([hand, [hold.x, hold.y - 3]], 0.6, this.c.ink);
@@ -107,7 +111,7 @@ export class TowerView extends SiteView {
 
   protected override site(): void {
     const { ctx, c, now, t } = this;
-    const plan = PLANS[now.floor]!;
+    const plan = planHere(now);
     const since = (id: number) => (now.trips[id]! < 0 ? null : Math.max(0, t - now.trips[id]!));
 
     if (now.phase === 'top') return this.summit();
@@ -178,19 +182,19 @@ export class TowerView extends SiteView {
     const { ctx, c } = this;
     ctx.globalAlpha = 0.2;
     for (let x = 36; x < WIDE; x += 56) {
-      this.box(x, -60, x + 5, HIGH + 60, c['steel-low']);
-      this.box(x + 1.6, -60, x + 3.4, HIGH + 60, c.steel);
+      this.box(x, -60, x + 5, this.high + 60, c['steel-low']);
+      this.box(x + 1.6, -60, x + 3.4, this.high + 60, c.steel);
     }
-    for (let y = 0; y <= HIGH; y += HIGH / 2) this.box(0, y - 2, WIDE, y + 2, c['steel-low']);
+    for (let y = 0; y <= this.high; y += HIGH / 2) this.box(0, y - 2, WIDE, y + 2, c['steel-low']);
     ctx.globalAlpha = 1;
     for (const [x0, x1] of [[-300, 0], [WIDE, WIDE + 300]] as const) {
-      this.box(x0, -200, x1, HIGH + 200, c.ink);
+      this.box(x0, -200, x1, this.high + 200, c.ink);
       const edge = x1 === 0 ? -5 : WIDE;
-      this.box(edge, -200, edge + 5, HIGH + 200, c.steel);
-      this.box(edge + 1.6, -200, edge + 3.4, HIGH + 200, c['steel-low']);
+      this.box(edge, -200, edge + 5, this.high + 200, c.steel);
+      this.box(edge + 1.6, -200, edge + 3.4, this.high + 200, c['steel-low']);
     }
     ctx.save();
-    ctx.translate(WIDE / 2, HIGH * 0.5);
+    ctx.translate(WIDE / 2, this.high * 0.5);
     ctx.scale(1, -1);
     ctx.globalAlpha = 0.16;
     ctx.fillStyle = c.ink;
@@ -435,7 +439,7 @@ export class TowerView extends SiteView {
     if (!at || (s.hid && since === null)) return;
     const { w, h } = DROPS[s.what];
     const [x, y] = [at.x, at.y];
-    if (!at.falling) this.limb([[x, y + h / 2], [x, HIGH + 200]], 0.7, c.rope);
+    if (!at.falling) this.limb([[x, y + h / 2], [x, this.high + 200]], 0.7, c.rope);
     const fill = (x0: number, y0: number, x1: number, y1: number, color: string) => this.box(x + x0, y + y0, x + x1, y + y1, color);
     ctx.strokeStyle = c.ink;
     ctx.lineWidth = 1.2;
@@ -461,7 +465,7 @@ export class TowerView extends SiteView {
     const { ctx, c } = this;
     this.limb([[x + 3, y], [x + wide / 2, y + 14]], 0.45, c.rope);
     this.limb([[x + wide - 3, y], [x + wide / 2, y + 14]], 0.45, c.rope);
-    this.limb([[x + wide / 2, y + 14], [x + wide / 2, HIGH + 200]], 0.5, c.rope);
+    this.limb([[x + wide / 2, y + 14], [x + wide / 2, this.high + 200]], 0.5, c.rope);
     ctx.strokeStyle = c.ink;
     ctx.lineWidth = 1;
     ctx.strokeRect(x, y - 3.4, wide, 3.4);
@@ -491,7 +495,7 @@ export class TowerView extends SiteView {
     ctx.globalAlpha = 0.16 + 0.14 * beat;
     this.dot([x, y], 10 + beat * 1.5, c.spark);
     ctx.globalAlpha = 1;
-    this.limb([[x, y + 7], [x, HIGH + 200]], 0.9, c.ink);
+    this.limb([[x, y + 7], [x, this.high + 200]], 0.9, c.ink);
     this.box(x - 2.9, y + 3, x + 2.9, y + 8, c.ink);
     this.box(x - 2.2, y + 3.7, x + 2.2, y + 7.3, c.warn);
     for (const [wide, color] of [[3.2, c.ink], [1.8, c.metal]] as const) {
@@ -508,7 +512,7 @@ export class TowerView extends SiteView {
   /** Every accident leaves a hat behind. */
   private hats(): void {
     const { now } = this;
-    const { tops } = PLANS[now.floor]!;
+    const { tops } = planHere(now);
     now.hats.forEach((hat, i) => {
       if (!this.rests.has(hat)) this.rests.set(hat, tops.filter((q) => q.loose === null && q.lift === null && !q.gate && q.y <= hat.y + 6 && hat.x >= q.x0 - 1 && hat.x <= q.x1 + 1).reduce<number | null>((a, q) => Math.max(a ?? -99, q.y), null));
       const rest = this.rests.get(hat)!;
@@ -577,13 +581,13 @@ export class TowerView extends SiteView {
     ctx.strokeStyle = 'rgb(255 32 56 / 0.35)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    for (let x = 0; x <= WIDE; x += TILE) [at(x, 0), at(x, HIGH)].forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
-    for (let y = 0; y <= HIGH; y += TILE) [at(0, y), at(WIDE, y)].forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
+    for (let x = 0; x <= WIDE; x += TILE) [at(x, 0), at(x, this.high)].forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
+    for (let y = 0; y <= this.high; y += TILE) [at(0, y), at(WIDE, y)].forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
     ctx.stroke();
     const f = riggerOf(this.now);
     ctx.fillStyle = '#ff2038';
     ctx.font = '12px system-ui, sans-serif';
-    ctx.fillText(`${Math.floor(f.x / TILE)}, ${16 - Math.floor(f.y / TILE)}  t ${this.now.t}`, 60, 20);
+    ctx.fillText(`${Math.floor(f.x / TILE)}, ${this.high / TILE - 1 - Math.floor(f.y / TILE)}  t ${this.now.t}`, 60, 20);
     ctx.restore();
   }
 }
