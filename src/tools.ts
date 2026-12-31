@@ -15,6 +15,8 @@ export interface Tool {
   status: ToolStatus;
   /** The slug of a tool that opens this one. The launcher then only lists it when somebody searches. */
   within?: string;
+  /** Not offered any more: the launcher and the palette leave it out. Its page stays, for whoever has the address. */
+  retired?: true;
 }
 
 export const tools: Tool[] = [
@@ -212,6 +214,7 @@ export const tools: Tool[] = [
     tags: ['frisbee', 'disc golf', 'golf', 'dog', 'throw', 'grab', 'camera', 'body', 'hands', 'kinect', 'game', 'phone', 'gyro', 'swipe', 'gamepad', 'party', 'multiplayer'],
     status: 'beta',
     within: 'bare-hands',
+    retired: true,
   },
   {
     slug: 'near-miss',

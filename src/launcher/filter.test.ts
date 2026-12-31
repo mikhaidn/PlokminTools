@@ -22,6 +22,11 @@ describe('filterTools', () => {
     expect(filterTools([...list, inner], '').map((x) => x.slug)).toEqual(['a', 'b', 'c']);
     expect(filterTools([...list, inner], 'fruit').map((x) => x.slug)).toEqual(['d']);
   });
+  it('never lists a retired tool', () => {
+    const gone = { ...t('d', 'Fruit', ['camera']), retired: true as const };
+    expect(filterTools([...list, gone], '')).toEqual(list);
+    expect(filterTools([...list, gone], 'fruit')).toEqual([]);
+  });
   it('ranks name matches above description matches', () => {
     expect(filterTools(list, 'pdf').map((x) => x.slug)).toEqual(['b', 'c']);
   });

@@ -52,7 +52,7 @@ function globalCommands(): Command[] {
       },
     },
     ...tools
-      .filter((t) => t.status !== 'planned' && !location.pathname.endsWith(`/tools/${t.slug}/`))
+      .filter((t) => t.status !== 'planned' && !t.retired && !location.pathname.endsWith(`/tools/${t.slug}/`))
       .map((t): Command => ({ id: t.slug, title: `Open ${t.name}`, run: () => void location.assign(toolHref(t.slug)) })),
   ];
 }

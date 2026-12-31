@@ -1,5 +1,7 @@
 # Fetch
 
+> **Retired for now**, because throwing doesn't work well enough. The list of tools, the command palette, Bare Hands and the Game Lobby leave it out, and its page still opens for whoever has the address. To offer it again, take `retired` out of its entries in `src/tools.ts` and `tools/lobby/games.ts`.
+
 Frisbee golf in a birch wood, with a dog that runs after every disc. You take a disc out of the air with your bare hand and throw it at the basket.
 
 One or two people, for 3, 6 or 9 holes. Two play the same hole at the same time, each in a wood of their own, so nobody waits for a turn. The fewest throws win.

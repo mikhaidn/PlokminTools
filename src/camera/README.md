@@ -1,6 +1,6 @@
 # Playing with your body
 
-`src/camera/` finds people in the big screen's own camera, and tells games where their hands and the rest of them are. It knows no game's rules. [Windfall](../../tools/windfall/), [Long Gone](../../tools/long-gone/), [Fetch](../../tools/fetch/) and [Mini Golf](../../tools/mini-golf/) are the examples, and [Bare Hands](../../tools/bare-hands/) is the room they are all played in.
+`src/camera/` finds people in the big screen's own camera, and tells games where their hands and the rest of them are. It knows no game's rules. [Windfall](../../tools/windfall/), [Long Gone](../../tools/long-gone/) and [Mini Golf](../../tools/mini-golf/) are the examples, with [Fetch](../../tools/fetch/), which is retired for now, and [Bare Hands](../../tools/bare-hands/) is the room they are all played in.
 
 Pictures never leave the device that takes them. They go to a worker on the same device (MediaPipe's pose landmarker, the light model), which answers with 33 points for each person. The library, the model and nothing else are downloaded, about 10 MB, the first time somebody turns a camera on. The service worker keeps them after that, so it works offline.
 
