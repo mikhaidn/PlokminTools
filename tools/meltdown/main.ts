@@ -86,6 +86,7 @@ function start(): void {
     if (climb.top) startOver();
     void navigator.wakeLock?.request('screen').catch(() => undefined);
     level = null;
+    sure = false;
     playing = true;
     origin = performance.now() - done * TICK * 1000;
     show();
@@ -133,7 +134,13 @@ function start(): void {
         if (!a || !(n >= LEAST && n <= MOST)) throw new Error(`Give a number from ${LEAST} to ${MOST}`);
         setSensitivity(n);
       } },
-      { id: 'start-over', title: 'Back to the meadow, from nothing', run: startOver },
+      { id: 'start-over', title: 'Back to the meadow, from nothing', run: () => {
+        if (sure || climb.top || climb.best < 1) return startOver();
+        pause();
+        sure = true;
+        show();
+        return `Do that again to give up ${metres(climb.best)}`;
+      } },
       { id: 'mute', title: 'Sound on or off', run: () => (toggleMute() ? 'Sound off' : 'Sound on') },
     ],
     {
@@ -187,11 +194,6 @@ function start(): void {
   let call: { title: string; detail: string; until: number } | null = null;
   let sure = false;
   const again = $('#again');
-  again.addEventListener('click', () => {
-    if (sure) return startOver();
-    sure = true;
-    show();
-  });
   const [scheme, slider] = [$('#scheme'), $<HTMLInputElement>('#sensitivity input')];
   scheme.addEventListener('change', (e) => choose((e.target as HTMLInputElement).value as Controls));
   slider.addEventListener('input', () => setSensitivity(Number(slider.value)));
