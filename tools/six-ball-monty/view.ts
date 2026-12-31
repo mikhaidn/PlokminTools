@@ -3,7 +3,7 @@ import { Balls, lookOf, type Look } from './balls.ts';
 import { paintHall, type Owner } from './hall.ts';
 import { across, down, hall, HEAD, RAIL, ROOM, TABLE_H, TABLE_W, upClose, type Place } from './layout.ts';
 import { FLIGHT, type Kind, type MatchEvent } from './match.ts';
-import { chances, EIGHT, HIGH, landing, restAt, ROW, rowOf, slots, taken, WIDE, xOf, type Piece, type Shape } from './rack.ts';
+import { chances, EIGHT, HIGH, restAt, ROW, rowOf, slots, taken, WIDE, xOf, type Piece, type Shape } from './rack.ts';
 import { coming, dealtAt, heightOf, POP_TICKS, SHAPE_TICKS, SWITCH_TICKS, MS_PER_TICK, type Table } from './table.ts';
 import { ordinal, SHAPE_NAMES } from './text.ts';
 
@@ -75,7 +75,6 @@ class TableView {
   private readonly sprites = new Map<number, Sprite>();
   private shards: Shard[] = [];
   private hand: Hand | null = null;
-  private ghost: { key: string; board: unknown; spots: readonly number[] } = { key: '', board: null, spots: [] };
   private marks: { board: unknown; list: ReturnType<typeof chances> } = { board: null, list: [] };
 
   constructor(private readonly look: Look, private readonly balls: Balls) {}
@@ -142,8 +141,7 @@ class TableView {
     const quick = calm.matches ? 1 : 1 - Math.exp(-scene.ms / 32);
     h.angle += (h.turn - h.angle) * quick;
     h.x += (piece.x - h.x) * quick;
-    const rest = restAt(t.board, piece.x, piece.turn);
-    const y = Math.max(rest, piece.y - (scene.waiting ? 0 : scene.speed * scene.part));
+    const y = t.phase === 'falling' ? Math.max(restAt(t.board, piece.x, piece.turn), piece.y - (scene.waiting ? 0 : scene.speed * scene.part)) : piece.y;
     // The middle of the three, wherever its corners are.
     h.y = y + (piece.turn % 2 ? 2 / 3 : 1 / 3);
     this.hand = h;
@@ -165,7 +163,8 @@ class TableView {
   draw(g: CanvasRenderingContext2D, seen: Seen, scene: Scene): void {
     const { look, balls } = this;
     const { table: t } = seen;
-    const playing = t.phase === 'falling' && t.piece !== null && !scene.over;
+    const held = t.piece !== null && t.phase !== 'out' && !scene.over;
+    const playing = held && t.phase === 'falling';
     this.follow(t, scene.ms);
 
     g.save();
@@ -174,8 +173,8 @@ class TableView {
     g.clip();
     this.drawDanger(g, t, scene);
     if (playing) this.drawMarks(g, t);
-    const hand = playing ? this.carry(t, t.piece!, scene) : null;
-    if (hand) this.drawGhost(g, t, t.piece!);
+    const hand = held ? this.carry(t, t.piece!, scene) : null;
+    if (playing) this.drawGhost(g, t, t.piece!);
     const lit = new Set(taken(t.board, t.groups));
     const [glow, k] = [t.groups.some((x) => x.shape), t.clock];
     t.board.forEach((ball, i) => {
@@ -193,7 +192,7 @@ class TableView {
     if (glow) this.drawOutlines(g, t);
     if (hand) {
       const corners = this.corners(hand);
-      this.rack(g, corners, seen.colour);
+      this.rack(g, corners, playing ? seen.colour : look.danger);
       corners.forEach(([x, y], n) => balls.draw(g, t.piece!.colours[n]!, x, y, 0.97));
     }
     for (const p of this.shards) {
@@ -230,15 +229,13 @@ class TableView {
     }
   }
 
-  /** Where the three would end up. */
+  /** Where the three would touch down, still together. What rolls away from there is for the player to see coming. */
   private drawGhost(g: CanvasRenderingContext2D, t: Table, piece: Piece): void {
-    const key = `${piece.id}/${piece.x}/${piece.turn}/${t.lean}`;
-    if (this.ghost.key !== key || this.ghost.board !== t.board) this.ghost = { key, board: t.board, spots: landing(t.board, piece, t.lean) };
-    this.ghost.spots.forEach((i, k) => {
-      const [x, y] = [across(xOf(i)), down(rowOf(i))];
+    const y = restAt(t.board, piece.x, piece.turn);
+    slots(piece.turn).forEach(([dx, dy], k) => {
       g.fillStyle = g.strokeStyle = this.look.balls[piece.colours[k]!]!;
       g.beginPath();
-      g.arc(x, y, 0.4, 0, 7);
+      g.arc(across(piece.x + dx), down(y + dy), 0.4, 0, 7);
       g.globalAlpha = 0.28;
       g.fill();
       g.globalAlpha = 1;
@@ -335,6 +332,10 @@ class TableView {
       this.say(g, 'Winner', '', middle.x, middle.y, 2.2 + 0.08 * Math.sin(tick / 10), 1, this.look.brass);
     } else if (t.phase === 'switching') {
       this.say(g, 'The switch!', '', middle.x, middle.y, 1.75, clamp(t.clock / 8), this.look.brass);
+    } else if (t.phase === 'rolling' && t.piece && !over) {
+      // Clear of the piece itself.
+      const y = down(t.piece.y) + (t.piece.y > 3 ? 1.7 : -2.6);
+      this.say(g, 'Locked in!', '', middle.x, y, 1.3, clamp(t.clock / 8), this.look.cream);
     } else if (t.phase === 'popping') {
       const best = t.groups.find((group) => group.shape) ?? t.groups[0]!;
       const spots = best.shape ? best.outline : best.spots;

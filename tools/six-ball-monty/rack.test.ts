@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { table } from './fixtures.ts';
-import { chances, clear, EIGHT, EMPTY, FORMS, groupsOf, HIGH, landing, LAST_X, release, restAt, roll, rollOut, ROWS, rowOf, slots, SPAN, spot, SPOTS, taken, TOUCHING, xOf, type Board, type Piece } from './rack.ts';
+import { chances, clear, EIGHT, EMPTY, FORMS, groupsOf, HIGH, LAST_X, release, restAt, roll, rollOut, ROWS, rowOf, slots, SPAN, spot, SPOTS, taken, TOUCHING, xOf, type Board, type Piece } from './rack.ts';
 
 const seen = (board: Board) => SPOTS.filter((i) => board[i]).map((i) => `${xOf(i)},${rowOf(i)}:${board[i]!.c}`);
 const piece = (x: number, turn: number, y: number = HIGH): Piece => ({ colours: [0, 1, 2], id: 900, x, y, turn });
@@ -46,6 +46,11 @@ describe('rolling', () => {
 });
 
 describe('three in hand', () => {
+  /** Where they end up on a bare cushion, one after the other. */
+  const landing = (p: Piece) => {
+    const after = rollOut(release(EMPTY, { ...p, y: 0 }), 1);
+    return [0, 1, 2].map((k) => after.findIndex((b) => b?.id === p.id + k)).map((i) => [xOf(i), rowOf(i)]);
+  };
   it('turn clockwise by sixths, and come round again', () => {
     expect(slots(0)).toEqual([[0, 1], [1, 0], [-1, 0]]);
     expect(slots(1)).toEqual([[1, 1], [0, 0], [-1, 1]]);
@@ -60,9 +65,9 @@ describe('three in hand', () => {
     expect(restAt(two, 1, 0)).toBe(0);
   });
   it('stay together where they fit, and roll apart where they don’t', () => {
-    expect(landing(EMPTY, piece(3, 0), 1).map((i) => [xOf(i), rowOf(i)])).toEqual([[3, 1], [4, 0], [2, 0]]);
+    expect(landing(piece(3, 0))).toEqual([[3, 1], [4, 0], [2, 0]]);
     // Point down on a bare cushion: the point lands, and the other two roll off it.
-    expect(landing(EMPTY, piece(4, 1), 1).map((i) => [xOf(i), rowOf(i)])).toEqual([[6, 0], [4, 0], [2, 0]]);
+    expect(landing(piece(4, 1))).toEqual([[6, 0], [4, 0], [2, 0]]);
   });
   it('are always let go inside the table and clear of what is there', () => {
     const board = rollOut(table('012340123', '34012340', '.0123...'), 1);

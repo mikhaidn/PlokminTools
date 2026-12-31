@@ -40,6 +40,7 @@
           <div class="setup stack">
             <h2 id="panel-title"></h2>
             <p id="panel-text" class="muted"></p>
+            <table id="results" class="results" aria-label="How the last game went" hidden></table>
             <ul class="shapes" aria-label="Shapes and what they send">
               <li><svg viewBox="0 0 60 44" aria-hidden="true"><g class="three"><circle cx="30" cy="8" r="7" /><circle cx="22" cy="22" r="7" /><circle cx="38" cy="22" r="7" /><circle cx="14" cy="36" r="7" /><circle cx="30" cy="36" r="7" /><circle cx="46" cy="36" r="7" /></g></svg><strong>Triangle</strong><span id="power-triangle"></span></li>
               <li><svg viewBox="0 0 100 44" aria-hidden="true"><g class="one"><circle cx="10" cy="22" r="7" /><circle cx="26" cy="22" r="7" /><circle cx="42" cy="22" r="7" /><circle cx="58" cy="22" r="7" /><circle cx="74" cy="22" r="7" /><circle cx="90" cy="22" r="7" /></g></svg><strong>Line</strong><span id="power-line"></span></li>
@@ -116,6 +117,7 @@
         </div>
         <button id="pad-start" class="btn btn-primary pad-main" type="button" data-cmd="start" hidden>Rack ’em</button>
         <ol id="pad-who" class="who" aria-label="Players" hidden></ol>
+        <table id="pad-results" class="results" aria-label="How the last game went" hidden></table>
         <ul class="how">
           <li><strong>Slide</strong> to move</li>
           <li><strong>Tap</strong> to turn. The left half turns it back</li>

@@ -129,12 +129,6 @@ export function release(board: Board, { colours, id, x, y, turn }: Piece): Board
   return next;
 }
 
-/** Where the three would end up if they were dropped now. */
-export function landing(board: Board, piece: Piece, lean: Side): readonly number[] {
-  const after = rollOut(release(board, { ...piece, y: restAt(board, piece.x, piece.turn) }), lean);
-  return [0, 1, 2].map((k) => after.findIndex((b) => b?.id === piece.id + k));
-}
-
 // ---------- Six of a colour ----------
 
 export const SHAPES = ['triangle', 'line', 'hexagon'] as const;

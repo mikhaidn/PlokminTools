@@ -35,9 +35,9 @@ it('nonsense from the screen is nothing', () => {
   for (const part of bad) expect(readMatch({ ...good, sides: [{ ...side, table: { ...side!.table, ...part } }] })).toBeNull();
   for (const more of [{ phase: 'later' }, { pace: 'warp' }, { sides: [] }, { sides: [{ ...side, kind: 'dog' }] }, { tick: 0.5 }]) expect(readMatch({ ...good, ...more })).toBeNull();
 
-  const view = { k: 'view', player: 1, players: 2, names: ['Ana', null], shared: false };
+  const view = { k: 'view', player: 1, players: 2, names: ['Ana', null], shared: false, results: [{ name: 'Ana', player: 0, place: 1, wins: 3, popped: 40, shapes: 2, sent: 10, chain: 3 }, { name: 'Monty', player: null, place: 2, wins: 0, popped: 6, shapes: 0, sent: 0, chain: 1 }] };
   expect(readToPhone(view)).toEqual(view);
-  for (const more of [{ player: 8 }, { names: 'Ana' }, { names: [5] }, { shared: 1 }]) expect(readToPhone({ ...view, ...more })).toBeNull();
+  for (const more of [{ player: 8 }, { names: 'Ana' }, { names: [5] }, { shared: 1 }, { results: null }, { results: [{ ...view.results[0], wins: -1 }] }, { results: [{ ...view.results[0], player: 9 }] }]) expect(readToPhone({ ...view, ...more })).toBeNull();
   for (const data of [null, 5, 'view', {}, { k: 'pong', at: 1 }, { k: 'feel', force: 2 }]) expect(readToPhone(data)).toBeNull();
 
   for (const input of [{ k: 'stop' }, { k: 'act', player: 7, act: { do: 'drop' } }, { k: 'start', kinds: ['person', 'monty'], pace: 'easy', seed: 3 }]) expect(readInput(input)).toEqual(input);
