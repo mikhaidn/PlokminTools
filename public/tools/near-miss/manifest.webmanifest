@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Plokmin Near Miss",
+  "short_name": "Near Miss",
+  "description": "A brutally hard climb up an unfinished tower, one deadly floor at a time.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e0e11",
+  "theme_color": "#1c2230",
+  "icons": [
+    { "src": "../../icons/near-miss.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "../../icons/near-miss-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../../icons/near-miss-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
