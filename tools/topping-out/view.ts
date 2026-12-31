@@ -60,26 +60,26 @@ const SKINS = ['skin-1', 'skin-2', 'skin-3', 'skin-4'] as const;
 
 export class SiteView {
   private readonly canvas: HTMLCanvasElement;
-  private readonly ctx: CanvasRenderingContext2D;
+  protected readonly ctx: CanvasRenderingContext2D;
   /** Every stage has its own hour of the day. */
   private readonly hours: Record<StageId, Colors>;
   private stage: StageId = 'slab';
-  private c: Colors;
-  private readonly players: readonly string[];
-  private w = 0;
-  private h = 0;
+  protected c: Colors;
+  protected readonly players: readonly string[];
+  protected w = 0;
+  protected h = 0;
   private ratio = 1;
   /** Pixels at the bottom under somebody's thumbs, or under the cards of a crowd. */
   floor = 0;
   /** Shows this much more of the site, where thumbs cover its sides. */
   room = 1;
   private edge = siteFor(2).edge;
-  private cam = { x: 0, y: 26, wide: 230 };
-  private scale = 1;
-  private shake = 0;
+  protected cam = { x: 0, y: 26, wide: 230 };
+  protected scale = 1;
+  protected shake = 0;
   private layers: HTMLCanvasElement[] = [];
   private bits: Bit[] = [];
-  private flashes: Flash[] = [];
+  protected flashes: Flash[] = [];
   private readonly poses: (Pose | null)[] = Array.from({ length: MOST }, () => null);
   /** How far each is drawn from where they are, after history was rewritten. It fades. */
   private readonly off: P[] = Array.from({ length: MOST }, () => [0, 0]);
@@ -156,7 +156,7 @@ export class SiteView {
     }
   }
 
-  private puff(x: number, y: number, vx: number, vy: number, size: number, color: string, life: number, fall: number): void {
+  protected puff(x: number, y: number, vx: number, vy: number, size: number, color: string, life: number, fall: number): void {
     if (this.bits.length < 160) this.bits.push({ x, y, vx, vy, size, color, life, full: life, fall });
   }
 
@@ -209,7 +209,7 @@ export class SiteView {
   }
 
   /** Keeps everybody in the picture, without showing much of what is past the edge. */
-  private look(f: Frame, spots: readonly P[]): void {
+  protected look(f: Frame, spots: readonly P[]): void {
     const { edge, floors } = f.to.site;
     const { half } = floors[SLAB]!;
     const aspect = this.w / Math.max(1, this.h - this.floor);
@@ -312,7 +312,7 @@ export class SiteView {
     });
   }
 
-  private site(site: Site, time: number): void {
+  protected site(site: Site, time: number): void {
     const { ctx, c } = this;
     const line = (x0: number, y0: number, x1: number, y1: number, color: string, width: number) => {
       ctx.strokeStyle = color;
@@ -460,7 +460,7 @@ export class SiteView {
     }
   }
 
-  private limb(points: readonly P[], width: number, color: string): void {
+  protected limb(points: readonly P[], width: number, color: string): void {
     const { ctx } = this;
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
@@ -530,7 +530,7 @@ export class SiteView {
     this.dot(front[1], 1.25, c.glove);
   }
 
-  private dot([x, y]: P, r: number, color: string): void {
+  protected dot([x, y]: P, r: number, color: string): void {
     const { ctx } = this;
     ctx.fillStyle = color;
     ctx.beginPath();
@@ -601,7 +601,7 @@ export class SiteView {
     ctx.fillRect(Math.min(x, x + face * 2.4), y + 0.1, 2.4, 1.2);
   }
 
-  private cable(s: Fighter, j: Joints, site: Site): void {
+  protected cable(s: Fighter, j: Joints, site: Site): void {
     const { ctx, c } = this;
     const hand = j.arms[0][1];
     const long = 30 * clamp((WINCH.until + 4 - s.t) / 14);
