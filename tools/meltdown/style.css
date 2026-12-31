@@ -1,0 +1,174 @@
+/* The mountain has its own light in both themes; everything around it uses the tokens. Read once, by view.ts. */
+.stage {
+  --md-ink: #1d2a44;
+  --md-sky: #6fb7d8;
+  --md-haze: #fbe6bd;
+  --md-sky-high: #2c4a86;
+  --md-haze-high: #b9cdec;
+  --md-sun: #fff4cf;
+  --md-far: #c4dccf;
+  --md-mid: #9cc5b1;
+  --md-near: #74a88f;
+  --md-far-high: #93abd6;
+  --md-mid-high: #7690c4;
+  --md-near-high: #5a74ab;
+  --md-soil: #8a5f41;
+  --md-grass: #79b04c;
+  --md-rock: #7e8296;
+  --md-rock-low: #5f6379;
+  --md-rock-lit: #a7abbb;
+  --md-wood: #b9783f;
+  --md-wood-low: #7b4a27;
+  --md-wood-lit: #d9a064;
+  --md-snow: #ffffff;
+  --md-snow-low: #cfdcec;
+  --md-ice: #7fcdea;
+  --md-ice-lit: #d3f3fc;
+  --md-steel: #55617c;
+  --md-steel-lit: #aebacb;
+  --md-carrot: #ff7f32;
+  --md-scarf: #e2433f;
+  --md-scarf-low: #b32f33;
+  --md-bucket: #3f8f8a;
+  --md-leaf: #3f7d4a;
+  --md-leaf-low: #2c5e40;
+  --md-petal: #ffd23f;
+  --md-petal-2: #f4f2ff;
+  --md-light: #ffe9a8;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.stage[data-phase='play'][data-hand='mouse'] {
+  cursor: crosshair;
+}
+
+/* ---------- On the way ---------- */
+.altitude {
+  position: absolute;
+  top: var(--space-3);
+  left: max(var(--space-3), env(safe-area-inset-left));
+  display: grid;
+  margin: 0;
+  color: var(--md-snow);
+  text-shadow: 0 1px 0 var(--md-ink), 0 0 10px rgb(29 42 68 / 0.75);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.altitude[hidden] {
+  display: none;
+}
+.altitude strong {
+  font-size: clamp(1.75rem, 5vw, 2.75rem);
+  font-weight: 750;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.altitude span {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.stage .call {
+  top: 16%;
+  width: max-content;
+  max-width: 90vw;
+  text-align: center;
+  white-space: normal;
+}
+.stage .call[hidden] {
+  display: none;
+}
+.level {
+  position: absolute;
+  right: max(var(--space-4), env(safe-area-inset-right));
+  bottom: max(var(--space-5), env(safe-area-inset-bottom));
+  height: 60px;
+  padding-inline: var(--space-5);
+  font-size: var(--text-md);
+  touch-action: manipulation;
+}
+.level[hidden] {
+  display: none;
+}
+
+/* ---------- Between climbs ---------- */
+.stage .panel {
+  grid-template-columns: minmax(0, 460px);
+  touch-action: auto;
+}
+.stage .panel[hidden] {
+  display: none;
+}
+.starts {
+  flex-wrap: wrap;
+}
+.scheme {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.scheme[hidden] {
+  display: none;
+}
+.scheme legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.scheme label {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-height: 60px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.scheme label:has(:checked) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.scheme label:has(:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+.scheme input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.scheme span {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.sensitivity {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.sensitivity[hidden] {
+  display: none;
+}
+.sensitivity input {
+  width: 100%;
+  min-height: 32px;
+  accent-color: var(--accent);
+}
+@media (pointer: coarse) {
+  .app-header #pause kbd,
+  .start kbd {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .stage .call {
+    top: var(--space-2);
+    max-width: 60vw;
+  }
+}
