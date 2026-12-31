@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Rollback } from '../../src/motion/rollback.ts';
 import { GAMES } from '../lobby/games.ts';
-import { bend, HANG, initialFight, knockback, SHIELD, stepFight, type Fight } from './fight.ts';
+import { bend, BUILDS, HANG, initialFight, knockback, SHIELD, stepFight, type Fight } from './fight.ts';
 import { MOVES } from './moves.ts';
 import { bit, REST, STOCKS, type Input, type Kind, type Pad, type Player } from './rules.ts';
 import { pad, Ring } from './fight-testing.ts';
@@ -71,6 +71,54 @@ describe('getting around', () => {
     const r = new Ring().hold(pad(0.4), 10);
     expect(r.me.act).toBe('walk');
     expect(r.me.vx).toBeLessThan(0.6);
+  });
+
+  /** The stick goes over to `to` in this many ticks, and stays. */
+  const over = (r: Ring, to: number, ticks: number, stay = 40) => {
+    for (let i = 1; i <= ticks; i++) r.hold(pad((to * i) / ticks));
+    return r.hold(pad(to), stay);
+  };
+  it('never runs without a smash, however far the stick is and for however long', () => {
+    for (const ticks of [6, 10, 30]) {
+      const r = over(new Ring().put(0, { x: -60 }).put(1, { x: 66 }), 1, ticks);
+      expect(r.me.act, `${ticks}`).toBe('walk');
+      expect(r.me.vx).toBeCloseTo(BUILDS.rigger.walk);
+    }
+    expect(over(new Ring().put(0, { x: -60 }).put(1, { x: 66 }), 1, 2, 5).me.act).toBe('dash');
+  });
+
+  it('doesn’t run out of a walk until the stick has been back in the middle', () => {
+    const r = new Ring().put(0, { x: -60 }).put(1, { x: 66 }).hold(pad(0.5), 12).hold(pad(1), 20);
+    expect(r.me.act).toBe('walk');
+    expect(r.hold(REST).hold(pad(1), 2).me.act).toBe('dash');
+    // On glass, the middle and the smash come in the same tick.
+    const thumb = new Ring().hold(pad(0.5), 12).step({ k: 'pad', player: 0, pad: REST }, { k: 'pad', player: 0, pad: pad(1) });
+    expect(thumb.me.act).toBe('dash');
+  });
+
+  it('stops at the edge on a gentle walk, and goes over with the stick all the way', () => {
+    const edge = FLOORS[SLAB]!.half;
+    const near = () => new Ring().put(0, { x: edge - 12 }).put(1, { x: -40 });
+    expect(near().hold(pad(0.5), 60).me).toMatchObject({ act: 'walk', x: edge });
+    const over60 = over(near(), 1, 10, 30).me;
+    expect(over60.floor).toBeNull();
+    expect(over60.x).toBeGreaterThan(edge);
+  });
+
+  it('walks on after landing with the stick still over, and runs when it is smashed just before', () => {
+    const inTheAir = () => new Ring().put(0, { x: -50, y: 12, floor: null, act: 'air' }).put(1, { x: 66 });
+    const landed = (r: Ring) => r.until((q) => q.me.floor !== null).hold(pad(1), 6).me.act;
+    expect(landed(inTheAir().hold(pad(1)))).toBe('walk');
+    const late = inTheAir();
+    while (late.me.y > 3) late.step();
+    expect(landed(late.hold(pad(1)))).toBe('dash');
+  });
+
+  it('turns round out of a run when smashed back, and only walks back when not', () => {
+    const running = () => new Ring().put(0, { x: -40 }).put(1, { x: 66 }).hold(pad(1), 22);
+    expect(running().me.act).toBe('run');
+    expect(running().hold(pad(-1), 14).me).toMatchObject({ act: 'dash', face: -1 });
+    expect(over(running(), -1, 10, 20).me).toMatchObject({ act: 'walk', face: -1 });
   });
 
   it('turns a dash round without stopping first', () => {

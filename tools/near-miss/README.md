@@ -3,7 +3,7 @@
 A brutally hard climb up an unfinished tower, for one. You are the Rigger or the Glazier from [Topping Out](../topping-out/README.md), with everything they can do, and nobody to fight: only a floor that wants them dead. Get to the hook and it takes you up to the next one.
 
 - **Every trap is the same every time.** What got you once will be there again, at the same moment.
-- **An accident costs half a second.** Any press makes it less. A direction you are still holding counts from the first tick.
+- **An accident costs half a second.** Any press makes it less. A direction you are still holding counts from the first tick, as a walk. Let go and push again while you wait, and it is a run.
 - **While you flash, nothing can hurt you.** A dodge goes through saws, nails and live wires.
 - What can be hit is smaller than what is drawn, for you and for everything sharp.
 
@@ -11,13 +11,16 @@ The sign counts floors since the last accident. Floors open one by one, for both
 
 | | Keyboard | Gamepad | Phone |
 | --- | --- | --- | --- |
-| Move | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows | Left stick or cross | Left thumb |
+| Walk | A direction with <kbd>Shift</kbd> | Left stick, tilted | Left thumb, slid |
+| Run | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows | Left stick, smashed, or the cross | Left thumb, flicked |
 | Jump, and once more in the air | <kbd>Space</kbd>, a tap for a hop | X or Y | As in Topping Out |
 | Dodge | <kbd>E</kbd> or <kbd>I</kbd> and a direction | LB or a trigger | Shield, swiped |
 | Kick off a wall, Glazier only | Away from it and <kbd>Space</kbd> | Away and X or Y | Away and Jump |
 | Winch or torch, from floor 5 | Up and <kbd>G</kbd> or <kbd>K</kbd> | Up and B | Special, swiped up |
 | Slip, Glazier only, from floor 5 | Sideways and <kbd>G</kbd> or <kbd>K</kbd> | Sideways and B | Special, swiped sideways |
 | Rivet or laser, from floor 5 | <kbd>G</kbd> or <kbd>K</kbd> | B | Special, tapped |
+
+Running takes a smash, as in Topping Out: after landing with the direction still held you walk, until you let go and press it again.
 
 On a phone the buttons are where you put them in Topping Out: the layout you chose there counts here too.
 

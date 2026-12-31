@@ -66,6 +66,9 @@ export class MoveThumb {
   private points: Point[] = [];
   /** Where the stick's middle is. It comes along behind the thumb. */
   private middle: { x: number; y: number } | null = null;
+  /** What the stick said last. */
+  private lean = 0;
+  private rise = 0;
   /** After a jump the thumb is high up without meaning "up". */
   private spent = false;
   private leap: { from: number; top: number; last: number; pressed: number } | null = null;
@@ -93,7 +96,7 @@ export class MoveThumb {
     this.points = [{ x, y, t }];
     this.middle = { x, y };
     this.spent = false;
-    this.slid = 0;
+    this.slid = this.lean = this.rise = 0;
     this.swing = { way: 0, x, turned: -Infinity };
   }
 
@@ -111,7 +114,9 @@ export class MoveThumb {
     m.y = clamp(m.y, y - FEEL.tall, this.spent ? Infinity : y + FEEL.tall);
     const high = (m.y - y) / FEEL.tall;
     if (high < 0.3) this.spent = false;
-    this.tell(STICK, { ...REST, x: fine((x - m.x) / FEEL.reach), y: this.spent ? 0 : fine(high) }, t);
+    this.lean = fine((x - m.x) / FEEL.reach);
+    this.rise = this.spent ? 0 : fine(high);
+    this.tell(STICK, { ...REST, x: this.lean, y: this.rise }, t);
   }
 
   /** Time passes, whether or not the thumb moves. */
@@ -161,6 +166,8 @@ export class MoveThumb {
     const from = this.since(t, FLICK.over);
     const [dx, dy] = [x - from.x, y - from.y];
     if (Math.abs(dx) < FLICK.far || Math.abs(dx) < Math.abs(dy) * 1.3 || this.speed(t).x * Math.sign(dx) < FLICK.speed) return;
+    // Thumbs don't go back to the middle first, as a stick has to, so this says it for them.
+    if (this.lean * Math.sign(dx) < 0.95) this.tell(STICK, { ...REST, y: this.rise }, t);
     this.middle!.x = x - Math.sign(dx) * FEEL.reach;
   }
 

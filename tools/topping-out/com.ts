@@ -97,6 +97,8 @@ export function ideaFor(s: Fight, player: Player, skill: Skill, roll: Roll): Ide
   if (grounded && me.floor !== SLAB && high < -10) return far < 40 ? lean({ y: -1 }, 180) : lean({ x: to }, 200);
   // Now and then over the top instead of along the floor.
   if (grounded && far > 18 && far < 60 && roll() < 0.18) return { pad: push({ x: to }, 'jump'), ms: 120 };
+  // Running takes a smash like anybody else's, and that begins in the middle.
+  if (grounded && far > 32 && me.act !== 'dash' && me.act !== 'run' && Math.abs(me.pad.x) > 0.3) return lean({}, 25);
   return lean({ x: far > 32 ? to : far > 13 ? to * 0.6 : -to * 0.6 }, 90);
 }
 

@@ -136,10 +136,16 @@ describe('an accident', () => {
     const again = run(lost, DEAD);
     expect(again.t).toBe(0);
     expect(again.trips.every((t) => t === -1)).toBe(true);
-    // The thumb is still over to the right.
-    const twice = until(again, (c) => c.phase === 'dead');
+    const twice = until(stepClimb(stepClimb(again, [pad({})]), [RIGHT]), (c) => c.phase === 'dead');
     expect(twice).toMatchObject({ how: 'bucket', falls: 2 });
-    expect(twice.hats[1]).toEqual(lost.hats[0]);
+  });
+
+  it('lets whoever only held on walk, and whoever pushed again in between run', () => {
+    const held = run(lost, DEAD + 3);
+    expect(riggerOf(held)).toMatchObject({ act: 'walk', face: 1 });
+    const again = run(stepClimb(run(lost, 5), [pad({})]), DEAD - 6 + 3, [RIGHT]);
+    expect(again.phase).toBe('play');
+    expect(riggerOf(again).act).toBe('dash');
   });
 
   it('ends a row of floors without one', () => {

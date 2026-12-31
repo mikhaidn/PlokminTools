@@ -29,7 +29,7 @@ It is in the [Game Lobby](../lobby/README.md) too, with room for everybody in th
 
 | | Phone | Keyboard | Second player | Gamepad |
 | --- | --- | --- | --- | --- |
-| Move | Left thumb: slide to walk, flick to dash | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Arrows | Left stick or cross |
+| Move | Left thumb: slide to walk, flick to run | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, with left <kbd>Shift</kbd> to walk | Arrows, with right <kbd>Shift</kbd> to walk | Left stick: tilt to walk, smash to run. The cross always runs |
 | Hit | Hit, tapped or swiped | <kbd>F</kbd> or <kbd>J</kbd> | <kbd>,</kbd> | A |
 | Special | Special, tapped or swiped | <kbd>G</kbd> or <kbd>K</kbd> | <kbd>.</kbd> | B |
 | Heavy hit | Hit, swiped. Kept down, it winds up | A direction and Hit at once | A direction and Hit at once | Right stick |
@@ -37,6 +37,7 @@ It is in the [Game Lobby](../lobby/README.md) too, with room for everybody in th
 | Shield | Shield, held. Swiped, it rolls or dodges | <kbd>E</kbd> or <kbd>I</kbd> | <kbd>'</kbd> | LB or a trigger |
 | Grab | Grab, or swipe Shield up | <kbd>H</kbd> or <kbd>L</kbd> | <kbd>/</kbd> | RB |
 
+- **Running takes a smash:** the stick has to go from the middle to the side in one quick move, about two frames. Tilted any slower it is a walk, however far it goes and for however long, until it has been back in the middle. So whoever lands with the stick still over walks on, and smashes it again to run. A gentle walk stops at an edge, and one with the stick all the way goes over. A key is always a smash.
 - **Hit** changes with the stick, and again in the air. A direction and Hit at the same moment is a heavy hit. Hold it on the ground to wind it up.
 - **Holding somebody,** Hit or Grab is a knee, and any direction throws them.
 - **On a phone,** the direction is where you swipe the button. The left thumb is free to go somewhere else. For a lighter hit that way, lean the left thumb and tap.

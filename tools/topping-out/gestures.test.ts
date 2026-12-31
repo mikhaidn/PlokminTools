@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FEEL, LEAP, MoveThumb, PressThumb, STICK, type Hand } from './gestures.ts';
+import { Ring } from './fight-testing.ts';
 import { bit, REST, type Pad } from './rules.ts';
 
 let said: { hand: Hand; pad: Pad; at: number }[] = [];
@@ -40,6 +41,40 @@ describe('the thumb that moves', () => {
     draw([...out, ...line(24, 0, 2).reverse(), [90, 400]], false);
     expect(sticks()).toContain(1);
     expect(sticks().at(-1)).toBe(-1);
+  });
+
+  it('goes through the middle on a flick out of a walk, and not when it only slides further', () => {
+    const walk = line(24, 0, 30);
+    const [x] = walk.at(-1)!;
+    draw([...walk, [x + 14, 400], [x + 30, 400]], false);
+    const flick = sticks().lastIndexOf(0);
+    expect(flick).toBeGreaterThan(20);
+    expect(sticks()[flick + 1]).toBe(1);
+    said = [];
+    draw(line(80, 0, 40), false);
+    expect(sticks().at(-1)).toBe(1);
+    expect(sticks().lastIndexOf(0)).toBeLessThan(5);
+  });
+
+  it('walks for as long as it slides, at every speed below a flick, and runs on a flick', () => {
+    /** What a thumb that goes 80 pixels in so many frames makes of a fighter, at their fastest. */
+    const does = (points: Parameters<typeof draw>[0]) => {
+      said = [];
+      draw(points, false);
+      const r = new Ring().put(0, { x: -60 }).put(1, { x: 66 });
+      const acts = new Set<string>();
+      for (let tick = 0; tick < points.length + 12; tick++) {
+        r.step(...said.filter((s) => Math.floor((s.at - 1000) / FRAME + 0.01) === tick).map((s) => ({ k: 'pad' as const, player: 0, hand: s.hand, pad: s.pad })));
+        acts.add(r.me.act);
+      }
+      return acts.has('dash') || acts.has('run') ? 'runs' : acts.has('walk') ? 'walks' : 'stands';
+    };
+    for (const frames of [10, 16, 30, 60]) expect(does(line(80, 0, frames)), `${frames}`).toBe('walks');
+    for (const frames of [2, 4]) expect(does(line(60, 0, frames)), `${frames}`).toBe('runs');
+    // Out of a walk.
+    const walk = line(40, 0, 30);
+    expect(does([...walk, [150, 400], [172, 400], [190, 400]])).toBe('runs');
+    expect(does([...walk, ...line(40, 0, 12).map(([x, y]) => [x + 40, y] as const)])).toBe('walks');
   });
 
   it('hops on a short swipe up and jumps on a long one', () => {

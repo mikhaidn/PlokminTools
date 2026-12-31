@@ -6,16 +6,18 @@ import { readToPhone, type ToPhone } from './wire.ts';
 /** `keys` is the left half of a keyboard (or all of it, for one), `arrows` the right half, `touch` this very screen. */
 export type Device = 'keys' | 'arrows' | 'touch' | `pad-${number}` | `phone-${number}`;
 
-type Does = Button | 'left' | 'right' | 'up' | 'down';
+/** A key is all the way over at once, which is a run. With `walk` held it only leans. */
+type Does = Button | 'left' | 'right' | 'up' | 'down' | 'walk';
+const LEAN = 0.6;
 /** By where a key is, so it works on every keyboard. Hits are under both hands for whoever has the keyboard to themselves. */
 const KEYS: Record<'keys' | 'arrows', Record<string, Does>> = {
   keys: {
-    KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', Space: 'jump',
+    KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', Space: 'jump', ShiftLeft: 'walk',
     KeyF: 'hit', KeyG: 'special', KeyH: 'grab', KeyE: 'shield',
     KeyJ: 'hit', KeyK: 'special', KeyL: 'grab', KeyI: 'shield',
   },
   arrows: {
-    ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Semicolon: 'jump',
+    ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Semicolon: 'jump', ShiftRight: 'walk',
     Comma: 'hit', Period: 'special', Slash: 'grab', Quote: 'shield',
   },
 };
@@ -26,9 +28,9 @@ export function padOfKeys(device: 'keys' | 'arrows', down: ReadonlySet<string>):
   const on = new Set([...down].map((code) => KEYS[device][code]));
   const x = Number(on.has('right')) - Number(on.has('left'));
   const y = Number(on.has('up')) - Number(on.has('down'));
-  const k = x && y ? Math.SQRT1_2 : 1;
+  const k = on.has('walk') ? LEAN : x && y ? Math.SQRT1_2 : 1;
   const b = (['hit', 'special', 'jump', 'shield', 'grab'] as const).reduce((sum, name) => sum | (on.has(name) ? bit(name) : 0), 0);
-  return { ...REST, x: x * k, y: y * k, b };
+  return { ...REST, x: x * k, y: y * (x && y ? Math.SQRT1_2 : 1), b };
 }
 
 /** The usual layout: buttons from the bottom and clockwise from the right are A B X Y, or cross, circle, square, triangle. */
