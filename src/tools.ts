@@ -213,6 +213,14 @@ export const tools: Tool[] = [
     status: 'beta',
     within: 'bare-hands',
   },
+  {
+    slug: 'near-miss',
+    name: 'Near Miss',
+    description: 'A brutally hard climb up an unfinished tower, for one. Every trap is the same every time, and half a second after an accident you are back at the start of the floor.',
+    icon: '⚠️',
+    tags: ['platformer', 'rage', 'challenge', 'hard', 'speedrun', 'game', 'practice', 'topping out', 'keyboard', 'gamepad', 'touch', 'one phone'],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 

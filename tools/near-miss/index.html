@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1c2230" />
+    <meta name="description" content="A brutally hard climb up an unfinished tower, one deadly floor at a time." />
+    <title>Near Miss · Plokmin Tools</title>
+    <link rel="icon" href="/icons/near-miss.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/near-miss-192.png" />
+    <link rel="manifest" href="/tools/near-miss/manifest.webmanifest" />
+  </head>
+  <body>
+    <div id="screen" class="app">
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Near Miss</h1>
+        <span class="spacer"></span>
+        <button id="retry" class="btn btn-sm" type="button" data-cmd="retry" hidden>Start over <kbd>R</kbd></button>
+        <button id="stop" class="btn btn-sm" type="button" data-cmd="stop" hidden>Floors <kbd>Esc</kbd></button>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main stage" data-phase="idle">
+        <canvas id="tower" role="img" aria-label="A floor of an unfinished tower, high above a city"></canvas>
+        <div id="sign" class="sign" hidden>
+          <span class="sign-words">Floors since last accident</span>
+          <strong id="streak">0</strong>
+          <span id="falls" class="sign-falls"></span>
+        </div>
+        <p id="where" class="where" hidden><strong id="where-name"></strong><span id="where-time"></span></p>
+        <div id="call" class="call" role="status" aria-live="polite" hidden>
+          <strong id="call-title"></strong>
+          <span id="call-detail"></span>
+        </div>
+        <div id="thumbs" class="thumbs" hidden></div>
+
+        <section id="panel" class="panel" aria-labelledby="panel-title">
+          <div class="setup stack">
+            <h2 id="panel-title"></h2>
+            <p id="panel-text" class="muted"></p>
+            <div class="row starts">
+              <button id="start" class="btn btn-primary start" type="button" data-cmd="start"></button>
+            </div>
+            <div id="floors" class="floors" role="group" aria-label="Floors"></div>
+            <table class="controls text-sm">
+              <thead>
+                <tr><th scope="col">What</th><th scope="col">Keyboard</th><th scope="col">Gamepad</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Move</th><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</td><td>Left stick</td></tr>
+                <tr><th scope="row">Jump, and again in the air</th><td><kbd>Space</kbd>, a tap for a hop</td><td>X or Y</td></tr>
+                <tr><th scope="row">Dodge through danger</th><td><kbd>E</kbd> or <kbd>I</kbd> and a direction</td><td>LB or a trigger</td></tr>
+                <tr><th scope="row">Winch, from floor 5</th><td>Up and <kbd>G</kbd> or <kbd>K</kbd></td><td>Up and B</td></tr>
+                <tr><th scope="row">Rivet, from floor 5</th><td><kbd>G</kbd> or <kbd>K</kbd></td><td>B</td></tr>
+              </tbody>
+            </table>
+            <ul class="tips text-sm muted">
+              <li><strong>Everything is the same every time.</strong> What got you once will be there again.</li>
+              <li><strong>While you flash, nothing can hurt you.</strong> Dodge into it, not away from it.</li>
+              <li class="touch"><strong>Two thumbs.</strong> The left one moves, the right one has the buttons. Swipe a button to aim it.</li>
+            </ul>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
