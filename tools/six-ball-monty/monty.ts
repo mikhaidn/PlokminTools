@@ -90,7 +90,7 @@ export function choose(board: Board, piece: Piece, lean: Side, { blur, plans }: 
 
 /** One of them at a table. Ask it with every tick. */
 export class Monty {
-  private seen = -1;
+  private seen = '';
   private plan: Plan | null = null;
   private wait = 0;
   private there = false;
@@ -103,8 +103,10 @@ export class Monty {
   tick(t: Table): Act | null {
     const { piece } = t;
     if (t.phase !== 'falling' || !piece) return null;
-    if (this.seen !== t.dealt) {
-      this.seen = t.dealt;
+    // Eight-balls that came down around a piece call for another plan.
+    const seen = `${t.dealt}/${t.served}`;
+    if (this.seen !== seen) {
+      this.seen = seen;
       this.there = false;
       this.plan = choose(t.board, piece, t.lean, this.skill, this.chance);
       this.wait = this.skill.think * (0.7 + 0.6 * this.chance());

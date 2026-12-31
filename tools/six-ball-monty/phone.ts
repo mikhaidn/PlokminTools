@@ -7,6 +7,7 @@ import { $, h } from '../../src/shared/dom.ts';
 import { PadThumbs } from './devices.ts';
 import { watchFinger } from './gestures.ts';
 import { MOST, speedAt, stepMatch, type Input, type Match, type MatchEvent } from './match.ts';
+import { showResults } from './results-table.ts';
 import { buzz, play } from './sound.ts';
 import { MS_PER_TICK, type Act } from './table.ts';
 import { callFor, nameOf, phoneCall, waiting } from './text.ts';
@@ -73,11 +74,11 @@ export function startPhone(secret: string): void {
   // ---------- What it says ----------
 
   let shown = '';
-  function show(m: Match, { player, players, names }: PhoneView, lost: boolean): void {
+  function show(m: Match, { player, players, names, results }: PhoneView, lost: boolean): void {
     const side = player === null ? undefined : m.sides[player];
     const { title, detail } = lost ? { title: 'Hold on', detail: 'Waiting for the other device' } : m.phase === 'ready' && side ? callFor(m, names)! : phoneCall(m, player, players, names);
     const inLobby = m.phase === 'idle' && player !== null && !lost;
-    const key = JSON.stringify([m.phase, player, side?.place, title, detail, inLobby && names]);
+    const key = JSON.stringify([m.phase, player, side?.place, title, detail, inLobby && names, m.phase === 'idle' && results]);
     if (key === shown) return;
     shown = key;
     page.dataset.side = player === null ? '' : String(player + 1);
@@ -86,7 +87,10 @@ export function startPhone(secret: string): void {
     $('#pad-title').textContent = title;
     $('#pad-detail').textContent = detail;
     $('#pad-start').hidden = m.phase !== 'idle' || player === null;
-    $('#pad-who').hidden = !inLobby || names.length < 2;
+    const between = m.phase === 'idle' && !lost ? results : [];
+    showResults($<HTMLTableElement>('#pad-results'), between, player);
+    page.toggleAttribute('data-results', between.length > 0);
+    $('#pad-who').hidden = !inLobby || names.length < 2 || between.length > 0;
     $('#pad-who').replaceChildren(...waiting(names).map((name, p) => h('li', { dataset: { side: String(p + 1) } }, h('strong', {}, name), ...(p === player ? [h('span', {}, 'you')] : []))));
   }
 

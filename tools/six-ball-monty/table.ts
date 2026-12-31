@@ -21,7 +21,7 @@ const SOFT = 0.4;
 const CLIMB = 1.05;
 const SPAWN_Y = HIGH + 0.9;
 const SPAWN_X = (SPAN - 1) / 2;
-/** No more eight-balls than this come down before the next piece. The others wait. */
+/** No more eight-balls than this come down for every piece. The others wait. */
 export const MOST_AT_ONCE = 12;
 
 /** What each shape sends. Every pop before it in the same chain adds to it. */
@@ -35,7 +35,7 @@ export interface Due {
   readonly balls: number;
   /** A hexagon also makes the balls on the table change places. */
   readonly trick: boolean;
-  /** The tick at which it is here. It comes down before the next piece after that. */
+  /** The tick at which it is here, and comes down. */
   readonly at: number;
 }
 
@@ -54,6 +54,7 @@ export interface Table {
   /** Ticks in this phase. */
   readonly clock: number;
   readonly board: Board;
+  /** In any phase but falling it hangs where it is, and nobody can move it: see `arrive`. */
   readonly piece: Piece | null;
   /** How many pieces there have been. */
   readonly dealt: number;
@@ -67,7 +68,7 @@ export interface Table {
   /** What is lit. */
   readonly groups: readonly Group[];
   readonly due: readonly Due[];
-  /** Something came down since the last piece landed, so nothing more does before the next. */
+  /** Eight-balls came down since the last piece landed, so no more do until the next has. */
   readonly served: boolean;
   readonly tally: Tally;
 }
@@ -149,7 +150,7 @@ const FIRST_EIGHT = 1_000_000;
 
 function deal(t: Table, seed: number): Table {
   const piece: Piece = { colours: dealtAt(seed, t.dealt), id: t.dealt * 3, x: SPAWN_X, y: SPAWN_Y, turn: 0 };
-  return { ...t, phase: 'falling', clock: 0, piece, dealt: t.dealt + 1, lock: 0, resets: 0, chain: 0, served: false, groups: [] };
+  return { ...t, phase: 'falling', clock: 0, piece, dealt: t.dealt + 1, lock: 0, resets: 0, chain: 0, groups: [] };
 }
 
 export function act(t: Table, a: Act): Table {
@@ -188,32 +189,41 @@ export function act(t: Table, a: Act): Table {
 /** The three are let go, and are on their way at once. */
 function land(t: Table): Table {
   const board = release(t.board, t.piece!);
-  return { ...t, phase: 'rolling', clock: 0, board: roll(board, t.lean) ?? board, piece: null };
+  return { ...t, phase: 'rolling', clock: 0, board: roll(board, t.lean) ?? board, piece: null, served: false };
+}
+
+/**
+ * What was sent here comes down at once. A piece that is still in the air hangs there until
+ * all of it has settled, so whoever holds it is locked in.
+ */
+function arrive(t: Table, { tick, seed }: Around): Stepped | null {
+  if (t.served || !t.due.some((d) => d.at <= tick)) return null;
+  if (t.due.some((d) => d.at <= tick && d.trick)) {
+    const due = t.due.map((d) => (d.at <= tick ? { ...d, trick: false } : d)).filter((d) => d.balls || d.trick);
+    return { table: { ...t, phase: 'switching', clock: 0, board: switched(t.board, seed + tick), due }, happened: [{ kind: 'switch' }] };
+  }
+  let left = MOST_AT_ONCE;
+  const due = t.due.flatMap((d) => {
+    const now = d.at <= tick ? Math.min(left, d.balls) : 0;
+    left -= now;
+    return d.balls > now ? [{ ...d, balls: d.balls - now }] : [];
+  });
+  const balls = MOST_AT_ONCE - left;
+  return { table: { ...t, phase: 'rolling', clock: 0, board: withEights(t.board, balls, seed + tick), due, served: true }, happened: [{ kind: 'eights', balls }] };
 }
 
 /** All is still. What now? */
 function look(t: Table, around: Around): Stepped {
   const groups = groupsOf(t.board);
   if (groups.length) return pop(t, groups);
-  const { tick, seed } = around;
-  const here = t.due.filter((d) => d.at <= tick);
-  // Whoever has just popped something gets another piece first.
-  if (here.length && !t.chain && !t.served) {
-    if (here.some((d) => d.trick)) {
-      const due = t.due.map((d) => (d.at <= tick ? { ...d, trick: false } : d)).filter((d) => d.balls || d.trick);
-      return { table: { ...t, phase: 'switching', clock: 0, board: switched(t.board, seed + tick), due }, happened: [{ kind: 'switch' }] };
-    }
-    let left = MOST_AT_ONCE;
-    const due = t.due.flatMap((d) => {
-      const now = d.at <= tick ? Math.min(left, d.balls) : 0;
-      left -= now;
-      return d.balls > now ? [{ ...d, balls: d.balls - now }] : [];
-    });
-    const balls = MOST_AT_ONCE - left;
-    return { table: { ...t, phase: 'rolling', clock: 0, board: withEights(t.board, balls, seed + tick), due, served: true }, happened: [{ kind: 'eights', balls }] };
-  }
-  if (SPOTS.some((i) => t.board[i] && rowOf(i) >= HIGH)) return { table: { ...t, phase: 'out', clock: 0, due: [] }, happened: [{ kind: 'out' }] };
-  return { table: deal(t, seed), happened: [] };
+  const arrived = arrive(t, around);
+  if (arrived) return arrived;
+  if (SPOTS.some((i) => t.board[i] && rowOf(i) >= HIGH)) return { table: { ...t, phase: 'out', clock: 0, piece: null, due: [] }, happened: [{ kind: 'out' }] };
+  const { piece } = t;
+  if (!piece) return { table: deal(t, around.seed), happened: [] };
+  // It goes on from where it hung, or from on top of what has come down there.
+  const y = Math.max(piece.y, restAt(t.board, piece.x, piece.turn));
+  return { table: { ...t, phase: 'falling', clock: 0, piece: { ...piece, y }, lock: 0, resets: 0, chain: 0 }, happened: [] };
 }
 
 function pop(t: Table, groups: readonly Group[]): Stepped {
@@ -273,6 +283,8 @@ export function stepTable(t: Table, around: Around): Stepped {
   const still = (table: Table): Stepped => ({ table, happened: [] });
   switch (t.phase) {
     case 'falling': {
+      const arrived = arrive(t, around);
+      if (arrived) return arrived;
       const piece = t.piece!;
       const rest = restAt(t.board, piece.x, piece.turn);
       if (piece.y > rest + 1e-6) return still({ ...t, clock, piece: { ...piece, y: Math.max(rest, piece.y - Math.max(around.speed, t.soft ? SOFT : 0)) } });

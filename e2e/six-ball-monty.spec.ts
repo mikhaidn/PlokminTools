@@ -67,19 +67,24 @@ test('practice is for one, and the choice is remembered', async ({ page }) => {
   await expect(page.locator('#panel')).toBeVisible();
 });
 
-test('two people share a keyboard', async ({ page }) => {
-  test.setTimeout(60_000);
+test('two people share a keyboard, and between games see what they made and who has won how many', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.goto(PAGE);
   await page.keyboard.press('d');
   await page.keyboard.press('ArrowLeft');
   await expect(page.locator('#who')).toContainText('arrow keys');
-  await page.getByRole('button', { name: 'Rack ’em' }).click();
-  await expect(stage(page)).toHaveAttribute('data-phase', 'play', { timeout: 10_000 });
-  await lose(async () => {
-    await page.keyboard.press('/');
-    await page.waitForTimeout(250);
-  }, isOver(page));
-  await expect(page.locator('#call-title')).toHaveText('Player 1 wins');
+  await expect(page.locator('#results')).toBeHidden();
+  for (const wins of ['1', '2']) {
+    await page.getByRole('button', { name: 'Rack ’em' }).click();
+    await expect(stage(page)).toHaveAttribute('data-phase', 'play', { timeout: 10_000 });
+    await lose(async () => {
+      await page.keyboard.press('/');
+      await page.waitForTimeout(250);
+    }, isOver(page));
+    await expect(page.locator('#call-title')).toHaveText('Player 1 wins');
+    await expect(page.locator('#results tbody th')).toHaveText(['Player 1', 'Player 2'], { timeout: 10_000 });
+    await expect(page.locator("#results [data-of='wins']")).toHaveText([wins, '0'], { timeout: 10_000 });
+  }
 });
 
 test('a phone plays Monty until a second one joins, and then they play each other', async ({ page, context }) => {
@@ -108,6 +113,11 @@ test('a phone plays Monty until a second one joins, and then they play each othe
   await expect(ana.locator('#pad-title')).toHaveText('You win!');
   await expect(ben.locator('#pad-detail')).toHaveText('You came 2nd');
   await expect(page.locator('#who li')).toHaveText([/^Ana/, /^Ben/, /^Cleo/], { timeout: 10_000 });
+  // Everybody sees how it went, also who only watched.
+  for (const where of [page.locator('#results'), ben.locator('#pad-results'), cleo.locator('#pad-results')]) {
+    await expect(where.locator('tbody th')).toHaveText(['Ana', 'Ben'], { timeout: 10_000 });
+    await expect(where.locator("[data-of='wins']")).toHaveText(['1', '0'], { timeout: 10_000 });
+  }
 });
 
 test('a gamepad on the phone plays too', async ({ page, context }) => {
@@ -241,6 +251,9 @@ test('the lobby gives everybody a table, and hears who won', async ({ page, cont
     await ben.waitForTimeout(250);
   }, async () => (await match.locator('.stage').getAttribute('data-phase')) !== 'play');
   await expect(page.locator('#card-title')).toHaveText('Ana wins', { timeout: 15_000 });
+  // The lobby counts the wins, of all its games.
+  await expect(match.locator('#results tbody th')).toHaveText(['Ana', 'Ben']);
+  await expect(match.locator('#results thead th')).toHaveText(['Last game', 'Popped', 'Shapes', 'Eights', 'Chain']);
   await ana.getByRole('button', { name: 'Pick another game' }).click();
   await expect(page.locator('.person', { hasText: 'Ana' }).locator('.wins')).toHaveText('1 win');
 });
