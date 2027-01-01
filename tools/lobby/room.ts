@@ -81,7 +81,7 @@ export function comsFor(r: Room, game: Game): number {
   const playing = able(r, game).filter((p) => !p.com).length;
   if (!option || !playing) return 0;
   const chosen = r.options[game.slug]?.[COMS.id] ?? option.usual;
-  const wanted = chosen === COMS.usual ? (playing < 2 ? COMPANY : 0) : Number(chosen) || 0;
+  const wanted = chosen === COMS.usual ? (playing < 2 ? COMPANY : Math.max(0, game.fewest - playing)) : Number(chosen) || 0;
   // Somebody who is only away for a moment keeps their place.
   const free = MOST_SEATS - r.people.filter((p) => !p.com).length;
   return Math.max(0, Math.min(wanted, free, game.seats - playing));
