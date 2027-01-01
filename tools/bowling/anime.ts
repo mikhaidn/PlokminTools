@@ -4,12 +4,13 @@
  * painted once and then stamped.
  */
 import { noise, tone } from '../../src/motion/synth.ts';
-import { afterSlash, blast, cracks, ghost, onlooker, slash, strut, toBeContinued } from './endings.ts';
-import { glare, pinHead, type PinMood } from './faces.ts';
+import { Director, type Staging } from './director.ts';
+import { afterSlash, blast, bloom, cool, cracks, crowPasses, dreamy, ghost, onlooker, slash, spotlight, stamp, strut, taunt, toBeContinued } from './endings.ts';
+import { cat, glare, pinHead, teacup, wideEyes, type PinMood } from './faces.ts';
 import { finished, playerUp, TICKS_PER_SECOND, type GameState, type Lane } from './game.ts';
-import { bolt, chance, clamp, COLORS, dot, flames, kana, pop, rays, spikes, star, TAU, twinkle, words, type Colors, type Ink } from './ink.ts';
+import { bolt, chance, clamp, COLORS, dot, flames, kana, petal, polygon, pop, rays, spikes, star, TAU, twinkle, words, type Colors, type Ink } from './ink.ts';
 import { zoomFor } from './layout.ts';
-import { Flashes, heat, HOLD_MS, lagAt, moveName, Replay, shoutFor, titleFor, wobbling, type Moment, type Shout, type Title } from './moments.ts';
+import { Flashes, heat, HOLD_MS, lagAt, moveName, Replay, shoutFor, titleFor, wobbling, type Moment, type Scene, type Shout, type Title } from './moments.ts';
 import { BALL_R, FASTEST, HEAD_PIN } from './pins.ts';
 import type { Box, Camera, Drama, LaneLook, Painter } from './view.ts';
 
@@ -35,6 +36,13 @@ interface LaneDrama {
   /** Whose strikes feed the fire, and what the throw is called: both settled when the ball leaves. */
   heat: number;
   move: string;
+  /** How this throw is staged, and which way the camera tips over. */
+  take: { throw: Staging<'throw'>; approach: Staging<'approach'>; hit: Staging<'hit'>; boom: Staging<'boom'>; way: number };
+  /** How its verdict is staged, and whether the ball looks on. */
+  ending: Staging<Scene>;
+  watched: boolean;
+  /** Somebody crosses the lane. */
+  cat: boolean;
   /** Seconds into the roll when the ball went into the gutter. */
   lost: number | null;
   /** The pin that can't decide, and for how long it has been watched. */
@@ -56,9 +64,12 @@ const DREAD = { from: 7.2, to: 2.4 };
 /** And how long the pins enjoy a ball in the gutter. */
 const RELIEF_S = 1.1;
 const TITLE_MS = 1900;
+/** A lane that has waited this long may have a visitor, one time in so many, who takes this long to cross. */
+const CAT = { from: 2200, share: 0.07, ms: 4200 };
 const WOBBLE_MS = 850;
 /** The blade comes first, then the words. */
 const SLASH_S = 0.44;
+const STAMP_S = 0.46;
 /** How long there is to read a verdict, just short of CLEAR. */
 const READ_S = 1.86;
 
@@ -79,6 +90,9 @@ export class Anime implements Drama {
   private readonly players: readonly string[];
   private readonly lanes: LaneDrama[] = [];
   private readonly flashes = new Flashes();
+  private readonly director = new Director();
+  /** Where the list of episodes starts today. */
+  private readonly episode = Math.floor(Math.random() * 99);
   private clock = 0;
   private seed = 0;
   private still = calm();
@@ -110,7 +124,7 @@ export class Anime implements Drama {
 
   /** What this lane looks like now, which is a little while ago after a hit. */
   shown(n: number, now: Moment, ms: number, s: GameState): Moment {
-    const l = (this.lanes[n] ??= { replay: new Replay(), hit: null, game: 0, phase: 'ready', age: 0, ms: 0, zoom: 1, tilt: 0, title: null, heat: 0, move: '', lost: null, wobble: null, shout: null, letters: null, cut: null });
+    const l = (this.lanes[n] ??= { replay: new Replay(), hit: null, game: 0, phase: 'ready', age: 0, ms: 0, zoom: 1, tilt: 0, title: null, heat: 0, move: '', take: { throw: 'glare', approach: 'crowd', hit: 'ring', boom: 'ドン', way: 1 }, ending: 'blast', watched: true, cat: false, lost: null, wobble: null, shout: null, letters: null, cut: null });
     l.ms = ms;
     l.age += ms;
     l.replay.add(now);
@@ -124,19 +138,29 @@ export class Anime implements Drama {
       l.phase = lane.phase;
       l.game = s.game;
       l.age = 0;
-      l.shout = shoutFor(lane);
+      const any = Math.floor(Math.random() * 99);
+      const { director } = this;
+      l.shout = shoutFor(lane, any);
       l.letters = l.cut = l.wobble = null;
       l.lost = null;
-      l.title = titleFor(s, lane);
+      l.title = titleFor(s, lane, this.episode);
       const player = playerUp(lane);
-      if (lane.phase === 'ready') l.heat = heat(s, player);
+      if (lane.phase === 'ready') {
+        l.heat = heat(s, player);
+        l.cat = !this.still && director.maybe(CAT.share);
+      }
       if (l.title) for (const [i, f] of [196, 262, 392].entries()) setTimeout(() => tone(f, f, 0.3, 0.1, 'square'), i * 90);
       if (lane.phase === 'rolling') {
-        l.move = moveName(lane, l.heat, s.game + player + s.rolls[player]!.length);
+        l.move = moveName(lane, l.heat, any);
+        l.take = { throw: director.pick('throw'), approach: director.pick('approach'), hit: director.pick('hit'), boom: director.pick('boom'), way: director.maybe(0.5) ? 1 : -1 };
         noise(1900, 0.3, 0.5);
         tone(300, 1500, 0.22, 0.1, 'sawtooth');
       }
-      if (l.shout) slam(l.shout);
+      if (l.shout) {
+        l.ending = director.pick(l.shout.scene);
+        l.watched = director.maybe(0.6);
+        slam(l.shout, l.ending, this.still);
+      }
     }
     return m;
   }
@@ -146,7 +170,7 @@ export class Anime implements Drama {
     const l = this.lanes[n];
     if (!l || this.still) return null;
     const { box } = p;
-    const way = n % 2 ? -1 : 1;
+    const { way } = l.take;
     const t = l.age / 1000;
     let [zoom, tilt] = [1, 0];
     let [x, y] = [box.x + box.w / 2, box.y + box.h * 0.86];
@@ -238,7 +262,16 @@ export class Anime implements Drama {
       if (lane.held || look.meter !== null) {
         l.title = null;
         this.windUp(p, look.meter ?? 0.6, color);
+        l.cat = false;
       } else if (l.title && l.age < TITLE_MS) this.card(p, l.title, l.age / TITLE_MS, color);
+      const walked = (l.age - CAT.from) / CAT.ms;
+      if (l.cat && walked > 0 && walked < 1) {
+        const size = Math.min(p.box.w, p.box.h) * 0.17;
+        p.ctx.save();
+        p.ctx.translate(p.box.x + p.box.w * (1.14 * walked - 0.07), p.box.y + p.box.h * 0.66);
+        cat(p.ctx, this.c, size, walked * 62);
+        p.ctx.restore();
+      }
     }
     if (lane.phase === 'rolling') this.rolling(p, l, lane, t, color);
     if (lane.phase === 'clear' && l.shout) this.verdict(p, l, l.shout, t, color);
@@ -288,7 +321,8 @@ export class Anime implements Drama {
     if (!ball) return;
     const size = Math.hypot(box.w, box.h);
     const force = lane.speed / FASTEST;
-    if (!l.hit && !ball.gone && !ball.gutter) {
+    const { take } = l;
+    if (!l.hit && !ball.gone && !ball.gutter && !(take.throw === 'quiet' && t < GLARE.to)) {
       const goal = p.at([0, 0.2, HEAD_PIN]);
       ctx.globalAlpha = 0.5 * clamp(t / 0.15);
       spikes(ctx, goal.x, goal.y, size * (0.52 - 0.14 * force), size, 46, 0.014, this.seed, this.c.paper);
@@ -296,7 +330,9 @@ export class Anime implements Drama {
     }
     if (t > GLARE.from && t < GLARE.to) {
       const u = (t - GLARE.from) / (GLARE.to - GLARE.from);
-      this.band(p, u, -0.1, color, (w, h) => glare(ctx, this.c, w, h, color, u, l.heat, this.seed, this.still), l.move);
+      if (take.throw === 'quiet') this.whisper(p, u, l.move);
+      else if (take.throw === 'duel') this.band(p, u, 0.05, this.c.gloom, (w, h) => this.duel(ctx, w, h, color, u, l.heat), l.move);
+      else this.band(p, u, -0.1 * take.way, color, (w, h) => glare(ctx, this.c, w, h, color, u, l.heat, this.seed, this.still), l.move);
     }
     const away = HEAD_PIN - ball.z;
     const left = lane.pins.filter((pin) => !pin.down).length;
@@ -304,11 +340,13 @@ export class Anime implements Drama {
     if (l.lost !== null) {
       const u = (t - l.lost) / RELIEF_S;
       if (u < 1 && !l.hit) this.band(p, u, 0.08, this.c.calm, (w, h) => this.crowd(ctx, w, h, left, true));
-    } else if (!l.hit && !ball.gone && away < DREAD.from && away > DREAD.to) {
+    } else if (take.approach !== 'none' && !l.hit && !ball.gone && away < DREAD.from && away > DREAD.to) {
       const u = (DREAD.from - away) / (DREAD.from - DREAD.to);
-      this.band(p, u, 0.08, this.c.gloom, (w, h) => this.crowd(ctx, w, h, left, false));
+      if (take.approach === 'eyes') this.band(p, u, -0.04, this.c['gloom-deep'], (w, h) => (this.streaks(ctx, w, h, this.c.gloom), wideEyes(ctx, this.c, h, color, u, this.seed, this.still)));
+      else if (take.approach === 'tea') this.band(p, u, 0, this.c.nice, (w, h) => this.crowd(ctx, w, h, left, true, true));
+      else this.band(p, u, 0.08 * take.way, this.c.gloom, (w, h) => this.crowd(ctx, w, h, left, false));
     }
-    if (l.hit) this.shockwave(p, l.hit, color);
+    if (l.hit) this.shockwave(p, l.hit, color, take);
     this.suspense(p, l, lane);
   }
 
@@ -347,7 +385,7 @@ export class Anime implements Drama {
     [...'ドクン'].forEach((ch, i) => kana(ctx, ch, x + (i - 1) * big * 1.2, y + r * 1.12 - i * big * 0.16, big * (1 + 0.12 * beat), this.c.ink, this.c.hot, -0.1));
   }
 
-  private shockwave(p: Painter, hit: Hit, color: string): void {
+  private shockwave(p: Painter, hit: Hit, color: string, take: LaneDrama['take']): void {
     const { ctx, box } = p;
     const from = hit.flash ? HOLD_MS : 0;
     const u = (hit.ms - from) / 520;
@@ -357,17 +395,39 @@ export class Anime implements Drama {
     const fade = 1 - u;
     ctx.globalAlpha = fade;
     if (!this.still) spikes(ctx, at.x, at.y, size * (0.16 + 0.4 * u), size * 1.2, 40, 0.02 * fade, this.seed, this.c.paper);
-    for (const [grow, thick, fill] of [[1, 0.035, color], [0.8, 0.018, this.c.paper]] as const) {
-      ctx.beginPath();
-      ctx.ellipse(at.x, at.y, size * 0.5 * grow * u ** 0.5, size * 0.2 * grow * u ** 0.5, 0, 0, TAU);
-      ctx.lineWidth = size * thick * fade;
-      ctx.strokeStyle = fill;
-      ctx.stroke();
-    }
+    const far = 1 - (1 - u) ** 2.4;
+    if (take.hit === 'ring')
+      for (const [grow, thick, fill] of [[1, 0.035, color], [0.8, 0.018, this.c.paper]] as const) {
+        ctx.beginPath();
+        ctx.ellipse(at.x, at.y, size * 0.5 * grow * u ** 0.5, size * 0.2 * grow * u ** 0.5, 0, 0, TAU);
+        ctx.lineWidth = size * thick * fade;
+        ctx.strokeStyle = fill;
+        ctx.stroke();
+      }
+    else
+      for (let i = 0; i < 30; i++) {
+        const a = ((i + chance(i, 2)) / 30) * TAU;
+        const reach = size * (0.12 + 0.5 * chance(i, 4)) * far;
+        const [x, y] = [at.x + reach * Math.cos(a), at.y + reach * Math.sin(a) * 0.75];
+        ctx.globalAlpha = Math.min(1, fade * 2.5);
+        if (take.hit === 'petals') petal(ctx, x, y, size * 0.014 * (0.7 + chance(i, 6)), a + u * 5, i % 3 ? this.c.nice : this.c.paper);
+        else {
+          const big = size * 0.045 * (0.4 + chance(i, 6)) * (1 - 0.5 * u);
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(a + u * 6 * (chance(i, 7) - 0.5));
+          polygon(ctx, [[-0.5, -0.42], [1, 0], [-0.4, 0.5]], big * 1.25, this.c.ink);
+          polygon(ctx, [[-0.5, -0.42], [1, 0], [-0.4, 0.5]], big, i % 2 ? color : this.c.paper);
+          ctx.restore();
+        }
+      }
     ctx.globalAlpha = Math.min(1, fade * 2);
-    const big = Math.min(box.w, box.h) * 0.24 * (this.still ? 1 : pop(u * 4)) * (0.7 + 0.3 * hit.force);
-    kana(ctx, 'ド', box.x + box.w * 0.24, box.y + box.h * 0.5, big, this.c.ink, this.c.gold, -0.16);
-    kana(ctx, 'ン', box.x + box.w * 0.76, box.y + box.h * 0.44, big, this.c.ink, this.c.gold, 0.1);
+    const sound = [...take.boom];
+    const big = Math.min(box.w, box.h) * (sound.length > 2 ? 0.19 : 0.24) * (this.still ? 1 : pop(u * 4)) * (0.7 + 0.3 * hit.force);
+    sound.forEach((ch, i) => {
+      const k = i / (sound.length - 1);
+      kana(ctx, ch, box.x + box.w * (0.24 + 0.52 * k), box.y + box.h * (0.5 - 0.06 * k - (k === 0.5 ? 0.12 : 0)), big, this.c.ink, this.c.gold, -0.16 + 0.26 * k);
+    });
     ctx.globalAlpha = 1;
   }
 
@@ -377,65 +437,111 @@ export class Anime implements Drama {
     const far = Math.hypot(box.w, box.h);
     const size = Math.min(far, box.w * 1.25);
     const [x, y] = [box.x + box.w / 2, box.y + box.h * 0.53];
-    const sliced = scene === 'slash' && !this.still;
-    const t = sliced ? since - SLASH_S : since;
+    const { ending } = l;
+    /** Some of them need the middle of the picture for themselves. */
+    const high = ending === 'cool' ? 0.17 : ending === 'spotlight' ? 0.13 : ending === 'bloom' ? 0.07 : 0;
+    const sliced = ending === 'slash' && !this.still;
+    const t = sliced ? since - SLASH_S : ending === 'stamp' && !this.still ? since - STAMP_S : since;
     const out = clamp((READ_S - since) / 0.2);
     const inn = clamp(t / 0.16);
     const turn = this.still ? 0 : since * 0.22;
     if (sliced) l.cut ??= snapshot(ctx, box);
-    ctx.globalAlpha = sliced ? out : Math.min(inn, out);
-    if (scene === 'blast') {
-      // Nothing is left standing, so the whole lane can go behind the rays.
-      ctx.fillStyle = this.c['gold-deep'];
-      ctx.fillRect(box.x, box.y, box.w, box.h);
-      rays(ctx, x, y, far, 14, turn, this.c.gold);
-      star(ctx, x, y, size * 0.25, size * 0.37, 17, 4, color);
-      star(ctx, x, y, size * 0.21, size * 0.33, 17, 4, this.c.paper);
-      this.sparkles(ctx, box, t, 12, color);
+    const watch = (face: 'wink' | 'stars' | 'awkward') => {
       ctx.globalAlpha = out;
-      onlooker(ctx, this.c, box, t, color, 'stars', this.still);
-    } else if (scene === 'slash') {
-      afterSlash(ctx, this.c, box, this.still ? 1 : Math.max(0, t), turn);
-      if (l.cut && t < 0.2) slash(ctx, this.c, box, since, l.cut);
-      if (t > 0) this.sparkles(ctx, box, t, 10, this.c.gold);
-      ctx.globalAlpha = out;
-      onlooker(ctx, this.c, box, t, color, 'wink', this.still);
-    } else if (scene === 'burst') {
-      const grow = this.still ? 1 : pop(t / 0.22);
-      star(ctx, x, y, size * 0.2 * grow, size * 0.32 * grow, 15, 6, this.c.ink);
-      star(ctx, x, y, size * 0.185 * grow, size * 0.3 * grow, 15, 6, this.c.paper);
-      star(ctx, x, y, size * 0.165 * grow, size * 0.265 * grow, 15, 6, this.c['nice-deep']);
-      this.sparkles(ctx, box, t, 10, this.c.gold);
-      ctx.globalAlpha = out;
-      onlooker(ctx, this.c, box, t, color, 'wink', this.still);
-    } else if (scene === 'shrug') {
-      ctx.globalAlpha = out;
-      onlooker(ctx, this.c, box, t, color, 'awkward', this.still);
-    } else {
-      this.gloom(ctx, box, Math.min(clamp(t / 0.35), out));
-      ctx.globalAlpha = out;
-      if (scene === 'ghost') ghost(ctx, this.c, box, t, color, out, this.still);
-      else {
-        const at = p.at([0, 0.2, HEAD_PIN]);
-        cracks(ctx, this.c, box, at.x, at.y, this.still ? 1 : t);
+      if (l.watched) onlooker(ctx, this.c, box, t, color, face, this.still);
+    };
+    // A stamp lands on a page that is already there. Everything else fades in.
+    ctx.globalAlpha = sliced ? out : Math.min(clamp(since / 0.1), out);
+    switch (ending) {
+      case 'blast':
+      case 'cool':
+        // Nothing is left standing, so the whole lane can go behind the rays.
+        ctx.fillStyle = this.c['gold-deep'];
+        ctx.fillRect(box.x, box.y, box.w, box.h);
+        if (ending === 'cool') {
+          ctx.fillStyle = this.c.hot;
+          ctx.fillRect(box.x, box.y, box.w, box.h);
+          rays(ctx, x, box.y + box.h * 0.86, far, 18, turn, this.c['gold-deep']);
+          cool(ctx, this.c, box, t, color, this.still);
+          break;
+        }
+        rays(ctx, x, y, far, 14, turn, this.c.gold);
+        star(ctx, x, y, size * 0.25, size * 0.37, 17, 4, color);
+        star(ctx, x, y, size * 0.21, size * 0.33, 17, 4, this.c.paper);
+        this.sparkles(ctx, box, t, 12, color);
+        watch('stars');
+        break;
+      case 'bloom': {
+        const sky = ctx.createLinearGradient(0, box.y, 0, box.y + box.h);
+        sky.addColorStop(0, this.c.calm);
+        sky.addColorStop(0.7, this.c.paper);
+        sky.addColorStop(1, this.c.nice);
+        ctx.fillStyle = sky;
+        ctx.fillRect(box.x, box.y, box.w, box.h);
+        bloom(ctx, this.c, box, t, color, Math.min(inn, out), this.still);
+        break;
       }
+      case 'slash':
+        afterSlash(ctx, this.c, box, this.still ? 1 : Math.max(0, t), turn);
+        if (l.cut && t < 0.2) slash(ctx, this.c, box, since, l.cut);
+        if (t > 0) this.sparkles(ctx, box, t, 10, this.c.gold);
+        watch('wink');
+        break;
+      case 'stamp':
+        stamp(ctx, this.c, box, since, this.still);
+        watch('wink');
+        break;
+      case 'burst': {
+        const grow = this.still ? 1 : pop(t / 0.22);
+        star(ctx, x, y, size * 0.2 * grow, size * 0.32 * grow, 15, 6, this.c.ink);
+        star(ctx, x, y, size * 0.185 * grow, size * 0.3 * grow, 15, 6, this.c.paper);
+        star(ctx, x, y, size * 0.165 * grow, size * 0.265 * grow, 15, 6, this.c['nice-deep']);
+        this.sparkles(ctx, box, t, 10, this.c.gold);
+        watch('wink');
+        break;
+      }
+      case 'dreamy':
+        dreamy(ctx, this.c, box, t, Math.min(inn, out), this.still);
+        this.sparkles(ctx, box, t, 8, this.c.gold);
+        onlooker(ctx, this.c, box, t, color, 'dreamy', this.still);
+        break;
+      case 'awkward':
+        ctx.globalAlpha = out;
+        onlooker(ctx, this.c, box, t, color, 'awkward', this.still);
+        break;
+      case 'crow':
+        if (mood === 'gloom') this.gloom(ctx, box, 0.7 * Math.min(clamp(t / 0.35), out));
+        break;
+      case 'spotlight':
+        spotlight(ctx, this.c, box, t, color, out, this.seed, this.still);
+        break;
+      default:
+        this.gloom(ctx, box, Math.min(clamp(t / 0.35), out));
+        ctx.globalAlpha = out;
+        if (ending === 'ghost') ghost(ctx, this.c, box, t, color, out, this.still);
+        else if (ending === 'taunt') taunt(ctx, this.c, box, t, p.font, this.still);
+        else {
+          const at = p.at([0, 0.2, HEAD_PIN]);
+          cracks(ctx, this.c, box, at.x, at.y, this.still ? 1 : t);
+        }
     }
     if (t <= 0) {
       ctx.globalAlpha = 1;
       return;
     }
     ctx.globalAlpha = out;
-    l.letters ??= lettering(shout, this.c, box, p.font);
+    l.letters ??= lettering(shout, scene === 'strike' || scene === 'spare' || ending === 'dreamy', this.c, box, p.font);
     const art = l.letters;
     // Slams in from close by, then hardly moves.
     const slammed = mood === 'gloom' ? 1 : 1 + 2.4 * (1 - inn) ** 2;
     const scale = (box.w / art.width) * (this.still ? 1 : slammed * (1 + 0.02 * t));
     const settle = this.still ? 0 : Math.exp(-t * 14) * Math.sin(t * 70) * box.h * 0.02;
     const sink = mood === 'gloom' && !this.still ? (1 - clamp(t / 0.35)) * -0.1 * box.h : 0;
-    ctx.drawImage(art, x - (art.width * scale) / 2, y - (art.height * scale) / 2 + settle + sink, art.width * scale, art.height * scale);
-    if (scene === 'blast') {
+    ctx.drawImage(art, x - (art.width * scale) / 2, y - box.h * high - (art.height * scale) / 2 + settle + sink, art.width * scale, art.height * scale);
+    if (ending === 'crow') crowPasses(ctx, this.c, box, t, this.still);
+    if (scene === 'strike') {
       if (shout.streak > 2) strut(ctx, this.c, box, t, this.still);
-      if (!this.still) blast(ctx, this.c, box, t);
+      if (ending === 'blast' && !this.still) blast(ctx, this.c, box, t);
     }
     ctx.globalAlpha = 1;
   }
@@ -507,7 +613,7 @@ export class Anime implements Drama {
   }
 
   /** The pins that are left see it coming, or see it miss. */
-  private crowd(ctx: Ink, w: number, h: number, left: number, safe: boolean): void {
+  private crowd(ctx: Ink, w: number, h: number, left: number, safe: boolean, tea = false): void {
     const room = Math.max(3, Math.min(7, Math.round(w / (h * 0.62))));
     const count = Math.min(room, left);
     const gap = w / room;
@@ -518,8 +624,41 @@ export class Anime implements Drama {
       ctx.save();
       ctx.translate((i - (count - 1) / 2) * gap + (chance(i, this.seed) - 0.5) * shiver * 2, h * (0.06 + 0.08 * chance(i, 1)) + (chance(i, this.seed + 5) - 0.5) * shiver);
       pinHead(ctx, this.c, h, mood, this.seed);
+      if (tea) teacup(ctx, this.c, h, this.seed + i);
       ctx.restore();
     }
+  }
+
+  /** The ball on one side, and one of them who won't step aside. */
+  private duel(ctx: Ink, w: number, h: number, color: string, u: number, strikes: number): void {
+    this.streaks(ctx, w, h, this.c.paper);
+    ctx.save();
+    ctx.translate(w * 0.27 + (this.still ? 0 : (0.5 - u) * h * 0.2), h * 0.08);
+    pinHead(ctx, this.c, h, 'hero', this.seed);
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath();
+    for (const [x, y] of [[-0.5, -0.5], [0.06, -0.5], [-0.06, 0.5], [-0.5, 0.5]] as const) ctx.lineTo(x * w, y * h);
+    ctx.clip();
+    ctx.fillStyle = color;
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.translate(-w * 0.26, 0);
+    const fit = Math.min(1, (w * 0.42) / (h * 2.2));
+    ctx.scale(fit, fit);
+    glare(ctx, this.c, w, h, color, u, strikes, this.seed, this.still);
+    ctx.restore();
+    bolt(ctx, 0.06 * w, -h / 2, -0.06 * w, h / 2, h * 0.05, this.still ? 1 : this.seed, this.c.gold, this.c.ink);
+  }
+
+  /** The world goes quiet, and somebody says it under their breath. */
+  private whisper({ ctx, box, font }: Painter, u: number, name: string): void {
+    const on = clamp(Math.min(u / 0.2, (1 - u) / 0.2));
+    ctx.globalAlpha = 0.5 * on;
+    ctx.fillStyle = this.c.ink;
+    ctx.fillRect(box.x, box.y, box.w, box.h);
+    ctx.globalAlpha = on;
+    words(ctx, `…${name.toLowerCase()}…`, box.x + box.w / 2, box.y + box.h * 0.5, Math.min(box.w, box.h) * 0.05, box.w * 0.8, font, this.c.paper, this.c.ink);
+    ctx.globalAlpha = 1;
   }
 }
 
@@ -533,14 +672,21 @@ function snapshot(ctx: Ink, box: Readonly<Box>): HTMLCanvasElement {
 }
 
 /** Each verdict lands with a sound of its own. */
-function slam({ tone: mood, scene }: Shout): void {
-  if (scene === 'slash') {
+function slam({ tone: mood }: Shout, ending: Staging<Scene>, still: boolean): void {
+  if (ending === 'slash') {
     noise(5200, 0.22, 0.9);
     tone(3200, 500, 0.16, 0.1, 'sawtooth');
   }
-  if (scene === 'ghost') noise(620, 1.4, 0.35);
-  if (scene === 'cracks') for (const [i, f] of [6200, 4300, 7400].entries()) setTimeout(() => noise(f, 0.2, 0.9), i * 45);
-  const wait = scene === 'slash' ? SLASH_S * 1000 : 0;
+  if (ending === 'stamp') setTimeout(() => (tone(95, 40, 0.25, 0.9), noise(300, 0.12, 1)), 150);
+  if (ending === 'cool') {
+    noise(150, 1.5, 1.3);
+    tone(70, 28, 1.2, 0.6);
+  }
+  if (ending === 'ghost') noise(620, 1.4, 0.35);
+  if (ending === 'crow') for (const wait of [250, 700, 1150]) setTimeout(() => tone(620, 430, 0.22, 0.09, 'sawtooth'), wait);
+  if (ending === 'taunt') for (let i = 0; i < 6; i++) setTimeout(() => tone(i % 3 ? 620 : 760, 480, 0.1, 0.1, 'square'), 250 + i * 130);
+  if (ending === 'cracks') for (const [i, f] of [6200, 4300, 7400].entries()) setTimeout(() => noise(f, 0.2, 0.9), i * 45);
+  const wait = still ? 0 : ending === 'slash' ? SLASH_S * 1000 : ending === 'stamp' ? STAMP_S * 1000 : 0;
   const notes = (list: readonly number[], every: number, volume: number) => list.forEach((f, i) => setTimeout(() => tone(f, f, 0.38, volume, 'square'), wait + i * every));
   switch (mood) {
     case 'gold':
@@ -548,12 +694,14 @@ function slam({ tone: mood, scene }: Shout): void {
       noise(4200, 0.5, 0.35);
       notes([1047, 1319, 1568, 2093], 60, 0.09);
       // Up, up and away.
-      setTimeout(() => tone(700, 2600, 0.75, 0.05), 150);
-      setTimeout(() => tone(3520, 3500, 0.5, 0.07), 980);
+      if (ending === 'blast') {
+        setTimeout(() => tone(700, 2600, 0.75, 0.05), 150);
+        setTimeout(() => tone(3520, 3500, 0.5, 0.07), 980);
+      }
       return;
     case 'nice':
       setTimeout(() => tone(110, 50, 0.3, 0.5), wait);
-      return notes([1319, 1976], 80, 0.09);
+      return notes(ending === 'dreamy' ? [1319, 1568, 1976, 2637] : [1319, 1976], 80, 0.09);
     case 'calm':
       return tone(140, 70, 0.2, 0.4);
     case 'gloom':
@@ -563,8 +711,8 @@ function slam({ tone: mood, scene }: Shout): void {
 
 // ---------- Lettering ----------
 
-/** Paints the words once, as wide as the lane. */
-function lettering({ text, kana: sound, detail, tone: mood, scene }: Shout, c: Colors, box: Box, family: string): HTMLCanvasElement {
+/** Paints the words once, as wide as the lane. `bright` is for what is behind them. */
+function lettering({ text, kana: sound, detail, tone: mood }: Shout, bright: boolean, c: Colors, box: Box, family: string): HTMLCanvasElement {
   const art = document.createElement('canvas');
   const ratio = Math.min(devicePixelRatio || 1, 1600 / box.w, 2);
   const [w, h] = [box.w * ratio, Math.min(box.h, box.w * 0.9) * ratio];
@@ -609,7 +757,7 @@ function lettering({ text, kana: sound, detail, tone: mood, scene }: Shout, c: C
   const deep = c[`${mood}-deep`];
   // Katakana behind it, half hidden.
   const step = Math.min(size * 0.62, (w * 0.8) / Math.max(1, sound.length));
-  [...sound].forEach((ch, i) => kana(ctx, ch, w / 2 + (i - (sound.length - 1) / 2) * step * 1.12, h * 0.5 - size * 0.92 - (i - (sound.length - 1) / 2) * step * 0.14, step * 0.82, c.ink, mood === 'gloom' ? c.gloom : scene === 'blast' || scene === 'slash' ? c.hot : c.paper, -0.08));
+  [...sound].forEach((ch, i) => kana(ctx, ch, w / 2 + (i - (sound.length - 1) / 2) * step * 1.12, h * 0.5 - size * 0.92 - (i - (sound.length - 1) / 2) * step * 0.14, step * 0.82, c.ink, mood === 'gloom' ? c.gloom : bright ? c.hot : c.paper, -0.08));
   outline(0.4, c.ink, size * 0.05, size * 0.07);
   outline(0.34, c.ink);
   outline(0.2, c.paper);

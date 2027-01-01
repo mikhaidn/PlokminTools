@@ -70,11 +70,8 @@ export class Flashes {
 /** What the lettering looks like, and what happens around it. */
 export type Tone = 'gold' | 'nice' | 'calm' | 'gloom';
 
-/**
- * What is acted out around the words: pins blasted into the sky, the picture cut in two, a burst,
- * the ball's soul leaving it, a cracked screen, or only the ball looking on.
- */
-export type Scene = 'blast' | 'slash' | 'burst' | 'ghost' | 'cracks' | 'shrug';
+/** What kind of moment it is. The director (director.ts) chooses how to stage it. */
+export type Scene = 'strike' | 'spare' | 'nice' | 'gutter' | 'split' | 'shrug';
 
 export interface Shout {
   text: string;
@@ -89,26 +86,40 @@ export interface Shout {
 
 const RUNS = ['STRIKE!', 'DOUBLE!!', 'TURKEY!!!'];
 
-/** What a ball deserves, while the pins are cleared. */
-export function shoutFor(lane: Lane): Shout | null {
+/** The first of each is the usual one. */
+const SAYS = {
+  nice: ['NICE!', 'SO NICE!', 'VERY NICE!'],
+  spare: ['NICE SPARE!', 'CLEAN!', 'NICE SAVE!'],
+  good: ['NOT BAD!', 'OKAY!', 'DECENT!'],
+  few: ['HMM…', 'WELL…', 'UH…'],
+  close: ['SO CLOSE!', 'ALMOST!', 'ARGH!'],
+  rest: ['OH WELL…', 'MEH…', 'HMPH…'],
+  gutter: ['GUTTER…', 'OH NO…', 'WHY…'],
+  missed: ['MISSED…', 'AIR BALL…', 'NOTHING…'],
+  split: ['NO WAY!', 'SERIOUSLY?!', 'CURSED!'],
+} as const;
+
+/** What a ball deserves, while the pins are cleared. `seed` picks among the words that fit. */
+export function shoutFor(lane: Lane, seed = 0): Shout | null {
   if (lane.phase !== 'clear' || !lane.outcome) return null;
   const { kind, pins, streak } = lane.outcome;
+  const say = (of: keyof typeof SAYS): string => SAYS[of][seed % SAYS[of].length]!;
   const speed = `${Math.round(lane.speed * 3.6)} km/h`;
   const detail = `${pins} ${pins === 1 ? 'pin' : 'pins'} · ${speed}`;
-  const left = lane.faced - pins;
+  const shout = (text: string, sound: string, tone: Tone, scene: Scene, small = detail): Shout => ({ text, kana: sound, detail: small, tone, scene, streak });
   switch (kind) {
     case 'strike':
-      return { text: RUNS[streak - 1] ?? `${streak} IN A ROW!!!`, kana: streak > 2 ? 'ゴゴゴゴ' : 'ストライク', detail: speed, tone: 'gold', scene: 'blast', streak };
+      return shout(RUNS[streak - 1] ?? `${streak} IN A ROW!!!`, streak > 2 ? 'ゴゴゴゴ' : 'ストライク', 'gold', 'strike', speed);
     case 'spare':
-      return { text: 'NICE SPARE!', kana: 'ナイス', detail: speed, tone: 'nice', scene: 'slash', streak };
+      return shout(say('spare'), 'ナイス', 'nice', 'spare', `Spare · ${speed}`);
     case 'gutter':
-      return { text: 'GUTTER…', kana: 'ガーン', detail: speed, tone: 'gloom', scene: 'ghost', streak };
+      return shout(say('gutter'), 'ガーン', 'gloom', 'gutter', `Gutter ball · ${speed}`);
     case 'split':
-      return { text: 'NO WAY!', kana: 'ガーン', detail: `Split · ${detail}`, tone: 'gloom', scene: 'cracks', streak };
+      return shout(say('split'), 'ガーン', 'gloom', 'split', `Split · ${detail}`);
     case 'pins':
-      if (!pins) return { text: 'MISSED…', kana: 'シーン', detail: speed, tone: 'gloom', scene: 'ghost', streak };
-      if (lane.faced === 10) return pins > 7 ? { text: 'NICE!', kana: 'ナイス', detail, tone: 'nice', scene: 'burst', streak } : { text: pins > 4 ? 'NOT BAD!' : 'HMM…', kana: '', detail, tone: 'calm', scene: 'shrug', streak };
-      return { text: left === 1 ? 'SO CLOSE!' : 'OH WELL…', kana: '', detail, tone: 'calm', scene: 'shrug', streak };
+      if (!pins) return shout(say('missed'), 'シーン', 'gloom', 'gutter', `No pins · ${speed}`);
+      if (lane.faced === 10) return pins > 7 ? shout(say('nice'), 'ナイス', 'nice', 'nice') : shout(say(pins > 4 ? 'good' : 'few'), '', 'calm', 'shrug');
+      return shout(say(lane.faced - pins === 1 ? 'close' : 'rest'), '', 'calm', 'shrug');
   }
 }
 
@@ -146,7 +157,7 @@ export function moveName(lane: Lane, strikes: number, seed: number): string {
   return MOVES[kind][seed % MOVES[kind].length]!;
 }
 
-const EPISODES = ['THE PINS MUST FALL', 'A BALL WITH NO PAST', 'TEARS IN THE GUTTER', 'RENTED SHOES, BORROWED TIME', 'THE OIL REMEMBERS', 'TEN AGAINST ONE', 'BEYOND THE FOUL LINE'];
+const EPISODES = ['THE PINS MUST FALL', 'A BALL WITH NO PAST', 'TEARS IN THE GUTTER', 'RENTED SHOES, BORROWED TIME', 'THE OIL REMEMBERS', 'TEN AGAINST ONE', 'BEYOND THE FOUL LINE', 'THE SEVENTH PIN KNOWS', 'GUTTERS REMEMBER EVERYTHING', 'MY RIVAL IS A TRIANGLE', 'LANE OF A THOUSAND SIGHS', 'THE BALL RETURNS'];
 
 export interface Title {
   small: string;
@@ -154,14 +165,14 @@ export interface Title {
 }
 
 /** The card before a ball: the episode, when a game begins, and the last frame. */
-export function titleFor(s: GameState, lane: Lane): Title | null {
+export function titleFor(s: GameState, lane: Lane, seed = 0): Title | null {
   if (s.phase !== 'playing' || lane.phase !== 'ready') return null;
   const player = playerUp(lane);
   const { next } = cardOf(s, player);
   if (next?.ball !== 0) return null;
   if (next.frame === s.config.frames - 1) return { small: 'THIS IS IT', big: 'FINAL FRAME' };
   // Taking turns, only the first of them opens the episode.
-  return next.frame === 0 && lane.up === 0 ? { small: `EPISODE ${s.game}`, big: EPISODES[(s.game - 1) % EPISODES.length]! } : null;
+  return next.frame === 0 && lane.up === 0 ? { small: `EPISODE ${s.game}`, big: EPISODES[(s.game - 1 + seed) % EPISODES.length]! } : null;
 }
 
 /** A pin that is still up, but leaning enough to hope or to fear: everybody holds their breath. */

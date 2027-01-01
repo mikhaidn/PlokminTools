@@ -48,11 +48,14 @@ describe('words', () => {
     expect([2, 1].map((pins) => text({ pins }, 3))).toEqual(['SO CLOSE!', 'OH WELL…']);
     expect(shoutFor(lane({ pins: 1 }))?.detail).toBe('1 pin · 29 km/h');
     expect(shoutFor({ ...lane({}), phase: 'ready' })).toBeNull();
+    expect(shoutFor(lane({ pins: 9 }), 1)?.text).toBe('SO NICE!');
+    // Whatever it shouts, what happened is in small letters.
+    for (const seed of [0, 1, 2]) expect(shoutFor(lane({ kind: 'gutter' }), seed)?.detail).toContain('Gutter ball');
   });
 
   it('can all be drawn', () => {
     const kinds = ['strike', 'spare', 'gutter', 'split', 'pins'] as const;
-    for (const kind of kinds) for (const streak of [1, 2, 3]) for (const pins of [0, 9]) for (const c of shoutFor(lane({ kind, pins, streak }))!.kana + 'ドンドクンズバッキラーン') expect(KANA[c], c).toBeDefined();
+    for (const kind of kinds) for (const streak of [1, 2, 3]) for (const pins of [0, 9]) for (const c of shoutFor(lane({ kind, pins, streak }))!.kana + 'ドンバンガンズドンドクンズバッキラーンドスン') expect(KANA[c], c).toBeDefined();
   });
 });
 

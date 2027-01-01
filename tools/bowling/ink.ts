@@ -156,3 +156,17 @@ export function bolt(ctx: Ink, x0: number, y0: number, x1: number, y1: number, w
   }
   ctx.lineJoin = 'round';
 }
+
+/** A petal with a notch in its tip. */
+export function petal(ctx: Ink, x: number, y: number, r: number, turn: number, fill: string): void {
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  const at = (px: number, py: number) => [x + (px * cos - py * sin) * r, y + (px * sin + py * cos) * r] as const;
+  ctx.beginPath();
+  ctx.moveTo(...at(0, 1));
+  ctx.quadraticCurveTo(...at(-1, 0), ...at(-0.35, -1));
+  ctx.lineTo(...at(0, -0.65));
+  ctx.lineTo(...at(0.35, -1));
+  ctx.quadraticCurveTo(...at(1, 0), ...at(0, 1));
+  ctx.fillStyle = fill;
+  ctx.fill();
+}

@@ -54,7 +54,7 @@ export function glare(ctx: Ink, c: Colors, w: number, h: number, color: string, 
   ctx.restore();
 }
 
-export type PinMood = 'scared' | 'scream' | 'smug' | 'hero' | 'dizzy';
+export type PinMood = 'scared' | 'scream' | 'smug' | 'taunt' | 'hero' | 'dizzy';
 
 /** A pin's head and neck, `h` being the height of the strip it stands in. */
 export function pinHead(ctx: Ink, c: Colors, h: number, mood: PinMood, seed = 0): void {
@@ -102,14 +102,26 @@ export function wholePin(ctx: Ink, c: Colors, h: number, mood: PinMood): void {
 function face(ctx: Ink, c: Colors, h: number, mood: PinMood, seed: number): void {
   ctx.strokeStyle = c.ink;
   ctx.lineWidth = 0.032 * h;
-  if (mood === 'smug') {
+  if (mood === 'smug' || mood === 'taunt') {
     for (const side of [-1, 1]) {
       ctx.beginPath();
       ctx.arc(side * 0.12 * h, -0.08 * h, 0.07 * h, Math.PI * 1.1, Math.PI * 1.9);
       ctx.stroke();
     }
     ctx.beginPath();
-    ctx.arc(0.02 * h, 0.03 * h, 0.1 * h, 0.1 * Math.PI, 0.8 * Math.PI);
+    if (mood === 'smug') {
+      ctx.arc(0.02 * h, 0.03 * h, 0.1 * h, 0.1 * Math.PI, 0.8 * Math.PI);
+      ctx.stroke();
+      return;
+    }
+    ctx.arc(0, 0.05 * h, 0.13 * h, 0, Math.PI);
+    ctx.closePath();
+    ctx.fillStyle = c.ink;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(0.03 * h, 0.18 * h, 0.055 * h, 0.09 * h, -0.25, 0, TAU);
+    ctx.fillStyle = c.nice;
+    ctx.fill();
     ctx.stroke();
     return;
   }
@@ -183,7 +195,7 @@ function drop(ctx: Ink, c: Colors, x: number, y: number, r: number): void {
   ctx.stroke();
 }
 
-export type BallMood = 'wink' | 'stars' | 'awkward' | 'soul';
+export type BallMood = 'wink' | 'stars' | 'awkward' | 'soul' | 'cool' | 'dreamy' | 'weep' | 'serene';
 
 /** The ball, looking on. */
 export function ballFace(ctx: Ink, c: Colors, x: number, y: number, r: number, color: string, mood: BallMood, turn = 0): void {
@@ -232,7 +244,33 @@ export function ballFace(ctx: Ink, c: Colors, x: number, y: number, r: number, c
       open(side * 0.38);
       twinkle(ctx, side * 0.38 * r, -0.08 * r, 0.22 * r, c.gold, c.ink);
     }
-  else if (mood === 'wink') {
+  else if (mood === 'cool') {
+    polygon(ctx, [[-0.72, -0.3], [0.72, -0.3], [0.66, 0.08], [0.16, 0.1], [0.04, -0.14], [-0.04, -0.14], [-0.16, 0.1], [-0.66, 0.08]], r, c.ink);
+    for (const side of [-0.52, 0.22]) polygon(ctx, [[side, -0.22], [side + 0.14, -0.22], [side + 0.04, 0.02], [side - 0.06, 0.02]], r, c.paper);
+  } else if (mood === 'dreamy') {
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(side * 0.36 * r, -0.06 * r, 0.25 * r, 0.34 * r, 0, 0, TAU);
+      ctx.fillStyle = c.ink;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(side * 0.36 * r, 0.08 * r, 0.17 * r, 0.16 * r, 0, 0, TAU);
+      ctx.fillStyle = c.calm;
+      ctx.fill();
+      dot(ctx, side * 0.36 * r - 0.08 * r, -0.2 * r, 0.1 * r, c.paper);
+      dot(ctx, side * 0.36 * r + 0.1 * r, 0.02 * r, 0.05 * r, c.paper);
+      ctx.beginPath();
+      ctx.ellipse(side * 0.66 * r, 0.3 * r, 0.15 * r, 0.08 * r, 0, 0, TAU);
+      ctx.fillStyle = c.nice;
+      ctx.fill();
+    }
+  } else if (mood === 'weep') {
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = c.calm;
+      ctx.fillRect((side * 0.38 - 0.1) * r, 0.05 * r, 0.2 * r, 0.75 * r);
+      arch(side * 0.38, 1);
+    }
+  } else if (mood === 'wink') {
     open(-0.38);
     dot(ctx, -0.36 * r, -0.04 * r, 0.13 * r, c.ink);
     dot(ctx, -0.41 * r, -0.12 * r, 0.05 * r, c.paper);
@@ -247,7 +285,21 @@ export function ballFace(ctx: Ink, c: Colors, x: number, y: number, r: number, c
   } else for (const side of [-1, 1]) arch(side * 0.38, -1);
 
   ctx.beginPath();
-  if (mood === 'stars' || mood === 'wink') {
+  if (mood === 'cool') {
+    ctx.moveTo(-0.16 * r, 0.42 * r);
+    ctx.quadraticCurveTo(0.1 * r, 0.5 * r, 0.3 * r, 0.32 * r);
+    ctx.lineWidth = r * 0.09;
+    ctx.stroke();
+  } else if (mood === 'serene' || mood === 'dreamy') {
+    ctx.arc(0, 0.3 * r, 0.14 * r, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.lineWidth = r * 0.08;
+    ctx.stroke();
+  } else if (mood === 'weep') {
+    ctx.arc(0, 0.56 * r, 0.18 * r, Math.PI, TAU);
+    ctx.closePath();
+    ctx.fillStyle = c.ink;
+    ctx.fill();
+  } else if (mood === 'stars' || mood === 'wink') {
     ctx.arc(0, 0.28 * r, 0.34 * r, 0, Math.PI);
     ctx.closePath();
     ctx.fillStyle = c.ink;
@@ -311,4 +363,77 @@ export function turkey(ctx: Ink, c: Colors, h: number): void {
   ctx.ellipse(0.045 * h, -0.07 * h, 0.03 * h, 0.07 * h, 0, 0, TAU);
   ctx.fillStyle = c.hot;
   ctx.fill();
+}
+
+/** One pair of eyes, close enough to see what is coming in them. `u` runs from 0 to 1. */
+export function wideEyes(ctx: Ink, c: Colors, h: number, color: string, u: number, seed: number, still: boolean): void {
+  for (const side of [-1, 1]) {
+    const [x, y] = [side * 0.52 * h, 0.02 * h];
+    const shake = still ? 0 : 0.02 * h;
+    dot(ctx, x, y, 0.45 * h, c.ink);
+    dot(ctx, x, y, 0.41 * h, c.paper);
+    const [px, py] = [x + (chance(side + 2, seed) - 0.5) * shake, y + (chance(side + 5, seed) - 0.5) * shake];
+    dot(ctx, px, py, 0.2 * h, c.ink);
+    dot(ctx, px, py, (0.03 + 0.13 * u) * h, color);
+    dot(ctx, px - 0.08 * h, py - 0.09 * h, 0.04 * h, c.paper);
+    polygon(ctx, [[side * 0.1, -0.5], [side * 0.14, -0.42], [side * 0.9, -0.3], [side * 0.92, -0.4]], h, c.ink);
+  }
+  for (const [x, y, r] of [[1.25, -0.1, 0.16], [-1.2, 0.1, 0.13], [-1.45, -0.2, 0.1]] as const) drop(ctx, c, x * h, (y + u * 0.15) * h, r * h);
+}
+
+/** A cup of tea, held in front of whoever it is. */
+export function teacup(ctx: Ink, c: Colors, h: number, seed: number): void {
+  ctx.strokeStyle = c.ink;
+  ctx.lineWidth = 0.025 * h;
+  ctx.beginPath();
+  ctx.moveTo(-0.13 * h, 0.14 * h);
+  ctx.quadraticCurveTo(-0.12 * h, 0.34 * h, 0, 0.34 * h);
+  ctx.quadraticCurveTo(0.12 * h, 0.34 * h, 0.13 * h, 0.14 * h);
+  ctx.closePath();
+  ctx.fillStyle = c.calm;
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0.15 * h, 0.22 * h, 0.05 * h, -1.4, 1.5);
+  ctx.stroke();
+  const sway = Math.sin(seed) * 0.02 * h;
+  for (const x of [-0.05, 0.05]) {
+    ctx.beginPath();
+    ctx.moveTo(x * h, 0.1 * h);
+    ctx.quadraticCurveTo(x * h + 0.05 * h + sway, 0.03 * h, x * h + sway, -0.02 * h);
+    ctx.stroke();
+  }
+}
+
+/** In profile, on its way to the left. `step` runs on as it flaps. */
+export function crow(ctx: Ink, c: Colors, size: number, step: number): void {
+  const flap = Math.sin(step);
+  polygon(ctx, [[-0.5, -0.02], [-0.3, -0.13], [0.1, -0.12], [0.55, 0.02], [0.52, 0.1], [0.1, 0.14], [-0.25, 0.1]], size, c.ink);
+  dot(ctx, -0.32 * size, -0.05 * size, 0.13 * size, c.ink);
+  polygon(ctx, [[-0.42, -0.1], [-0.68, -0.02], [-0.42, 0.04]], size, c['gold-deep']);
+  dot(ctx, -0.36 * size, -0.08 * size, 0.035 * size, c.paper);
+  polygon(ctx, [[-0.12, -0.04], [0.2, -0.04], [0.34, -0.5 * flap], [0.1, -0.42 * flap]], size, c.ink);
+}
+
+/** It has somewhere to be. Its feet are at the origin. */
+export function cat(ctx: Ink, c: Colors, size: number, step: number): void {
+  ctx.strokeStyle = ctx.fillStyle = c.ink;
+  ctx.lineWidth = 0.07 * size;
+  for (const [x, phase] of [[-0.28, 0], [-0.2, Math.PI], [0.22, Math.PI], [0.3, 0]] as const) {
+    ctx.beginPath();
+    ctx.moveTo(x * size, -0.3 * size);
+    ctx.lineTo((x + 0.09 * Math.sin(step + phase)) * size, 0);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.ellipse(0, -0.36 * size, 0.4 * size, 0.15 * size, 0, 0, TAU);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-0.36 * size, -0.4 * size);
+  ctx.quadraticCurveTo(-0.62 * size, -0.5 * size, (-0.52 + 0.05 * Math.sin(step * 0.5)) * size, -0.86 * size);
+  ctx.stroke();
+  dot(ctx, 0.44 * size, -0.54 * size, 0.16 * size, c.ink);
+  polygon(ctx, [[0.3, -0.6], [0.32, -0.82], [0.43, -0.68]], size, c.ink);
+  polygon(ctx, [[0.46, -0.68], [0.57, -0.82], [0.59, -0.6]], size, c.ink);
+  for (const x of [0.42, 0.53]) dot(ctx, x * size, -0.55 * size, 0.03 * size, c.gold);
 }
