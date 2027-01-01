@@ -1,4 +1,5 @@
 /** Draws the tables as they are right now. Balls glide from place to place, so the rules only have to say where they are. */
+import { Sharpness } from '../../src/shared/sharpness.ts';
 import { Balls, lookOf, type Look } from './balls.ts';
 import { paintHall, type Owner } from './hall.ts';
 import { across, down, hall, HEAD, RAIL, ROOM, TABLE_H, TABLE_W, upClose, type Place } from './layout.ts';
@@ -392,6 +393,7 @@ export class HallView {
   private readonly g: CanvasRenderingContext2D;
   private readonly still = document.createElement('canvas');
   private stillKey = '';
+  private readonly sharp = new Sharpness();
   private views: TableView[] = [];
   private lettered = false;
   places: Place[] = [];
@@ -417,7 +419,8 @@ export class HallView {
 
   draw(scene: Scene): void {
     const { canvas, g, still } = this;
-    const dpr = Math.min(2, devicePixelRatio);
+    this.sharp.keepUp();
+    const dpr = this.sharp.ratio();
     const [w, h] = [canvas.clientWidth, canvas.clientHeight];
     if (!w || !h) return;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {

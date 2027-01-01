@@ -513,6 +513,33 @@ test('without internet both sides say so', async ({ page, context }) => {
   await expect(page.locator('#way-in')).toHaveText('Phones can’t join: this screen seems offline', { timeout: 15_000 });
 });
 
+test('a big screen saves the lobby and the games that were opened, not the whole site', async ({ page, context }) => {
+  await openLobby(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  const saved = () => page.evaluate(async () => {
+    const shell = (await caches.keys()).find((name) => name.startsWith('shell-'))!;
+    return (await (await caches.open(shell)).keys()).map(({ url }) => new URL(url).pathname.replace('/PlokminTools/', ''));
+  });
+  const before = await saved();
+  expect(before).toContain('tools/lobby/');
+  expect(before.filter((file) => file.startsWith('tools/'))).toEqual(['tools/lobby/']);
+  expect(before.join()).not.toMatch(/pdf|dojo/);
+
+  await page.mouse.move(700, 500);
+  await page.mouse.move(720, 520);
+  await page.getByRole('button', { name: 'Play with the keyboard' }).click();
+  await page.getByRole('button', { name: 'Topping Out' }).first().click();
+  await page.getByRole('button', { name: 'Start Topping Out' }).click();
+  await expect(game(page).locator('#site')).toBeVisible();
+  await expect.poll(async () => (await saved()).filter((file) => file.startsWith('tools/'))).toEqual(['tools/lobby/', 'tools/topping-out/']);
+  expect((await saved()).some((file) => file.startsWith('assets/topping-out-'))).toBe(true);
+
+  // Both are there without the internet.
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('#code span')).toHaveCount(4);
+});
+
 test('after a deploy the big screen reloads itself, but never during a game', async ({ page, context }) => {
   test.setTimeout(45_000);
   const code = await openLobby(page);

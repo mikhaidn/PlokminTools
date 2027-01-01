@@ -44,6 +44,8 @@ phone.ts      the phone, served at /join
 
 **Old pages.** After a deploy, a browser can still have a game's page from before it. The lobby asks for each page by the deploy it belongs to, and opens a page again that doesn't find the lobby around it. The lobby, the join page and the list of tools reload themselves after a deploy, as soon as no game is on and nobody is typing. The room and its code stay the same.
 
+**What is loaded.** The page loads itself and the pictures of the games. A game's page is only loaded when it is put on, and goes when it is over. The service worker saves for offline only what this screen has opened, where other pages save the whole site.
+
 **No connection.** After ten seconds a phone says what is wrong: it is offline, the screen doesn't answer, or the screen answers but the networks keep them apart. The big screen says so when it can't reach the pairing services itself.
 
 ## A game inside a game

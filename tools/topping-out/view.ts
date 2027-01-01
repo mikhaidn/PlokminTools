@@ -1,4 +1,5 @@
 /** Draws the fight on a canvas. Reads states, never changes them; what it remembers is only for looks. */
+import { Sharpness } from '../../src/shared/sharpness.ts';
 import { BODY, HANG, liveHits, shieldSize, type Fight, type Fighter } from './fight.ts';
 import { moveOf, paneAt, PANE, SHOTS, TORCH, WINCH } from './moves.ts';
 import { blend, joints, poseOf, streakOf, type Joints, type Pose } from './rig.ts';
@@ -69,6 +70,7 @@ export class SiteView {
   protected w = 0;
   protected h = 0;
   private ratio = 1;
+  private readonly sharp = new Sharpness();
   /** Pixels at the bottom under somebody's thumbs, or under the cards of a crowd. */
   floor = 0;
   /** Shows this much more of the site, where thumbs cover its sides. */
@@ -104,7 +106,7 @@ export class SiteView {
   }
 
   private resize(): void {
-    this.ratio = Math.min(2, devicePixelRatio || 1);
+    this.ratio = this.sharp.ratio();
     this.w = this.canvas.clientWidth;
     this.h = this.canvas.clientHeight;
     // On a page that isn't shown yet.
@@ -168,6 +170,7 @@ export class SiteView {
   // ---------- A frame ----------
 
   draw(f: Frame): void {
+    if (this.sharp.keepUp()) this.resize();
     const { ctx } = this;
     if (!this.layers.length) return;
     const time = mix(f.from.tick, f.to.tick, f.part);
