@@ -12,6 +12,8 @@ const LEVELS: Readonly<Record<Mood, number>> = { off: 0, held: 0.4, on: 1 };
 const GLIDE = 0.35;
 /** After this many of those there is nothing left to hear. */
 const GONE = 6;
+/** A minute of music is 15 MB, which is a lot on a TV. So a tune that has been off for this long is let go, and worked out again when it is wanted. */
+const KEEP_MS = 10_000;
 
 let wanted = true;
 /** The one of this page, for when somebody turns music off or on. */
@@ -47,31 +49,46 @@ function perform(score: Score): Promise<Sound> {
   });
 }
 
+function bufferOf({ left, right }: Sound): AudioBuffer {
+  const buffer = new AudioBuffer({ length: left.length, numberOfChannels: 2, sampleRate: RATE });
+  buffer.copyToChannel(left, 0);
+  buffer.copyToChannel(right, 1);
+  return buffer;
+}
+
 /** Call the result as often as you like with how it should be now. A tune starts at its beginning whenever it was off. */
 export function music(score: Score): (mood: Mood) => void {
   let mood: Mood = 'off';
-  let sound: Sound | null = null;
-  let asked = false;
   let buffer: AudioBuffer | null = null;
+  let asked = false;
+  /** It has been wanted, so the next time it is off isn't just before a game. */
+  let begun = false;
+  let letGo: ReturnType<typeof setTimeout> | undefined;
   let playing: { source: AudioBufferSourceNode; level: GainNode; mood: Mood } | null = null;
 
   refresh = () => {
-    if (wanted && !asked) {
-      // Before the game starts, so that it is there when it does.
-      asked = true;
-      perform(score).then((made) => ((sound = made), refresh()), console.info);
-    }
     const now = wanted && !document.hidden ? mood : 'off';
+    begun ||= now !== 'off';
+    // The first time before the game starts, so that it is there when it does.
+    if (wanted && !asked && (now !== 'off' || !begun)) {
+      asked = true;
+      perform(score).then((made) => ((buffer = bufferOf(made)), refresh()), console.info);
+    }
+    if (now !== 'off') {
+      clearTimeout(letGo);
+      letGo = undefined;
+    } else if (buffer && (begun || !wanted)) {
+      letGo ??= setTimeout(() => {
+        letGo = undefined;
+        buffer = null;
+        asked = false;
+      }, KEEP_MS);
+    }
     if (now === (playing?.mood ?? 'off')) return;
     const out = musicOut();
-    if (!out || !sound) return;
+    if (!out || !buffer) return;
     const { context } = out;
     if (!playing) {
-      if (!buffer) {
-        buffer = new AudioBuffer({ length: sound.left.length, numberOfChannels: 2, sampleRate: RATE });
-        buffer.copyToChannel(sound.left, 0);
-        buffer.copyToChannel(sound.right, 1);
-      }
       playing = { source: new AudioBufferSourceNode(context, { buffer, loop: true }), level: new GainNode(context, { gain: 0 }), mood: now };
       playing.source.connect(playing.level).connect(out);
       playing.source.start();
