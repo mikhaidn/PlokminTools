@@ -224,6 +224,19 @@ it('shows the letter that went wrong', () => {
   expect(table.s.word!.tape[weak]!.length).toBeGreaterThan(10);
 });
 
+it('shows another letter when the wrong one was skipped before anybody could pull', () => {
+  const table = new Table(4);
+  const word = table.s.word!;
+  // The planchette stops in the middle then, which is nearest to the letter at the top.
+  table.s = { ...table.s, word: { ...word, truth: word.letters.slice(1, 4) } };
+  for (const _ of ['touch', 'slide', 'stamp']) table.do({ k: 'hurry' });
+  table.run(1000, (seat) => letterSpot(seat ? 2 : 7, LETTERS));
+  while (table.s.phase !== 'accuse') table.do({ k: 'hurry' });
+  expect(table.s.word!.got[0]).not.toBe(table.s.word!.truth[0]);
+  expect(table.s.word!.tape[0]).toHaveLength(0);
+  expect(telling(table.s.word!)).toBe(1);
+});
+
 it('plays as many words as were asked for, and whoever comes late is in from the next', () => {
   const table = new Table(3);
   table.do({ k: 'join', seat: 3, name: 'Di' });

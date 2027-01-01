@@ -198,8 +198,11 @@ test.describe('in the lobby', () => {
     await ana.getByRole('button', { name: 'Timber (medium)' }).click();
     await ana.getByRole('button', { name: 'Start Meltdown' }).click();
     const ladder = inside(page).locator('#ladder li');
-    await page.keyboard.press('f', { delay: 60 });
+    // Held until it is noticed: on a busy computer a tap is over before anybody looks.
+    await expect(page.locator('#pad-help')).toBeVisible({ timeout: 15_000 });
+    await page.keyboard.down('f');
     await expect(page.locator('#card')).toBeHidden({ timeout: 15_000 });
+    await page.keyboard.up('f');
     await expect(ladder).toHaveText(['1Ana0 m', '1WASD0 m']);
     await expect(inside(page).locator('.panel, .app-header').filter({ visible: true })).toHaveCount(0);
     await expect(inside(page).locator('#race-clock')).toHaveText('4:58', { timeout: 15_000 });

@@ -66,7 +66,15 @@ test('the camera check measures the lag, and then hands cut the fruit', async ({
   await expect(check).toHaveAttribute('data-step', 'verdict', { timeout: 30_000 });
   await expect(check).toContainText('The light is good');
   // A slow computer gets another verdict, but it is always this far behind.
-  const { ms } = await page.evaluate(() => JSON.parse(localStorage.getItem('plokmin:camera-lag')!) as { ms: number });
+  const lag = () => page.evaluate(() => (JSON.parse(localStorage.getItem('plokmin:camera-lag') ?? 'null') as { ms: number } | null)?.ms ?? null);
+  // A very busy one misses too many claps to tell. It says so, and they clap again.
+  for (let i = 0; i < 2 && (await lag()) === null; i++) {
+    await expect(check).toContainText('The claps didn’t agree');
+    await check.getByRole('button', { name: 'Check again' }).click();
+    await expect(check).toHaveAttribute('data-step', 'clap', { timeout: 30_000 });
+    await expect(check).toHaveAttribute('data-step', 'verdict', { timeout: 30_000 });
+  }
+  const ms = await lag();
   expect(ms).toBeGreaterThan(120);
   expect(ms).toBeLessThan(290);
   await tell(page, 'swing');

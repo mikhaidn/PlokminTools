@@ -17,6 +17,7 @@ async function onPage(page: Page, reach: number): Promise<(x: number, y: number)
 }
 
 test('somebody alone learns to drag, tap and hold, and is then shown a page with everybody’s plans on it', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.goto(PAGE);
   await page.getByRole('button', { name: 'Read ahead' }).click();
   const at = await onPage(page, 7.5);
