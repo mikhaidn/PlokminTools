@@ -32,6 +32,16 @@ const inked = (phone: Page, name: string) =>
     const canvas = c as HTMLCanvasElement;
     return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.filter((v, i) => i % 4 === 3 && v > 0).length;
   });
+/** Plays what is left of a game of several rounds, with nobody writing or drawing a thing. */
+async function skipToEnd(page: Page): Promise<void> {
+  await page.bringToFront();
+  await expect(async () => {
+    const hurry = page.getByRole('button', { name: 'Don’t wait any longer' });
+    if (await hurry.isVisible()) await hurry.click({ timeout: 500 });
+    else await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#end')).toBeVisible({ timeout: 50 });
+  }).toPass({ timeout: 20_000, intervals: [50] });
+}
 const passOn = (phone: Page) => phone.getByRole('button', { name: 'Pass it on' }).click();
 
 test('three phones write, draw and guess, and the screen shows how every line went', async ({ page, context }) => {
@@ -106,12 +116,19 @@ test('three phones write, draw and guess, and the screen shows how every line we
   await starter.getByRole('button', { name: 'Next page' }).click();
   await expect(page.locator('#verdict')).toContainText('It started as “secret');
   await starter.getByRole('button', { name: 'Next line' }).click();
-  await expect(page.locator('#reveal-count')).toHaveText('2 of 3');
+  await expect(page.locator('#reveal-count')).toHaveText('Round 1 of 3 · Line 2 of 3');
 
   await page.bringToFront();
-  for (let i = 0; i < 6; i++) await page.keyboard.press('Space');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Next round' })).toBeVisible();
+  await page.keyboard.press('Space');
+
+  // Three people go again, and the end has the lines and the stamps of every round.
+  await expect(page.locator('#work-step')).toHaveText('Round 2 of 3 · Page 1 of 3');
+  await expect(ana.getByRole('heading', { name: 'Write something to draw' })).toBeVisible();
+  await skipToEnd(page);
   await expect(page.getByRole('heading', { name: 'Where every line ended up' })).toBeVisible();
-  await expect(page.locator('#lines li')).toHaveCount(3);
+  await expect(page.locator('#lines li')).toHaveCount(9);
   await expect(page.locator('#favourite-text')).toHaveText('Most stamps: 1');
   await cy.getByRole('button', { name: 'Play again' }).click();
   await expect(page.getByRole('heading', { name: 'Write something to draw' })).toBeVisible();
@@ -224,11 +241,13 @@ test('in the lobby, it starts by itself, uses the lobby’s names, and keeps its
     await mine.getByLabel('Your words').fill('a line');
     await mine.getByRole('button', { name: 'Pass it on' }).click();
   }
-  // Two lines of three pages. Only their owners turn them.
+  // Two lines of three pages, and then two more rounds that nobody answers. Only their owners turn them.
   await expect(screen.locator('#reveal')).toBeVisible();
   const turner = async () => {
+    const hurry = screen.getByRole('button', { name: 'Don’t wait any longer' });
+    if (await hurry.isVisible()) return hurry.click({ timeout: 500 });
     for (const phone of people) {
-      const turn = phone.frameLocator('#frame iframe').getByRole('button', { name: /^(Next page|Next line|Finish)$/ });
+      const turn = phone.frameLocator('#frame iframe').getByRole('button', { name: /^(Next page|Next line|Next round|Finish)$/ });
       if (await turn.isVisible()) await turn.click({ timeout: 500 });
     }
   };
@@ -273,7 +292,24 @@ test.describe('on one phone', () => {
 
     for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Next page' }).tap();
     await expect(page.locator('#verdict')).toHaveText('It got through!');
-    await page.getByRole('button', { name: 'Finish' }).tap();
+    await page.getByRole('button', { name: 'Next round' }).tap();
+
+    // The other one starts the second round, and the first one the third.
+    for (const [round, first, second, last] of [[2, 2, 1, 'Next round'], [3, 1, 2, 'Finish']] as const) {
+      await expect(page.getByRole('heading', { name: `Round ${round}: Player ${first} starts` })).toBeVisible();
+      await page.getByRole('button', { name: 'I’ve got it' }).tap();
+      await card.tap();
+      await passOn(page);
+      await stroke(page, [0.2, 0.2], [0.8, 0.8]);
+      await passOn(page);
+      await expect(page.getByRole('heading', { name: `Pass it to Player ${second}` })).toBeVisible();
+      await page.getByRole('button', { name: 'I’ve got it' }).tap();
+      await page.getByLabel('Your words').fill('a guess');
+      await passOn(page);
+      for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Next page' }).tap();
+      await page.getByRole('button', { name: last }).tap();
+    }
+    await expect(page.locator('#lines li')).toHaveCount(3);
     await expect(page.getByRole('heading', { name: 'Where every line ended up' })).toBeVisible();
   });
 });

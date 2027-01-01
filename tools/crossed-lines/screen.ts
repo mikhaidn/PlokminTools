@@ -7,13 +7,13 @@ import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
 import { handheld } from '../../src/motion/touch.ts';
 import { $, h, toast } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
-import { abandoned, canStart, favourite, gotThrough, here, holder, initial, lineIsOver, PACES, presenter, reduce, STARTS, waitingFor, WAYS, wordsAt, type Config, type Event, type Page, type State } from './game.ts';
+import { abandoned, allRounds, canStart, favourite, gotThrough, here, holder, initial, lastRound, lineIsOver, PACES, presenter, reduce, STARTS, waitingFor, WAYS, wordsAt, type Config, type Event, type Page, type Player, type State } from './game.ts';
 import { changes, type Ink } from '../../src/drawing/ink.ts';
 import { TUNE } from './music.ts';
 import { mountPad } from './pad.ts';
 import { fit, paint, replay } from '../../src/drawing/paint.ts';
 import { buzz, play } from './sound.ts';
-import { caption, clock, PACE_TEXT, plan, readSettings, STAMP_TEXT, stepTitle } from './text.ts';
+import { caption, clock, PACE_TEXT, plan, progress, readSettings, STAMP_TEXT, stepTitle, turnText } from './text.ts';
 import { givenInk, readFromPhone, taskFor, viewFor, type FromPhone } from './wire.ts';
 
 const SETTINGS_KEY = 'plokmin:crossed-lines';
@@ -150,9 +150,9 @@ export function startScreen(): void {
     stage.toggleAttribute('data-desk', active && !covered);
     if (!active) return pad.hide();
     cover.hidden = !covered;
-    const { name } = state.players[player]!;
-    cover.dataset.player = String(player + 1);
-    $('#cover-title').textContent = state.step ? `Pass it to ${name}` : `${name} starts`;
+    const { name, seat } = state.players[player]!;
+    cover.dataset.player = String(seat + 1);
+    $('#cover-title').textContent = state.step ? `Pass it to ${name}` : `${state.past.length ? `Round ${state.past.length + 1}: ` : ''}${name} starts`;
     $('#cover-text').textContent = state.step ? 'No peeking, everyone else.' : 'Everyone else, look away.';
     if (covered) return pad.hide();
     pad.show(taskFor(state, player)!);
@@ -185,7 +185,7 @@ export function startScreen(): void {
     $('#work').hidden = !working;
     if (!working) return;
     $('#work-title').textContent = stepTitle(state);
-    $('#work-step').textContent = `${state.step + 1} of ${state.steps}`;
+    $('#work-step').textContent = progress(state, 'Page', state.step, state.steps);
     timeText.hidden = cordClock.hidden = state.ends === null;
     const waiting = new Set(waitingFor(state));
     $('#crew').replaceChildren(
@@ -205,22 +205,22 @@ export function startScreen(): void {
   let game = 0;
   const stripBox = $('#strip');
 
-  function slip(page: Page, at: number, animate: boolean): HTMLElement {
+  function slip(page: Page, at: number, animate: boolean, players: readonly Player[] = state.players): HTMLElement {
     const stamps = h('div', { className: 'marks' });
-    const seat = page.by === null ? null : state.players[page.by]!.seat;
-    const body = 'ink' in page ? h('canvas', { className: 'paper', role: 'img', ariaLabel: `A drawing by ${names()[page.by!]}` }) : h('p', { className: 'hand' }, page.words);
+    const seat = page.by === null ? null : players[page.by]!.seat;
+    const body = 'ink' in page ? h('canvas', { className: 'paper', role: 'img', ariaLabel: `A drawing by ${players[page.by!]!.name}` }) : h('p', { className: 'hand' }, page.words);
     if (body instanceof HTMLCanvasElement && 'ink' in page) {
       const { ink } = page;
       if (animate) replay(body, ink);
       else fit(body, () => paint(body, ink));
     }
-    return h('figure', { className: `slip ${'ink' in page ? 'is-drawing' : 'is-words'}`, dataset: seat === null ? {} : { player: String(seat + 1) } }, h('figcaption', {}, caption(page, at, names())), body, stamps);
+    return h('figure', { className: `slip ${'ink' in page ? 'is-drawing' : 'is-words'}`, dataset: seat === null ? {} : { player: String(seat + 1) } }, h('figcaption', {}, caption(page, at, players.map((p) => p.name))), body, stamps);
   }
-  function mark(on: HTMLElement, page: Page): number {
+  function mark(on: HTMLElement, page: Page, players: readonly Player[] = state.players): number {
     const box = on.querySelector('.marks')!;
     const all = Object.entries(page.stamps);
     const added = all.length - box.childElementCount;
-    box.replaceChildren(...all.map(([p, s]) => h('span', { className: 'mark', dataset: { stamp: s }, title: names()[Number(p)] ?? '' }, STAMP_TEXT[s])));
+    box.replaceChildren(...all.map(([p, s]) => h('span', { className: 'mark', dataset: { stamp: s }, title: players[Number(p)]?.name ?? '' }, STAMP_TEXT[s])));
     return added;
   }
 
@@ -236,7 +236,7 @@ export function startScreen(): void {
       stripBox.dataset.player = String(starter.seat + 1);
       strip = { game, line, pages: 0 };
       $('#reveal-title').textContent = around() ? 'Here’s how it went' : `${starter.name}’s line`;
-      $('#reveal-count').textContent = state.lines.length > 1 ? `${line + 1} of ${state.lines.length}` : '';
+      $('#reveal-count').textContent = progress(state, 'Line', line, state.lines.length);
     }
     for (; strip.pages <= page; strip.pages++) {
       if (strip.pages) stripBox.append(h('i', { className: 'cord', ariaHidden: 'true' }));
@@ -257,7 +257,8 @@ export function startScreen(): void {
     verdict.textContent = through ? 'It got through!' : `It started as “${wordsAt(pages, 0)}”`;
     const turner = presenter(state);
     $('#reveal-hint').textContent = around() || turner === null ? '' : `${names()[turner]} turns the pages`;
-    $('#next').firstChild!.textContent = over ? (line === state.lines.length - 1 ? 'Finish ' : 'Next line ') : 'Next page ';
+    const roundOver = line === state.lines.length - 1;
+    $('#next').firstChild!.textContent = `${turnText({ lineOver: over, roundOver, gameOver: roundOver && lastRound(state) })} `;
   }
 
   // ---------- The end ----------
@@ -266,21 +267,23 @@ export function startScreen(): void {
     const on = state.phase === 'end';
     const box = $('#end');
     if (on && box.hidden) {
+      const rounds = allRounds(state);
       const best = favourite(state);
-      const page = best && state.lines[best.line]![best.page]!;
+      const from = best && rounds[best.round]!;
+      const page = best && from!.lines[best.line]![best.page]!;
       const holderBox = $('#favourite');
       holderBox.hidden = !page;
-      if (best && page) {
-        const shown = slip(page, best.page, false);
-        mark(shown, page);
+      if (best && from && page) {
+        const shown = slip(page, best.page, false, from.players);
+        mark(shown, page, from.players);
         $('#favourite-slip').replaceChildren(shown);
         $('#favourite-text').textContent = `Most stamps: ${best.stamps}`;
       }
       $('#lines').replaceChildren(
-        ...state.lines.map((line, n) => {
+        ...rounds.flatMap(({ players, lines }) => lines.map((line, n) => {
           const through = gotThrough(line);
-          return h('li', { dataset: { player: String(state.players[n]!.seat + 1), through: String(through) } }, h('span', { className: 'hand' }, wordsAt(line, 0)), h('i', { className: 'cord', ariaHidden: 'true' }), h('span', { className: 'hand' }, through ? 'got through' : line.length > 1 ? wordsAt(line, -1) || 'a drawing' : 'nobody answered'));
-        }),
+          return h('li', { className: n ? '' : 'new-round', dataset: { player: String(players[n]!.seat + 1), through: String(through) } }, h('span', { className: 'hand' }, wordsAt(line, 0)), h('i', { className: 'cord', ariaHidden: 'true' }), h('span', { className: 'hand' }, through ? 'got through' : line.length > 1 ? wordsAt(line, -1) || 'a drawing' : 'nobody answered'));
+        })),
       );
       play('end');
     }

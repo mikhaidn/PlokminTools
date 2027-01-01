@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { initial, reduce, type State } from './game.ts';
-import { caption, clock, list, plan, readSettings, stepTitle } from './text.ts';
+import { caption, clock, list, plan, progress, readSettings, stepTitle, turnText } from './text.ts';
 import { readFromPhone, readFromScreen, taskFor, viewFor } from './wire.ts';
 
 const table = (n: number, way: 'each' | 'around' = 'each') =>
@@ -21,8 +21,19 @@ describe('words', () => {
     expect(plan(table(2)).text).toContain('Everyone writes something or takes words from the box, then draws it. The next player says what they see, and so on: 1 drawing on each line');
     expect(plan(table(6)).text).toContain('takes words from the box. The next player draws it');
     expect(plan(reduce(table(6), { k: 'config', change: { start: 'deal' } }, 0)).text).toContain('dealt some words. The next player draws it');
+    expect(plan(table(4)).text).toContain('go again: 3 rounds.');
+    expect(plan(table(5)).text).not.toContain('rounds');
     expect(plan(table(4, 'around')).text).toContain('The first player writes something');
     expect(stepTitle(reduce(table(3), { k: 'start', seed: 1 }, 0))).toBe('Write something to draw');
+  });
+
+  it('says which round it is, when there are more', () => {
+    const at = (n: number, way?: 'around') => reduce(table(n, way), { k: 'start', seed: 1 }, 0);
+    expect(progress(at(3), 'Line', 1, 3)).toBe('Round 1 of 3 · Line 2 of 3');
+    expect(progress(at(3, 'around'), 'Line', 0, 1)).toBe('Round 1 of 3');
+    expect(progress(at(5), 'Page', 1, 5)).toBe('2 of 5');
+    const turn = (lineOver: boolean, roundOver: boolean, gameOver: boolean) => turnText({ lineOver, roundOver, gameOver });
+    expect([turn(false, true, true), turn(true, false, false), turn(true, true, false), turn(true, true, true)]).toEqual(['Next page', 'Next line', 'Next round', 'Finish']);
   });
 
   it('keeps good settings and replaces bad ones', () => {

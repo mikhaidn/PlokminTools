@@ -149,6 +149,14 @@ export const tools: Tool[] = [
     status: 'beta',
   },
   {
+    slug: 'chess',
+    name: 'Chess',
+    description: 'Chess for two, and everybody else watches: the board is on the big screen and on every phone.',
+    icon: '♞',
+    tags: ['chess', 'board', 'game', 'phone', 'multiplayer', 'spectators', 'watch'],
+    status: 'beta',
+  },
+  {
     slug: 'topping-out',
     name: 'Topping Out',
     description: 'A fast platform fighter for up to eight on a slab hanging from a crane. Use phones, a keyboard or gamepads, or knock a Sandbag about on your own.',

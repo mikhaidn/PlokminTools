@@ -5,7 +5,7 @@ import { $, h } from '../../src/shared/dom.ts';
 import { STAMPS } from './game.ts';
 import { mountPad } from './pad.ts';
 import { buzz } from './sound.ts';
-import { list, STAMP_TEXT } from './text.ts';
+import { list, STAMP_TEXT, turnText } from './text.ts';
 import { readFromScreen, type FromPhone, type View } from './wire.ts';
 
 /** Fills an element with the controls and says things through `tell`. It knows nothing about the connection. */
@@ -39,18 +39,17 @@ export function mountPhone(root: HTMLElement, tell: (msg: FromPhone) => boolean)
         if (view.turn !== wasTurn) buzz();
         return pad.show(view);
       case 'late':
-        return say('Hold the line', 'There’s a game going on without you. You’re in the next one.');
+        return say('Hold the line', 'There’s a round going on without you. You’re in the next one.');
       case 'lobby': {
         const others = `${list(view.names)} ${view.names.length === 1 ? 'is' : 'are'} in.`;
         if (!view.ready) return say('You’re in', `${others} One more player and you can start.`);
         return say(view.again ? 'That was all of them' : 'You’re in', view.again ? 'Another round goes a different way around.' : `${others} Start when everyone is.`, { label: view.again ? 'Play again' : 'Everyone’s here, start', cmd: 'start' });
       }
       case 'reveal': {
-        const { stamp, turns, yours, whose, lineOver, gameOver } = view;
+        const { stamp, turns, yours, whose } = view;
         for (const b of stamps) b.ariaPressed = String(b.dataset.stamp === stamp);
-        const next = lineOver ? (gameOver ? 'Finish' : 'Next line') : 'Next page';
         const detail = stamp === null ? 'This page is yours. See what they make of it.' : yours ? 'Read it out, then turn the page.' : 'Watch the screen, and stamp the pages you like.';
-        return say(yours ? 'Your line' : `${whose}’s line`, detail, turns ? { label: next, cmd: 'next' } : undefined);
+        return say(yours ? 'Your line' : `${whose}’s line`, detail, turns ? { label: turnText(view), cmd: 'next' } : undefined);
       }
     }
   }
