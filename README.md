@@ -114,7 +114,8 @@ index.html, src/launcher/    launcher (search + keyboard list)
 src/tools.ts                 tool registry
 src/design/                  design tokens + shared components (the "design template")
 src/shared/                  tiny DOM helpers, service-worker registration
-src/sw.template.js           offline cache; build fills in the file list + version
+src/sw.template.js           offline cache; build fills in the file list + version. A device that has the Game Lobby open
+                             as the big screen gets only that, and keeps each game once it is opened
 tools/<slug>/                one folder per tool (own page, own tests)
 public/                      icons, web app manifests (copied as-is)
 e2e/                         Playwright specs

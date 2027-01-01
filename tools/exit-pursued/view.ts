@@ -1,4 +1,5 @@
 /** Draws the play on a canvas, as a toy theatre of cut paper. Reads states, never changes them; what it remembers is only for looks. */
+import { Sharpness } from '../../src/shared/sharpness.ts';
 import { BEAR, LOFT, lastSet, present, READY, type Fencer, type Loose, type Play } from './play.ts';
 import { bend, blend, bowing, poseOf, running, startled, type P, type Pose } from './puppet.ts';
 import { clamp, mix, PLAYERS, wayOf, type Player, type PlayEvent } from './rules.ts';
@@ -68,6 +69,7 @@ export class StageView {
   private w = 0;
   private h = 0;
   private ratio = 1;
+  private readonly sharp = new Sharpness();
   /** Pixels at the bottom under somebody's thumbs. */
   floor = 0;
   private scale = 1;
@@ -95,7 +97,7 @@ export class StageView {
   }
 
   private resize(): void {
-    this.ratio = Math.min(2, devicePixelRatio || 1);
+    this.ratio = this.sharp.ratio();
     this.w = this.canvas.clientWidth;
     this.h = this.canvas.clientHeight;
     this.canvas.width = Math.max(1, Math.round(this.w * this.ratio));
@@ -171,6 +173,7 @@ export class StageView {
   // ---------- A frame ----------
 
   draw(f: Frame): void {
+    if (this.sharp.keepUp()) this.resize();
     const { ctx } = this;
     const s = f.to;
     const time = mix(f.from.tick, s.tick, f.part);

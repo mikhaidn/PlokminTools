@@ -1,5 +1,6 @@
 /** Draws the courtyard, the targets and the stars on a canvas. Reads state, never changes it. */
 import { MOST_SEATS, type Seat } from '../../src/motion/seats.ts';
+import { Sharpness } from '../../src/shared/sharpness.ts';
 import type { Field, Shape } from './field.ts';
 import { FALL, fieldOf, placeAt, RINGS, RISE, seatsIn, SINK, SIZE, TICKS_PER_SECOND, type GameState, type Star, type Target } from './game.ts';
 import type { Aim } from './pointer.ts';
@@ -45,6 +46,7 @@ export class YardView {
   private readonly players: readonly string[];
   private readonly font: string;
   private ratio = 1;
+  private readonly sharp = new Sharpness();
   /** Pixels in a unit, and how far the canvas reaches from the middle, in units. */
   private zoom = 1;
   private ex = 8;
@@ -70,6 +72,7 @@ export class YardView {
   }
 
   draw(f: Frame): void {
+    this.sharp.keepUp();
     const { state: s } = f;
     const field = fieldOf(s);
     this.fit(field, s.config.shape);
@@ -90,7 +93,7 @@ export class YardView {
 
   private fit(field: Field, shape: Shape): void {
     const { canvas, back } = this;
-    const ratio = Math.min(2, devicePixelRatio || 1);
+    const ratio = this.sharp.ratio();
     const [w, h] = [canvas.clientWidth, canvas.clientHeight];
     const key = [w, h, ratio, shape].join();
     if (key === this.drawn || !w || !h) return;

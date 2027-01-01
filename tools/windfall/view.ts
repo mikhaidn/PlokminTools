@@ -1,5 +1,6 @@
 /** Draws the orchard, the washing, whoever stands behind it, and what the wind brings. Reads state, never changes it. */
 import type { Seat } from '../../src/motion/seats.ts';
+import { Sharpness } from '../../src/shared/sharpness.ts';
 import { fieldOf, type Field, type Shape } from './field.ts';
 import { inGale, placeAt, SIZE, TICKS_PER_SECOND, type Fruit, type GameState, type Kind, type Player } from './game.ts';
 
@@ -73,6 +74,7 @@ export class OrchardView {
   private readonly players: readonly string[];
   private readonly font: string;
   private ratio = 1;
+  private readonly sharp = new Sharpness();
   /** Pixels in a unit, and how far the canvas reaches from the middle, in units. */
   private zoom = 1;
   private ex = 8;
@@ -102,6 +104,7 @@ export class OrchardView {
   }
 
   draw(f: Frame): void {
+    this.sharp.keepUp();
     const { state: s, time } = f;
     const field = fieldOf(s.config.shape, s.players.length || f.players);
     this.fit(field, s.config.shape);
@@ -143,7 +146,7 @@ export class OrchardView {
 
   private fit(field: Field, shape: Shape): void {
     const { canvas } = this;
-    const ratio = Math.min(2, devicePixelRatio || 1);
+    const ratio = this.sharp.ratio();
     const [w, h] = [canvas.clientWidth, canvas.clientHeight];
     const key = [w, h, ratio, shape].join();
     if (key !== this.drawn && w && h) {

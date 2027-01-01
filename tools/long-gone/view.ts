@@ -1,5 +1,6 @@
 /** Draws a ballpark in a cornfield for each player: from behind the plate, and then after the ball. Reads state, never changes it. */
 import type { Seat } from '../../src/motion/seats.ts';
+import { Sharpness } from '../../src/shared/sharpness.ts';
 import { live, pitchAt, playing, secs, TICKS_PER_SECOND, type GameState, type Pitch, type Play } from './game.ts';
 import { Lens, type Eye, type Frame, type Seen } from './lens.ts';
 import { ballAt, BASES, CROWS, crowAt, fenceAt, FENCE_HIGH, STEPS, ZONE, type Flight, type Spot } from './park.ts';
@@ -82,6 +83,7 @@ export class ParkView {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly c: Record<Color, string>;
   private readonly players: readonly string[];
+  private readonly sharp = new Sharpness();
   private readonly eyes: Eyes[] = [];
   /** When each hit was first known here. */
   private readonly known = new Map<string, number>();
@@ -105,7 +107,8 @@ export class ParkView {
 
   draw({ state: s, part, time, batters, pitcher }: Scene): void {
     const { canvas, ctx } = this;
-    const ratio = Math.min(2, devicePixelRatio || 1);
+    this.sharp.keepUp();
+    const ratio = this.sharp.ratio();
     const [w, h] = [Math.round(canvas.clientWidth * ratio), Math.round(canvas.clientHeight * ratio)];
     if (!w || !h) return;
     if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });

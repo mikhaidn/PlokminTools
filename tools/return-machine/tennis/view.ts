@@ -1,5 +1,6 @@
 /** Draws either game on a canvas from just behind the players. Reads state, never changes it. */
 import { axisAngle, IDENTITY, mul, rotate, type Quat } from '../../../src/motion/quat.ts';
+import { Sharpness } from '../../../src/shared/sharpness.ts';
 import { armTo, attitude, place, type Racket } from './arm.ts';
 import { COURT, netHeight, type Vec } from './physics.ts';
 import type { GameState } from './game.ts';
@@ -58,6 +59,7 @@ export class CourtView {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly colors: Palette;
+  private readonly sharp = new Sharpness();
   private w = 0;
   private h = 0;
   private eye = v(0, 2.4, 17);
@@ -84,7 +86,7 @@ export class CourtView {
   }
 
   private resize(): void {
-    const ratio = Math.min(2, devicePixelRatio || 1);
+    const ratio = this.sharp.ratio();
     this.w = this.canvas.clientWidth;
     this.h = this.canvas.clientHeight;
     this.canvas.width = Math.round(this.w * ratio);
@@ -180,6 +182,7 @@ export class CourtView {
   // ---------- Scene ----------
 
   draw(f: Frame): void {
+    if (this.sharp.keepUp()) this.resize();
     this.ctx.lineCap = 'round';
     this.ctx.lineJoin = 'round';
     this.jolt = this.jolted(f.state);
