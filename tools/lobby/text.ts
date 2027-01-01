@@ -1,7 +1,7 @@
 /** What the big screen and the phones say. Pure. */
 import type { Facts, Progress } from '../../src/motion/link.ts';
 import { ANY_GAME, gameBy, handsFree, MUSIC, posterBy, posterSlug, settingsFor, SOUND, type Game, type Option, type Poster } from './games.ts';
-import { able, ahead, comsFor, leading, names, nextUp, person, people, playersFor, present, running, votes, type Room } from './room.ts';
+import { able, ahead, comsFor, leading, names, nextUp, person, people, playersFor, present, running, votes, watchers, type Room } from './room.ts';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const winsText = (n: number) => (n ? plural(n, 'win') : '');
@@ -220,6 +220,7 @@ export function phoneScreen(r: Room, me: number): PhoneScreen {
   }
 
   if (seated) return { view: 'game', title: game.name, detail: '', start: r.phase === 'ready' && host && r.ready.includes(me) ? { text: 'Start now', enabled: true } : null, ...goodBye };
+  if (watchers(r).some((p) => p.n === me)) return { view: 'game', title: game.name, detail: '', start: null, ...goodBye };
   if (r.outer) return { view: 'wait', title: `Watch ${names(r, r.seats)}`, detail: `They’re playing ${game.name}. Then ${gameBy(r.outer.pick).name} goes on.`, start: null, ...goodBye };
   return { view: 'wait', title: person(r, me)?.out ? 'You’re sitting out' : next.includes(me) ? 'You’re up next' : next.length ? 'You’re in line' : 'You’re in the next one', detail: `${names(r, r.seats)} ${r.seats.length > 1 ? 'are' : 'is'} playing ${game.name}.`, start: null, ...goodBye };
 }
