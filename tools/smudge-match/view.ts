@@ -1,4 +1,5 @@
 /** Draws the page and everything on it: in pencil while people plan, and in ink while it happens. */
+import { Sharpness } from '../../src/shared/sharpness.ts';
 import type { Fighter, Frame, Happening, Take } from './fight.ts';
 import { HALF, middle, room, type Paper } from './paper.ts';
 import type { Pen, Track } from './pen.ts';
@@ -35,12 +36,13 @@ export interface Board {
 }
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const sharpness = () => Math.min(2, devicePixelRatio || 1);
 
 export class PageView {
   readonly c: Inks;
   readonly colors: string[];
   private readonly trails: string[];
+  /** A weak TV gets fewer pixels, until it keeps up. */
+  private readonly sharp = new Sharpness();
   private ctx: Ink;
   /** Everything that was spilt on this page so far. */
   private readonly sheet = document.createElement('canvas');
@@ -64,7 +66,8 @@ export class PageView {
 
   /** Call it before drawing a frame. Gives the whole canvas. */
   fit(): Port {
-    const sharp = sharpness();
+    this.sharp.keepUp();
+    const sharp = this.sharp.ratio();
     this.w = this.canvas.clientWidth || this.canvas.width;
     this.h = this.canvas.clientHeight || this.canvas.height;
     const [w, h] = [Math.round(this.w * sharp), Math.round(this.h * sharp)];
