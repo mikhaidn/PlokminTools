@@ -1,5 +1,6 @@
 /** Anime mode, the part without drawing: what gets shouted, how time stops when the ball hits, and how often the picture may flash. Pure. */
-import { TICKS_PER_SECOND, type GameState, type Lane } from './game.ts';
+import { cardOf, playerUp, TICKS_PER_SECOND, type GameState, type Lane } from './game.ts';
+import { FASTEST, SLOWEST } from './pins.ts';
 
 export const STYLES = ['normal', 'anime'] as const;
 export type Style = (typeof STYLES)[number];
@@ -69,12 +70,21 @@ export class Flashes {
 /** What the lettering looks like, and what happens around it. */
 export type Tone = 'gold' | 'nice' | 'calm' | 'gloom';
 
+/**
+ * What is acted out around the words: pins blasted into the sky, the picture cut in two, a burst,
+ * the ball's soul leaving it, a cracked screen, or only the ball looking on.
+ */
+export type Scene = 'blast' | 'slash' | 'burst' | 'ghost' | 'cracks' | 'shrug';
+
 export interface Shout {
   text: string;
   /** The same feeling in katakana, or '' for none. Drawn from strokes (kana.ts), because many TVs have no Japanese font. */
   kana: string;
   detail: string;
   tone: Tone;
+  scene: Scene;
+  /** Strikes in a row. */
+  streak: number;
 }
 
 const RUNS = ['STRIKE!', 'DOUBLE!!', 'TURKEY!!!'];
@@ -88,17 +98,17 @@ export function shoutFor(lane: Lane): Shout | null {
   const left = lane.faced - pins;
   switch (kind) {
     case 'strike':
-      return { text: RUNS[streak - 1] ?? `${streak} IN A ROW!!!`, kana: streak > 2 ? 'ゴゴゴゴ' : 'ストライク', detail: speed, tone: 'gold' };
+      return { text: RUNS[streak - 1] ?? `${streak} IN A ROW!!!`, kana: streak > 2 ? 'ゴゴゴゴ' : 'ストライク', detail: speed, tone: 'gold', scene: 'blast', streak };
     case 'spare':
-      return { text: 'NICE SPARE!', kana: 'ナイス', detail: speed, tone: 'nice' };
+      return { text: 'NICE SPARE!', kana: 'ナイス', detail: speed, tone: 'nice', scene: 'slash', streak };
     case 'gutter':
-      return { text: 'GUTTER…', kana: 'ガーン', detail: speed, tone: 'gloom' };
+      return { text: 'GUTTER…', kana: 'ガーン', detail: speed, tone: 'gloom', scene: 'ghost', streak };
     case 'split':
-      return { text: 'NO WAY!', kana: 'ガーン', detail: `Split · ${detail}`, tone: 'gloom' };
+      return { text: 'NO WAY!', kana: 'ガーン', detail: `Split · ${detail}`, tone: 'gloom', scene: 'cracks', streak };
     case 'pins':
-      if (!pins) return { text: 'MISSED…', kana: 'シーン', detail: speed, tone: 'gloom' };
-      if (lane.faced === 10) return pins > 7 ? { text: 'NICE!', kana: 'ナイス', detail, tone: 'nice' } : { text: pins > 4 ? 'NOT BAD!' : 'HMM…', kana: '', detail, tone: 'calm' };
-      return { text: left === 1 ? 'SO CLOSE!' : 'OH WELL…', kana: '', detail, tone: 'calm' };
+      if (!pins) return { text: 'MISSED…', kana: 'シーン', detail: speed, tone: 'gloom', scene: 'ghost', streak };
+      if (lane.faced === 10) return pins > 7 ? { text: 'NICE!', kana: 'ナイス', detail, tone: 'nice', scene: 'burst', streak } : { text: pins > 4 ? 'NOT BAD!' : 'HMM…', kana: '', detail, tone: 'calm', scene: 'shrug', streak };
+      return { text: left === 1 ? 'SO CLOSE!' : 'OH WELL…', kana: '', detail, tone: 'calm', scene: 'shrug', streak };
   }
 }
 
@@ -115,4 +125,51 @@ export function heat(s: GameState, player: number): number {
     }
   }
   return run;
+}
+
+/** Every throw is a special attack, and its name is called out. */
+const MOVES = {
+  fire: ['FORBIDDEN ART: TEN PIN ECLIPSE', 'FINAL FORM: BURNING TURKEY', 'ANCIENT SECRET: LANE OF FLAMES'],
+  left: ['CRESCENT MOON SPIRAL', 'DRAGON TAIL CURVE', 'LEFT HAND OF FATE'],
+  right: ['GALAXY BEND', 'SERPENT RIVER SWEEP', 'RIGHTEOUS CURVE'],
+  fast: ['METEOR CANNON', 'THUNDER EXPRESS', 'NO MERCY STRAIGHT', 'RHINO COMET'],
+  slow: ['GENTLE SNAIL OF DOOM', 'GRANDMA’S REVENGE', 'SLEEPY BOULDER', 'INEVITABLE MARBLE'],
+  rest: ['CLEAN-UP PROTOCOL', 'LAST PIN JUSTICE', 'UNFINISHED BUSINESS'],
+  plain: ['HONEST ROLL', 'PATH OF TEN PINS', 'WOODEN FLOOR WALTZ', 'SPHERE OF DESTINY'],
+} as const;
+
+/** `seed` picks among the names that fit, so the same ball is always called the same. */
+export function moveName(lane: Lane, strikes: number, seed: number): string {
+  const power = (lane.speed - SLOWEST) / (FASTEST - SLOWEST);
+  const hook = lane.ball?.hook ?? 0;
+  const kind = strikes > 1 ? 'fire' : hook < -0.3 ? 'left' : hook > 0.3 ? 'right' : lane.faced < 10 ? 'rest' : power > 0.8 ? 'fast' : power < 0.3 ? 'slow' : 'plain';
+  return MOVES[kind][seed % MOVES[kind].length]!;
+}
+
+const EPISODES = ['THE PINS MUST FALL', 'A BALL WITH NO PAST', 'TEARS IN THE GUTTER', 'RENTED SHOES, BORROWED TIME', 'THE OIL REMEMBERS', 'TEN AGAINST ONE', 'BEYOND THE FOUL LINE'];
+
+export interface Title {
+  small: string;
+  big: string;
+}
+
+/** The card before a ball: the episode, when a game begins, and the last frame. */
+export function titleFor(s: GameState, lane: Lane): Title | null {
+  if (s.phase !== 'playing' || lane.phase !== 'ready') return null;
+  const player = playerUp(lane);
+  const { next } = cardOf(s, player);
+  if (next?.ball !== 0) return null;
+  if (next.frame === s.config.frames - 1) return { small: 'THIS IS IT', big: 'FINAL FRAME' };
+  // Taking turns, only the first of them opens the episode.
+  return next.frame === 0 && lane.up === 0 ? { small: `EPISODE ${s.game}`, big: EPISODES[(s.game - 1) % EPISODES.length]! } : null;
+}
+
+/** A pin that is still up, but leaning enough to hope or to fear: everybody holds their breath. */
+export function wobbling(lane: Lane): { id: number; lean: number } | null {
+  if (lane.phase !== 'rolling' || !lane.ball?.gone) return null;
+  const up = lane.pins.filter((p) => !p.down);
+  if (!up.length || up.length > 3) return null;
+  const worst = up.reduce((a, b) => (Math.hypot(b.tx, b.tz) > Math.hypot(a.tx, a.tz) ? b : a));
+  const lean = Math.hypot(worst.tx, worst.tz);
+  return lean > 0.03 ? { id: worst.id, lean: lean * (Math.sign(worst.tx) || 1) } : null;
 }

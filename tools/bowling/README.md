@@ -27,10 +27,13 @@ Ten-pin bowling with phones as the balls. **A lane each:** up to eight phones at
 
 **Style: Anime** in the setup, or in the host's settings in the Game Lobby. The game is the same, only the picture and the sounds change. `style normal` in the command palette turns it off in the middle of a game.
 
-- Winding up gathers power around the ball. It glares as it leaves, and the pins that are still standing see it coming.
+- A game opens with the name of its episode, and the last frame is announced.
+- Winding up gathers power around the ball, and the camera leans in. It glares as it leaves, and every throw is a special attack with a name that fits its speed and hook. The pins that are still standing see it coming.
 - The hit is three impact frames, then slow motion, then the picture catches up with the game, which never waited. The sounds and the score are on time.
 - Every ball gets a verdict in letters as wide as the lane: **NICE!** from eight pins, and up to **TURKEY!!!** and beyond. Strikes in a row feed the fire around the next ball.
-- **Flashes.** All lanes together get one set of impact frames in 1.5 seconds, which keeps it under three flashes a second. Other hits in that time do without. Where the system asks for less motion there are no impact frames, no slow motion and nothing flickers.
+- Around the verdict something is acted out: the pins take off and twinkle in the sky, a spare cuts the picture in two, a split cracks the screen, and in the gutter the ball's soul leaves it.
+- A pin that wobbles with few left gets a close-up, in about a quarter of throws.
+- **Flashes.** All lanes together get one set of impact frames in 1.5 seconds, which keeps it under three flashes a second. Other hits in that time do without. Where the system asks for less motion there are no impact frames, no slow motion, the camera stays put and nothing flickers.
 
 It is a file of its own that only loads when it is turned on. It uses flat shapes, no filters and no shadows, paints each lettering once, and draws the katakana from strokes, because many TVs have no Japanese font.
 
@@ -46,7 +49,9 @@ layout.ts              how many rows and columns of lanes, and which frames fit
 view.ts                canvas drawing, one view per lane
 moments.ts             anime mode without the drawing: the words, how time stops, how often it may flash
 kana.ts                the katakana, as strokes
-anime.ts               anime mode's drawing and sounds, handed to view.ts as its `drama`
+anime.ts               anime mode's drawing, camera and sounds, handed to view.ts as its `drama`
+endings.ts             what is acted out around a verdict
+faces.ts, ink.ts       the ball and pins as characters, and the shapes everything is made of
 text.ts                every word on the screen and the phones
 screen.ts, thrower.ts  the two pages; main.ts picks one from the link
 ```

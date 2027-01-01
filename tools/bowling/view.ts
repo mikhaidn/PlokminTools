@@ -47,6 +47,15 @@ export interface Painter {
   flat(lane: Lane, color: string): void;
 }
 
+/** Turned and enlarged about a place on the screen. */
+export interface Camera {
+  x: number;
+  y: number;
+  zoom: number;
+  /** In radians. */
+  tilt: number;
+}
+
 /** Somebody else's hand in the picture: anime mode (anime.ts). */
 export interface Drama {
   /** A new frame, this long after the last. */
@@ -55,6 +64,8 @@ export interface Drama {
   hit(n: number, speed: number): void;
   /** The moment to draw of a lane, which may be one from a little while ago. */
   shown(n: number, now: Moment, ms: number, s: GameState): Moment;
+  /** How to look at the lane, or null for straight on. */
+  camera(p: Painter, n: number, m: Moment, look: LaneLook): Camera | null;
   /** Draws something in place of the lane, or returns false. */
   instead(p: Painter, n: number, m: Moment): boolean;
   /** Just before the ball is drawn there. `power` is from 0 to 1. */
@@ -174,7 +185,16 @@ export class AlleyView implements Painter {
       const look = f.looks[i]!;
       this.power = m.lane.ball ? m.lane.speed / FASTEST : (look.meter ?? (m.lane.held ? 0.5 : 0));
       if (!this.drama?.instead(this, i, m)) {
+        const camera = this.drama?.camera(this, i, m, look);
+        ctx.save();
+        if (camera) {
+          ctx.translate(camera.x, camera.y);
+          ctx.rotate(camera.tilt);
+          ctx.scale(camera.zoom, camera.zoom);
+          ctx.translate(-camera.x, -camera.y);
+        }
         this.scene(f.state, m, look);
+        ctx.restore();
         this.drama?.over(this, i, f.state, m, look);
       }
       ctx.restore();
