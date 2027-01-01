@@ -6,9 +6,10 @@ export type Move = readonly [x: number, y: number, ticks: number];
 /** Metres per second. */
 export const HAND = 12;
 
-export function follow(hand: Aim, [x, y]: Move): Aim {
+/** Where the hand is `seconds` later. */
+export function follow(hand: Aim, [x, y]: Move, seconds = TICK): Aim {
   const [dx, dy] = [x - hand.x, y - hand.y];
   const far = Math.hypot(dx, dy);
-  const most = HAND * TICK;
+  const most = HAND * seconds;
   return far <= most ? { x, y } : { x: hand.x + (dx / far) * most, y: hand.y + (dy / far) * most };
 }

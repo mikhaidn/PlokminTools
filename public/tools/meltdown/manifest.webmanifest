@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Plokmin Meltdown",
   "short_name": "Meltdown",
-  "description": "A snowman, an ice hammer and one mountain. Swing him up to where it is cold.",
+  "description": "A snowman, an ice hammer and three mountains. Swing him up to where it is cold.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

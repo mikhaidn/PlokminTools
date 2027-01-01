@@ -1,5 +1,5 @@
 /* The mountain has its own light in both themes; everything around it uses the tokens. Read once, by view.ts. */
-.stage {
+:is(.stage, .phone) {
   --md-ink: #1d2a44;
   --md-sky: #6fb7d8;
   --md-haze: #fbe6bd;
@@ -35,6 +35,8 @@
   --md-petal: #ffd23f;
   --md-petal-2: #f4f2ff;
   --md-light: #ffe9a8;
+  --stage-glass: rgb(16 19 28 / 0.78);
+  --stage-on-glass: #f4f2ff;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -68,14 +70,14 @@
   font-size: var(--text-sm);
   font-weight: 600;
 }
-.stage .call {
+:is(.stage, .phone) .call {
   top: 16%;
   width: max-content;
   max-width: 90vw;
   text-align: center;
   white-space: normal;
 }
-.stage .call[hidden] {
+:is(.stage, .phone) .call[hidden] {
   display: none;
 }
 .level {
@@ -88,6 +90,156 @@
   touch-action: manipulation;
 }
 .level[hidden] {
+  display: none;
+}
+
+/* ---------- A race, on the big screen ---------- */
+.race[hidden] {
+  display: none;
+}
+.race-clock {
+  position: absolute;
+  top: 2vh;
+  right: 2vw;
+  margin: 0;
+  padding: 0.1em 0.5em;
+  font-size: clamp(1.5rem, 5vh, 4rem);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  color: var(--stage-on-glass);
+  background: var(--stage-glass);
+  border-radius: var(--radius-md);
+}
+.race-clock.is-short {
+  color: #ffd23f;
+}
+.ladder {
+  position: absolute;
+  top: 2vh;
+  left: 2vw;
+  display: grid;
+  gap: 0.35em;
+  margin: 0;
+  padding: 0.6em 0.9em;
+  font-size: clamp(0.875rem, 2.6vh, 2rem);
+  color: var(--stage-on-glass);
+  background: var(--stage-glass);
+  border-radius: var(--radius-md);
+  list-style: none;
+  pointer-events: none;
+}
+.ladder li {
+  display: grid;
+  grid-template-columns: 1.1em minmax(3.5em, 9em) 3.2em;
+  gap: 0.5em;
+  align-items: baseline;
+}
+.ladder li.is-gone {
+  opacity: 0.5;
+}
+.ladder span {
+  font-weight: 750;
+  color: var(--colour);
+}
+.ladder strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ladder b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  margin: 0;
+  font-size: 34vh;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--md-snow);
+  text-shadow: 0 0.03em 0 var(--md-ink), 0 0 0.2em rgb(29 42 68 / 0.6);
+  pointer-events: none;
+}
+#race:not([hidden]) ~ #level {
+  display: none;
+}
+
+/* ---------- A race, on a phone ---------- */
+.phone[data-step='join'] [data-for='join'],
+.phone[data-step='moved'] [data-for='moved'] {
+  display: flex;
+}
+.phone[data-step='play'] {
+  padding: 0;
+  background: var(--md-haze);
+}
+.phone[data-step='play'] .phone-link {
+  position: absolute;
+  z-index: 1;
+  right: var(--space-3);
+  bottom: 0;
+  font-size: var(--text-xs);
+}
+.phone .own {
+  position: relative;
+  min-height: 0;
+}
+.own > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.phone .own .altitude {
+  top: calc(var(--space-3) + env(safe-area-inset-top));
+  color: var(--md-snow);
+}
+.phone .own .call {
+  top: 20%;
+}
+.own-buttons {
+  position: absolute;
+  right: max(var(--space-3), env(safe-area-inset-right));
+  bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  left: max(var(--space-3), env(safe-area-inset-left));
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.own-buttons .btn {
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+#own-level {
+  margin-left: auto;
+}
+.own-swing {
+  display: flex;
+}
+.phone .own-swing .btn {
+  height: 44px;
+  padding-inline: var(--space-3);
+  color: var(--stage-on-glass);
+  background: var(--stage-glass);
+  border-color: transparent;
+  border-radius: 0;
+}
+.phone .own-swing .btn:first-child {
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+.phone .own-swing .btn:last-of-type,
+.phone .own-swing .btn:has(+ [hidden]) {
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+.phone .own-swing .btn[aria-pressed='true'] {
+  color: var(--md-ink);
+  background: var(--md-snow);
+}
+.own-swing .btn[hidden] {
   display: none;
 }
 
@@ -104,7 +256,7 @@
 }
 .scheme {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
   gap: var(--space-2);
   margin: 0;
   padding: 0;
@@ -112,6 +264,14 @@
 }
 .scheme[hidden] {
   display: none;
+}
+.mountains {
+  grid-template-columns: repeat(3, 1fr);
+}
+@media (max-width: 480px) {
+  .mountains {
+    grid-template-columns: 1fr;
+  }
 }
 .scheme legend {
   margin-bottom: var(--space-2);
@@ -167,7 +327,7 @@
   }
 }
 @media (orientation: landscape) and (max-height: 480px) {
-  .stage .call {
+  :is(.stage, .phone) .call {
     top: var(--space-2);
     max-width: 60vw;
   }

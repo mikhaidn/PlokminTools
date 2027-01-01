@@ -4,14 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#1d2a44" />
-    <meta name="description" content="A snowman, an ice hammer and one mountain. Swing him up to where it is cold." />
+    <meta name="description" content="A snowman, an ice hammer and three mountains. Swing him up to where it is cold, or race up to eight friends." />
     <title>Meltdown · Plokmin Tools</title>
     <link rel="icon" href="/icons/meltdown.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/meltdown-192.png" />
     <link rel="manifest" href="/tools/meltdown/manifest.webmanifest" />
   </head>
   <body>
-    <div id="screen" class="app">
+    <!-- On your own, or the big screen of a race. Shown unless the link carries a code. -->
+    <div id="screen" class="app" hidden>
       <header class="app-header">
         <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
         <span class="crumb-sep">/</span>
@@ -27,6 +28,13 @@
           <strong id="call-title"></strong>
           <span id="call-detail"></span>
         </div>
+        <!-- A race, in the Game Lobby. -->
+        <div id="race" class="race" hidden>
+          <p id="race-clock" class="race-clock"></p>
+          <ol id="ladder" class="ladder" aria-label="Who is how high"></ol>
+          <p id="count" class="count" role="status"></p>
+          <canvas id="qr" hidden></canvas>
+        </div>
         <button id="level" class="btn level" type="button" data-cmd="recenter" hidden>Recenter</button>
 
         <section id="panel" class="panel" aria-labelledby="panel-title">
@@ -37,10 +45,14 @@
               <button id="start" class="btn btn-primary start" type="button" data-cmd="climb"></button>
               <button id="again" class="btn start" type="button" data-cmd="start-over" hidden></button>
             </div>
+            <fieldset id="mountains" class="scheme mountains">
+              <legend>Which mountain</legend>
+            </fieldset>
             <fieldset id="scheme" class="scheme" hidden>
               <legend>How to swing</legend>
+              <label><input type="radio" name="controls" value="point" /><strong>Point</strong><span>The hammer points at your finger</span></label>
               <label><input type="radio" name="controls" value="drag" /><strong>Drag</strong><span>Your thumb, anywhere on the screen</span></label>
-              <label><input type="radio" name="controls" value="tilt" /><strong>Tilt</strong><span>The whole phone, like a tray</span></label>
+              <label id="tilt"><input type="radio" name="controls" value="tilt" /><strong>Tilt</strong><span>The whole phone, like a tray</span></label>
             </fieldset>
             <label id="sensitivity" class="sensitivity" hidden>How far the hammer goes for how little
               <input type="range" min="0.5" max="2" step="0.05" />
@@ -49,12 +61,46 @@
               <li><strong>The hammer follows your hand.</strong> When its head is against something, he moves instead.</li>
               <li><strong>Push down to go up.</strong> Slowly to climb onto the hammer, quickly to fly.</li>
               <li><strong>Hook an edge and pull.</strong> The head grips rock, wood and snow. It hardly grips ice.</li>
-              <li><strong>Nobody catches you.</strong> Your place is kept when you leave, wherever that is.</li>
+              <li><strong>Your place is kept</strong> on each mountain when you leave, wherever that is.</li>
             </ul>
           </div>
         </section>
       </main>
     </div>
+
+    <!-- A phone in a race: its own snowman, close up. -->
+    <main id="player" class="phone" data-step="join" hidden>
+      <p id="player-link" class="phone-link" role="status">Not joined yet</p>
+      <section class="phone-step" data-for="join">
+        <h1>Meltdown</h1>
+        <form class="stack" data-cmd="join">
+          <label for="player-name">Your name</label>
+          <input id="player-name" class="input input-lg" type="text" autocomplete="given-name" autocapitalize="words" enterkeyhint="go" />
+          <button class="btn btn-primary phone-main" type="submit">Join</button>
+        </form>
+        <button id="player-back" class="btn" type="button" data-cmd="rejoin" hidden></button>
+      </section>
+      <section class="phone-step" data-for="moved">
+        <h1>You’re playing in another tab</h1>
+        <button class="btn btn-primary phone-main" type="button" data-cmd="play-here">Play here instead</button>
+      </section>
+      <section class="phone-step own" data-for="play">
+        <canvas id="own-mountain" role="img" aria-label="Your snowman, with an ice hammer on the side of a mountain"></canvas>
+        <p class="altitude"><strong id="own-height"></strong><span id="own-detail"></span></p>
+        <div id="own-call" class="call" role="status" aria-live="polite" hidden>
+          <strong id="own-title"></strong>
+          <span id="own-text"></span>
+        </div>
+        <div class="own-buttons">
+          <div id="own-swing" class="own-swing" role="group" aria-label="How to swing">
+            <button class="btn" type="button" data-cmd="swing point">Point</button>
+            <button class="btn" type="button" data-cmd="swing drag">Drag</button>
+            <button class="btn" type="button" data-cmd="swing tilt">Tilt</button>
+          </div>
+          <button id="own-level" class="btn" type="button" data-cmd="recenter" hidden>Recenter</button>
+        </div>
+      </section>
+    </main>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

@@ -1,9 +1,10 @@
 /**
- * Finds a way up the mountain with the same hammer that you have, and writes it to route.ts, where the unit
- * tests climb by it. `node tools/meltdown/solve.ts [from leg] [to leg]`, with DRY=1 to only look.
+ * Finds a way up a mountain with the same hammer that you have, and writes it to route-<mountain>.ts, where the
+ * unit tests climb by it. `node tools/meltdown/solve.ts <mountain> [from leg] [to leg]`, with DRY=1 to only look.
  */
 import { writeFileSync } from 'node:fs';
-import { GROUND, START, WAY } from './mountain.ts';
+import { groundFor, type Mountain } from './mountain.ts';
+import { MOUNTAINS, mountainBy } from './mountains.ts';
 import { follow, HAND, type Move } from './follow.ts';
 import { REACH, standing, step, type Swing } from './swing.ts';
 
@@ -26,6 +27,12 @@ interface Node {
   move: Move | null;
   tried: number;
 }
+
+const [id, ...legs] = process.argv.slice(2);
+if (!MOUNTAINS.some((m) => m.id === id)) throw new Error(`Give ${MOUNTAINS.map((m) => m.id).join(', ')}`);
+const mountain: Mountain = mountainBy(id);
+const ground = groundFor(mountain);
+const WAY = mountain.way;
 
 function leg(start: Swing, hand: { x: number; y: number }, [gx, gy]: readonly [number, number]): Node | null {
   const cells = new Map<string, Node>();
@@ -57,7 +64,7 @@ function leg(start: Swing, hand: { x: number; y: number }, [gx, gy]: readonly [n
     let { s, hand } = n;
     for (let i = 0; i < move[2]; i++) {
       hand = follow(hand, move);
-      s = step(s, hand, GROUND);
+      s = step(s, hand, ground);
     }
     const next: Node = { s, hand, ticks: n.ticks + move[2], from: n, move, tried: 0 };
     if (best && next.ticks >= best.ticks) continue;
@@ -71,9 +78,9 @@ function leg(start: Swing, hand: { x: number; y: number }, [gx, gy]: readonly [n
   return best;
 }
 
-const [first = 1, last = WAY.length - 1] = process.argv.slice(2).map(Number);
+const [first = 1, last = WAY.length - 1] = legs.map(Number);
 const route: Move[] = [];
-let s = first === 1 ? standing(...START) : standing(...WAY[first - 1]!.at);
+let s = standing(...WAY[first - 1]!.at);
 let hand = { x: s.hx - s.x, y: s.hy - s.y };
 let ok = true;
 for (let i = first; i <= last; i++) {
@@ -95,6 +102,6 @@ for (let i = first; i <= last; i++) {
   ({ s, hand } = end);
 }
 if (ok && !dry && first === 1 && last === WAY.length - 1) {
-  writeFileSync(new URL('./route.ts', import.meta.url), `/** A way up, found by solve.ts: where the hand goes, and for how many ticks. */\nimport type { Move } from './follow.ts';\n\n// prettier-ignore\nexport const ROUTE: readonly Move[] = ${JSON.stringify(route)};\n`);
-  console.log(`route.ts: ${route.length} moves; hand no faster than ${HAND} m/s`);
+  writeFileSync(new URL(`./route-${id}.ts`, import.meta.url), `/** A way up, found by solve.ts: where the hand goes, and for how many ticks. */\nimport type { Move } from './follow.ts';\n\n// prettier-ignore\nexport const ROUTE: readonly Move[] = ${JSON.stringify(route)};\n`);
+  console.log(`route-${id}.ts: ${route.length} moves; hand no faster than ${HAND} m/s`);
 }

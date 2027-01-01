@@ -1,5 +1,5 @@
 /** One climb: the swinging, the clock, and what counts as a fall. Pure. */
-import { GROUND, START, SUMMIT } from './mountain.ts';
+import { groundFor, startOf, type Mountain } from './mountain.ts';
 import { standing, STANDING, step, TICK, type Aim, type Swing } from './swing.ts';
 
 export interface Climb {
@@ -21,13 +21,17 @@ export interface Climb {
 export const A_FALL = 3;
 const STILL = 0.4;
 
-export const newClimb = (): Climb => ({ s: standing(...START), ticks: 0, rest: 0, best: 0, falls: 0, fell: 0, top: false });
+/** At the bottom: in the middle of the meadow, or in somebody's place for a race. */
+export function newClimb(on: Mountain, seat: number | null = null): Climb {
+  const { x, y } = startOf(on, seat);
+  return { s: standing(x, y), ticks: 0, rest: 0, best: 0, falls: 0, fell: 0, top: false };
+}
 
 /** Metres above the meadow, under his base. */
 export const heightOf = (s: Swing): number => Math.max(0, s.y - STANDING);
 
-export function stepClimb(c: Climb, aim: Aim): Climb {
-  const s = step(c.s, aim, GROUND);
+export function stepClimb(c: Climb, aim: Aim, on: Mountain): Climb {
+  const s = step(c.s, aim, groundFor(on));
   const next: Climb = { ...c, s, fell: 0, ticks: c.top ? c.ticks : c.ticks + 1 };
   if (!s.stand || Math.hypot(s.vx, s.vy) > STILL) return next;
   const at = heightOf(s);
@@ -38,7 +42,7 @@ export function stepClimb(c: Climb, aim: Aim): Climb {
   }
   next.rest = at;
   next.best = Math.max(c.best, at);
-  if (s.x > SUMMIT.left && at > SUMMIT.y - 0.3) next.top = true;
+  if (s.x > on.top.left && at > on.top.y - 0.3) next.top = true;
   return next;
 }
 
