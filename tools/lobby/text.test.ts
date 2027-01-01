@@ -34,6 +34,27 @@ it('follows a game from start to finish', () => {
   expect(phoneScreen(r, 0)).toMatchObject({ title: 'Ben wins', start: { text: 'Start the next game' }, back: true });
 });
 
+it('opens a game that can be watched on every phone, and plays it on two', () => {
+  const four = R.enter(R.enter(R.choose(three, 0, 'chess'), 3, 'Dev'), 4, 'Pad 1', true);
+  let r = R.start(four, 2);
+  expect(r.seats).toEqual([0, 1]);
+  // Somebody with a gamepad has the big screen to look at.
+  expect(R.watchers(r).map((p) => p.name)).toEqual(['Cleo', 'Dev']);
+  expect(phoneScreen(r, 2)).toMatchObject({ view: 'game', start: null, menu: false });
+  // Nobody waits for them.
+  expect(R.allReady(R.setReady(R.setReady(r, 0), 1))).toBe(true);
+  expect(R.setReady(r, 2)).toBe(r);
+  // The host can be one of them, and still has the menu.
+  expect(phoneScreen(R.makeHost(r, 2), 2)).toMatchObject({ view: 'game', menu: true });
+  r = R.play(r);
+  expect(R.watchers(R.joinIn(R.enter(r, 5, 'Eve'), 5)).map((p) => p.name)).toContain('Eve');
+  r = R.finish(r, [1]);
+  expect(R.watchers(r)).toEqual([]);
+  expect(phoneScreen(r, 2).title).toBe('You’re up next');
+  // In other games they look at the big screen.
+  expect(R.watchers(R.start(three, 2))).toEqual([]);
+});
+
 it('has nobody pick anything up for the camera', () => {
   const r = R.start(R.choose(three, 0, 'long-gone'), 2);
   expect(cardFor(r)?.title).toBe('Put your phones away');
@@ -80,7 +101,7 @@ it('offers the options that matter for this many players', () => {
   expect(ids(alone)).toEqual([['mode', 'practice'], ['level', 'calm']]);
   expect(ids(R.setOption(alone, 'kendo', 'level', 'fierce'))).toEqual([['mode', 'practice'], ['level', 'fierce']]);
   expect(ids(three)).toEqual([]);
-  expect(ids(R.setOption({ ...three, pick: 'bowling' }, 'bowling', 'frames', '99'))).toEqual([['frames', '3']]);
+  expect(ids(R.setOption({ ...three, pick: 'bowling' }, 'bowling', 'frames', '99'))).toEqual([['frames', '3'], ['style', 'normal']]);
   expect(optionsNow(R.setVoting(three, true))).toBeNull();
 });
 

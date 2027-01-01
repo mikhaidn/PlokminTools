@@ -115,6 +115,9 @@ export function startLobby(): () => boolean {
   // Before anybody is in, too: this page may reload itself just after somebody has scanned the code.
   keep();
 
+  /** Everybody the game should know: the players, and whoever watches it on their phone. */
+  const onPhones = () => [...room.seats, ...R.watchers(room).map((p) => p.n)];
+
   /** Every change goes through here: it is kept, drawn, and told to every phone. */
   function set(next: R.Room): void {
     if (next === room) return;
@@ -125,7 +128,7 @@ export function startLobby(): () => boolean {
     for (const [me, link] of links) send(link, { r: 'room', me, room });
     game?.pause(room.paused);
     game?.setLoudness(loudness(), withMusic());
-    for (const n of room.seats) game?.seat(n);
+    for (const n of onPhones()) game?.seat(n);
     draw();
   }
 
@@ -213,7 +216,7 @@ export function startLobby(): () => boolean {
   // ---------- Games ----------
 
   interface Running {
-    /** Somebody plays too, from now on. */
+    /** Somebody plays too, from now on, or watches on their phone. */
     seat(n: number): void;
     message(n: number, data: unknown): void;
     lost(n: number): void;
@@ -278,7 +281,7 @@ export function startLobby(): () => boolean {
       lines.set(n, { send: (msg, delivery) => (game === running ? links.get(n)?.send(msg, delivery) : undefined), close: () => undefined });
       meet(n);
     }
-    room.seats.forEach(seat);
+    onPhones().forEach(seat);
     const colours = chairs.map((n) => COLOURS[n]!);
     function meet(n: number): void {
       const line = lines.get(n);

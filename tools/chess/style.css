@@ -1,0 +1,498 @@
+/* A blue board in a dark blue room. Pieces are drawn in pieces.ts and coloured here. */
+:is(.stage, .phone) {
+  --room: #232a5c;
+  --glass: rgb(13 16 43 / 0.55);
+  --on-room: #f4f2ff;
+  --on-room-muted: #b9bfe6;
+  --light: #e6eafb;
+  --dark: #7f90d8;
+  --ivory: #fff8e7;
+  --ebony: #2b2f57;
+  --line: #12152f;
+  --last: #ffd23f;
+  --check: #ff4d4d;
+}
+.stage {
+  background: var(--room);
+}
+
+/* ---------- The board ---------- */
+.board {
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  flex: none;
+  border-radius: calc(var(--size) * 0.012);
+  box-shadow: 0 0 0 calc(var(--size) * 0.012) var(--line);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.squares {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  touch-action: none;
+}
+.sq {
+  position: relative;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.sq.is-light {
+  background: var(--light);
+}
+.sq.is-dark {
+  background: var(--dark);
+}
+.sq.is-mine,
+.sq.is-open,
+.sq.is-taking {
+  cursor: pointer;
+}
+/* What a square has to say, over its own colour. */
+.sq::before,
+.sq::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  pointer-events: none;
+}
+.sq.is-last::before {
+  background: #ffe694;
+}
+.sq.is-dark.is-last::before {
+  background: #edc650;
+}
+.sq.is-chosen::before,
+.sq.is-dark.is-chosen::before {
+  background: #ffb02e;
+}
+.sq.is-check::before {
+  background: radial-gradient(circle, var(--check) 30%, transparent 72%);
+}
+.sq.is-open::after {
+  inset: 34%;
+  background: var(--line);
+  border-radius: 50%;
+  opacity: 0.45;
+}
+.sq.is-taking::after {
+  inset: 3%;
+  border: calc(var(--size) * 0.01) solid var(--line);
+  border-radius: 50%;
+  opacity: 0.55;
+}
+.sq:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 calc(var(--size) * 0.007) var(--line);
+}
+.sq.is-cursor {
+  z-index: 1;
+  outline: calc(var(--size) * 0.009) solid #fff;
+  box-shadow: 0 0 0 calc(var(--size) * 0.016) var(--line);
+}
+.pieces {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.on-board {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12.5%;
+  height: 12.5%;
+  transition: transform 0.22s var(--ease);
+}
+.on-board.is-held {
+  z-index: 2;
+  transition: none;
+}
+.on-board.is-held .piece {
+  transform: scale(1.35);
+  filter: drop-shadow(0 6px 5px rgb(0 0 0 / 0.35));
+}
+.piece {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke: var(--line);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.piece.is-w {
+  fill: var(--ivory);
+  --detail: #c9a86a;
+}
+.piece.is-b {
+  fill: var(--ebony);
+  --detail: #a9b4f0;
+}
+.piece .line {
+  fill: none;
+  stroke: var(--detail);
+  stroke-width: 1.8;
+}
+.piece .dot {
+  fill: var(--detail);
+  stroke: none;
+}
+.piece .cross {
+  fill: none;
+  stroke-width: 3;
+}
+/* A black piece is told from a dark square by its edge. */
+.piece.is-b {
+  stroke: #0d102b;
+}
+.piece.is-b .cross {
+  stroke: #0d102b;
+}
+.become {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2%;
+  background: rgb(13 16 43 / 0.6);
+  border-radius: inherit;
+}
+.become[hidden] {
+  display: none;
+}
+.become button {
+  width: 20%;
+  height: 20%;
+  padding: 1.5%;
+  background: var(--light);
+  border: 0;
+  border-radius: 16%;
+  cursor: pointer;
+}
+.become button:is(.is-cursor, :focus-visible, :hover) {
+  background: var(--last);
+  outline: none;
+}
+
+/* ---------- A player ---------- */
+.plate {
+  --colour: transparent;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0.35em 0.6em;
+  color: var(--on-room);
+  background: var(--glass);
+  border: 0.14em solid transparent;
+  border-left: 0.4em solid var(--colour);
+  border-radius: 0.5em;
+}
+.plate[data-player='1'] { --colour: var(--player-1); }
+.plate[data-player='2'] { --colour: var(--player-2); }
+.plate[data-player='3'] { --colour: var(--player-3); }
+.plate[data-player='4'] { --colour: var(--player-4); }
+.plate[data-player='5'] { --colour: var(--player-5); }
+.plate[data-player='6'] { --colour: var(--player-6); }
+.plate[data-player='7'] { --colour: var(--player-7); }
+.plate[data-player='8'] { --colour: var(--player-8); }
+.plate.is-turn {
+  border-top-color: var(--last);
+  border-right-color: var(--last);
+  border-bottom-color: var(--last);
+}
+.plate.is-winner {
+  color: var(--line);
+  background: var(--last);
+}
+.plate.is-away strong {
+  opacity: 0.55;
+}
+.plate-king {
+  flex: none;
+  width: 2em;
+  height: 2em;
+  background: var(--dark);
+  border-radius: 0.3em;
+}
+.plate-text {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+.plate strong {
+  overflow: hidden;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.taken {
+  display: flex;
+  align-items: center;
+  height: 1.1em;
+  min-width: 0;
+}
+.taken:empty {
+  display: none;
+}
+.taken .piece {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: -0.35em;
+}
+.taken b {
+  margin-left: 0.6em;
+  font-size: 0.7em;
+}
+.clock {
+  flex: none;
+  padding: 0.1em 0.4em;
+  font-size: 1.3em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--line);
+  background: var(--light);
+  border-radius: 0.3em;
+}
+.clock[hidden] {
+  display: none;
+}
+.clock.is-short {
+  color: #fff;
+  background: #c8243c;
+}
+.now {
+  display: grid;
+  margin: 0;
+  color: var(--on-room);
+}
+.now strong {
+  line-height: 1.2;
+  color: var(--on-room);
+}
+.now span {
+  color: var(--on-room-muted);
+}
+
+/* ---------- The big screen ---------- */
+.table {
+  --room-h: calc(100vh - var(--header-h));
+  --size: min(calc(var(--room-h) * 0.93), 56vw);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3vw;
+  font-size: calc(var(--size) * 0.036);
+}
+html[data-lobby] .table {
+  --room-h: 100vh;
+}
+.table.is-waiting .board {
+  opacity: 0.35;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 1em;
+  width: 36vw;
+  max-width: calc(var(--size) * 0.8);
+  height: var(--size);
+}
+.side[hidden] {
+  display: none;
+}
+.middle {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.8em;
+  min-height: 0;
+}
+.side .now strong {
+  font-size: 1.6em;
+}
+.moves {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden auto;
+  color: var(--on-room);
+  list-style: none;
+  scrollbar-width: none;
+}
+.moves li {
+  display: grid;
+  grid-template-columns: 2.4em 5.5em 5.5em;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.moves i {
+  font-style: normal;
+  color: var(--on-room-muted);
+}
+.moves .is-last {
+  font-weight: 700;
+  color: var(--last);
+}
+.watching {
+  margin: 0;
+  color: var(--on-room-muted);
+}
+.watching:empty {
+  display: none;
+}
+/* The lobby has its letters in the lower right corner, and says who is next in the lower left one. */
+@media (min-aspect-ratio: 1001/1000) {
+  html[data-lobby] .table {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    gap: 2.4vw;
+    padding-right: 11.6vw;
+  }
+  html[data-lobby] .side {
+    flex: 1;
+    width: auto;
+    max-width: none;
+    height: calc(var(--size) - 7vh);
+    margin: 0 0 7vh 1.5vw;
+  }
+}
+/* Taller than wide: the board first, and everything else under it. */
+@media (max-aspect-ratio: 1/1) {
+  .table {
+    --size: min(calc(var(--room-h) * 0.62), 92vw);
+    flex-direction: column;
+    gap: 2vh;
+  }
+  .side {
+    width: var(--size);
+    max-width: none;
+    height: auto;
+    max-height: calc(var(--room-h) * 0.32);
+  }
+}
+
+/* ---------- A phone ---------- */
+.phone[data-step='join'] [data-for='join'],
+.phone[data-step='full'] [data-for='full'],
+.phone[data-step='moved'] [data-for='moved'] {
+  display: flex;
+}
+.phone[data-step='play'] {
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  color: var(--on-room);
+  background: var(--room);
+}
+.phone[data-step='play'] .phone-link {
+  padding: var(--space-1) var(--space-3) 0;
+  font-size: var(--text-xs);
+  color: var(--on-room-muted);
+}
+.phone .wait {
+  text-align: center;
+  color: var(--on-room-muted);
+}
+.phone-table {
+  /* In the lobby this is a frame under its bar, so 100vh is what there is. */
+  --size: min(calc(100vw - 16px), calc(100vh - 236px));
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.phone :is(.wait, .phone-table, .btn)[hidden] {
+  display: none;
+}
+.phone-table[inert] {
+  opacity: 0.6;
+}
+.phone-table .plate {
+  width: var(--size);
+}
+.phone-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: var(--size);
+  min-height: 52px;
+}
+.phone .phone-foot .now {
+  font-size: var(--text-lg);
+}
+.phone-foot .now span {
+  font-size: var(--text-sm);
+}
+.phone-keys {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+.phone .phone-keys .btn:not(.btn-primary) {
+  color: var(--on-room);
+  background: rgb(255 255 255 / 0.12);
+  border-color: rgb(255 255 255 / 0.28);
+}
+.phone .phone-keys .btn {
+  height: 44px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+/* On its side: the board fills the height, and the rest is beside it. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .phone-table {
+    --size: min(calc(100vh - 20px), 60vw);
+    display: grid;
+    grid-template-columns: var(--size) minmax(0, 260px);
+    grid-template-rows: auto 1fr auto;
+    gap: 8px 16px;
+    align-content: center;
+  }
+  .phone-table .board {
+    grid-row: 1 / 4;
+    grid-column: 1;
+  }
+  .phone-table :is(.plate, .phone-foot) {
+    grid-column: 2;
+    width: 100%;
+  }
+  #them { grid-row: 1; }
+  #me { grid-row: 3; }
+  .phone-foot {
+    grid-row: 2;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+  }
+  .phone-keys {
+    flex-wrap: wrap;
+  }
+}
+
+/* ---------- Inside the lobby ---------- */
+/* It tells everybody who is here, and starts the next game. */
+html[data-lobby] #stop {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .on-board {
+    transition: none;
+  }
+}

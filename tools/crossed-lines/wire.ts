@@ -1,5 +1,5 @@
 /** What the screen and a phone say to each other. A phone hears only what its own player may see. Pure. */
-import { canStart, here, kindOf, LONGEST_WORDS, lineIsOver, lineOf, pageShown, presenter, STAMPS, waitingFor, type Kind, type Stamp, type State } from './game.ts';
+import { canStart, here, kindOf, lastRound, LONGEST_WORDS, lineIsOver, lineOf, pageShown, presenter, STAMPS, waitingFor, type Kind, type Stamp, type State } from './game.ts';
 import { readChange, type Ink, type InkChange } from '../../src/drawing/ink.ts';
 
 export interface Task {
@@ -39,11 +39,13 @@ export interface Reveal {
   /** This player started the line. */
   yours: boolean;
   lineOver: boolean;
+  /** This is the last line of the round, or of the whole game. */
+  roundOver: boolean;
   gameOver: boolean;
   /** Null for your own page. */
   stamp: Stamp | 'none' | null;
 }
-/** Joined while a game was going on, or while one phone is going around. */
+/** Joined while a round was going on, or while one phone is going around. */
 export type View = Task | Lobby | Reveal | { k: 'late' };
 /** `given` is the drawing to guess, `mine` the one this phone had started. */
 export type InkFor = { k: 'ink'; turn: number; which: 'given' | 'mine' } & InkChange;
@@ -89,6 +91,7 @@ export function viewFor(s: State, seat: number): View {
   const { line, page } = s.showing;
   const on = s.lines[line]![page]!;
   const turner = presenter(s);
+  const roundOver = line === s.lines.length - 1;
   return {
     k: 'reveal',
     seen: pageShown(s),
@@ -96,7 +99,8 @@ export function viewFor(s: State, seat: number): View {
     turns: turner === null || turner === player,
     yours: line === player,
     lineOver: lineIsOver(s),
-    gameOver: line === s.lines.length - 1,
+    roundOver,
+    gameOver: roundOver && lastRound(s),
     stamp: on.by === player ? null : (on.stamps[player] ?? 'none'),
   };
 }
@@ -139,7 +143,7 @@ export function readFromPhone(m: unknown): FromPhone | null {
 const VIEWS: Record<View['k'], readonly string[]> = {
   task: ['turn', 'kind', 'step', 'steps', 'from', 'words', 'offer', 'left', 'done', 'mine', 'waiting'],
   lobby: ['ready', 'again', 'names'],
-  reveal: ['seen', 'whose', 'turns', 'yours', 'lineOver', 'gameOver', 'stamp'],
+  reveal: ['seen', 'whose', 'turns', 'yours', 'lineOver', 'roundOver', 'gameOver', 'stamp'],
   late: [],
 };
 /** The screen is the one this phone chose, but it may be running an older or newer version of the page. */

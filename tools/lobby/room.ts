@@ -117,6 +117,12 @@ export function placeFor(r: Room): number | null {
 /** In the game, or in the one it is a part of. */
 export const isPlaying = (r: Room, n: number): boolean => r.seats.includes(n) || !!r.outer?.seats.includes(n);
 
+/** Whoever has the game on their phone without playing, where it can be watched like that. Somebody with a gamepad has the big screen. */
+export function watchers(r: Room): readonly Person[] {
+  if (!running(r) || r.outer || !gameBy(r.pick).watchable) return [];
+  return people(r).filter((p) => !p.pad && !r.seats.includes(p.n));
+}
+
 /** Who a phone we don't know probably is: somebody by that name whose own phone has gone. They cleared their browser, or scanned the code with another app. */
 export const comingBack = (r: Room, name: string): number | null => r.people.find((p) => !p.here && !p.pad && p.name.toLowerCase() === name.toLowerCase())?.n ?? null;
 

@@ -2,6 +2,7 @@
 import bare from './art/bare-hands.webp';
 import bowling from './art/bowling.webp';
 import cards from './art/cards.webp';
+import chess from './art/chess.webp';
 import crossed from './art/crossed-lines.webp';
 import drawing from './art/drawing.webp';
 import exit from './art/exit-pursued.webp';
@@ -23,7 +24,7 @@ import topping from './art/topping-out.webp';
 import windfall from './art/windfall.webp';
 
 /** What a figure waiting for this game holds. */
-export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp' | 'rack' | 'apple' | 'bat' | 'disc' | 'hands' | 'hammer';
+export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp' | 'rack' | 'apple' | 'bat' | 'disc' | 'hands' | 'hammer' | 'knight';
 
 /** Something the host can choose about a game. The game gets it in `play`. */
 export interface Option {
@@ -70,6 +71,8 @@ export interface Game {
   focus: string;
   /** Somebody who comes in during the game can play at once. Of the others, only the ones that haven't started yet take them. */
   latecomers?: true;
+  /** Whoever isn't playing has it on their own phone too, in a seat after the players'. The game tells them apart by what `play` said, and gets no moves from them that count. */
+  watchable?: true;
   /** Everybody wins or nobody does. This is what they did: "solved it". */
   together?: string;
   /** Can't be played with a gamepad at the big screen: there is something to hide, or to draw. */
@@ -131,7 +134,10 @@ const ALL: readonly Game[] = [
   },
   {
     slug: 'bowling', name: 'Bowling', about: 'Your phone is the ball', fewest: 1, seats: 8, hash: 'ball', thing: 'bowling ball', prop: 'ball', art: bowling, focus: '64%',
-    options: [{ id: 'frames', name: 'Frames', values: [{ value: '3', name: '3' }, { value: '5', name: '5' }, { value: '10', name: '10' }], usual: '3' }],
+    options: [
+      { id: 'frames', name: 'Frames', values: [{ value: '3', name: '3' }, { value: '5', name: '5' }, { value: '10', name: '10' }], usual: '3' },
+      { id: 'style', name: 'Style', values: [{ value: 'normal', name: 'Normal' }, { value: 'anime', name: 'Anime (has flashes)' }], usual: 'normal' },
+    ],
   },
   {
     slug: 'mini-golf', name: 'Mini Golf', about: 'Your phone is a putter', fewest: 1, seats: 8, hash: 'putter', thing: 'putter', prop: 'putter', art: golf, focus: '36%',
@@ -241,6 +247,13 @@ const ALL: readonly Game[] = [
     options: [
       { id: 'mountain', name: 'Mountain', values: [{ value: 'nursery', name: 'Nursery (easy)' }, { value: 'timber', name: 'Timber (medium)' }, { value: 'peak', name: 'Peak (hard)' }], usual: 'nursery' },
       { id: 'minutes', name: 'Minutes', values: [{ value: '3', name: '3' }, { value: '5', name: '5' }, { value: '10', name: '10' }, { value: '20', name: '20' }], usual: '5' },
+    ],
+  },
+  {
+    slug: 'chess', name: 'Chess', about: 'Two play, everybody watches', fewest: 2, seats: 2, watchable: true, hash: 'chess', thing: 'pieces', prop: 'knight', art: chess, focus: '42%',
+    options: [
+      { id: 'minutes', name: 'Minutes each', values: [{ value: 'off', name: 'No clock' }, { value: '3', name: '3' }, { value: '5', name: '5' }, { value: '10', name: '10' }, { value: '20', name: '20' }], usual: 'off' },
+      { id: 'white', name: 'White', values: [{ value: 'any', name: 'Random' }, { value: 'first', name: 'Player 1' }, { value: 'second', name: 'Player 2' }], usual: 'any' },
     ],
   },
   {
