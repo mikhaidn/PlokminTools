@@ -2,6 +2,7 @@
  * Draws the table, the same way on the big screen and on every phone. Whoever is moving something
  * shows: their pieces are lifted and ringed in their colour, with a hand and a name, and leave a trail.
  */
+import { Sharpness } from '../../src/shared/sharpness.ts';
 import { keepIn, whole, type Box, type Camera } from './camera.ts';
 import { BOARD, cutPicture, gridOf, homeOf, TAB, TABLE } from './cut.ts';
 import { drawPicture } from './pictures.ts';
@@ -128,6 +129,7 @@ export class View {
   /** Follows the size of the window until somebody zooms. */
   private wholeTable = true;
   private readonly c: CanvasRenderingContext2D;
+  private readonly sharp = new Sharpness({ most: 3 });
   private readonly wood = makeWood();
   private table: Table | null = null;
   private art: Art | null = null;
@@ -158,12 +160,16 @@ export class View {
     const { x, y, scale } = this.flight?.to ?? this.camera;
     const middle = { x: x + this.box.w / scale / 2, y: y + this.box.h / scale / 2 };
     this.box = { w, h };
-    const ratio = Math.min(3, devicePixelRatio || 1);
-    this.canvas.width = Math.round(w * ratio);
-    this.canvas.height = Math.round(h * ratio);
+    this.sharpen();
     this.camera = this.wholeTable ? whole(this.box) : keepIn({ scale, x: middle.x - w / scale / 2, y: middle.y - h / scale / 2 }, this.box);
     this.flight = null;
     this.wake();
+  }
+
+  private sharpen(): void {
+    const ratio = this.sharp.ratio();
+    this.canvas.width = Math.round(this.box.w * ratio);
+    this.canvas.height = Math.round(this.box.h * ratio);
   }
 
   /** Keeps drawing for a while. Nothing is drawn while nothing moves. */
@@ -303,6 +309,7 @@ export class View {
   }
 
   private draw(now: number): void {
+    if (this.sharp.keepUp()) this.sharpen();
     const { c, camera, canvas, box } = this;
     const ratio = canvas.width / box.w;
     const zoom = camera.scale * ratio;

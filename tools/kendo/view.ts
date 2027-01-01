@@ -6,6 +6,7 @@
  * Metres: x right, y up, z away from the viewer.
  */
 import type { V3 } from '../../src/motion/quat.ts';
+import { Sharpness } from '../../src/shared/sharpness.ts';
 import type { Cut, Guard } from './blade.ts';
 import { isOpen, matchOver, TRAVEL, type DuelState, type MadeCut } from './duel.ts';
 import type { GameState } from './game.ts';
@@ -50,6 +51,7 @@ export class DojoView {
   /** The room never moves, so each size of it is painted once. */
   private rooms = new Map<string, HTMLCanvasElement>();
   private ratio = 1;
+  private readonly sharp = new Sharpness();
   private w = 0;
   private h = 0;
   /** The part of the canvas being drawn on, and its zoom. */
@@ -69,7 +71,7 @@ export class DojoView {
   }
 
   private resize(): void {
-    this.ratio = Math.min(2, devicePixelRatio || 1);
+    this.ratio = this.sharp.ratio();
     this.w = this.canvas.clientWidth;
     this.h = this.canvas.clientHeight;
     this.canvas.width = Math.round(this.w * this.ratio);
@@ -78,6 +80,7 @@ export class DojoView {
   }
 
   draw(f: Frame): void {
+    if (this.sharp.keepUp()) this.resize();
     const { ctx } = this;
     const s = f.state;
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);

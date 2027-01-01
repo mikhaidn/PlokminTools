@@ -4,12 +4,23 @@ const BUILD = __BUILD__;
 const SHELL = `shell-${VERSION}`;
 const RUNTIME = 'runtime-v1';
 const PRECACHE = __PRECACHE__;
+/** The part of it that the Game Lobby's own page needs, without the games. */
+const LOBBY = __LOBBY__;
+const urlOf = (file) => new URL(file, location.href).href;
+/** These go with the deploy they came from. */
+const OURS = new Set(PRECACHE.map(urlOf));
 
 /** Asks the server whether a page has changed. GitHub Pages lets browsers reuse one for ten minutes without asking, which mixes old pages with new ones after a deploy. Files in assets/ get a new name instead. */
 const fresh = (url) => (url.startsWith('./assets/') ? url : new Request(url, { cache: 'no-cache' }));
 
+/** A big screen only gets the lobby, and then each game as somebody opens it. It is often a weak TV, with little room, and phones need the internet to join it anyway. */
+async function firstFiles() {
+  const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  return pages.some((page) => page.url.startsWith(urlOf('./tools/lobby/'))) ? LOBBY : PRECACHE;
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL).then((c) => c.addAll(PRECACHE.map(fresh))));
+  event.waitUntil(Promise.all([caches.open(SHELL), firstFiles()]).then(([c, files]) => c.addAll(files.map(fresh))));
   self.skipWaiting();
 });
 
@@ -43,7 +54,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Everything else (hashed assets, pdf.js fonts/cmaps): cache first, fill runtime cache on miss.
+  // Everything else (hashed assets, pdf.js fonts/cmaps): cache first, and kept on a miss.
   event.respondWith(
     caches.match(req, { ignoreVary: true }).then(
       (hit) =>
@@ -51,7 +62,7 @@ self.addEventListener('fetch', (event) => {
         fetch(req).then((res) => {
           if (res.ok) {
             const copy = res.clone();
-            caches.open(RUNTIME).then((c) => c.put(req, copy));
+            caches.open(OURS.has(req.url) ? SHELL : RUNTIME).then((c) => c.put(req, copy));
           }
           return res;
         }),

@@ -5,6 +5,7 @@
  * Metres: x right, y up, z down the lane from the foul line.
  */
 import type { V3 } from '../../src/motion/quat.ts';
+import { Sharpness } from '../../src/shared/sharpness.ts';
 import { CLEAR, feetOf, playerUp, TICKS_PER_SECOND, type GameState, type Lane } from './game.ts';
 import { gridFor, zoomFor } from './layout.ts';
 import type { Moment } from './moments.ts';
@@ -113,6 +114,7 @@ export class AlleyView implements Painter {
   private readonly players: readonly string[];
   readonly font: string;
   private ratio = 1;
+  private readonly sharp = new Sharpness();
   private w = 0;
   private h = 0;
   /** The part of the canvas being drawn on, its zoom, and where the eye is along the lane. */
@@ -139,7 +141,7 @@ export class AlleyView implements Painter {
   }
 
   private resize(): void {
-    this.ratio = Math.min(2, devicePixelRatio || 1);
+    this.ratio = this.sharp.ratio();
     this.w = this.canvas.clientWidth;
     this.h = this.canvas.clientHeight;
     this.canvas.width = Math.round(this.w * this.ratio);
@@ -161,6 +163,7 @@ export class AlleyView implements Painter {
   }
 
   draw(f: Frame): void {
+    if (this.sharp.keepUp()) this.resize();
     const { ctx } = this;
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     ctx.lineCap = ctx.lineJoin = 'round';

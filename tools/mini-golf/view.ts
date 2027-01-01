@@ -1,4 +1,5 @@
 /** Draws the course: builds a hole once out of its plain shapes, then follows the balls over it. Reads state, never changes it. */
+import { Sharpness } from '../../src/shared/sharpness.ts';
 import { BALL_R, CUP_DEPTH, CUP_R, reachOf } from './ball.ts';
 import { bladesAt, BLADES, inside, slopeAt, type Hole, type P2 } from './course.ts';
 import { AIM_FULL, holeOf, mayPutt, secondsOf, TICKS_PER_SECOND, type GameState, type Golfer } from './game.ts';
@@ -88,10 +89,7 @@ export class CourseView {
   /** How each ball has turned, and where it was. */
   private readonly rolled: ({ x: number; z: number; turned: [V3, V3, V3] } | undefined)[] = [];
   private flagUp = 0;
-  /** The share of the screen's pixels it can afford, and how long frames have been taking. */
-  private sharp = 1;
-  private pace = 16;
-  private frames = 0;
+  private readonly sharp = new Sharpness({ mostPixels: MOST_PIXELS, least: FEWEST, slow: SLOW_MS });
 
   /** Null where there is no WebGL to draw with. */
   static on(canvas: HTMLCanvasElement): CourseView | null {
@@ -128,18 +126,9 @@ export class CourseView {
 
   private resize(): void {
     const { clientWidth: w, clientHeight: h } = this.canvas;
-    const ratio = this.sharp * Math.min(2, devicePixelRatio || 1, Math.sqrt(MOST_PIXELS / Math.max(1, w * h)));
+    const ratio = this.sharp.ratio(w, h);
     this.canvas.width = Math.max(1, Math.round(w * ratio));
     this.canvas.height = Math.max(1, Math.round(h * ratio));
-  }
-
-  /** Fewer pixels, a step at a time, until this device keeps up. */
-  private keepUp(ms: number): void {
-    this.pace += (ms - this.pace) * 0.12;
-    if (++this.frames < 20 || this.pace < SLOW_MS || this.sharp <= FEWEST) return;
-    this.sharp = Math.max(FEWEST, this.sharp * 0.75);
-    this.frames = 0;
-    this.resize();
   }
 
   /** A new game or hole: every eye starts from above again. */
@@ -150,7 +139,7 @@ export class CourseView {
   draw(f: Frame): void {
     const { state: s } = f;
     this.seconds += f.ms / 1000;
-    this.keepUp(f.ms);
+    if (this.sharp.keepUp()) this.resize();
     const hole = holeOf(s);
     if (this.built?.hole !== hole) this.build(hole);
     const built = this.built!;

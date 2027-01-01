@@ -1,4 +1,5 @@
 /** Draws the mountain and the snowman. Reads what happened, never changes it. */
+import { Sharpness } from '../../src/shared/sharpness.ts';
 import { area, type P, type Stuff } from './ground.ts';
 import type { Mountain, Piece } from './mountain.ts';
 import { BASE, REACH, STANDING, TOP, type Aim, type Swing } from './swing.ts';
@@ -85,6 +86,7 @@ export class MountainView {
   private readonly c = {} as Record<Color, string>;
   private readonly paths = new Map<Piece, { path: Path2D; tops: Path2D; marks: Path2D; box: readonly [number, number, number, number] }>();
   private readonly font: string;
+  private readonly sharp = new Sharpness({ most: 3 });
   private w = 1;
   private h = 1;
   /** Pixels to a metre. */
@@ -145,14 +147,18 @@ export class MountainView {
   }
 
   private fit(): void {
-    const dpr = Math.min(3, devicePixelRatio || 1);
     [this.w, this.h] = [this.canvas.clientWidth || 1, this.canvas.clientHeight || 1];
-    this.canvas.width = Math.round(this.w * dpr);
-    this.canvas.height = Math.round(this.h * dpr);
-    [this.veil.canvas.width, this.veil.canvas.height] = [this.canvas.width, this.canvas.height];
+    this.sharpen();
     this.close = clamp(Math.min(this.w / WIDE, this.h / HIGH), 24, 92);
     this.scale = this.close;
     this.jump = true;
+  }
+
+  private sharpen(): void {
+    const dpr = this.sharp.ratio();
+    this.canvas.width = Math.round(this.w * dpr);
+    this.canvas.height = Math.round(this.h * dpr);
+    [this.veil.canvas.width, this.veil.canvas.height] = [this.canvas.width, this.canvas.height];
   }
 
   /** From the middle of the snowman to a place on the canvas, in metres. */
@@ -196,6 +202,7 @@ export class MountainView {
   // ---------- The picture ----------
 
   draw(f: Frame): void {
+    if (this.sharp.keepUp()) this.sharpen();
     const { ctx } = this;
     this.time += f.ms;
     const now = f.snowmen.map(({ from, to, part }): Pose => ({ x: mix(from.x, to.x, part), y: mix(from.y, to.y, part), hx: mix(from.hx, to.hx, part), hy: mix(from.hy, to.hy, part), vx: to.vx, vy: to.vy }));

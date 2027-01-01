@@ -1,8 +1,8 @@
 import { configDefaults, defineConfig } from 'vitest/config';
-import { build, type Plugin } from 'vite';
+import { build, type Plugin, type Rolldown } from 'vite';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 
 const root = import.meta.dirname;
 /** Its version is in the address, because the service worker never asks for a file it has again. */
@@ -59,8 +59,20 @@ function poseAssets(): Plugin {
   };
 }
 
+/** A page and every built file it can ask for, also later: whatever it mentions by name, and what that mentions. */
+function filesOf(page: string, bundle: Rolldown.OutputBundle): string[] {
+  const found = new Set([page]);
+  for (const file of found) {
+    const made = bundle[file]!;
+    const text = made.type === 'chunk' ? made.code : /\.(html|css|js)$/.test(file) ? String(made.source) : '';
+    for (const other of Object.keys(bundle)) if (/^assets\/.*(?<!\.map)$/.test(other) && text.includes(basename(other))) found.add(other);
+  }
+  return [...found];
+}
+
 /**
  * Generates sw.js: precaches the app shell (html/js/css/icons) so tools work offline.
+ * A big screen with the Game Lobby gets only that, and keeps each game once it is opened.
  * Version = hash of the precache list contents, so any deploy busts the old cache.
  */
 function serviceWorker(): Plugin {
@@ -78,11 +90,13 @@ function serviceWorker(): Plugin {
       }
       const publicFiles = listFiles(resolve(root, 'public'));
       for (const f of publicFiles) hash.update(readFileSync(resolve(root, 'public', f)));
-      const precache = ['./', ...[...files, ...publicFiles].map((f) => './' + f.replace(/index\.html$/, ''))];
+      const short = (f: string) => './' + f.replace(/index\.html$/, '');
+      const precache = ['./', ...[...files, ...publicFiles].map(short)];
       const source = readFileSync(resolve(root, 'src/sw.template.js'), 'utf8')
         .replace('__BUILD__', JSON.stringify(BUILD))
         .replace('__VERSION__', hash.digest('hex').slice(0, 12))
-        .replace('__PRECACHE__', JSON.stringify([...new Set(precache)], null, 2));
+        .replace('__PRECACHE__', JSON.stringify([...new Set(precache)], null, 2))
+        .replace('__LOBBY__', JSON.stringify(filesOf('tools/lobby/index.html', bundle).map(short), null, 2));
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });
     },
   };

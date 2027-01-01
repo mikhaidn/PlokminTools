@@ -4,6 +4,7 @@
  * Metres: x to the right along the pier, z out over the lake, y up.
  */
 import type { V3 } from '../../src/motion/quat.ts';
+import { Sharpness } from '../../src/shared/sharpness.ts';
 import { kilos, lengthOf, SPECIES, type Kind } from './fish.ts';
 import { airTime, FURTHEST, landing, placeOf, TICKS_PER_SECOND, type Fish, type LakeState, type Line } from './lake.ts';
 
@@ -75,6 +76,7 @@ export class LakeView {
   private readonly font: string;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private ratio = 1;
+  private readonly sharp = new Sharpness();
   private w = 0;
   private h = 0;
   /** Pixels per metre at the pier, and for people, who stay big enough to see on a phone. */
@@ -93,7 +95,7 @@ export class LakeView {
   }
 
   private resize(): void {
-    this.ratio = Math.min(2, devicePixelRatio || 1);
+    this.ratio = this.sharp.ratio();
     this.w = this.canvas.clientWidth;
     this.h = this.canvas.clientHeight;
     this.near = Math.min(this.h * 0.095, this.w / 2 / HALF_WIDE);
@@ -110,6 +112,7 @@ export class LakeView {
   }
 
   draw(f: Frame): void {
+    if (this.sharp.keepUp()) this.resize();
     const { ctx } = this;
     const { state: s } = f;
     const time = (s.tick + f.part) / TICKS_PER_SECOND;
