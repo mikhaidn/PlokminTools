@@ -4,6 +4,7 @@ import bowling from './art/bowling.webp';
 import cards from './art/cards.webp';
 import chess from './art/chess.webp';
 import crossed from './art/crossed-lines.webp';
+import deadLetter from './art/dead-letter.webp';
 import drawing from './art/drawing.webp';
 import exit from './art/exit-pursued.webp';
 import fetch from './art/fetch.webp';
@@ -25,7 +26,7 @@ import topping from './art/topping-out.webp';
 import windfall from './art/windfall.webp';
 
 /** What a figure waiting for this game holds. */
-export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp' | 'rack' | 'apple' | 'bat' | 'disc' | 'hands' | 'hammer' | 'knight';
+export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp' | 'rack' | 'apple' | 'bat' | 'disc' | 'hands' | 'hammer' | 'knight' | 'letter';
 
 /** Something the host can choose about a game. The game gets it in `play`. */
 export interface Option {
@@ -273,6 +274,15 @@ const ALL: readonly Game[] = [
   {
     slug: 'lamplighters', name: 'Lamplighters', about: 'A board game around the others', fewest: 2, seats: 8, latecomers: true, hash: 'lamp', thing: 'matches', prop: 'lamp', art: lamplighters, focus: '40%',
     options: [{ id: 'rounds', name: 'Rounds', values: [{ value: '4', name: '4' }, { value: '6', name: '6' }, { value: '8', name: '8' }], usual: '6' }, COMS, SKILL],
+  },
+  {
+    slug: 'dead-letter', phoneOnly: true, name: 'Dead Letter', about: 'Everybody has a finger on it. Who’s pushing?', fewest: 3, seats: 8, latecomers: true, hash: 'sitter', thing: 'letters', prop: 'letter', art: deadLetter, focus: '42%',
+    options: [
+      { id: 'rounds', name: 'Words', values: [{ value: '3', name: '3' }, { value: '5', name: '5' }, { value: '7', name: '7' }], usual: '5' },
+      { id: 'pace', name: 'To argue', values: [{ value: 'quick', name: '25 seconds' }, { value: 'normal', name: '50 seconds' }, { value: 'off', name: 'No clock' }], usual: 'normal' },
+      COMS, SKILL,
+    ],
+    actions: [{ id: 'hurry', name: 'Don’t wait any longer' }],
   },
 ];
 

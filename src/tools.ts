@@ -248,6 +248,14 @@ export const tools: Tool[] = [
     tags: ['party', 'couch', 'simultaneous', 'bluffing', 'fighter', 'fighting', 'smash', 'anime', 'comic', 'drawing', 'puzzle', 'single player', 'local multiplayer', 'touch', 'one phone', 'tablet', 'tv', 'multiplayer', 'game'],
     status: 'beta',
   },
+  {
+    slug: 'dead-letter',
+    name: 'Dead Letter',
+    description: 'A séance for three to eight phones. Everybody has a finger on the same planchette, and somebody is pushing it to the wrong letter. Or practise alone with computers.',
+    icon: '💌',
+    tags: ['séance', 'seance', 'spirit board', 'planchette', 'ghost', 'bluffing', 'traitor', 'hidden', 'words', 'vote', 'game', 'phone', 'touch', 'one phone', 'multiplayer', 'party', 'practice'],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 

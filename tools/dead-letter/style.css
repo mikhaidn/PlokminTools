@@ -1,0 +1,683 @@
+/* The dead letter office at night: a green leather desk, notepaper with a black edge as people used when
+   somebody had died, postage stamps for the people, and rubber stamps for whatever happens to them. */
+@font-face {
+  font-family: 'Besley Variable';
+  src: url('./font/besley.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+:is(.stage, .phone, .hand) {
+  --desk: #17332b;
+  --desk-light: #24493d;
+  --desk-line: #b08a45;
+  --paper: #efe3c8;
+  --paper-light: #fbf4e2;
+  --ink: #16130f;
+  --soft-ink: #57492f;
+  --blue-ink: #20304f;
+  --wax: #b3202c;
+  --tint: var(--player-1);
+  font-family: 'Besley Variable', Georgia, serif;
+}
+:is(.stage, .phone, .hand) [data-player='1'] { --tint: var(--player-1); }
+:is(.stage, .phone, .hand) [data-player='2'] { --tint: var(--player-2); }
+:is(.stage, .phone, .hand) [data-player='3'] { --tint: var(--player-3); }
+:is(.stage, .phone, .hand) [data-player='4'] { --tint: var(--player-4); }
+:is(.stage, .phone, .hand) [data-player='5'] { --tint: var(--player-5); }
+:is(.stage, .phone, .hand) [data-player='6'] { --tint: var(--player-6); }
+:is(.stage, .phone, .hand) [data-player='7'] { --tint: var(--player-7); }
+:is(.stage, .phone, .hand) [data-player='8'] { --tint: var(--player-8); }
+.hand {
+  --player-1: #ff6a2b;
+  --player-2: #2fc4e0;
+  --player-3: #62cf6a;
+  --player-4: #f06ab8;
+  --player-5: #ffd23f;
+  --player-6: #a78bff;
+  --player-7: #f4f2ff;
+  --player-8: #d81e3f;
+}
+.room {
+  display: flex;
+  padding: 0;
+}
+.stage {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  background: var(--desk);
+  container-type: size;
+}
+/* A 1600 × 900 picture, as large as fits. */
+.stage > * {
+  --u: min(100cqw / 1600, 100cqh / 900);
+  --left: calc((100cqw - 1600 * var(--u)) / 2);
+  --top: calc((100cqh - 900 * var(--u)) / 2);
+}
+/* A TV from before 2022. The picture fills the page, so it comes to the same. */
+@supports not (width: 1cqw) {
+  .stage > * {
+    --u: min(100vw / 1600, 100vh / 900);
+    --left: calc((100vw - 1600 * var(--u)) / 2);
+    --top: calc((100vh - 900 * var(--u)) / 2);
+  }
+}
+.stage [hidden],
+.page [hidden] {
+  display: none !important;
+}
+
+/* ---------- Setup ---------- */
+.panel {
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+.panel h2 {
+  font-family: 'Besley Variable', Georgia, serif;
+  font-weight: 850;
+}
+.joined {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.joined:empty {
+  display: none;
+}
+.joined li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  font-weight: 600;
+  background: var(--surface-2);
+  border-radius: 999px;
+}
+.joined li::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background: var(--tint);
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+}
+.joined .is-gone {
+  opacity: 0.5;
+}
+.how {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: 1.3em;
+  color: var(--text-muted);
+}
+.how strong {
+  color: var(--text);
+}
+.feel summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.feel[open] summary {
+  margin-bottom: var(--space-3);
+}
+.sliders {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.sliders label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  font-size: var(--text-sm);
+}
+.sliders output {
+  font-variant-numeric: tabular-nums;
+}
+.sliders input {
+  order: 1;
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+/* ---------- The notepaper ---------- */
+.letter {
+  position: absolute;
+  top: calc(var(--top) + 56 * var(--u));
+  left: calc(var(--left) + 1126 * var(--u));
+  display: flex;
+  flex-direction: column;
+  width: calc(430 * var(--u));
+  min-height: calc(570 * var(--u));
+  padding: calc(40 * var(--u)) calc(38 * var(--u)) calc(34 * var(--u));
+  text-align: center;
+  background: var(--paper-light);
+  border: calc(17 * var(--u)) solid var(--ink);
+  box-shadow: 0 calc(10 * var(--u)) calc(34 * var(--u)) rgb(4 12 9 / 0.5);
+  transform: rotate(1.1deg);
+}
+.letter > * {
+  margin: 0;
+}
+.letter-step {
+  font-size: calc(21 * var(--u));
+  color: var(--soft-ink);
+}
+.letter h2 {
+  margin-top: calc(12 * var(--u));
+  font-size: calc(43 * var(--u));
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.word {
+  display: flex;
+  justify-content: center;
+  gap: calc(8 * var(--u));
+  margin: calc(54 * var(--u)) 0 calc(30 * var(--u));
+}
+.slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(54 * var(--u));
+  height: calc(74 * var(--u));
+  font-size: calc(62 * var(--u));
+  font-weight: 900;
+  line-height: 1;
+  color: var(--blue-ink);
+  border-bottom: calc(4 * var(--u)) solid var(--ink);
+}
+.slot.is-now {
+  border-color: var(--wax);
+}
+.slot b {
+  font-weight: inherit;
+  animation: thud 240ms cubic-bezier(0.5, 0, 0.9, 0.4);
+}
+@keyframes thud {
+  from {
+    opacity: 0;
+    transform: scale(2.6) rotate(-9deg);
+  }
+  80% {
+    transform: scale(0.94);
+  }
+}
+/* Corrected as a proofreader would: struck out, and the right one above it. */
+.slot.is-wrong b {
+  color: rgb(32 48 79 / 0.4);
+}
+.slot.is-wrong::after {
+  content: '';
+  position: absolute;
+  top: 52%;
+  left: -6%;
+  width: 112%;
+  height: calc(6 * var(--u));
+  background: var(--wax);
+  transform: rotate(-24deg);
+}
+.slot i {
+  position: absolute;
+  bottom: 88%;
+  font-size: 0.86em;
+  font-style: normal;
+  color: var(--wax);
+  transform: rotate(-6deg);
+  animation: thud 240ms 500ms cubic-bezier(0.5, 0, 0.9, 0.4) backwards;
+}
+.notice {
+  font-size: calc(36 * var(--u));
+  font-weight: 800;
+  line-height: 1.14;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.letter .detail {
+  margin-top: calc(12 * var(--u));
+  font-size: calc(23 * var(--u));
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.letter-time {
+  padding-top: calc(16 * var(--u));
+  font-size: calc(44 * var(--u));
+  font-weight: 800;
+}
+.letter-time:empty {
+  display: none;
+}
+.stage .is-short,
+.page .is-short,
+.letter[data-tone='alarm'] .notice {
+  color: var(--wax);
+}
+
+/* ---------- Everybody, as stamps ---------- */
+.people {
+  position: absolute;
+  top: calc(var(--top) + 64 * var(--u));
+  left: calc(var(--left) + 34 * var(--u));
+  display: grid;
+  grid-template-columns: repeat(2, calc(112 * var(--u)));
+  gap: calc(40 * var(--u)) calc(18 * var(--u));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stamp {
+  --s: var(--u);
+  --w: calc(112 * var(--s));
+  position: relative;
+  width: var(--w);
+  padding: 0;
+  font-family: inherit;
+  color: var(--ink);
+  background: none;
+  border: 0;
+}
+.stamp-face {
+  --hole: calc(var(--w) / 14);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: calc(var(--w) * 1.22);
+  padding: calc(var(--w) * 0.09);
+  background: var(--paper-light);
+  /* Perforated all the way round. */
+  -webkit-mask: radial-gradient(circle calc(var(--hole) / 2.8), transparent 96%, #000) calc(var(--hole) / -2) calc(var(--hole) / -2) / var(--hole) var(--hole), linear-gradient(#000 0 0) center / calc(100% - var(--hole)) calc(100% - var(--hole)) no-repeat;
+  mask: radial-gradient(circle calc(var(--hole) / 2.8), transparent 96%, #000) calc(var(--hole) / -2) calc(var(--hole) / -2) / var(--hole) var(--hole), linear-gradient(#000 0 0) center / calc(100% - var(--hole)) calc(100% - var(--hole)) no-repeat;
+}
+.stamp-picture {
+  display: grid;
+  place-items: end center;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--tint);
+}
+.stamp-picture svg {
+  display: block;
+  width: 86%;
+  margin-bottom: -3%;
+}
+.stamp-picture .cut {
+  fill: var(--tint);
+}
+.stamp-name {
+  padding-top: calc(var(--w) * 0.025);
+  overflow: hidden;
+  font-size: calc(var(--w) * 0.155);
+  font-weight: 750;
+  line-height: 1.35;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stamp-mark {
+  position: absolute;
+  top: 36%;
+  left: 50%;
+  padding: calc(var(--w) * 0.03) calc(var(--w) * 0.08) calc(var(--w) * 0.045);
+  font-size: calc(var(--w) * 0.19);
+  font-weight: 900;
+  line-height: 1.05;
+  white-space: nowrap;
+  color: var(--wax);
+  background: var(--paper-light);
+  border: calc(var(--w) * 0.032) solid currentColor;
+  transform: translate(-50%, -50%) rotate(-13deg);
+  animation: stamped 200ms cubic-bezier(0.5, 0, 0.9, 0.4);
+}
+.stamp-mark:empty,
+.stamp-note:empty {
+  display: none;
+}
+@keyframes stamped {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-4deg) scale(2.4);
+  }
+}
+.stamp-note {
+  display: block;
+  margin-top: calc(6 * var(--s));
+  font-size: calc(17 * var(--s));
+  line-height: 1.2;
+  text-align: center;
+  color: var(--paper);
+}
+.stamp.is-gone .stamp-face,
+.stamp.is-off .stamp-picture {
+  opacity: 0.55;
+}
+/* Who voted for somebody, as small seals in their colours. */
+.seals {
+  position: absolute;
+  top: calc(var(--w) * -0.07);
+  right: calc(var(--w) * -0.08);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: calc(var(--w) * 0.02);
+  width: 100%;
+}
+.seal {
+  width: calc(var(--w) * 0.2);
+  height: calc(var(--w) * 0.2);
+  background: var(--tint);
+  border: calc(var(--w) * 0.025) solid var(--ink);
+  border-radius: 50%;
+  animation: thud 200ms backwards;
+}
+/* While they argue, and at the end, they take the place of the board. */
+.stage:is([data-phase='accuse'], [data-phase='end']) .people {
+  top: calc(var(--top) + 70 * var(--u));
+  left: calc(var(--left) + 60 * var(--u));
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: calc(34 * var(--u)) calc(50 * var(--u));
+  width: calc(1010 * var(--u));
+  height: calc(760 * var(--u));
+}
+.stage:is([data-phase='accuse'], [data-phase='end']) .stamp {
+  --w: calc(190 * var(--s));
+}
+.stage:is([data-phase='accuse'], [data-phase='end']) .stamp-note {
+  min-height: 2.5em;
+  font-size: calc(25 * var(--u));
+}
+.stage[data-phase='end'] .people {
+  top: calc(var(--top) + 190 * var(--u));
+  left: calc(var(--left) + 130 * var(--u));
+  width: calc(1340 * var(--u));
+  height: auto;
+}
+.end-title {
+  position: absolute;
+  top: calc(var(--top) + 54 * var(--u));
+  left: 0;
+  width: 100%;
+  margin: 0;
+  font-size: calc(92 * var(--u));
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  text-align: center;
+  color: var(--paper-light);
+}
+.end-buttons {
+  position: absolute;
+  bottom: calc(var(--top) + 26 * var(--u));
+  left: 0;
+  justify-content: center;
+  width: 100%;
+  font-family: var(--font-sans);
+}
+
+/* ---------- A player's phone, or the hand of somebody alone ---------- */
+.phone,
+.hand {
+  --text-muted: #cfc3a3;
+  --accent: var(--wax);
+  --accent-hover: #c72a37;
+  --accent-text: #fff8ea;
+  color: var(--paper-light);
+  background: linear-gradient(var(--desk-light), var(--desk) 60%);
+}
+.phone {
+  gap: var(--space-2);
+  padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
+}
+.hand {
+  flex: none;
+  width: 400px;
+  padding: var(--space-3);
+  overflow: auto;
+  border-left: 1px solid #0d1f19;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* On a phone there is only room for the hand, and it shows everything that matters. */
+@media (max-width: 900px) {
+  .room[data-alone] .stage {
+    display: none;
+  }
+  .hand {
+    flex: 1;
+    width: auto;
+  }
+}
+.phone[data-step='join'] [data-for='join'],
+.phone[data-step='full'] [data-for='full'],
+.phone[data-step='moved'] [data-for='moved'] {
+  display: flex;
+}
+.phone .phone-link,
+.phone.is-linked .phone-link {
+  font-family: var(--font-sans);
+  color: var(--text-muted);
+}
+.phone .phone-step:not(.phone-desk) h1 {
+  font-size: 3rem;
+  font-weight: 900;
+  line-height: 1;
+}
+.phone .input-lg {
+  height: 52px;
+  font-family: inherit;
+  font-size: var(--text-lg);
+  color: var(--ink);
+  background: var(--paper-light);
+  border: 3px solid var(--ink);
+  user-select: text;
+  -webkit-user-select: text;
+}
+:is(.phone, .hand) .btn {
+  font-family: inherit;
+  font-weight: 700;
+}
+:is(.phone, .hand) .btn:not(.btn-primary) {
+  height: 48px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+}
+.phone-desk {
+  min-height: 0;
+  justify-content: stretch;
+}
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 460px;
+  min-height: 0;
+  margin: 0 auto;
+}
+.hand .page {
+  height: 100%;
+}
+.page p,
+.page h1 {
+  margin: 0;
+}
+.notepaper {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  text-align: center;
+  color: var(--ink);
+  background: var(--paper-light);
+  border: 7px solid var(--ink);
+}
+.note-head {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-size: var(--text-sm);
+  color: var(--soft-ink);
+}
+.note-head:empty {
+  display: none;
+}
+.note-time {
+  font-weight: 800;
+}
+.page .ask {
+  color: inherit;
+  font-size: 1.2rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.page .notepaper h1 {
+  font-size: 1.05rem;
+  font-weight: 850;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+.page .note-text {
+  font-size: var(--text-md);
+  line-height: 1.35;
+  color: var(--soft-ink);
+}
+.tiles {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  margin: 2px 0 4px;
+}
+.tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 46px;
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--blue-ink);
+  border-bottom: 3px solid var(--ink);
+}
+.tile.is-blank {
+  background: repeating-linear-gradient(-45deg, rgb(22 19 15 / 0.16) 0 2px, transparent 2px 6px);
+}
+.page.is-open .tile.is-changed {
+  color: var(--wax);
+}
+.tile s {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  font-size: 0.95rem;
+  color: var(--soft-ink);
+}
+.board-room {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+.board {
+  cursor: grab;
+  touch-action: none;
+}
+.page .board-hint {
+  flex: none;
+  min-height: 1.5em;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--paper);
+}
+.page .board-hint.is-off {
+  color: #ffb4a8;
+}
+.page .stamps-label {
+  min-height: 1.3em;
+  font-size: var(--text-sm);
+  text-align: center;
+  color: var(--text-muted);
+}
+.stamps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px 10px;
+}
+.stamps .stamp {
+  --s: 1px;
+  --w: 62px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.stamps .stamp:disabled {
+  cursor: default;
+}
+.stamps .stamp:disabled .stamp-face {
+  opacity: 0.5;
+}
+.stamps .stamp:focus-visible {
+  outline: 3px solid var(--paper-light);
+  outline-offset: 2px;
+}
+.page[data-view='accuse'] .stamps {
+  flex: 1;
+  align-content: center;
+  gap: 12px 9px;
+  min-height: 0;
+}
+.page[data-view='accuse'] .stamp {
+  --w: 80px;
+}
+.page[data-view='accuse'] .stamp-note {
+  font-size: 0.8rem;
+}
+.page .none[aria-pressed='true'] {
+  color: #fff8ea;
+  background: var(--wax);
+}
+.page:is([data-view='lobby'], [data-view='late'], [data-view='reveal']) {
+  justify-content: center;
+}
+.page:is([data-view='lobby'], [data-view='late'], [data-view='reveal']) .notepaper {
+  padding: var(--space-5) var(--space-4);
+}
+.page:is([data-view='lobby'], [data-view='late'], [data-view='reveal']) .notepaper h1 {
+  font-size: 1.7rem;
+}
+.page .phone-main {
+  height: 60px;
+  font-size: var(--text-lg);
+}
+
+/* ---------- Inside the lobby ---------- */
+/* It says who won over the top of this, has its code in the corner, and starts the next game. */
+html[data-lobby] :is(.phone .phone-main[data-cmd='start'], .end-buttons, .end-title) {
+  display: none;
+}
+html[data-lobby] .stage[data-phase='end'] .people {
+  top: calc(var(--top) + 250 * var(--u));
+}
+@media (prefers-reduced-motion: reduce) {
+  .slot b,
+  .slot i,
+  .seal,
+  .stamp-mark {
+    animation: none;
+  }
+}
