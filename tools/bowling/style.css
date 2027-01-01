@@ -27,6 +27,18 @@
   --bw-holes: #1a1430;
   --bw-bar: #3c4283;
   --bw-meter: #ffc247;
+  /* Anime mode: ink on paper, and two shades of every mood. */
+  --an-ink: #120c1f;
+  --an-paper: #fffdf4;
+  --an-gold: #ffd21f;
+  --an-gold-deep: #ff7a00;
+  --an-nice: #ff6fb5;
+  --an-nice-deep: #e0218a;
+  --an-calm: #7fd6ff;
+  --an-calm-deep: #2277dd;
+  --an-gloom: #7a74c9;
+  --an-gloom-deep: #241a5c;
+  --an-hot: #ff3b30;
   background: var(--bw-wall);
 }
 
@@ -160,6 +172,10 @@
 }
 .lane-call[hidden] {
   display: none;
+}
+/* Anime mode has these words in letters as wide as the lane, and a screen reader still has them here. */
+.stage[data-style='anime'] .lane[data-phase='clear'] .lane-call {
+  clip-path: inset(50%);
 }
 .lane-call strong {
   font-size: clamp(1.5rem, 4vw, 3rem);

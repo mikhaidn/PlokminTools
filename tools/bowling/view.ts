@@ -7,6 +7,7 @@
 import type { V3 } from '../../src/motion/quat.ts';
 import { CLEAR, feetOf, playerUp, TICKS_PER_SECOND, type GameState, type Lane } from './game.ts';
 import { gridFor, zoomFor } from './layout.ts';
+import type { Moment } from './moments.ts';
 import { AIM_REACH, BALL_R, DECK_END, FASTEST, GUTTER, GUTTER_DEPTH, HEAD_PIN, LANE_HALF, PIN_H, PIN_LOW, PIT_END, rack, type Ball, type Pin } from './pins.ts';
 
 export interface LaneLook {
@@ -27,7 +28,39 @@ export interface Frame {
   ms: number;
 }
 
-type P3 = readonly [x: number, y: number, z: number];
+export type P3 = readonly [x: number, y: number, z: number];
+
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** What a drama may draw with: the lane being drawn, and where things are on it. */
+export interface Painter {
+  readonly ctx: CanvasRenderingContext2D;
+  readonly box: Readonly<Box>;
+  readonly font: string;
+  at(p: P3): { x: number; y: number; scale: number };
+  /** The pins and the ball in a single color. */
+  flat(lane: Lane, color: string): void;
+}
+
+/** Somebody else's hand in the picture: anime mode (anime.ts). */
+export interface Drama {
+  /** A new frame, this long after the last. */
+  tick(ms: number): void;
+  /** The ball has just reached the pins at this speed. */
+  hit(n: number, speed: number): void;
+  /** The moment to draw of a lane, which may be one from a little while ago. */
+  shown(n: number, now: Moment, ms: number, s: GameState): Moment;
+  /** Draws something in place of the lane, or returns false. */
+  instead(p: Painter, n: number, m: Moment): boolean;
+  /** Just before the ball is drawn there. `power` is from 0 to 1. */
+  behind(p: Painter, n: number, x: number, y: number, r: number, color: string, power: number): void;
+  over(p: Painter, n: number, s: GameState, m: Moment, look: LaneLook): void;
+}
 
 const EYE = 1.62;
 /** The eye stays this far behind the ball, and stops this far short of the pins. */
@@ -61,17 +94,21 @@ const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const smooth = (v: number) => clamp(v) ** 2 * (3 - 2 * clamp(v));
 const seconds = (ticks: number) => ticks / TICKS_PER_SECOND;
 
-export class AlleyView {
+export class AlleyView implements Painter {
+  drama: Drama | null = null;
   private readonly canvas: HTMLCanvasElement;
-  private readonly ctx: CanvasRenderingContext2D;
+  readonly ctx: CanvasRenderingContext2D;
   private readonly c: Colors;
   private readonly players: readonly string[];
-  private readonly font: string;
+  readonly font: string;
   private ratio = 1;
   private w = 0;
   private h = 0;
   /** The part of the canvas being drawn on, its zoom, and where the eye is along the lane. */
-  private box = { x: 0, y: 0, w: 0, h: 0 };
+  box: Box = { x: 0, y: 0, w: 0, h: 0 };
+  /** The lane being drawn, and how much power its ball has. */
+  private n = 0;
+  private power = 0;
   private focal = 1;
   private eye = -BEHIND;
   private readonly eyes: number[] = [];
@@ -101,6 +138,7 @@ export class AlleyView {
   /** A ball of this speed has just reached the pins. */
   jolt(lane: number, speed: number): void {
     if (!calm()) this.jolts[lane] = { force: speed / FASTEST, ms: 0 };
+    this.drama?.hit(lane, speed);
   }
 
   private shaken(lane: number, ms: number): number {
@@ -115,21 +153,30 @@ export class AlleyView {
     const { ctx } = this;
     ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     ctx.lineCap = ctx.lineJoin = 'round';
+    this.drama?.tick(f.ms);
     const { lanes } = f.state;
     const { cols, rows } = gridFor(lanes.length, this.w, this.h);
     ctx.fillStyle = this.c.pit;
     ctx.fillRect(0, 0, this.w, this.h);
-    lanes.forEach((lane, i) => {
+    lanes.forEach((live, i) => {
       const [w, h] = [this.w / cols, this.h / rows];
       this.box = { x: (i % cols) * w, y: Math.floor(i / cols) * h, w, h };
       this.focal = zoomFor(w, h);
       this.shake = this.shaken(i, f.ms);
-      this.eye = this.eyes[i] = this.follow(this.eyes[i] ?? -BEHIND, f.state, lane, f.ms);
+      const now: Moment = { tick: f.state.tick, part: f.part, lane: live };
+      const m = this.drama?.shown(i, now, f.ms, f.state) ?? now;
+      this.eye = this.eyes[i] = this.follow(this.eyes[i] ?? -BEHIND, m, f.ms);
+      this.n = i;
       ctx.save();
       ctx.beginPath();
       ctx.rect(this.box.x, this.box.y, w, h);
       ctx.clip();
-      this.scene(f, lane, f.looks[i]!);
+      const look = f.looks[i]!;
+      this.power = m.lane.ball ? m.lane.speed / FASTEST : (look.meter ?? (m.lane.held ? 0.5 : 0));
+      if (!this.drama?.instead(this, i, m)) {
+        this.scene(f.state, m, look);
+        this.drama?.over(this, i, f.state, m, look);
+      }
       ctx.restore();
     });
     ctx.fillStyle = this.c.pit;
@@ -138,8 +185,8 @@ export class AlleyView {
   }
 
   /** Runs after the ball, watches the pins fall, then comes back for the next one. */
-  private follow(eye: number, s: GameState, lane: Lane, ms: number): number {
-    const watching = lane.phase === 'rolling' || (lane.phase === 'clear' && s.tick - lane.since < CLEAR * 0.72);
+  private follow(eye: number, { tick, lane }: Moment, ms: number): number {
+    const watching = lane.phase === 'rolling' || (lane.phase === 'clear' && tick - lane.since < CLEAR * 0.72);
     const target = watching ? Math.min(STOP, (lane.ball?.z ?? 0) - BEHIND) : -BEHIND;
     if (watching && calm()) return target > STOP - 6 ? STOP : -BEHIND;
     return eye + (target - eye) * (1 - Math.exp(-ms / (watching ? 90 : 160)));
@@ -147,7 +194,7 @@ export class AlleyView {
 
   // ---------- Projection and shapes ----------
 
-  private at([x, y, z]: P3): { x: number; y: number; scale: number } {
+  at([x, y, z]: P3): { x: number; y: number; scale: number } {
     const scale = this.focal / Math.max(NEAR, z - this.eye);
     return { x: this.box.x + this.box.w / 2 + x * scale, y: this.box.y + this.box.h * HORIZON - (y - EYE) * scale + this.shake, scale };
   }
@@ -187,8 +234,7 @@ export class AlleyView {
 
   // ---------- The alley ----------
 
-  private scene(f: Frame, lane: Lane, look: LaneLook): void {
-    const { state: s } = f;
+  private scene(s: GameState, { tick, part, lane }: Moment, look: LaneLook): void {
     this.room();
     const beside = Math.ceil(this.box.w / 2 / (PITCH * this.at([0, 0, HEAD_PIN]).scale));
     for (let n = Math.min(5, beside); n > 0; n--) for (const x of [-n * PITCH, n * PITCH]) this.lane(x);
@@ -196,14 +242,14 @@ export class AlleyView {
 
     const color = this.players[playerUp(lane)]!;
     const feet = feetOf(s, lane);
-    const since = s.tick + f.part - lane.since;
+    const since = tick + part - lane.since;
     if (lane.phase === 'ready' && look.aim !== null && s.phase === 'playing') this.line(feet, look.aim, color, lane.aimed || lane.held !== null || look.meter !== null);
     this.pins(lane, since);
     this.masks();
 
     if (lane.ball && !lane.ball.gone) {
       // Between ticks the ball keeps going, so it moves smoothly on any display.
-      const ahead = lane.phase === 'rolling' ? seconds(f.part) : 0;
+      const ahead = lane.phase === 'rolling' ? seconds(part) : 0;
       const b = lane.ball;
       if (b.z < HEAD_PIN - 0.3) this.ball([b.x + b.vx * ahead, b.y, b.z + b.vz * ahead], b.z / BALL_R, color);
     } else if (lane.phase === 'ready' && s.phase === 'playing') {
@@ -260,7 +306,7 @@ export class AlleyView {
     }
     // Walls either side of the pins.
     for (const side of [-1, 1]) this.shape([[x + side * outer, -GUTTER_DEPTH, MASK_Z], [x + side * outer, MASK_LOW, MASK_Z], [x + side * outer, MASK_LOW, PIT_END], [x + side * outer, -GUTTER_DEPTH, PIT_END]], c.pit);
-    if (x) for (const p of rack().reverse()) this.pin({ ...p, x: p.x + x }, { far: true });
+    if (x) for (const p of rack().reverse()) this.pin({ ...p, x: p.x + x }, { flat: c['pin-far'] });
   }
 
   /** The panel over the pins, with its stripes, across every lane. */
@@ -308,8 +354,19 @@ export class AlleyView {
     for (const thing of things.sort((a, b) => b.z - a.z)) thing.draw();
   }
 
+  flat(lane: Lane, color: string): void {
+    for (const p of lane.pins) if (!p.down || p.y > -0.25) this.pin(p, { flat: color });
+    const b = lane.ball;
+    if (!b || b.gone) return;
+    const p = this.at([b.x, b.y + BALL_R, b.z]);
+    this.ctx.beginPath();
+    this.ctx.arc(p.x, p.y, BALL_R * p.scale, 0, Math.PI * 2);
+    this.ctx.fillStyle = color;
+    this.ctx.fill();
+  }
+
   /** A turned shape on any axis: discs along it, joined up, so it holds from every angle. */
-  private pin(p: Pin, { mirrored = false, far = false } = {}): void {
+  private pin(p: Pin, { mirrored = false, flat = '' } = {}): void {
     const { ctx, c } = this;
     const lean = Math.hypot(p.tx, p.tz);
     const [sin, cos] = [Math.sin(lean), Math.cos(lean)];
@@ -339,7 +396,7 @@ export class AlleyView {
       ctx.fillStyle = fill;
       ctx.fill();
     };
-    if (far) return body(0, 1, 0, c['pin-far']);
+    if (flat) return body(0, 1, 0, flat);
     const thin = Math.min(2, 0.006 * foot.scale);
     body(thin, 1, 0, c['pin-line']);
     body(0, 1, 0, c['pin-shade']);
@@ -366,6 +423,7 @@ export class AlleyView {
     this.oval([x + 0.02, floor, z], BALL_R * 0.95, `rgb(40 20 5 / ${0.4 * (1 - clamp(y / 1.2) * 0.7)})`);
     const p = this.at([x, y + BALL_R, z]);
     const r = BALL_R * p.scale;
+    if (this.power > 0) this.drama?.behind(this, this.n, p.x, p.y, r, color, this.power);
     ctx.save();
     ctx.beginPath();
     ctx.arc(p.x, p.y, r, 0, Math.PI * 2);

@@ -2,6 +2,7 @@
 import { playerName as seatName } from '../../src/motion/names.ts';
 import { cardOf, finished, LENGTHS, MODES, playerUp, PLAYERS, type Config, type GameState, type Lane } from './game.ts';
 import type { HandFeel } from './hand.ts';
+import { STYLES, type Style } from './moments.ts';
 
 /** Best score alone, by length of game. */
 export type Best = Partial<Record<Config['frames'], number>>;
@@ -9,11 +10,13 @@ export type Best = Partial<Record<Config['frames'], number>>;
 export interface Settings {
   config: Config;
   best: Best;
+  /** How it is drawn. Not part of the game, so it can change in the middle of one. */
+  style: Style;
 }
 
 /** Swiping on a phone usually means playing alone, or passing it around, so that is where `handheld` starts. */
 export function readSettings(json: string | null, handheld = false): Settings {
-  let raw: { config?: Partial<Config>; best?: Record<string, unknown> } = {};
+  let raw: { config?: Partial<Config>; best?: Record<string, unknown>; style?: unknown } = {};
   try {
     raw = (JSON.parse(json ?? '{}') as typeof raw | null) ?? {};
   } catch {
@@ -25,7 +28,7 @@ export function readSettings(json: string | null, handheld = false): Settings {
     const score = raw.best?.[n];
     if (typeof score === 'number' && score > 0 && score <= 300) best[n] = score;
   }
-  return { config: { mode: pick(raw.config?.mode ?? (handheld ? 'turns' : null), MODES), players: PLAYERS.find((n) => n === raw.config?.players) ?? (handheld ? 1 : 2), frames: pick(raw.config?.frames, LENGTHS) }, best };
+  return { config: { mode: pick(raw.config?.mode ?? (handheld ? 'turns' : null), MODES), players: PLAYERS.find((n) => n === raw.config?.players) ?? (handheld ? 1 : 2), frames: pick(raw.config?.frames, LENGTHS) }, best, style: pick(raw.style, STYLES) };
 }
 
 export function newBest(s: GameState, best: Best): number | null {
