@@ -14,6 +14,7 @@ import { cardOf, finished, initialGame, LENGTHS, MODES, MS_PER_TICK, playerUp, P
 import { ballPad, METER_MS } from './gamepad.ts';
 import { aimFromSwipe, aimOf, throwFromSwipe } from './hand.ts';
 import { framesShown, gridFor } from './layout.ts';
+import { STYLES, type Style } from './moments.ts';
 import { TUNE } from './music.ts';
 import { feel, play } from './sound.ts';
 import { HOOKS, laneCall, laneHint, leaders, newBest, panelFor, phoneStatus, playerName, readSettings, type HookName } from './text.ts';
@@ -170,11 +171,16 @@ export function startScreen(): void {
       else if (msg.name === 'bowl') move(source, seq, at, { k: 'bowl', lane, power, aim, hook: curve });
     },
     brokers: (joined) => (phoneState.title = `Pairing services reachable: ${joined}`),
-    play: async (players, { frames }) => {
+    play: async (players, { frames, style }) => {
+      setStyle(STYLES.find((s) => s === style) ?? settings.style);
       configure({ mode: 'together', players: PLAYERS.find((n) => n === players) ?? 1, frames: LENGTHS.find((n) => String(n) === frames) ?? settings.config.frames });
       await palette.exec('start');
     },
   });
+
+  // After the phones: in the lobby they bring everybody's colors.
+  const alley = $<HTMLCanvasElement>('#alley');
+  const view = new AlleyView(alley);
 
   // ---------- Commands ----------
 
@@ -197,6 +203,31 @@ export function startScreen(): void {
         configure({ [id]: value });
       },
     };
+  }
+
+  /** Anime mode is a file of its own that only loads here, so a weak TV that plays without it has nothing to carry. */
+  function setStyle(style: Style): void {
+    settings.style = style;
+    save();
+    showStyle();
+  }
+  function showStyle(): void {
+    const { style } = settings;
+    $<HTMLSelectElement>('#style').value = style;
+    if (style === 'normal') {
+      view.drama = null;
+      delete stage.dataset.style;
+    } else if (!view.drama) {
+      import('./anime.ts').then(
+        ({ Anime }) => {
+          // It may have been turned off meanwhile.
+          if (settings.style !== 'anime' || view.drama) return;
+          view.drama = new Anime(stage);
+          stage.dataset.style = style;
+        },
+        () => toast('Anime mode could not be loaded'),
+      );
+    }
   }
 
   function bowlingLane(): number {
@@ -258,6 +289,11 @@ export function startScreen(): void {
       choice('mode', 'Choose the lanes: one each, or one to share', MODES),
       choice('players', 'How many play', PLAYERS),
       choice('frames', 'How long a game is', LENGTHS),
+      { id: 'style', title: 'Anime mode on or off, also during a game', args: `<${STYLES.join(' | ')}>`, run: (a) => {
+        const style = STYLES.find((s) => s === a.toLowerCase());
+        if (!style) throw new Error(`Choose ${STYLES.join(', ')}`);
+        setStyle(style);
+      } },
       { id: 'lag', title: 'Pretend the network is slow (to see rollback work)', args: '<ms>', run: (a) => {
         const n = Number(a.replace(/\s*ms$/, ''));
         if (a === '' || !Number.isFinite(n) || n < 0 || n > 600) throw new Error('Give a number of milliseconds from 0 to 600');
@@ -295,7 +331,6 @@ export function startScreen(): void {
 
   // ---------- Fingers on the lanes ----------
 
-  const alley = $<HTMLCanvasElement>('#alley');
   playOn(alley, {
     playing: () => !idle(),
     stroke: (points, done) => {
@@ -419,7 +454,6 @@ export function startScreen(): void {
 
   // ---------- Frame loop ----------
 
-  const view = new AlleyView(alley);
   const heard = new Set<string>();
   let lastFrame = performance.now();
 
@@ -456,12 +490,13 @@ export function startScreen(): void {
 
     const s = sim.state;
     if (meter && s.lanes[meter.lane]?.phase !== 'ready') meter = null;
-    view.draw({ state: s, part: Math.min(1, Math.max(0, tickAt(time) - s.tick)), looks: s.lanes.map((_, n) => look(n, time)), ms: elapsed });
+    // Before drawing, so that a hit is in the very picture it happens in.
     for (const e of s.events) {
       if (heard.has(e.id)) continue;
       heard.add(e.id);
       hear(e);
     }
+    view.draw({ state: s, part: Math.min(1, Math.max(0, tickAt(time) - s.tick)), looks: s.lanes.map((_, n) => look(n, time)), ms: elapsed });
     showGame(s);
     const stats = $('#net-stats');
     if (!stats.hidden) stats.textContent = [`tick ${s.tick}`, `${sim.replayed} ticks replayed in total`, simulatedLag ? `+${simulatedLag} ms pretend lag` : '', lastMove].filter(Boolean).join('\n');
@@ -469,5 +504,6 @@ export function startScreen(): void {
   }
 
   showSettings();
+  showStyle();
   requestAnimationFrame(frame);
 }

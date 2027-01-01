@@ -175,3 +175,16 @@ test('everybody presses in the order they want to play, and whoever doesn’t si
   await expect(ana.locator('#lineup-in')).toBeHidden();
   await expect.poll(people).toEqual(['Arrows', 'Ben', 'WASD', 'Ana']);
 });
+
+test('the lobby hands a game the style that the host chose', async ({ page }) => {
+  await sitDown(page);
+  for (const command of ['pick bowling', 'option style anime', 'start']) {
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.keyboard.type(command);
+    await page.keyboard.press('Enter');
+  }
+  await expect(page.locator('#card-pads')).toHaveText('F: Ready');
+  await press(page, 'KeyF');
+  await expect(game(page).locator('.stage')).toHaveAttribute('data-style', 'anime', { timeout: 10_000 });
+  await expect(game(page).locator('.stage')).toHaveAttribute('data-phase', 'playing');
+});

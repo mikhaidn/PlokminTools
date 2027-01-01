@@ -23,6 +23,17 @@ Ten-pin bowling with phones as the balls. **A lane each:** up to eight phones at
 - **Gamepad?** The left stick or the cross aims, <kbd>LB</kbd> and <kbd>RB</kbd> step aside. Hold <kbd>A</kbd> while the power meter climbs and falls, and let go to bowl. Lean the stick as you let go to hook, and <kbd>B</kbd> puts the ball back.
 - Joined in the middle of a game? You get a lane when the next one starts.
 
+## Anime mode
+
+**Style: Anime** in the setup, or in the host's settings in the Game Lobby. The game is the same, only the picture and the sounds change. `style normal` in the command palette turns it off in the middle of a game.
+
+- Winding up gathers power around the ball. It glares as it leaves, and the pins that are still standing see it coming.
+- The hit is three impact frames, then slow motion, then the picture catches up with the game, which never waited. The sounds and the score are on time.
+- Every ball gets a verdict in letters as wide as the lane: **NICE!** from eight pins, and up to **TURKEY!!!** and beyond. Strikes in a row feed the fire around the next ball.
+- **Flashes.** All lanes together get one set of impact frames in 1.5 seconds, which keeps it under three flashes a second. Other hits in that time do without. Where the system asks for less motion there are no impact frames, no slow motion and nothing flickers.
+
+It is a file of its own that only loads when it is turned on. It uses flat shapes, no filters and no shadows, paints each lettering once, and draws the katakana from strokes, because many TVs have no Japanese font.
+
 ## How it fits together
 
 ```
@@ -33,6 +44,9 @@ hand.ts                point, swing back, swing forward -> { power, aim, hook }
 gamepad.ts             the same from a gamepad
 layout.ts              how many rows and columns of lanes, and which frames fit
 view.ts                canvas drawing, one view per lane
+moments.ts             anime mode without the drawing: the words, how time stops, how often it may flash
+kana.ts                the katakana, as strokes
+anime.ts               anime mode's drawing and sounds, handed to view.ts as its `drama`
 text.ts                every word on the screen and the phones
 screen.ts, thrower.ts  the two pages; main.ts picks one from the link
 ```

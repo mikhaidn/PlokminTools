@@ -80,7 +80,7 @@ it('offers the options that matter for this many players', () => {
   expect(ids(alone)).toEqual([['mode', 'practice'], ['level', 'calm']]);
   expect(ids(R.setOption(alone, 'kendo', 'level', 'fierce'))).toEqual([['mode', 'practice'], ['level', 'fierce']]);
   expect(ids(three)).toEqual([]);
-  expect(ids(R.setOption({ ...three, pick: 'bowling' }, 'bowling', 'frames', '99'))).toEqual([['frames', '3']]);
+  expect(ids(R.setOption({ ...three, pick: 'bowling' }, 'bowling', 'frames', '99'))).toEqual([['frames', '3'], ['style', 'normal']]);
   expect(optionsNow(R.setVoting(three, true))).toBeNull();
 });
 

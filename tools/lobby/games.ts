@@ -131,7 +131,10 @@ const ALL: readonly Game[] = [
   },
   {
     slug: 'bowling', name: 'Bowling', about: 'Your phone is the ball', fewest: 1, seats: 8, hash: 'ball', thing: 'bowling ball', prop: 'ball', art: bowling, focus: '64%',
-    options: [{ id: 'frames', name: 'Frames', values: [{ value: '3', name: '3' }, { value: '5', name: '5' }, { value: '10', name: '10' }], usual: '3' }],
+    options: [
+      { id: 'frames', name: 'Frames', values: [{ value: '3', name: '3' }, { value: '5', name: '5' }, { value: '10', name: '10' }], usual: '3' },
+      { id: 'style', name: 'Style', values: [{ value: 'normal', name: 'Normal' }, { value: 'anime', name: 'Anime (has flashes)' }], usual: 'normal' },
+    ],
   },
   {
     slug: 'mini-golf', name: 'Mini Golf', about: 'Your phone is a putter', fewest: 1, seats: 8, hash: 'putter', thing: 'putter', prop: 'putter', art: golf, focus: '36%',

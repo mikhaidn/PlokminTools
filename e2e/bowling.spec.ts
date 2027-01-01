@@ -190,3 +190,35 @@ test('three take turns on one lane, and the choice of game is remembered', async
   await page.keyboard.press('Escape');
   await expect(page.locator('#panel')).toBeVisible();
 });
+
+test('anime mode loads only when somebody wants it, is remembered, and can be turned off during a game', async ({ page }) => {
+  const loaded: string[] = [];
+  page.on('request', (r) => r.url().includes('/assets/anime') && loaded.push(r.url()));
+  await page.goto(PAGE);
+  const stage = page.locator('.stage');
+  await expect(page.getByLabel('Style')).toHaveValue('normal');
+  await page.waitForTimeout(300);
+  expect(loaded).toEqual([]);
+
+  await page.getByLabel('Style').selectOption('anime');
+  await expect(stage).toHaveAttribute('data-style', 'anime');
+  await page.reload();
+  await expect(page.getByLabel('Style')).toHaveValue('anime');
+  await expect(stage).toHaveAttribute('data-style', 'anime');
+  expect(loaded.length).toBeGreaterThan(0);
+
+  // A whole ball with everything that gets drawn over it. What it did is still there for a screen reader.
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#hint-1')).toContainText('Space to bowl');
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Space');
+  await expect(page.locator('#call-1')).toContainText(/pins|Strike|Split/, { timeout: 12_000 });
+  await expect(page.locator('#call-1')).toHaveCSS('clip-path', 'inset(50%)');
+
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('style normal');
+  await page.keyboard.press('Enter');
+  await expect(stage).not.toHaveAttribute('data-style');
+  await expect(laneOf(page, 1)).toHaveAttribute('data-phase', 'ready', { timeout: 10_000 });
+});
