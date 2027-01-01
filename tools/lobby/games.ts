@@ -20,6 +20,7 @@ import paperweight from './art/paperweight.webp';
 import tennis from './art/return-machine.webp';
 import monty from './art/six-ball-monty.webp';
 import shuriken from './art/shuriken.webp';
+import smudge from './art/smudge-match.webp';
 import topping from './art/topping-out.webp';
 import windfall from './art/windfall.webp';
 
@@ -248,6 +249,10 @@ const ALL: readonly Game[] = [
       { id: 'mountain', name: 'Mountain', values: [{ value: 'nursery', name: 'Nursery (easy)' }, { value: 'timber', name: 'Timber (medium)' }, { value: 'peak', name: 'Peak (hard)' }], usual: 'nursery' },
       { id: 'minutes', name: 'Minutes', values: [{ value: '3', name: '3' }, { value: '5', name: '5' }, { value: '10', name: '10' }, { value: '20', name: '20' }], usual: '5' },
     ],
+  },
+  {
+    slug: 'smudge-match', phoneOnly: true, name: 'Smudge Match', about: 'Everybody draws, then all of it happens', fewest: 2, seats: 8, latecomers: true, hash: 'thumb', thing: 'pencil', prop: 'pencil', art: smudge, focus: '56%',
+    options: [{ id: 'pages', name: 'Pages', values: [{ value: '1', name: '1' }, { value: '3', name: '3' }, { value: '5', name: '5' }, { value: '7', name: '7' }], usual: '3' }, COMS, SKILL],
   },
   {
     slug: 'chess', name: 'Chess', about: 'Two play, everybody watches', fewest: 2, seats: 2, watchable: true, hash: 'chess', thing: 'pieces', prop: 'knight', art: chess, focus: '42%',

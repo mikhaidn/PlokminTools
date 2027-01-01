@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Plokmin Smudge Match",
+  "short_name": "Smudge Match",
+  "description": "Everybody draws their fighter's next three seconds at once. Then all of it happens.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1d1826",
+  "theme_color": "#1d1826",
+  "icons": [
+    { "src": "../../icons/smudge-match.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "../../icons/smudge-match-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../../icons/smudge-match-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

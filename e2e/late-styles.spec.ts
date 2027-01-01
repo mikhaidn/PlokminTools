@@ -30,7 +30,7 @@ test.beforeEach(async ({ context, page }) => {
   });
 });
 
-for (const slug of ['bowling', 'exit-pursued', 'fishing', 'freecell', 'jigsaw', 'kendo', 'meltdown', 'mini-golf', 'near-miss', 'paperweight', 'shuriken', 'six-ball-monty', 'topping-out'])
+for (const slug of ['bowling', 'exit-pursued', 'fishing', 'freecell', 'jigsaw', 'kendo', 'meltdown', 'mini-golf', 'near-miss', 'paperweight', 'shuriken', 'six-ball-monty', 'smudge-match', 'topping-out'])
   test(`${slug} has its colours when the stylesheets are late`, async ({ page }) => {
     await page.goto(`./tools/${slug}/`);
     await expect(page.locator('body')).toBeVisible();
