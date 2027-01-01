@@ -1,7 +1,7 @@
 /** Draws the mountain and the snowman. Reads what happened, never changes it. */
 import { area, type P, type Stuff } from './ground.ts';
-import { BALLOON, CABLE, CHAIRS, MAST, PIECES, SNOW_LINE, SUMMIT, type Piece } from './mountain.ts';
-import { BASE, REACH, TOP, type Aim, type Swing } from './swing.ts';
+import type { Mountain, Piece } from './mountain.ts';
+import { BASE, REACH, STANDING, TOP, type Aim, type Swing } from './swing.ts';
 
 const COLORS = [
   'ink', 'sky', 'haze', 'sky-high', 'haze-high', 'sun', 'far', 'mid', 'near', 'far-high', 'mid-high', 'near-high',
@@ -10,17 +10,35 @@ const COLORS = [
 ] as const;
 type Color = (typeof COLORS)[number];
 
-export interface Frame {
-  from: Swing;
-  to: Swing;
+/** As much of him as it takes to draw him. */
+export type Pose = Pick<Swing, 'x' | 'y' | 'vx' | 'vy' | 'hx' | 'hy'>;
+export interface Snowman {
+  /** The same from one picture to the next. */
+  key: number;
+  from: Pose;
+  to: Pose;
   /** How far between the two. */
   part: number;
+  /** Of his scarf and his bucket. Without one he has his own. */
+  colour?: string;
+  name?: string;
+}
+export interface Frame {
+  /** The last one is in front. */
+  snowmen: readonly Snowman[];
+  /** Stay close to the last one, and the others are ghosts. Or keep all of them in the picture. */
+  look: 'close' | 'all';
   ms: number;
-  aim: Aim;
-  /** Shows where the hand is. */
-  hand: boolean;
+  /** Shows where the hand of the last one is. */
+  hand?: Aim | null;
 }
 
+/** What of him goes on moving by itself. */
+interface Loose {
+  scarf: { x: number; y: number };
+  rolled: number;
+  blink: number;
+}
 interface Bit {
   x: number;
   y: number;
@@ -36,6 +54,11 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 /** At least this much of the mountain is in the picture, in metres. */
 const WIDE = 7.4;
 const HIGH = 7.6;
+/** How much of it when everybody has to be in it: this at least, and around them. Never more than all of it. */
+const ROOM = { wide: 14, high: 8.5, aside: 5, above: 4 };
+/** What is far away moves as if there were always this many pixels to a metre, or it would jump about with every zoom. */
+const AFAR = 50;
+const GHOST = 0.5;
 const LINE = 0.06;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -56,29 +79,43 @@ function pathOf(points: readonly P[]): Path2D {
 }
 
 export class MountainView {
-  private readonly ctx: CanvasRenderingContext2D;
+  private ctx: CanvasRenderingContext2D;
+  /** Where the ghosts are drawn first, so that nobody can see through to their bones. */
+  private readonly veil = document.createElement('canvas').getContext('2d')!;
   private readonly c = {} as Record<Color, string>;
   private readonly paths = new Map<Piece, { path: Path2D; tops: Path2D; marks: Path2D; box: readonly [number, number, number, number] }>();
+  private readonly font: string;
   private w = 1;
   private h = 1;
   /** Pixels to a metre. */
   scale = 50;
+  private close = 50;
   private cam = { x: 0, y: 3 };
   private jump = true;
   private bits: Bit[] = [];
   private shake = 0;
   private time = 0;
-  private rolled = 0;
-  private scarf = { x: -0.4, y: 0 };
-  private blink = 0;
+  private readonly loose = new Map<number, Loose>();
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private mountain: Mountain,
+  ) {
     this.ctx = canvas.getContext('2d')!;
     const css = getComputedStyle(canvas);
+    this.font = css.fontFamily;
     for (const name of COLORS) this.c[name] = css.getPropertyValue(`--md-${name}`).trim();
-    PIECES.forEach((piece, n) => this.paths.set(piece, this.pathsOf(piece, n)));
+    this.go(mountain);
     new ResizeObserver(() => this.fit()).observe(canvas);
     this.fit();
+  }
+
+  /** To another mountain. */
+  go(mountain: Mountain): void {
+    this.mountain = mountain;
+    this.paths.clear();
+    mountain.pieces.forEach((piece, n) => this.paths.set(piece, this.pathsOf(piece, n)));
+    this.cut();
   }
 
   private pathsOf(piece: Piece, n: number) {
@@ -112,7 +149,9 @@ export class MountainView {
     [this.w, this.h] = [this.canvas.clientWidth || 1, this.canvas.clientHeight || 1];
     this.canvas.width = Math.round(this.w * dpr);
     this.canvas.height = Math.round(this.h * dpr);
-    this.scale = clamp(Math.min(this.w / WIDE, this.h / HIGH), 24, 92);
+    [this.veil.canvas.width, this.veil.canvas.height] = [this.canvas.width, this.canvas.height];
+    this.close = clamp(Math.min(this.w / WIDE, this.h / HIGH), 24, 92);
+    this.scale = this.close;
     this.jump = true;
   }
 
@@ -150,23 +189,20 @@ export class MountainView {
     this.spray(s.x, s.y + BASE.y - BASE.r * 0.8, 3 + hard * 26, 1 + hard * 4, ['snow', 'snow', 'snow-low'], 0.08);
     if (!calm.matches) this.shake = Math.max(this.shake, hard * 0.28);
   }
-  top(s: Swing): void {
+  top(s: { x: number; y: number }): void {
     this.spray(s.x, s.y + 1, 70, 7, ['scarf', 'carrot', 'snow', 'petal', 'sun'], 0.09);
   }
 
   // ---------- The picture ----------
 
   draw(f: Frame): void {
-    const { ctx, c } = this;
+    const { ctx } = this;
     this.time += f.ms;
-    const at = (k: 'x' | 'y' | 'hx' | 'hy') => mix(f.from[k], f.to[k], f.part);
-    const [x, y, hx, hy] = [at('x'), at('y'), at('hx'), at('hy')];
-    const { vx, vy } = f.to;
-
-    const to = { x: x + clamp(vx * 0.06, -0.8, 0.8), y: Math.max(1.6, y + 0.35 + clamp(vy * 0.05, -1.4, 0.5)) };
-    const k = this.jump ? 1 : 1 - Math.exp(-f.ms / (vy < -9 ? 70 : 130));
+    const now = f.snowmen.map(({ from, to, part }): Pose => ({ x: mix(from.x, to.x, part), y: mix(from.y, to.y, part), hx: mix(from.hx, to.hx, part), hy: mix(from.hy, to.hy, part), vx: to.vx, vy: to.vy }));
+    const last = now[now.length - 1];
+    if (f.look === 'all') this.seeAll(now, f.ms);
+    else if (last) this.stayWith(last, f.ms);
     this.jump = false;
-    this.cam = { x: mix(this.cam.x, to.x, k), y: mix(this.cam.y, to.y, k) };
     this.shake *= Math.exp(-f.ms / 90);
     const wobble = this.shake * Math.sin(this.time / 14);
 
@@ -181,22 +217,67 @@ export class MountainView {
     this.behind();
     this.land();
     this.around();
-    this.snowman(x, y, hx, hy, f);
+    const ghosts = f.look === 'close' ? f.snowmen.length - 1 : 0;
+    if (ghosts > 0) this.ghosts(f.snowmen.slice(0, ghosts), now, f.ms);
+    for (let i = ghosts; i < f.snowmen.length; i++) this.snowman(now[i]!, f.snowmen[i]!, f.ms);
     this.flying(f.ms);
-    if (f.hand) this.hand(x, y, f.aim);
+    if (f.hand && last) this.hand(last.x, last.y, f.hand);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.flakes();
-    ctx.fillStyle = c.ink;
+    this.tags(f.snowmen, now);
+  }
+
+  private ghosts(men: readonly Snowman[], at: readonly Pose[], ms: number): void {
+    const { ctx, veil } = this;
+    const all = ctx.getTransform();
+    veil.setTransform(1, 0, 0, 1, 0, 0);
+    veil.clearRect(0, 0, veil.canvas.width, veil.canvas.height);
+    veil.setTransform(all);
+    [veil.lineJoin, veil.lineCap] = ['round', 'round'];
+    this.ctx = veil;
+    men.forEach((man, i) => this.snowman(at[i]!, man, ms));
+    this.ctx = ctx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = GHOST;
+    ctx.drawImage(veil.canvas, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.setTransform(all);
+  }
+
+  private stayWith({ x, y, vx, vy }: Pose, ms: number): void {
+    this.scale = this.close;
+    const to = { x: x + clamp(vx * 0.06, -0.8, 0.8), y: Math.max(1.6, y + 0.35 + clamp(vy * 0.05, -1.4, 0.5)) };
+    const k = this.jump ? 1 : 1 - Math.exp(-ms / (vy < -9 ? 70 : 130));
+    this.cam = { x: mix(this.cam.x, to.x, k), y: mix(this.cam.y, to.y, k) };
+  }
+
+  /** As close as it gets with everybody in it. Quick to make room, and slow to come closer. */
+  private seeAll(all: readonly Pose[], ms: number): void {
+    const { w, h } = this;
+    const whole = this.mountain.bounds;
+    const [xs, ys] = [all.map((p) => p.x), all.map((p) => p.y)];
+    const [left, right] = all.length ? [Math.min(...xs) - ROOM.aside, Math.max(...xs) + ROOM.aside] : [-8, 8];
+    const [low, high] = all.length ? [Math.min(...ys) - ROOM.above * 0.6, Math.max(...ys) + ROOM.above] : [-2, 8];
+    const least = Math.min(w / (whole.right - whole.left), h / (whole.high - whole.low));
+    const scale = clamp(Math.min(w / Math.max(ROOM.wide, right - left), h / Math.max(ROOM.high, high - low)), least, 130);
+    // The picture is a little lower than its middle, see `look`.
+    const [wide, deep] = [w / scale, h / scale];
+    const inside = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi));
+    const to = {
+      x: inside((left + right) / 2, whole.left + wide / 2, whole.right - wide / 2),
+      y: inside((low + high) / 2 - deep * 0.05, whole.low + deep * 0.45, whole.high - deep * 0.55),
+    };
+    const k = this.jump ? 1 : 1 - Math.exp(-ms / (scale < this.scale ? 260 : 1100));
+    this.scale *= (scale / this.scale) ** k;
+    const near = this.jump ? 1 : 1 - Math.exp(-ms / 320);
+    this.cam = { x: mix(this.cam.x, to.x, near), y: mix(this.cam.y, to.y, near) };
   }
 
   /** 0 in the meadow, 1 where it is cold. */
   private get cold(): number {
-    const t = clamp((this.cam.y - 6) / 14, 0, 1);
+    const [from, to] = this.mountain.chill;
+    const t = clamp((this.cam.y - from) / (to - from), 0, 1);
     return t * t * (3 - 2 * t);
-  }
-
-  private blend(low: Color, high: Color): string {
-    return `color-mix(in oklab, ${this.c[low]}, ${this.c[high]} ${Math.round(this.cold * 100)}%)`;
   }
 
   private sky(): void {
@@ -213,9 +294,9 @@ export class MountainView {
     // Mountains further off move less.
     const ridge = (color: string, base: number, tall: number, wide: number, slow: number, seed: number) => {
       ctx.fillStyle = color;
-      const left = cam.x * slow * this.scale;
+      const left = cam.x * slow * AFAR;
       const from = Math.floor(left / wide) - 1;
-      const y0 = h * base + cam.y * slow * this.scale * 0.5;
+      const y0 = h * base + cam.y * slow * AFAR * 0.5;
       ctx.beginPath();
       ctx.moveTo(-10, h + 10);
       for (let i = from; i <= from + Math.ceil(w / wide) + 3; i++) {
@@ -226,12 +307,12 @@ export class MountainView {
       ctx.lineTo(w + 10, h + 10);
       ctx.fill();
     };
-    ridge(this.blend('far', 'far-high'), 0.62, h * 0.42, 230, 0.05, 1);
-    ridge(this.blend('mid', 'mid-high'), 0.74, h * 0.34, 170, 0.1, 9);
-    ridge(this.blend('near', 'near-high'), 0.9, h * 0.26, 120, 0.18, 23);
+    ridge(this.solid('far', 'far-high'), 0.62, h * 0.42, 230, 0.05, 1);
+    ridge(this.solid('mid', 'mid-high'), 0.74, h * 0.34, 170, 0.1, 9);
+    ridge(this.solid('near', 'near-high'), 0.9, h * 0.26, 120, 0.18, 23);
   }
 
-  /** Gradients don't take a mix in every browser, so this one is laid over the other. */
+  /** One colour down here and another up there. By hand, because a TV's browser may not know `color-mix`. */
   private solid(low: Color, high: Color): string {
     const parse = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
     const [a, b] = [parse(this.c[low]), parse(this.c[high])];
@@ -275,7 +356,7 @@ export class MountainView {
   /** What is behind him, and can't be touched. It has no ink, so that nobody tries. */
   private behind(): void {
     const { ctx, c } = this;
-    const faint = this.blend('near', 'near-high');
+    const faint = this.solid('near', 'near-high');
     ctx.fillStyle = faint;
     const fir = (x: number, y: number, tall: number) => {
       ctx.fillRect(x - 0.08, y, 0.16, tall * 0.3);
@@ -288,45 +369,51 @@ export class MountainView {
         ctx.fill();
       }
     };
-    fir(-4.9, 0.1, 3.4);
-    fir(-3.4, -0.1, 2.5);
-    fir(3.2, -0.1, 3);
-    fir(6.9, -0.1, 3.9);
-    fir(9.3, 2.1, 2.2);
-    // The cable of the lift, and the rods of its chairs.
-    const [[ax, ay], [bx, by]] = CABLE;
-    const cableAt = (x: number) => ay + ((by - ay) * (x - ax)) / (bx - ax);
-    this.stroke(CABLE, 0.05, c['steel']);
-    for (const [x, y] of CHAIRS) {
-      this.stroke([[x, cableAt(x)], [x, cableAt(x) - 0.2], [x - 0.62, cableAt(x) - 0.5], [x - 0.62, y]], 0.07, c['steel']);
-      this.ball(x, cableAt(x), 0.12, c['steel'], 0);
+    const { firs = [], trunks = [], lift, mast, balloon, ropes = [] } = this.mountain.scenery;
+    for (const [x, y, tall] of firs) fir(x, y, tall);
+    for (const [x, y, tall] of trunks) {
+      ctx.fillStyle = faint;
+      fir(x, y + tall * 0.36, tall * 0.74);
+      this.stroke([[x, y], [x, y + tall * 0.47]], 0.3, c['wood-low']);
     }
-    this.ball(ax, ay, 0.3, c['steel'], 0);
-    this.ball(bx, by, 0.3, c['steel'], 0);
-    // The mast.
-    const { x, y } = MAST;
-    for (const side of [-0.28, 0.28]) this.stroke([[x + side, 17.4], [x + side * 0.8, y]], 0.07, c['steel']);
-    for (let h = 18.4; h < y - 0.6; h += 0.8) this.stroke([[x - 0.27, h], [x + 0.25, h + 0.8], [x - 0.27, h + 0.8]], 0.04, c['steel']);
-    // The balloon, and what holds its basket.
-    const [gx, gy] = BALLOON;
-    const sway = calm.matches ? 0 : Math.sin(this.time / 1700) * 0.12;
-    const [cx, cy] = [gx + sway, gy + 5.6];
-    for (const side of [-1, 1]) this.stroke([[gx + side, gy], [cx + side * 0.35, cy - 1.75]], 0.04, c['steel']);
-    this.stroke([[gx, gy - 0.3], [x + 2, 17.1]], 0.03, c['steel']);
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, 1.7, 1.9, 0, 0, 7);
-    ctx.fillStyle = c.scarf;
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, 0.7, 1.9, 0, 0, 7);
-    ctx.fillStyle = c.light;
-    ctx.fill();
+    if (lift) {
+      const [[ax, ay], [bx, by]] = lift.cable;
+      const cableAt = (x: number) => ay + ((by - ay) * (x - ax)) / (bx - ax);
+      this.stroke(lift.cable, 0.05, c['steel']);
+      for (const [x, y] of lift.chairs) {
+        this.stroke([[x, cableAt(x)], [x, cableAt(x) - 0.2], [x - 0.62, cableAt(x) - 0.5], [x - 0.62, y]], 0.07, c['steel']);
+        this.ball(x, cableAt(x), 0.12, c['steel'], 0);
+      }
+      this.ball(ax, ay, 0.3, c['steel'], 0);
+      this.ball(bx, by, 0.3, c['steel'], 0);
+    }
+    for (const rope of ropes) this.stroke(rope, 0.05, c['steel']);
+    if (mast) {
+      const { x, from, y } = mast;
+      for (const side of [-0.28, 0.28]) this.stroke([[x + side, from], [x + side * 0.8, y]], 0.07, c['steel']);
+      for (let h = from + 1; h < y - 0.6; h += 0.8) this.stroke([[x - 0.27, h], [x + 0.25, h + 0.8], [x - 0.27, h + 0.8]], 0.04, c['steel']);
+    }
+    if (balloon) {
+      const [gx, gy] = balloon.at;
+      const sway = calm.matches ? 0 : Math.sin(this.time / 1700) * 0.12;
+      const [cx, cy] = [gx + sway, gy + 5.6];
+      for (const side of [-1, 1]) this.stroke([[gx + side, gy], [cx + side * 0.35, cy - 1.75]], 0.04, c['steel']);
+      this.stroke([[gx, gy - 0.3], balloon.tied], 0.03, c['steel']);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 1.7, 1.9, 0, 0, 7);
+      ctx.fillStyle = c.scarf;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 0.7, 1.9, 0, 0, 7);
+      ctx.fillStyle = c.light;
+      ctx.fill();
+    }
   }
 
   private land(): void {
     const { ctx, c } = this;
     const [w, h] = [this.w / this.scale, this.h / this.scale];
-    const seen = PIECES.filter((p) => {
+    const seen = this.mountain.pieces.filter((p) => {
       const [x0, y0, x1, y1] = this.paths.get(p)!.box;
       return x1 > this.cam.x - w && x0 < this.cam.x + w && y1 > this.cam.y - h && y0 < this.cam.y + h;
     });
@@ -366,68 +453,72 @@ export class MountainView {
   /** Small things that make it a place. */
   private around(): void {
     const { c } = this;
-    // Flowers.
-    for (let i = 0; i < 26; i++) {
-      const x = -4.4 + i * 0.44 + odd(i) * 0.3;
-      if (x > 0 && x < 2.6) continue;
-      if (x > 3.7 && x < 6.5) continue;
-      const tall = 0.14 + odd(i * 3) * 0.14;
-      this.stroke([[x, -0.06], [x, tall]], 0.03, c.leaf);
-      this.ball(x, tall, 0.055, c[i % 3 ? 'petal' : 'petal-2'], 0);
-    }
-    // Needles on the branch.
-    for (let i = 0; i < 7; i++) {
-      const [x, y] = [11.5 + i * 0.2, 9.13 - i * 0.055];
-      this.stroke([[x, y - 0.1], [x - 0.16, y - 0.42 - odd(i) * 0.14]], 0.07, c[i % 2 ? 'leaf' : 'leaf-low']);
-    }
-    // The station: a door, a window with somebody in, and smoke.
-    this.shape([[-2.75, 15], [-2.05, 15], [-2.05, 16.35], [-2.75, 16.35]], c['wood-low'], 0.045);
-    this.shape([[-1.2, 15.55], [-0.1, 15.55], [-0.1, 16.35], [-1.2, 16.35]], c.light, 0.045);
-    this.stroke([[-0.65, 15.55], [-0.65, 16.35]], 0.04, c.ink);
-    if (!calm.matches)
-      for (let i = 0; i < 4; i++) {
-        const t = (this.time / 3600 + i / 4) % 1;
-        this.ctx.globalAlpha = 0.5 * (1 - t);
-        this.ball(-2.47 + Math.sin(t * 5 + i) * 0.16 + t * 0.6, 18.8 + t * 1.8, 0.12 + t * 0.26, c.snow, 0);
-        this.ctx.globalAlpha = 1;
+    const { flowers = [], needles = [], station, icicles = [], flag, seat } = this.mountain.scenery;
+    let n = 0;
+    for (const [from, to, y] of flowers)
+      for (let x = from + odd(n) * 0.3; x < to; x += 0.34 + odd(++n) * 0.2) {
+        const tall = y + 0.2 + odd(n * 3) * 0.14;
+        this.stroke([[x, y], [x, tall]], 0.03, c.leaf);
+        this.ball(x, tall, 0.055, c[n % 3 ? 'petal' : 'petal-2'], 0);
       }
-    // Icicles.
-    for (let i = 0; i < 9; i++) {
-      const x = -6.9 + i * 0.2;
-      const y = 19.42 + Math.max(0, x + 6.4) * 0.6;
-      this.shape([[x - 0.06, y], [x + 0.06, y], [x, y - 0.16 - odd(i) * 0.3]], c['ice-lit'], 0.03);
+    for (const { at, to } of needles)
+      for (let i = 0; i < 7; i++) {
+        const [x, y] = [mix(at[0], to[0], i / 6), mix(at[1], to[1], i / 6)];
+        this.stroke([[x, y - 0.1], [x - 0.16, y - 0.42 - odd(i) * 0.14]], 0.07, c[i % 2 ? 'leaf' : 'leaf-low']);
+      }
+    if (station) {
+      // A door, a window with somebody in, and smoke.
+      const { x, y, smoke } = station;
+      this.shape([[x + 0.45, y], [x + 1.15, y], [x + 1.15, y + 1.35], [x + 0.45, y + 1.35]], c['wood-low'], 0.045);
+      this.shape([[x + 2, y + 0.55], [x + 3.1, y + 0.55], [x + 3.1, y + 1.35], [x + 2, y + 1.35]], c.light, 0.045);
+      this.stroke([[x + 2.55, y + 0.55], [x + 2.55, y + 1.35]], 0.04, c.ink);
+      if (!calm.matches)
+        for (let i = 0; i < 4; i++) {
+          const t = (this.time / 3600 + i / 4) % 1;
+          this.ctx.globalAlpha = 0.5 * (1 - t);
+          this.ball(smoke[0] + Math.sin(t * 5 + i) * 0.16 + t * 0.6, smoke[1] + 0.1 + t * 1.8, 0.12 + t * 0.26, c.snow, 0);
+          this.ctx.globalAlpha = 1;
+        }
+    }
+    for (let i = 1; i < icicles.length; i++) {
+      const [[ax, ay], [bx, by]] = [icicles[i - 1]!, icicles[i]!];
+      for (let x = ax; x < bx; x += 0.2) {
+        const y = ay + ((by - ay) * (x - ax)) / (bx - ax);
+        this.shape([[x - 0.06, y], [x + 0.06, y], [x, y - 0.16 - odd(x * 5) * 0.3]], c['ice-lit'], 0.03);
+      }
     }
     // The top: a flag, and somewhere to sit.
-    const { y } = SUMMIT;
-    const fx = 13.6;
-    this.limb([[fx, y], [fx, y + 2.3]], 0.05, c['wood-lit']);
+    const { y } = this.mountain.top;
+    this.limb([[flag, y], [flag, y + 2.3]], 0.05, c['wood-lit']);
     const wave = (d: number) => (calm.matches ? 0 : Math.sin(this.time / 240 - d * 4) * 0.07 * d);
-    this.shape([[fx, y + 2.3], [fx - 0.6, y + 2.24 + wave(0.6)], [fx - 1.2, y + 1.95 + wave(1.2)], [fx - 0.6, y + 1.7 + wave(0.6)], [fx, y + 1.65]], c.scarf);
-    this.limb([[12.75, y + 0.05], [11.95, y + 0.95]], 0.06, c['wood-lit']);
-    this.limb([[11.95, y + 0.05], [12.7, y + 0.62]], 0.06, c['wood-lit']);
-    this.limb([[12.02, y + 0.85], [12.2, y + 0.42], [12.62, y + 0.5]], 0.07, c.petal);
+    this.shape([[flag, y + 2.3], [flag - 0.6, y + 2.24 + wave(0.6)], [flag - 1.2, y + 1.95 + wave(1.2)], [flag - 0.6, y + 1.7 + wave(0.6)], [flag, y + 1.65]], c.scarf);
+    this.limb([[seat + 0.8, y + 0.05], [seat, y + 0.95]], 0.06, c['wood-lit']);
+    this.limb([[seat, y + 0.05], [seat + 0.75, y + 0.62]], 0.06, c['wood-lit']);
+    this.limb([[seat + 0.07, y + 0.85], [seat + 0.25, y + 0.42], [seat + 0.67, y + 0.5]], 0.07, c.petal);
   }
 
-  private snowman(x: number, y: number, hx: number, hy: number, f: Frame): void {
+  private snowman({ x, y, vx, vy, hx, hy }: Pose, man: Snowman, ms: number): void {
     const { ctx, c } = this;
-    const { vx, vy, stand } = f.to;
+    const own = this.loose.get(man.key) ?? { scarf: { x: -0.4, y: 0 }, rolled: 0, blink: 1500 };
+    this.loose.set(man.key, own);
     const [dx, dy] = [hx - x, hy - y];
     const far = Math.hypot(dx, dy) || 1;
     const [ux, uy] = [dx / far, dy / far];
     const fast = Math.hypot(vx, vy);
-    if (stand) this.rolled -= ((vx * f.ms) / 1000 / BASE.r) * 0.6;
+    if (Math.abs(vy) < 1) own.rolled -= ((vx * ms) / 1000 / BASE.r) * 0.6;
     const face = dx >= 0 ? 1 : -1;
+    const wool = man.colour ?? c.scarf;
 
     // The scarf hangs behind, and flies when he does.
-    const wind = this.cold * 0.35 * Math.sin(this.time / 300);
+    const wind = this.cold * 0.35 * Math.sin(this.time / 300 + man.key);
     const want = { x: clamp(-vx * 0.12, -0.6, 0.6) - face * 0.3 + wind, y: clamp(-vy * 0.1, -0.45, 0.7) - 0.3 };
-    const k = 1 - Math.exp(-f.ms / 70);
-    this.scarf = { x: mix(this.scarf.x, want.x, k), y: mix(this.scarf.y, want.y, k) };
+    const k = 1 - Math.exp(-ms / 70);
+    const scarf = (own.scarf = { x: mix(own.scarf.x, want.x, k), y: mix(own.scarf.y, want.y, k) });
 
     this.ball(x, y + BASE.y, BASE.r, c.snow);
     // Some of the meadow stuck to him, so it shows when he slides.
     for (let i = 0; i < 5; i++) {
-      const a = this.rolled + i * 1.26 + odd(i);
+      const a = own.rolled + i * 1.26 + odd(i);
       this.ball(x + Math.cos(a) * 0.33, y + BASE.y + Math.sin(a) * 0.33, 0.025 + odd(i * 2) * 0.02, c['snow-low'], 0);
     }
     ctx.save();
@@ -442,24 +533,24 @@ export class MountainView {
     // His head leans a little to where he wants to go.
     const [cx, cy] = [x + clamp(ux * 0.05 - vx * 0.006, -0.09, 0.09), y + TOP.y];
     const neck: P = [cx - face * 0.12, y + 0.16];
-    this.limb([neck, [neck[0] + this.scarf.x * 0.55, neck[1] + this.scarf.y * 0.4], [neck[0] + this.scarf.x, neck[1] + this.scarf.y]], 0.11, c['scarf-low']);
+    this.limb([neck, [neck[0] + scarf.x * 0.55, neck[1] + scarf.y * 0.4], [neck[0] + scarf.x, neck[1] + scarf.y]], 0.11, man.colour ?? c['scarf-low']);
     this.ball(cx, cy, TOP.r + 0.02, c.snow);
-    this.limb([[cx - 0.2, y + 0.17], [cx, y + 0.13], [cx + 0.2, y + 0.17]], 0.1, c.scarf);
+    this.limb([[cx - 0.2, y + 0.17], [cx, y + 0.13], [cx + 0.2, y + 0.17]], 0.1, wool);
     // A bucket for a hat.
     const tip = -clamp(vx * 0.02, -0.2, 0.2) + 0.12 * -face;
     const hat = (a: number, b: number): P => [cx + a * Math.cos(tip) - b * Math.sin(tip), cy + 0.17 + a * Math.sin(tip) + b * Math.cos(tip)];
-    this.shape([hat(-0.21, 0), hat(0.21, 0), hat(0.15, 0.3), hat(-0.15, 0.3)], c.bucket);
+    this.shape([hat(-0.21, 0), hat(0.21, 0), hat(0.15, 0.3), hat(-0.15, 0.3)], man.colour ?? c.bucket);
     this.stroke([hat(-0.19, 0.1), hat(0.19, 0.1)], 0.035, c.ink);
 
     // A face, that knows what is coming.
     const scared = vy < -7;
-    this.blink = this.blink <= -120 ? 1800 + Math.random() * 3000 : this.blink - f.ms;
+    own.blink = own.blink <= -120 ? 1800 + Math.random() * 3000 : own.blink - ms;
     const [ex, ey] = [cx + ux * 0.05 + face * 0.05, cy + 0.03 + uy * 0.03];
     for (const side of [-0.085, 0.085]) {
       if (scared) {
         this.ball(ex + side, ey, 0.062, c.snow, 0.03);
         this.ball(ex + side, ey - 0.015, 0.024, c.ink, 0);
-      } else if (this.blink < 0) this.stroke([[ex + side - 0.03, ey], [ex + side + 0.03, ey]], 0.025, c.ink);
+      } else if (own.blink < 0) this.stroke([[ex + side - 0.03, ey], [ex + side + 0.03, ey]], 0.025, c.ink);
       else this.ball(ex + side, ey, 0.036, c.ink, 0);
     }
     const nose: P = [ex + face * 0.02, ey - 0.075];
@@ -485,7 +576,7 @@ export class MountainView {
     this.stroke([on(0.055, -0.15), on(0.055, 0.02)], 0.035, c['steel-lit']);
 
     // It is much too warm down here.
-    if (y < SNOW_LINE - 5 && fast < 3 && !calm.matches && Math.random() < f.ms / 900) {
+    if (y < this.mountain.snowLine - 5 && fast < 3 && !calm.matches && Math.random() < ms / 900) {
       this.bits.push({ x: x + (Math.random() - 0.5) * 0.6, y: y - 0.1, vx: 0, vy: 0, r: 0.045, color: c['ice-lit'], left: 500, life: 500 });
     }
   }
@@ -527,7 +618,7 @@ export class MountainView {
   /** It snows up there. */
   private flakes(): void {
     const { ctx, w, h, c, cam, scale } = this;
-    const many = Math.round(clamp((cam.y - SNOW_LINE + 3) / 10, 0, 1) * Math.min(90, (w * h) / 6000));
+    const many = Math.round(clamp((cam.y - this.mountain.snowLine + 3) / 10, 0, 1) * Math.min(90, (w * h) / 6000));
     if (!many) return;
     ctx.fillStyle = c.snow;
     ctx.globalAlpha = 0.85;
@@ -544,5 +635,30 @@ export class MountainView {
     ctx.fill();
     ctx.globalAlpha = 1;
   }
-}
 
+  /** Names, over their heads, and over each other where people stand together. */
+  private tags(men: readonly Snowman[], now: readonly Pose[]): void {
+    const { ctx, w, h } = this;
+    const size = clamp(h / 46, 12, 26);
+    ctx.font = `650 ${size}px ${this.font}`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    const taken: { x: number; y: number; wide: number }[] = [];
+    men.forEach((man, i) => {
+      if (!man.name) return;
+      const [x, foot] = this.look(now[i]!.x, now[i]!.y - STANDING);
+      if (x < -60 || x > w + 60 || foot < -40 || foot > h + 200) return;
+      const wide = ctx.measureText(man.name).width + size;
+      const tall = size * 1.45;
+      let y = foot - 1.95 * this.scale - tall / 2;
+      while (taken.some((t) => Math.abs(t.x - x) < (t.wide + wide) / 2 && Math.abs(t.y - y) < tall)) y -= 2;
+      taken.push({ x, y, wide });
+      ctx.beginPath();
+      ctx.roundRect(x - wide / 2, y - tall / 2, wide, tall, tall / 2);
+      ctx.fillStyle = this.c.ink;
+      ctx.fill();
+      ctx.fillStyle = man.colour ?? this.c.snow;
+      ctx.fillText(man.name, x, y + size * 0.06);
+    });
+  }
+}

@@ -13,6 +13,7 @@ import jigsaw from './art/jigsaw.webp';
 import kendo from './art/kendo.webp';
 import lamplighters from './art/lamplighters.webp';
 import longGone from './art/long-gone.webp';
+import meltdown from './art/meltdown.webp';
 import golf from './art/mini-golf.webp';
 import paperweight from './art/paperweight.webp';
 import tennis from './art/return-machine.webp';
@@ -22,7 +23,7 @@ import topping from './art/topping-out.webp';
 import windfall from './art/windfall.webp';
 
 /** What a figure waiting for this game holds. */
-export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp' | 'rack' | 'apple' | 'bat' | 'disc' | 'hands';
+export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp' | 'rack' | 'apple' | 'bat' | 'disc' | 'hands' | 'hammer';
 
 /** Something the host can choose about a game. The game gets it in `play`. */
 export interface Option {
@@ -234,6 +235,13 @@ const ALL: readonly Game[] = [
       { id: 'guide', name: 'On the board', values: [{ value: 'on', name: 'Faint picture' }, { value: 'off', name: 'Nothing' }], usual: 'on' },
     ],
     actions: [{ id: 'tidy', name: 'Lay loose pieces side by side' }],
+  },
+  {
+    slug: 'meltdown', name: 'Meltdown', about: 'Hammer your snowman up to the cold', fewest: 1, seats: 8, latecomers: true, hash: 'hammer', thing: 'hammer', prop: 'hammer', art: meltdown, focus: '50%',
+    options: [
+      { id: 'mountain', name: 'Mountain', values: [{ value: 'nursery', name: 'Nursery (easy)' }, { value: 'timber', name: 'Timber (medium)' }, { value: 'peak', name: 'Peak (hard)' }], usual: 'nursery' },
+      { id: 'minutes', name: 'Minutes', values: [{ value: '3', name: '3' }, { value: '5', name: '5' }, { value: '10', name: '10' }, { value: '20', name: '20' }], usual: '5' },
+    ],
   },
   {
     slug: 'holdem', phoneOnly: true, kind: 'cards', name: 'Hold’em', about: 'Your phone hides your cards', fewest: 2, seats: 8, latecomers: true, hash: 'hand', thing: 'cards', prop: 'cards', art: holdem, focus: '62%',

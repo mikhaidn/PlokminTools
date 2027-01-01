@@ -227,9 +227,9 @@ export const tools: Tool[] = [
   {
     slug: 'meltdown',
     name: 'Meltdown',
-    description: 'A snowman with no legs, an ice hammer and one mountain. Swing him up to where it is cold, by dragging or by tilting your phone. If you fall, you fall.',
+    description: 'A snowman with no legs, an ice hammer and three mountains, from easy to cruel. Swing him up to where it is cold with your finger or by tilting your phone, or race up to eight friends in the Game Lobby.',
     icon: '⛄',
-    tags: ['climbing', 'hammer', 'getting over it', 'physics', 'rage', 'challenge', 'hard', 'game', 'gyro', 'tilt', 'touch', 'mouse', 'one phone'],
+    tags: ['climbing', 'hammer', 'getting over it', 'physics', 'rage', 'challenge', 'hard', 'game', 'gyro', 'tilt', 'touch', 'mouse', 'one phone', 'race', 'multiplayer', 'party', 'gamepad'],
     status: 'beta',
   },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
