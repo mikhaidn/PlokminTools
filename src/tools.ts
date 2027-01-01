@@ -241,6 +241,14 @@ export const tools: Tool[] = [
     status: 'beta',
   },
   {
+    slug: 'smudge-match',
+    name: 'Smudge Match',
+    description: 'Everybody draws their fighter’s next three seconds at once, with one finger. Then all of it happens, as a comic. Two to four on one phone or tablet, up to eight with a TV, or alone.',
+    icon: '💥',
+    tags: ['party', 'couch', 'simultaneous', 'bluffing', 'fighter', 'fighting', 'smash', 'anime', 'comic', 'drawing', 'puzzle', 'single player', 'local multiplayer', 'touch', 'one phone', 'tablet', 'tv', 'multiplayer', 'game'],
+    status: 'beta',
+  },
+  {
     slug: 'dead-letter',
     name: 'Dead Letter',
     description: 'A séance for three to eight phones. Everybody has a finger on the same planchette, and somebody is pushing it to the wrong letter. Or practise alone with computers.',

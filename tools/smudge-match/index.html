@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#1d1826" />
+    <meta name="description" content="Everybody draws their fighter's next three seconds at once, and then all of it happens. A party game for one phone, or a TV and eight of them." />
+    <title>Smudge Match · Plokmin Tools</title>
+    <link rel="icon" href="/icons/smudge-match.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/smudge-match-192.png" />
+    <link rel="manifest" href="/tools/smudge-match/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- Everything that is played on this screen, and the big screen of the Game Lobby. Shown unless the link carries a player's code. -->
+    <div id="screen" class="app" hidden>
+      <main class="app-main stage" data-view="cover">
+        <canvas id="page" aria-hidden="true"></canvas>
+        <p id="news" class="sr-only" role="status"></p>
+
+        <header id="hud" class="hud" hidden>
+          <h2 id="hud-title"></h2>
+          <p id="hud-text"></p>
+          <p id="hud-count" class="hud-count"></p>
+        </header>
+        <button id="pause" class="round-button" type="button" data-cmd="pause" aria-label="Pause">❚❚</button>
+
+        <section id="cover" class="cover" aria-labelledby="cover-title">
+          <a class="cover-back" href="../../">‹ All tools</a>
+          <div class="cover-head">
+            <h1 id="cover-title" class="title">Smudge<br />Match</h1>
+            <canvas id="cast" class="cover-art" width="1000" height="470" aria-hidden="true"></canvas>
+            <p class="tagline">Everybody draws their next three seconds at once. Then all of it happens.</p>
+          </div>
+          <div class="cover-body">
+            <ul class="verbs" aria-label="How to play">
+              <li><svg viewBox="0 0 64 40" aria-hidden="true"><path class="ink" d="M6 30C18 8 34 34 54 12" /><path class="ink" d="M44 9l11 2-3 11" /></svg><span><strong>Drag</strong> to run. It knocks people over, and the quicker the better.</span></li>
+              <li><svg viewBox="0 0 64 40" aria-hidden="true"><path class="ink dots" d="M8 32C18 2 40 2 50 28" /><circle class="ink" cx="50" cy="31" r="7" /></svg><span><strong>Tap</strong> somewhere else to leap there, once. Nobody can touch you in the air.</span></li>
+              <li><svg viewBox="0 0 64 40" aria-hidden="true"><circle class="fill" cx="32" cy="21" r="9" /><path class="ink" d="M14 21H6M50 21h8M20 8l-5-5M44 8l5-5M20 34l-5 5M44 34l5 5" /></svg><span><strong>Hold still</strong> on yourself to brace. Whoever runs into you bounces off.</span></li>
+            </ul>
+            <p class="verbs-more">The page gets smaller every time. The last one on it wins it.</p>
+
+            <div class="card">
+              <h2>Fight</h2>
+              <div class="choices">
+                <fieldset><legend>People, on this screen</legend><div id="people" class="picks"></div></fieldset>
+                <fieldset><legend>Computers</legend><div id="computers" class="picks"></div></fieldset>
+                <fieldset><legend>They play</legend><div id="skill" class="picks"></div></fieldset>
+                <fieldset><legend>Pages</legend><div id="pages" class="picks"></div></fieldset>
+              </div>
+              <p id="fight-text" class="card-text"></p>
+              <button id="fight" class="go" type="button" data-cmd="fight">Fight</button>
+            </div>
+            <div class="card card-side">
+              <h2>Spoilers</h2>
+              <p class="card-text">For one. You can see what everybody is about to draw. Ruin all of it with one stroke. It starts by teaching you how.</p>
+              <p id="best" class="card-text card-best"></p>
+              <button class="go go-2" type="button" data-cmd="spoilers">Read ahead</button>
+            </div>
+            <div class="cover-foot">
+              <a class="link-button" href="../lobby/">Up to eight phones and a TV: Game Lobby</a>
+              <button class="link-button" type="button" data-cmd="tune">Tune the feel</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="hold" class="sheet" aria-labelledby="hold-title" hidden>
+          <h2 id="hold-title" class="title">Hold that thought</h2>
+          <button class="go" type="button" data-cmd="pause">Go on</button>
+          <button class="link-button" type="button" data-cmd="tune">Tune the feel</button>
+          <button class="link-button" type="button" data-cmd="again">Start over</button>
+          <button class="link-button" type="button" data-cmd="quit">Back to the cover</button>
+        </section>
+
+        <section id="result" class="sheet" aria-labelledby="result-title" hidden>
+          <h2 id="result-title" class="title"></h2>
+          <p id="result-text"></p>
+          <button class="go" type="button" data-cmd="again">Once more</button>
+          <button class="link-button" type="button" data-cmd="quit">Back to the cover</button>
+        </section>
+
+        <section id="print" class="print" aria-labelledby="print-title" hidden>
+          <h2 id="print-title" class="sr-only"></h2>
+          <p id="print-text" class="sr-only"></p>
+          <div id="comic" class="comic"></div>
+          <div class="print-buttons">
+            <button class="go" type="button" data-cmd="again">Rematch</button>
+            <button id="keep" class="link-button" type="button" data-cmd="keep">Keep this page</button>
+            <button class="link-button" type="button" data-cmd="quit">Back to the cover</button>
+          </div>
+        </section>
+
+        <section id="tune" class="tune" aria-labelledby="tune-title" hidden>
+          <header>
+            <h2 id="tune-title">Tune the feel</h2>
+            <button class="btn btn-sm" type="button" data-cmd="tune">Done</button>
+          </header>
+          <p class="muted">Everything goes for the next drawing, and stays in this browser, also for the Game Lobby.</p>
+          <div id="dials" class="dials"></div>
+          <form class="row" data-cmd="feel">
+            <input id="feel-text" class="input" type="text" aria-label="Feel as text" placeholder="knock=20 ink=40" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            <button class="btn" type="submit">Use</button>
+          </form>
+          <div class="row">
+            <button class="btn" type="button" data-cmd="copy-feel">Copy as text</button>
+            <button class="btn" type="button" data-cmd="usual">Back to usual</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- A player's phone in the Game Lobby. -->
+    <main id="player" class="phone" data-step="join" hidden>
+      <p id="player-link" class="phone-link" role="status">Not joined yet</p>
+      <section class="phone-step" data-for="join">
+        <h1>Smudge Match</h1>
+        <p>Draw your next three seconds.</p>
+        <form class="stack" data-cmd="join">
+          <label for="player-name">Your name</label>
+          <input id="player-name" class="input input-lg" type="text" autocomplete="given-name" autocapitalize="words" enterkeyhint="go" />
+          <button class="btn btn-primary phone-main" type="submit">Join</button>
+        </form>
+        <button id="player-back" class="btn" type="button" data-cmd="rejoin" hidden></button>
+      </section>
+      <section class="phone-step" data-for="full">
+        <h1>All eight places are taken</h1>
+        <p>You’re in as soon as somebody leaves. Keep this page open.</p>
+      </section>
+      <section class="phone-step" data-for="moved">
+        <h1>You’re playing in another tab</h1>
+        <p>This one has let go of your place.</p>
+        <button class="btn btn-primary phone-main" type="button" data-cmd="play-here">Play here instead</button>
+      </section>
+      <section class="phone-step pad" data-for="play">
+        <div class="pad-says">
+          <h1 id="pad-title"></h1>
+          <p id="pad-text" role="status"></p>
+        </div>
+        <canvas id="pad-page" aria-label="The page. Draw on it."></canvas>
+        <div id="pad-comic" class="comic" hidden></div>
+        <button id="pad-keep" class="go" type="button" data-cmd="keep" hidden>Keep this page</button>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
