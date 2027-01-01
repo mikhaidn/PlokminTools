@@ -22,6 +22,9 @@ export type Kind = 'write' | 'draw' | 'guess';
 
 export const FEWEST = 2;
 export const LONGEST_WORDS = 80;
+/** With fewer players than this nobody draws more than once or twice, so they go again. */
+const ENOUGH = 5;
+const ROUNDS = 3;
 
 const SECONDS: Record<Exclude<Pace, 'off'>, Record<Kind, number>> = {
   quick: { write: 30, draw: 50, guess: 25 },
@@ -53,6 +56,11 @@ export interface Player {
   seat: Seat;
   name: string;
 }
+/** A round that has been shown. Each one has its own order of players, which `by` and the stamps go by. */
+export interface Round {
+  players: readonly Player[];
+  lines: readonly (readonly Page[])[];
+}
 export type Content = { words: string } | { ink: Ink };
 export type Page = Content & {
   /** Which player made it, or null for words from the box. */
@@ -70,7 +78,11 @@ export interface State {
   phase: 'idle' | 'play' | 'reveal' | 'end';
   /** Everyone with a phone, by seat. */
   people: readonly (Person | null)[];
-  /** Who is in this game. Line n starts with player n. */
+  /** How many rounds this game has. */
+  rounds: number;
+  /** The rounds before this one. */
+  past: readonly Round[];
+  /** Who is in this round. Line n starts with player n. */
   players: readonly Player[];
   lines: readonly (readonly Page[])[];
   /** The words from the box each line could start with, while its first player chooses. */
@@ -113,7 +125,7 @@ export type Event =
 const blank: Draft = { words: '', ink: [], done: false };
 
 export function initial(config: Config, now: number): State {
-  return { config, phase: 'idle', people: Array.from({ length: MOST_SEATS }, () => null), players: [], lines: [], offers: [], own: false, step: 0, steps: 0, turn: 0, ends: null, drafts: [], showing: { line: 0, page: 0 }, dealt: [], seed: 0, now };
+  return { config, phase: 'idle', people: Array.from({ length: MOST_SEATS }, () => null), rounds: 1, past: [], players: [], lines: [], offers: [], own: false, step: 0, steps: 0, turn: 0, ends: null, drafts: [], showing: { line: 0, page: 0 }, dealt: [], seed: 0, now };
 }
 
 // ---------- Who does what ----------
@@ -155,6 +167,14 @@ export function stepsFor(config: Config, players: number): number {
   return (startFor(config) === 'write') === (players % 2 === 1) ? players : players - 1;
 }
 
+export const roundsFor = (players: number) => (players < ENOUGH ? ROUNDS : 1);
+/** Who plays the next round: everyone here, and whoever has only just dropped out. */
+const staying = (s: State): Seat[] => s.people.flatMap((p, seat) => (p && (p.gone === null || (s.now - p.gone <= LEFT_MS && s.players.some((q) => q.seat === seat))) ? [seat] : []));
+/** Whether this is the last round, by plan or because there is hardly anyone left. */
+export const lastRound = (s: State) => s.past.length + 1 >= s.rounds || (s.config.way === 'each' && staying(s).length < FEWEST);
+/** Every round so far, this one included. */
+export const allRounds = (s: State): Round[] => [...s.past, { players: s.players, lines: s.lines }];
+
 /** Players whose page this step is still waiting for. */
 export function waitingFor(s: State): number[] {
   if (s.phase !== 'play') return [];
@@ -184,14 +204,16 @@ export const wordsAt = (line: readonly Page[], at: number): string => {
 /** Whether the last words are the first ones, give or take a "the" or a comma. */
 export const gotThrough = (line: readonly Page[]) => line.length > 1 && plain(wordsAt(line, 0)) !== '' && plain(wordsAt(line, 0)) === plain(wordsAt(line, -1));
 
-/** The page with the most stamps, first come first served. */
-export function favourite(s: State): { line: number; page: number; stamps: number } | null {
-  let best: { line: number; page: number; stamps: number } | null = null;
-  s.lines.forEach((pages, line) =>
-    pages.forEach((p, page) => {
-      const stamps = Object.keys(p.stamps).length;
-      if (stamps > (best?.stamps ?? 0)) best = { line, page, stamps };
-    }),
+/** The page with the most stamps in the whole game, first come first served. */
+export function favourite(s: State): { round: number; line: number; page: number; stamps: number } | null {
+  let best: { round: number; line: number; page: number; stamps: number } | null = null;
+  allRounds(s).forEach(({ lines }, round) =>
+    lines.forEach((pages, line) =>
+      pages.forEach((p, page) => {
+        const stamps = Object.keys(p.stamps).length;
+        if (stamps > (best?.stamps ?? 0)) best = { round, line, page, stamps };
+      }),
+    ),
   );
   return best;
 }
@@ -223,14 +245,21 @@ function draw(s: State): { idea: number; state: State } {
 const fromBox = (words: string): Page => ({ words, by: null, stamps: {} });
 
 function start(s: State, seed: number): State {
-  if (!canStart(s)) return s;
+  return canStart(s) ? deal({ ...s, seed, past: [], rounds: roundsFor(howMany(s)) }, here(s)) : s;
+}
+const nextRound = (s: State): State => (lastRound(s) ? { ...s, phase: 'end' } : deal({ ...s, past: allRounds(s) }, staying(s)));
+
+/** Starts a round. `seats` are the phones that play it, if everyone has their own. */
+function deal(s: State, seats: readonly Seat[]): State {
   const { way, people } = s.config;
-  let state: State = { ...s, seed };
+  let state = s;
   let players: Player[];
-  if (way === 'around') players = Array.from({ length: people }, (_, i) => ({ seat: i, name: `Player ${i + 1}` }));
-  else {
-    players = here(s).map((seat) => ({ seat, name: s.people[seat]!.name }));
-    // A new order each game, so lines take new ways round.
+  if (way === 'around') {
+    // Somebody else starts each round.
+    players = Array.from({ length: people }, (_, i) => (i + s.past.length) % people).map((seat) => ({ seat, name: `Player ${seat + 1}` }));
+  } else {
+    players = seats.map((seat) => ({ seat, name: s.people[seat]!.name }));
+    // A new order each round, so lines take new ways round.
     for (let i = players.length - 1; i > 0; i--) {
       const { value, next } = random(state.seed);
       state = { ...state, seed: next };
@@ -304,7 +333,7 @@ export function reduce(before: State, event: Event, now: number): State {
       if (s.phase !== 'reveal' || (event.seen !== undefined && event.seen !== pageShown(s))) return s;
       const { line, page } = s.showing;
       if (!lineIsOver(s)) return { ...s, showing: { line, page: page + 1 } };
-      return line + 1 < s.lines.length ? { ...s, showing: { line: line + 1, page: 0 } } : { ...s, phase: 'end' };
+      return line + 1 < s.lines.length ? { ...s, showing: { line: line + 1, page: 0 } } : nextRound(s);
     }
     case 'stamp': {
       const { line, page } = s.showing;

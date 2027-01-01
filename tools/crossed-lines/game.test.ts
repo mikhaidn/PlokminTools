@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abandoned, canStart, favourite, gotThrough, holder, initial, kindOf, lineOf, pageShown, presenter, reduce, stepsFor, waitingFor, wordsAt, type Config, type Event, type Page, type State } from './game.ts';
+import { abandoned, allRounds, canStart, favourite, gotThrough, holder, initial, kindOf, lastRound, lineOf, pageShown, presenter, reduce, stepsFor, waitingFor, wordsAt, type Config, type Event, type Page, type State } from './game.ts';
 import { IDEAS } from './ideas.ts';
 import { encode, type Stroke } from '../../src/drawing/ink.ts';
 import { LONGEST_WORDS } from './game.ts';
@@ -40,6 +40,14 @@ class Table {
     for (const p of waitingFor(this.s)) this.play(p);
     return this;
   }
+  playAll(): this {
+    while (this.s.phase === 'play') this.round();
+    return this;
+  }
+  turnAll(): this {
+    while (this.s.phase === 'reveal') this.do({ k: 'next' });
+    return this;
+  }
 }
 const kinds = (line: readonly Page[]) => line.map((p) => ('words' in p ? 'w' : 'd')).join('');
 
@@ -75,6 +83,45 @@ describe('passing lines around', () => {
 });
 
 describe('a whole game', () => {
+  it.each([2, 3, 4])('with %i players, has three rounds and keeps every line', (n) => {
+    const t = new Table(n).start();
+    for (let round = 0; round < 3; round++) {
+      expect(t.s).toMatchObject({ phase: 'play', step: 0, rounds: 3 });
+      expect(t.s.past).toHaveLength(round);
+      t.playAll().turnAll();
+    }
+    expect(t.s.phase).toBe('end');
+    expect(allRounds(t.s).map(({ lines }) => lines.length)).toEqual([n, n, n]);
+    // Another game starts from nothing.
+    expect(t.start().s.past).toEqual([]);
+  });
+
+  it.each([5, 8])('with %i players, has one round', (n) => {
+    expect(new Table(n).start().playAll().turnAll().s.phase).toBe('end');
+  });
+
+  it('on one device, somebody else starts each round', () => {
+    const t = new Table(0, { way: 'around', people: 3 }).start();
+    const starters: string[] = [];
+    while (t.s.phase === 'play') {
+      starters.push(t.s.players[holder(t.s, 0)]!.name);
+      t.playAll().turnAll();
+    }
+    expect(starters).toEqual(['Player 1', 'Player 2', 'Player 3']);
+  });
+
+  it('lets people in and out between rounds', () => {
+    const t = new Table(3).start();
+    const seats = () => t.s.players.map((p) => p.seat).toSorted();
+    t.playAll().do({ k: 'join', seat: 5, name: 'late' }).do({ k: 'leave', seat: 0 }).wait(26_000).do({ k: 'leave', seat: 1 }).wait(5000).turnAll();
+    // Seat 1 has only just gone, and may be back in a moment.
+    expect(seats()).toEqual([1, 2, 5]);
+    t.playAll().do({ k: 'leave', seat: 5 }).wait(26_000);
+    expect(lastRound(t.s)).toBe(true);
+    expect(t.turnAll().s.phase).toBe('end');
+    expect(t.s.past).toHaveLength(1);
+  });
+
   it('goes from words to drawings and back, then shows every page once', () => {
     const t = new Table(5).start();
     for (let i = 0; i < 5; i++) t.round();
@@ -226,7 +273,10 @@ describe('the reveal', () => {
     const by = t.s.lines[0]![1]!.by!;
     for (const player of [0, 1, 2]) for (const stamp of ['ha', 'love'] as const) t.do({ k: 'stamp', player, seen: pageShown(t.s), stamp });
     expect(t.s.lines[0]![1]!.stamps).toEqual(Object.fromEntries([0, 1, 2].filter((p) => p !== by).map((p) => [p, 'love'])));
-    expect(favourite(t.s)).toEqual({ line: 0, page: 1, stamps: 2 });
+    expect(favourite(t.s)).toEqual({ round: 0, line: 0, page: 1, stamps: 2 });
+    // It is still the favourite after a round without stamps.
+    t.turnAll().playAll();
+    expect(favourite(t.s)).toEqual({ round: 0, line: 0, page: 1, stamps: 2 });
   });
 
   it('knows when the words got through', () => {
