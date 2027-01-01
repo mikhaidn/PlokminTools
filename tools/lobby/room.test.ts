@@ -236,6 +236,11 @@ describe('computer players', () => {
     expect(R.playersFor(wanting(town('Ana'), '0'), gameBy('lamplighters'))).toBe(1);
   });
 
+  it('fill up to the fewest a game can be played with', () => {
+    const seance = (...people: string[]) => R.playersFor(R.pick(roomOf(...people), 'dead-letter'), gameBy('dead-letter'));
+    expect([seance('Ana'), seance('Ana', 'Ben'), seance('Ana', 'Ben', 'Cleo')]).toEqual([4, 3, 3]);
+  });
+
   it('are as many as the host wants, as long as there is room', () => {
     expect(coms(R.start(wanting(town('Ana', 'Ben'), '2'), 8))).toEqual([2, 3]);
     const full = R.start(wanting(town('Ana', 'Ben', 'Cleo'), '7'), 8);

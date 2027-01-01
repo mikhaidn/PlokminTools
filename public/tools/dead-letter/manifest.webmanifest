@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Dead Letter",
+  "short_name": "Dead Letter",
+  "description": "A séance for three to eight phones. Everybody has a finger on the same planchette, and somebody is pushing.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e0e11",
+  "theme_color": "#17332b",
+  "icons": [
+    { "src": "../../icons/dead-letter.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "../../icons/dead-letter-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../../icons/dead-letter-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

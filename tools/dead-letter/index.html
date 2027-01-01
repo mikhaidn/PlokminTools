@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#17332b" />
+    <meta name="description" content="A séance for three to eight phones. Everybody has a finger on the same planchette, and somebody is pushing. Or practise alone with computers." />
+    <title>Dead Letter · Plokmin Tools</title>
+    <link rel="icon" href="/icons/dead-letter.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/dead-letter-192.png" />
+    <link rel="manifest" href="/tools/dead-letter/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- The screen: setup, the board and everybody's stamps. Shown unless the link carries a player's code. -->
+    <div id="screen" class="app" hidden>
+      <header class="app-header">
+        <a class="brand" href="../../" title="All tools"><img src="/icons/icon.svg" alt="" />Plokmin</a>
+        <span class="crumb-sep">/</span>
+        <h1 class="app-title">Dead Letter</h1>
+        <span class="spacer"></span>
+        <span id="phone-state" class="badge" role="status">No phones yet</span>
+        <button id="stop" class="btn btn-sm" type="button" data-cmd="stop" hidden>Stop <kbd>Esc</kbd></button>
+        <button class="btn btn-ghost btn-sm" type="button" data-palette-open><kbd data-mod></kbd><kbd>K</kbd></button>
+      </header>
+      <main class="app-main room">
+        <div class="stage" data-phase="idle">
+          <canvas id="scene" aria-hidden="true"></canvas>
+          <ul id="people" class="people" aria-label="Who is at the table"></ul>
+          <section id="letter" class="letter" aria-labelledby="ask" hidden>
+            <p id="step" class="letter-step"></p>
+            <h2 id="ask"></h2>
+            <div id="word" class="word" role="img"></div>
+            <p id="notice" class="notice" role="status"></p>
+            <p id="detail" class="detail"></p>
+            <p id="time" class="letter-time" role="timer"></p>
+          </section>
+          <h2 id="end-title" class="end-title" hidden></h2>
+          <div class="end-buttons row" hidden>
+            <button class="btn btn-primary start" type="button" data-cmd="start">Play again <kbd>↵</kbd></button>
+            <button class="btn start" type="button" data-cmd="stop">Change the game</button>
+          </div>
+
+          <section id="panel" class="panel" aria-labelledby="panel-title">
+            <div class="pair">
+              <canvas id="qr" class="qr" role="img" aria-label="QR code that lets a phone join"></canvas>
+              <p class="text-sm">Scan to join with your own phone.</p>
+              <button class="btn btn-sm" type="button" data-cmd="copy-link">Copy link</button>
+            </div>
+            <div class="setup stack">
+              <h2 id="panel-title"></h2>
+              <ul id="joined" class="joined" aria-label="Who is in"></ul>
+              <p id="panel-text" class="muted"></p>
+              <ol class="how">
+                <li>The spirits spell a word. Each of you is shown <strong>some of its letters</strong>.</li>
+                <li>All your fingers move <strong>one planchette</strong>. A fake pulls it to a letter that’s wrong.</li>
+                <li>Suspicious? Make somebody <strong>let go</strong> and see what changes. Then vote.</li>
+              </ol>
+              <div class="fields">
+                <label>Words
+                  <select id="rounds" class="input" data-cmd="rounds"></select>
+                </label>
+                <label>Time to argue
+                  <select id="pace" class="input" data-cmd="pace"></select>
+                </label>
+              </div>
+              <button id="start" class="btn btn-primary start" type="button" data-cmd="start">Start <kbd>↵</kbd></button>
+              <button id="alone" class="btn start" type="button" data-cmd="alone">Practise alone, with four computers</button>
+              <details id="feel" class="feel">
+                <summary>Tune the feel</summary>
+                <div id="sliders" class="sliders"></div>
+                <div class="row">
+                  <button class="btn btn-sm" type="button" data-cmd="copy-feel">Copy these numbers</button>
+                  <button class="btn btn-sm" type="button" data-cmd="reset-feel">Back to normal</button>
+                </div>
+              </details>
+            </div>
+          </section>
+        </div>
+        <!-- Somebody playing alone has their phone's page here. -->
+        <div id="hand" class="hand" hidden></div>
+      </main>
+    </div>
+
+    <!-- A player's phone, after scanning the code. -->
+    <main id="player" class="phone" data-step="join" hidden>
+      <p id="player-link" class="phone-link" role="status">Not joined yet</p>
+      <section class="phone-step" data-for="join">
+        <h1>Dead Letter</h1>
+        <p>Everybody has a finger on it. Somebody is pushing.</p>
+        <form class="stack" data-cmd="join">
+          <label for="player-name">Your name</label>
+          <input id="player-name" class="input input-lg" type="text" autocomplete="given-name" autocapitalize="words" enterkeyhint="go" />
+          <button class="btn btn-primary phone-main" type="submit">Join</button>
+        </form>
+        <button id="player-back" class="btn" type="button" data-cmd="rejoin" hidden></button>
+      </section>
+      <section class="phone-step" data-for="full">
+        <h1>All eight chairs are taken</h1>
+        <p>You’re in as soon as somebody leaves. Keep this page open.</p>
+      </section>
+      <section class="phone-step" data-for="moved">
+        <h1>You’re playing in another tab</h1>
+        <p>This one has let go of your place.</p>
+        <button class="btn btn-primary phone-main" type="button" data-cmd="play-here">Play here instead</button>
+      </section>
+      <section class="phone-step phone-desk" data-for="play" id="desk-phone"></section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
