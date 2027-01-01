@@ -202,10 +202,11 @@ export function winners(s: State): Seat[] {
 
 /**
  * For the reveal: the letter that went wrong, or else the one where a fake tried hardest. Without a
- * fake it is the one they fought over most. Null if nobody was ever in anybody's way.
+ * fake it is the one they fought over most. A letter that was skipped at once has nothing to show.
+ * Null if nobody was ever in anybody's way.
  */
 export function telling(w: Word): number | null {
-  const wrong = [...w.got].findIndex((c, i) => c !== w.truth[i]);
+  const wrong = [...w.got].findIndex((c, i) => c !== w.truth[i] && w.tape[i]!.length > 0);
   if (wrong >= 0) return wrong;
   const efforts = w.tape.map((frames) => frames.reduce((sum, f) => sum + strain(f.fingers, f.at), 0));
   const most = efforts.indexOf(Math.max(...efforts));
