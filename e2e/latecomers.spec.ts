@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { fakePads, press, shakes } from './pads.ts';
+import { fakePads, press } from './pads.ts';
 
 // Jigsaw and FreeCell have this in their own tests.
 // As in lobby.spec.ts: no internet, phones pair over a BroadcastChannel and then real WebRTC.
@@ -100,9 +100,8 @@ test('a gamepad is in as soon as one of its buttons is pressed', async ({ page, 
   await press(page, 'x');
   await expect(game(page).locator('#score-2')).toContainText('Pad 1');
   await expect(page.locator('#pad-help')).toBeVisible();
-  // Its star flies too.
-  await expect(async () => {
-    await press(page, 'a');
-    expect(await shakes(page)).toBeGreaterThan(0);
-  }).toPass({ timeout: 15_000 });
+  // Its star flies too. Whether it hits anything is up to what goes by, and nobody else throws.
+  await game(page).locator('#net-stats').evaluate((stats) => stats.removeAttribute('hidden'));
+  await press(page, 'a');
+  await expect(game(page).locator('#net-stats')).toContainText('throw arrived');
 });
