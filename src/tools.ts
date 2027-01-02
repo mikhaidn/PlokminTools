@@ -256,6 +256,14 @@ export const tools: Tool[] = [
     tags: ['séance', 'seance', 'spirit board', 'planchette', 'ghost', 'bluffing', 'traitor', 'hidden', 'words', 'vote', 'game', 'phone', 'touch', 'one phone', 'multiplayer', 'party', 'practice'],
     status: 'beta',
   },
+  {
+    slug: 'hold-everything',
+    name: 'Hold Everything',
+    description: 'One egg, one hot stove, and one line each, all drawn at once. What you draw together has to hold. Five minutes, up to four on one screen, up to eight with a TV, or alone.',
+    icon: '🥚',
+    tags: ['party', 'couch', 'co-op', 'coop', 'cooperative', 'collaborative', 'together', 'drawing', 'draw', 'physics', 'building', 'bridge', 'egg', 'five minutes', 'quick', 'single player', 'practice', 'touch', 'one phone', 'tablet', 'tv', 'multiplayer', 'game'],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 

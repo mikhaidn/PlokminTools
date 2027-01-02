@@ -10,6 +10,7 @@ import exit from './art/exit-pursued.webp';
 import fetch from './art/fetch.webp';
 import fishing from './art/fishing.webp';
 import freecell from './art/freecell.webp';
+import holdEverything from './art/hold-everything.webp';
 import holdem from './art/holdem.webp';
 import jigsaw from './art/jigsaw.webp';
 import kendo from './art/kendo.webp';
@@ -282,6 +283,12 @@ const ALL: readonly Game[] = [
       { id: 'pace', name: 'To argue', values: [{ value: 'quick', name: '25 seconds' }, { value: 'normal', name: '50 seconds' }, { value: 'off', name: 'No clock' }], usual: 'normal' },
       COMS, SKILL,
     ],
+    actions: [{ id: 'hurry', name: 'Don’t wait any longer' }],
+  },
+  {
+    slug: 'hold-everything', phoneOnly: true, name: 'Hold Everything', about: 'One line each, and it has to hold', fewest: 1, seats: 8, latecomers: true, hash: 'line', thing: 'pen', prop: 'pencil', art: holdEverything, focus: '50%',
+    together: 'held everything',
+    options: [{ id: 'trouble', name: 'Trouble', values: [{ value: 'gentle', name: 'Gentle' }, { value: 'usual', name: 'Usual' }, { value: 'rough', name: 'Rough' }], usual: 'usual' }],
     actions: [{ id: 'hurry', name: 'Don’t wait any longer' }],
   },
 ];
