@@ -20,6 +20,7 @@ const PROPS: Record<Prop, string> = {
   hammer: '<path d="M82 122 104 34" stroke="#1b1f45" stroke-width="11"/><path d="M82 122 104 34" stroke="#d9a064" stroke-width="5"/><path d="M88 24 116 31 124 44 112 43 85 36Z" fill="#c9d2da" stroke="#1b1f45" stroke-width="5" stroke-linejoin="round"/>',
   knight: '<path d="M74 126H118L113 112Q118 84 104 70L106 58 94 66Q78 72 70 92L78 99 90 94Q90 104 79 112Z" fill="#fbf7ec" stroke="#1b1f45" stroke-width="5" stroke-linejoin="round"/><circle cx="93" cy="80" r="3" fill="#1b1f45"/>',
   letter: '<g stroke="#1b1f45" stroke-width="5" stroke-linejoin="round"><path d="M68 84H120V120H68Z" fill="#fbf4e2"/><path d="M68 84 94 105 120 84"/></g><circle cx="94" cy="105" r="6" fill="#b3202c"/>',
+  whistle: '<g stroke="#1b1f45" stroke-width="5" stroke-linejoin="round"><path d="M84 88H122V99H107A15 15 0 1 1 84 99Z" fill="#ffc857"/></g><circle cx="93" cy="106" r="5" fill="#1b1f45"/>',
   disc: '<ellipse cx="98" cy="104" rx="27" ry="11" transform="rotate(-16 98 104)" fill="#ff5d5d" stroke="#1b1f45" stroke-width="5"/><ellipse cx="98" cy="102" rx="15" ry="5" transform="rotate(-16 98 102)" fill="#ffb3a6"/>',
   rod: '<path d="M83 116Q100 60 118 12" stroke="#f2c063" stroke-width="5"/><path d="M80 126 88 100" stroke="#1b1f45" stroke-width="9"/><circle cx="93" cy="106" r="7" fill="#fffdf6" stroke="#1b1f45" stroke-width="4"/><path d="M118 12V44" stroke="#fffdf6" stroke-width="2"/><circle cx="118" cy="49" r="6" fill="#ff6a2b" stroke="#1b1f45" stroke-width="3"/>',
 };

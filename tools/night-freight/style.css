@@ -1,0 +1,373 @@
+/* The night has its own light in both themes; everything around it uses the tokens. Read once, by look.ts. */
+:is(.stage, .phone) {
+  --nf-ink: #0d0b1e;
+  --nf-paper: #fff3d6;
+  --nf-lamp: #ffc857;
+  --nf-hot: #ff4f6d;
+  --nf-ember: #ff7a3c;
+  --nf-dust: #e59bff;
+  --nf-bubble: #6ff0e0;
+  --nf-coal: #2b2440;
+  --nf-iron: #4a4470;
+  --nf-iron-lit: #8d86b8;
+  --nf-brass: #c98b3c;
+  --nf-red: #d8344f;
+  --nf-velvet: #5b3a86;
+  --nf-velvet-lit: #a273d6;
+  --nf-leaf: #6fae4e;
+  --nf-sea: #2f7f9e;
+  --nf-ghost: #a9d8ff;
+
+  --nf-yard-high: #15123a;
+  --nf-yard-low: #4b3a78;
+  --nf-yard-far: #372c66;
+  --nf-yard-mid: #2a2155;
+  --nf-yard-near: #1d173f;
+  --nf-yard-rim: #ffb35c;
+  --nf-yard-light: #ffc96b;
+
+  --nf-orchard-high: #1f1038;
+  --nf-orchard-low: #7a3566;
+  --nf-orchard-far: #58285c;
+  --nf-orchard-mid: #3f1e4d;
+  --nf-orchard-near: #2a153a;
+  --nf-orchard-rim: #ff8fa8;
+  --nf-orchard-light: #ffd9a0;
+
+  --nf-tide-high: #06182f;
+  --nf-tide-low: #1f6478;
+  --nf-tide-far: #17495f;
+  --nf-tide-mid: #10364c;
+  --nf-tide-near: #0a2438;
+  --nf-tide-rim: #8ff0e0;
+  --nf-tide-light: #e9fbff;
+
+  --nf-line-high: #12060f;
+  --nf-line-low: #6b1f35;
+  --nf-line-far: #451730;
+  --nf-line-mid: #311026;
+  --nf-line-near: #1f0a1b;
+  --nf-line-rim: #ff6a5c;
+  --nf-line-light: #ffb26b;
+
+  --stage-glass: rgb(13 11 30 / 0.72);
+  --stage-on-glass: #fff3d6;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.stage {
+  background: var(--nf-ink);
+}
+.stage[data-phase='play'] {
+  cursor: none;
+}
+
+/* ---------- On the way ---------- */
+.hud {
+  position: absolute;
+  top: var(--space-2);
+  left: max(var(--space-3), env(safe-area-inset-left));
+  display: grid;
+  margin: 0;
+  color: var(--nf-paper);
+  text-shadow: 0 1px 0 var(--nf-ink), 0 0 8px var(--nf-ink);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.hud strong {
+  font-size: clamp(1.25rem, 3.6vh, 3rem);
+  line-height: 1.1;
+}
+.hud span {
+  font-size: clamp(0.75rem, 2vh, 1.5rem);
+  font-weight: 600;
+}
+:is(.hud, .hold, .open, .racks, .stops, .reach, .stage .call)[hidden] {
+  display: none;
+}
+.hold {
+  position: absolute;
+  top: var(--space-2);
+  right: max(var(--space-3), env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-weight: 800;
+  color: var(--stage-on-glass);
+  background: var(--stage-glass);
+  border-color: transparent;
+}
+.stage .call {
+  top: 22%;
+  width: max-content;
+  max-width: 88vw;
+  text-align: center;
+  white-space: normal;
+  background: transparent;
+  text-shadow: 0 2px 0 var(--nf-ink), 0 0 14px var(--nf-ink), 0 0 30px var(--nf-ink);
+}
+.stage .call strong {
+  font-size: clamp(1.5rem, 6.4vh, 5rem);
+  font-weight: 800;
+  color: var(--nf-lamp);
+}
+.stage .call span {
+  font-size: clamp(0.875rem, 2.7vh, 2rem);
+  font-weight: 600;
+}
+.open {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+  padding: var(--space-3) var(--space-4);
+  font: inherit;
+  font-weight: 700;
+  color: var(--nf-ink);
+  background: var(--nf-lamp);
+  border: 2px solid var(--nf-ink);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.open:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.open.is-empty {
+  color: var(--stage-on-glass);
+  background: var(--stage-glass);
+}
+.stage .open {
+  position: absolute;
+  right: max(var(--space-3), env(safe-area-inset-right));
+  bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  min-width: 168px;
+  min-height: 64px;
+  opacity: 0.92;
+}
+.pips {
+  display: inline-flex;
+  gap: 5px;
+}
+.pips i {
+  width: 15px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-radius: 2px;
+  opacity: 0.45;
+}
+.pips i.is-on {
+  background: linear-gradient(90deg, transparent 38%, var(--nf-red) 38% 62%, transparent 62%) var(--nf-paper);
+  border-color: var(--nf-ink);
+  opacity: 1;
+}
+
+/* A phone held upright: the picture at the top, and all the rest is for the thumb. */
+.stage[data-tall] .open {
+  right: var(--space-4);
+  left: var(--space-4);
+  min-height: 84px;
+}
+.stage[data-tall][data-phase='play'] .call {
+  top: calc(var(--picture) + var(--space-5));
+}
+.stage[data-tall] .call strong {
+  font-size: 1.75rem;
+}
+
+.stage[data-tall][data-phase='play']::after {
+  content: 'Drag here';
+  position: absolute;
+  inset: calc(var(--picture) + var(--space-3)) var(--space-4) calc(84px + 2 * var(--space-4));
+  display: grid;
+  place-content: center;
+  color: var(--nf-iron-lit);
+  border: 2px dashed var(--nf-iron);
+  border-radius: var(--radius-lg);
+  pointer-events: none;
+}
+.stage[data-tall]:has(.call:not([hidden]))::after {
+  content: '';
+}
+
+/* ---------- A crew, on the big screen ---------- */
+.racks {
+  position: absolute;
+  bottom: 1.6vh;
+  left: 1.4vw;
+  display: flex;
+  gap: 1.2vw;
+  margin: 0;
+  padding: 0;
+  font-size: clamp(0.75rem, 2vh, 1.625rem);
+  color: var(--stage-on-glass);
+  list-style: none;
+  pointer-events: none;
+}
+.racks li {
+  display: grid;
+  gap: 0.25em;
+  min-width: 9.5em;
+  min-height: 5em;
+  padding: 0.5em 0.8em;
+  background: var(--stage-glass);
+  border-left: 0.3em solid var(--colour);
+  border-radius: var(--radius-sm);
+}
+.racks strong {
+  max-width: 9em;
+  overflow: hidden;
+  color: var(--colour);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.racks .is-out .pips {
+  opacity: 0.3;
+}
+
+/* ---------- A crew, on a phone ---------- */
+.phone[data-step='join'] [data-for='join'],
+.phone[data-step='moved'] [data-for='moved'] {
+  display: flex;
+}
+.phone .own {
+  min-height: 0;
+  gap: var(--space-3);
+}
+.own-pad {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  text-align: center;
+  color: var(--nf-paper);
+  background: linear-gradient(var(--nf-yard-high), var(--nf-yard-low));
+  border-radius: var(--radius-lg);
+  touch-action: none;
+}
+.own-pad > * {
+  pointer-events: none;
+}
+.own-pad strong {
+  font-size: 1.75rem;
+  line-height: 1.15;
+}
+.own-spare {
+  font-size: var(--text-sm);
+  opacity: 0.75;
+}
+.phone .open {
+  min-height: 96px;
+  align-content: center;
+  font-size: var(--text-lg);
+}
+.phone .open.is-empty {
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+
+/* ---------- Between runs ---------- */
+.stage .panel {
+  grid-template-columns: minmax(0, 480px);
+  touch-action: auto;
+}
+.stage .panel[hidden] {
+  display: none;
+}
+.starts,
+.stops .row {
+  flex-wrap: wrap;
+}
+.stops {
+  display: grid;
+  gap: var(--space-2);
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choices legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.choices label {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-height: 60px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.choices label:has(:checked) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.choices label:has(:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+.choices input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.choices span {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.reach {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.reach input {
+  width: 100%;
+  min-height: 32px;
+  accent-color: var(--accent);
+}
+.tips .touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .tips .touch {
+    display: list-item;
+  }
+  .tips .keys,
+  .start kbd,
+  .app-header #pause {
+    display: none;
+  }
+}
+@media (pointer: fine) {
+  .hold {
+    display: none;
+  }
+}
+/* A phone on its side needs all of its height for the picture. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .app:has(.stage[data-phase='play']) .app-header {
+    display: none;
+  }
+  .stage .open {
+    min-width: 148px;
+    min-height: 60px;
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--text-sm);
+  }
+}
+html[data-lobby] :is(#hold, #open) {
+  display: none;
+}
