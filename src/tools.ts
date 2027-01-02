@@ -264,6 +264,14 @@ export const tools: Tool[] = [
     tags: ['party', 'couch', 'co-op', 'coop', 'cooperative', 'collaborative', 'together', 'drawing', 'draw', 'physics', 'building', 'bridge', 'egg', 'five minutes', 'quick', 'single player', 'practice', 'touch', 'one phone', 'tablet', 'tv', 'multiplayer', 'game'],
     status: 'beta',
   },
+  {
+    slug: 'night-freight',
+    name: 'Night Freight',
+    description: 'A side-scrolling shooter with a small engine and a sky full of trouble. Collect parcels, and open them for cars that shoot, or deliver them. Alone, or up to four in the Game Lobby.',
+    icon: '🚂',
+    tags: ['shooter', 'shmup', 'space', 'side-scroller', 'arcade', 'co-op', 'train', 'boss', 'game', 'touch', 'keyboard', 'gamepad', 'mouse', 'one phone'],
+    status: 'beta',
+  },
   // @new-tool-marker (keep this line; scripts/new-tool.mjs inserts above it)
 ];
 

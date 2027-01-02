@@ -18,6 +18,7 @@ import lamplighters from './art/lamplighters.webp';
 import longGone from './art/long-gone.webp';
 import meltdown from './art/meltdown.webp';
 import golf from './art/mini-golf.webp';
+import nightFreight from './art/night-freight.webp';
 import paperweight from './art/paperweight.webp';
 import tennis from './art/return-machine.webp';
 import monty from './art/six-ball-monty.webp';
@@ -27,7 +28,7 @@ import topping from './art/topping-out.webp';
 import windfall from './art/windfall.webp';
 
 /** What a figure waiting for this game holds. */
-export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp' | 'rack' | 'apple' | 'bat' | 'disc' | 'hands' | 'hammer' | 'knight' | 'letter';
+export type Prop = 'racket' | 'sword' | 'ball' | 'cards' | 'pencil' | 'star' | 'rod' | 'putter' | 'spanner' | 'piece' | 'foil' | 'lamp' | 'rack' | 'apple' | 'bat' | 'disc' | 'hands' | 'hammer' | 'knight' | 'letter' | 'whistle';
 
 /** Something the host can choose about a game. The game gets it in `play`. */
 export interface Option {
@@ -250,6 +251,14 @@ const ALL: readonly Game[] = [
     options: [
       { id: 'mountain', name: 'Mountain', values: [{ value: 'nursery', name: 'Nursery (easy)' }, { value: 'timber', name: 'Timber (medium)' }, { value: 'peak', name: 'Peak (hard)' }], usual: 'nursery' },
       { id: 'minutes', name: 'Minutes', values: [{ value: '3', name: '3' }, { value: '5', name: '5' }, { value: '10', name: '10' }, { value: '20', name: '20' }], usual: '5' },
+    ],
+  },
+  {
+    slug: 'night-freight', name: 'Night Freight', about: 'Fly the last train through the night', fewest: 1, seats: 4, latecomers: true, hash: 'engine', thing: 'engine', prop: 'whistle', art: nightFreight, focus: '45%',
+    together: 'delivered everything',
+    options: [
+      { id: 'level', name: 'Timetable', values: [{ value: 'milk', name: 'Milk run (easy)' }, { value: 'mail', name: 'Night mail (medium)' }, { value: 'redeye', name: 'Red-eye (hard)' }], usual: 'milk' },
+      { id: 'from', name: 'From', values: [{ value: '1', name: 'Yard' }, { value: '2', name: 'Orchard' }, { value: '3', name: 'Tidewater' }, { value: '4', name: 'Main Line' }], usual: '1' },
     ],
   },
   {

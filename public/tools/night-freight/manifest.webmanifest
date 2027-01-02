@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Plokmin Night Freight",
+  "short_name": "Night Freight",
+  "description": "A side-scrolling shooter with a small engine, a sky full of trouble, and parcels you can open or deliver.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e0e11",
+  "theme_color": "#14122b",
+  "icons": [
+    { "src": "../../icons/night-freight.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "../../icons/night-freight-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../../icons/night-freight-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
