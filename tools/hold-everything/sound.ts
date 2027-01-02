@@ -26,6 +26,13 @@ const SAYS = {
 export type Says = keyof typeof SAYS;
 export const say = (what: Says): void => void SAYS[what]();
 
+/** Everybody holds their breath: each number a little lower, and louder. */
+export function sayCount(n: number): void {
+  const f = 330 + 55 * n;
+  tone(f, f * 0.98, 0.2, 0.26 - 0.03 * n, 'triangle');
+  noise(2600, 0.03, 0.4);
+}
+
 let lastBump = 0;
 export function sayCue(what: Happening): void {
   if (what.kind === 'done') return say(what.ok ? 'ding' : 'lost');

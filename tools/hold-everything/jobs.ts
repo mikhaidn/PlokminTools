@@ -1,7 +1,7 @@
 /** The jobs. In each, an egg is about to touch something hot, and a few lines can prevent it. Pure: a job, a level and a seed are all a phone needs to show the same one. */
 import { Mount, type Pose, type Rail, type Spot } from './world.ts';
 
-export const JOBS = ['bridge', 'roof', 'table', 'catch', 'hook', 'stand', 'hill', 'fall'] as const;
+export const JOBS = ['bridge', 'roof', 'table', 'catch', 'half', 'belt', 'stand', 'hill', 'twins', 'melon', 'hook', 'fall', 'draught', 'boat'] as const;
 export type JobId = (typeof JOBS)[number];
 
 /** Half as thick as a line is. */
@@ -23,6 +23,8 @@ export interface Stone extends Spot {
   at: number;
   r: number;
 }
+/** Larger than this, it isn't a hailstone. It is a melon. */
+export const MELON = 0.6;
 
 /** One job, as it is this time. */
 export interface Setup {
@@ -41,6 +43,10 @@ export interface Setup {
   hail: Stone[];
   /** Slows down whatever falls through it. */
   air: boolean;
+  /** How fast the air goes, to the right, at any time. */
+  wind: ((t: number) => number) | null;
+  /** Lines float in the soup. */
+  floats: boolean;
   /** How long all lines may be together, for one person. */
   ink: number;
   /** Where the hot part is, if it moves: for whoever draws it. */
@@ -136,23 +142,66 @@ const MAKE: Record<JobId, (much: number, roll: () => number) => Partial<Setup> &
     const deep = 20 + 4 * much;
     return { rails: [ground(-FAR, deep, FAR, deep, { hot: true })], eggs: [egg(0, -4)], ink: 18, seconds: 10, air: true };
   },
+  // Each on a shelf of its own, and both shelves are on their way out.
+  twins: (much, roll) => {
+    const shelf = (side: number, y: number, from: number) => new Mount((t) => ({ x: side * (2.5 + 9 * ease((t - from) / (2.6 / much))), y, a: 0 }));
+    const [left, right] = [shelf(-1, -3.4 - roll() * 0.9, 0.6), shelf(1, -2.9 - roll() * 1.6, 1.3 + roll() * 0.8)];
+    const on = (mount: Mount) => rail(-0.9, 0, 0.9, 0, { mount, grip: 0.5 });
+    return { rails: [stove(), on(left), on(right)], mounts: [left, right], eggs: [left, right].map((m) => egg(m.look(0).x, m.look(0).y - 0.64)), ink: 19, seconds: 8 };
+  },
+  // The whole box, one after the other.
+  half: (much, roll) => {
+    const wide = 2.2 + 0.9 * much;
+    return { rails: [stove()], eggs: Array.from({ length: 6 }, (_, i) => egg((((i * 5) % 6) / 2.5 - 1) * wide + (roll() - 0.5) * 0.8, -12, { at: 0.5 + i * (1.05 - 0.2 * much), vy: 2, a: roll() * 6 })), need: 5, ink: 15, seconds: 9 };
+  },
+  // It is carried along, and then it isn't.
+  belt: (much, roll) => {
+    const end = 0.9 + roll() * 0.8;
+    const y = -3.1 - roll() * 0.9;
+    return { rails: [stove(), rail(-4.7, y, end, y, { r: 0.24, belt: 1.5 + 1.6 * much }), rail(-3.6, 0, -3.6, y + 0.4), rail(end - 1.2, 0, end - 1.2, y + 0.4)], eggs: [egg(-3.9, y - 0.75)], ink: 11, seconds: 8 };
+  },
+  // It was on the top shelf.
+  melon: (much, roll) => {
+    const [y, r] = [-2.9 - roll() * 0.4, 0.62 + 0.22 * much];
+    const top = y - 2.2 - 1.3 * much;
+    const [from, to] = [{ x: -5.6, y: top }, { x: -2.3, y }];
+    const long = Math.hypot(to.x - from.x, to.y - from.y);
+    const off = r + 0.16;
+    return {
+      rails: [stove(), rail(from.x, from.y, to.x, to.y), rail(to.x, to.y, 3.3, y), rail(-1.8, 0, -1.8, y + 0.3), rail(2.6, 0, 2.6, y + 0.3)],
+      hail: [{ at: 0, x: -4.5 + (off * (to.y - from.y)) / long, y: top + ((to.y - from.y) * 1.1) / 3.3 - (off * 3.3) / long, r }],
+      eggs: [egg(1.3 + roll() * 0.8, y - 0.64)], ink: 13, seconds: 8,
+    };
+  },
+  // Somebody has opened a window.
+  draught: (much, roll) => {
+    const y = -3.6 - roll() * 1.2;
+    return { rails: [stove(), rail(-1.3, y, 1.3, y)], eggs: [egg(0, y - 0.64)], ink: 14, seconds: 9, wind: (t) => 7.5 * much * ease((t - 0.8) / 0.8) * (0.72 + 0.28 * Math.sin(t * 2.3)) };
+  },
+  // It can't swim.
+  boat: (much) => {
+    const sea = new Mount((t) => ({ x: 0, y: -2.2 + 0.22 * much * Math.sin(1.7 * t), a: 0.1 * much * ease(t / 2.5) * Math.sin(1.25 * t) }));
+    return { rails: [ground(-FAR, 0, FAR, 0), rail(-FAR, 0, FAR, 0, { mount: sea, r: 0.02, hot: true, wet: true })], mounts: [sea], eggs: [egg(0, -4.7)], ink: 20, seconds: 10, floats: true };
+  },
 };
 
 const turned = (s: Spot): Spot => ({ x: -s.x, y: s.y });
 
-/** `flip` is part of the seed, and turns everything round but the sky. */
+/** `flip` is part of the seed, and turns everything round. */
 export function setUp(id: JobId, level: number, seed: number, trouble = 1): Setup {
   const roll = dice(seed);
   const flip = id !== 'hill' && roll() < 0.5;
   const made = MAKE[id](roughness(level) * trouble, roll);
-  const full: Setup = { id, level, seed, flip, mounts: [], need: made.eggs.length, hail: [], air: false, tide: null, ...made };
+  const full: Setup = { id, level, seed, flip, mounts: [], need: made.eggs.length, hail: [], air: false, wind: null, floats: false, tide: null, ...made };
   if (!flip) return full;
   const mounts = full.mounts.map((m) => new Mount((t) => mirror(m.look(t))));
   return {
     ...full, mounts, tide: full.tide && mounts[full.mounts.indexOf(full.tide)]!,
     // A rail of the ground has its top on the left, so it has to go the other way too.
-    rails: full.rails.map((r) => ({ ...r, a: turned(r.ground ? r.b : r.a), b: turned(r.ground ? r.a : r.b), ...(r.mount ? { mount: mounts[full.mounts.indexOf(r.mount)]! } : {}) })),
+    rails: full.rails.map((r) => ({ ...r, a: turned(r.ground ? r.b : r.a), b: turned(r.ground ? r.a : r.b), ...(r.belt ? { belt: -r.belt } : {}), ...(r.mount ? { mount: mounts[full.mounts.indexOf(r.mount)]! } : {}) })),
     eggs: full.eggs.map((e) => ({ ...e, x: -e.x, vx: -e.vx, a: -e.a })),
+    hail: full.hail.map((h) => ({ ...h, x: -h.x })),
+    wind: full.wind && ((t) => -full.wind!(t)),
   };
 }
 const mirror = (p: Pose): Pose => ({ x: -p.x, y: p.y, a: -p.a });

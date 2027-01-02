@@ -36,6 +36,7 @@ export class Walls {
         return { ax: x + c * a.x - s * a.y, ay: y + s * a.x + c * a.y, bx: x + c * b.x - s * b.y, by: y + s * b.x + c * b.y, r, ground };
       });
     this.eggs = setup.eggs.filter((e) => !e.at).flatMap((e) => EGG.map((b) => ({ x: e.x + Math.cos(e.a) * b.x - Math.sin(e.a) * b.y, y: e.y + Math.sin(e.a) * b.x + Math.cos(e.a) * b.y, r: b.r })));
+    for (const h of setup.hail) if (!h.at) this.eggs.push(h);
   }
 
   /** The nearest place a line can be, or null when there is none nearby. */

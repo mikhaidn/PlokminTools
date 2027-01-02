@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ideaFor } from './cook.ts';
 import { DIALS, feelText, readFeel, USUAL } from './feel.ts';
-import { dice, JOBS, setUp } from './jobs.ts';
+import { dice, JOBS, setUp, type JobId } from './jobs.ts';
 import { lengthOf } from './line.ts';
 import { readKept } from './settings.ts';
-import { agenda, CARTON, JOBS_A_DAY, Shift, TRIES, type Phase, type ShiftSettings } from './shift.ts';
+import { agenda, CARTON, COUNT, JOBS_A_DAY, SET, Shift, TRIES, type Phase, type ShiftSettings } from './shift.ts';
 import { awards, ending, JOB_TEXT, tallyText, verdict } from './text.ts';
 import { pieces, readFromPad, readToPad, type PadView } from './wire.ts';
 
@@ -40,7 +40,33 @@ describe('a session', () => {
     for (let i = 0; i < 20; i++) {
       const jobs = agenda(dice(i));
       expect(new Set(jobs).size).toBe(JOBS_A_DAY);
-      expect(['hook', 'fall']).toContain(jobs.at(-1));
+      expect(['hook', 'fall', 'draught', 'boat']).toContain(jobs.at(-1));
+    }
+  });
+  it('brings what they haven’t had, until they have had everything', () => {
+    let seen: JobId[] = [];
+    for (let i = 0; i < 2; i++) {
+      const jobs = agenda(dice(i), seen);
+      // Six easy ones and four of each other kind, so twice nothing comes again.
+      expect(jobs.filter((j) => seen.includes(j))).toEqual([]);
+      seen = [...seen, ...jobs];
+    }
+    expect(agenda(dice(9), seen).slice(0, 3).sort()).toEqual(seen.slice(0, 3).sort());
+  });
+  it('counts down before anything falls, and not at all for whoever can’t wait', () => {
+    for (const [count, expected] of [[3, [3, 2, 1]], [0, []]] as const) {
+      const heard: number[] = [];
+      const shift = new Shift({ feel: { ...USUAL, count } }, { counted: (n) => heard.push(n) }, dice(4));
+      shift.enter(0);
+      shift.begin();
+      while (shift.phase !== 'draw') shift.step(16);
+      shift.put(0, [0, -9, 1, -9], true);
+      while ((shift.phase as Phase) !== 'set') shift.step(16);
+      let ms = 0;
+      for (; (shift.phase as Phase) === 'set'; ms += 16) shift.step(16);
+      expect(heard).toEqual(expected);
+      expect(ms).toBeGreaterThanOrEqual(count ? 3 * COUNT : SET);
+      expect(ms).toBeLessThan(count ? 3 * COUNT + 400 : SET + 400);
     }
   });
   it('waits for everybody, and then goes on by itself', () => {
@@ -177,7 +203,8 @@ describe('between the big screen and a phone', () => {
 
 describe('what is remembered', () => {
   it('takes whatever was kept', () => {
-    expect(readKept(null)).toEqual({ feel: '', people: 1, job: 'bridge', level: 2, best: null });
+    expect(readKept(null)).toEqual({ feel: '', people: 1, job: 'bridge', level: 2, best: null, seen: [] });
+    expect(readKept('{"seen":["boat","x","roof"]}').seen).toEqual(['boat', 'roof']);
     expect(readKept('{"people":9,"job":"x","best":{"jobs":99}}')).toEqual(readKept('nonsense'));
     expect(readKept('{"people":3,"best":{"jobs":4,"eggs":0}}')).toMatchObject({ people: 3, best: { jobs: 4, eggs: 0 } });
   });

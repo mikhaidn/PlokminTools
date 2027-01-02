@@ -11,9 +11,9 @@ import { keepPicture } from './keep.ts';
 import { Pen, Walls } from './line.ts';
 import { lookAt } from './look.ts';
 import { TUNE } from './music.ts';
-import { feelOf, keep, LEVELS, load, MOST_PEOPLE, withFeel } from './settings.ts';
+import { feelOf, keep, LEVELS, load, MOST_PEOPLE, withFeel, withSeen } from './settings.ts';
 import { Shift } from './shift.ts';
-import { say, sayCue, squeak } from './sound.ts';
+import { say, sayCount, sayCue, squeak } from './sound.ts';
 import { awards, eggsLeft, ending, JOB_TEXT, tallyText, verdict } from './text.ts';
 import { View } from './view.ts';
 import type { Spot } from './world.ts';
@@ -50,13 +50,17 @@ export function startSolo(): void {
   let moved = 0;
 
   function start(practice?: JobId): void {
-    shift = new Shift({ feel, ...(practice ? { practice, level: kept.level } : {}) }, {
+    shift = new Shift({ feel, seen: kept.seen, ...(practice ? { practice, level: kept.level } : {}) }, {
       began: (phase) => {
         const s = shift!;
         fingers.clear();
         scratch(0);
         if (phase === 'look') {
           say('card');
+          if (!s.practice) {
+            kept = withSeen(kept, s.setup.id);
+            save();
+          }
           news.textContent = `${JOB_TEXT[s.setup.id].name}. ${JOB_TEXT[s.setup.id].brief}`;
         } else if (phase === 'draw') {
           say('draw');
@@ -68,6 +72,7 @@ export function startSolo(): void {
         else if (phase === 'over') end();
       },
       cue: sayCue,
+      counted: sayCount,
     });
     for (let seat = 0; seat < (practice ? 1 : kept.people); seat++) shift.enter(seat);
     // Nobody at this screen has to be quick before they have seen it.

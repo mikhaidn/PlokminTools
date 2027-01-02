@@ -33,6 +33,22 @@ const IDEAS: Record<JobId, (s: Setup) => Spot[][]> = {
     const { x, y } = s.eggs[0]!;
     return [arc(x, y - 0.4, 4, Math.PI + 0.3, 2 * Math.PI - 0.3, 3.6), [p(x - 2.6, y - 3), p(x - 0.8, y), p(x - 0.5, y + 0.7), p(x + 0.5, y + 0.7), p(x + 0.8, y), p(x + 2.6, y - 3)]];
   },
+  twins: (s) => s.eggs.flatMap(({ x, y }) => [[p(x - 0.95, y + 1.1), p(x - 0.8, y + 1.75), p(x + 0.8, y + 1.75), p(x + 0.95, y + 1.1)], [p(x - 0.7, y + 1.9), p(x - 1.1, -0.2)], [p(x + 0.7, y + 1.9), p(x + 1.1, -0.2)]]),
+  half: () => [[p(-4.7, -3.4), p(-3.6, -0.25), p(3.6, -0.25), p(4.7, -3.4)]],
+  belt: (s) => {
+    const { x, y } = s.rails[1]!.b;
+    return [[p(x + 0.5, y + 1.2), p(x + 0.5, -0.25), p(4.6, -0.25), p(4.8, y - 0.6)]];
+  },
+  melon: (s) => {
+    const { x, y } = s.eggs[0]!;
+    // Up, over, and a strut against the stove.
+    return [[p(x - 3.1, y + 0.3), p(x - 0.9, y - 1), p(x + 0.7, y - 1), p(4.8, -0.2)]];
+  },
+  draught: (s) => {
+    const { y } = s.eggs[0]!;
+    return [[p(0, y - 0.85), p(-0.8, y - 0.7), p(-1.75, y + 0.4), p(-1.7, y + 1.1), p(1.7, y + 1.1), p(1.75, y + 0.4), p(0.8, y - 0.7), p(0, y - 0.85)]];
+  },
+  boat: () => [[p(-3, -2.35), p(3, -2.35)], [p(-2.6, -2.5), p(-1, -3.9), p(-0.6, -3.35), p(0.6, -3.35), p(1, -3.9), p(2.6, -2.5)], [p(-2.5, -2), p(2.5, -2)]],
 };
 const around = (s: Spot, flip: boolean): Spot => (flip ? p(-s.x, s.y) : s);
 

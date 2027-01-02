@@ -2,7 +2,7 @@
 import type { Feel } from './feel.ts';
 import { dice, EGG, type Setup } from './jobs.ts';
 import { beadsOf, gap, join, lengthOf, SHORTEST, type Joint, type Line } from './line.ts';
-import { Body, FRAME, World, type Kind, type Spot } from './world.ts';
+import { Body, FRAME, World, type Kind, type Rail, type Spot } from './world.ts';
 
 /** Something that moved, and where it was in every frame: x, y and a, one after the other. */
 export interface Actor {
@@ -50,11 +50,15 @@ const ACROSS = 0.3;
 /** Loads count from here on, so that it isn't only about who was under the egg when it dropped. */
 const HAIL_WEIGHT = 2.2;
 
+/** What soup carries, and how it slows things down, for each unit of a line that is under. */
+const LIFT = 1;
+const THICK = 1.1;
+
 /** Everything that catches the wind, as seen from where the wind comes from: each strip counts once. */
-function drag(body: Body, dt: number, seen: Float64Array): void {
-  const v = Math.hypot(body.vx, body.vy);
+function drag(body: Body, dt: number, seen: Float64Array, wind: number): void {
+  const v = Math.hypot(body.vx - wind, body.vy);
   if (v < 0.05) return;
-  const [ux, uy] = [body.vx / v, body.vy / v];
+  const [ux, uy] = [(body.vx - wind) / v, body.vy / v];
   const strips = seen.length;
   const wide = ACROSS;
   seen.fill(-Infinity);
@@ -69,7 +73,7 @@ function drag(body: Body, dt: number, seen: Float64Array): void {
     const across = (s - (strips >> 1) + 0.5) * wide;
     const ahead = seen[s]!;
     const [px, py] = [ahead * ux - across * uy, ahead * uy + across * ux];
-    const [vx, vy] = [body.vx - body.w * py, body.vy + body.w * px];
+    const [vx, vy] = [body.vx - wind - body.w * py, body.vy + body.w * px];
     const fast = Math.hypot(vx, vy);
     const f = -AIR * wide * fast * dt;
     const [jx, jy] = [f * vx, f * vy];
@@ -79,6 +83,27 @@ function drag(body: Body, dt: number, seen: Float64Array): void {
   }
   body.w *= 1 - 0.6 * dt;
 }
+
+/** What is under is pushed up, wherever it is under. */
+function float(body: Body, dt: number, gravity: number, each: number, level: (x: number) => number): void {
+  for (let i = 0; i < body.size; i++) {
+    const [x, y, r] = [body.wx[i]!, body.wy[i]!, body.r[i]!];
+    const under = Math.min(1, Math.max(0, (y - level(x)) / (2 * r) + 0.5));
+    if (!under) continue;
+    const [px, py] = [x - body.x, y - body.y];
+    const jx = -THICK * each * under * (body.vx - body.w * py) * dt;
+    const jy = -each * under * (LIFT * gravity + THICK * (body.vy + body.w * px)) * dt;
+    body.vx += jx * body.im;
+    body.vy += jy * body.im;
+    body.w += (px * jy - py * jx) * body.ii;
+  }
+}
+/** Where the surface of something wet is. */
+export const surface = ({ a, mount }: Rail, t: number | null) => {
+  const m = (t === null ? mount?.pose : mount?.look(t)) ?? { x: 0, y: 0, a: 0 };
+  const slope = Math.tan(m.a);
+  return (x: number): number => a.y + m.y + slope * (x - m.x);
+};
 
 /** Goes frame by frame, so that whoever draws something meanwhile can stop in between. */
 export function* playOut(setup: Setup, lines: readonly Line[], feel: Feel): Generator<void, Take> {
@@ -119,7 +144,10 @@ export function* playOut(setup: Setup, lines: readonly Line[], feel: Feel): Gene
     if (force > 1.8) happened.push({ at: frame, kind: 'bump', force, x, y, who: body.kind, on: on instanceof Body ? on.kind : 'rail' });
   };
   const strips = new Float64Array(80);
-  if (setup.air) world.blow = (body, dt) => drag(body, dt, strips);
+  const { wind } = setup;
+  if (setup.air || wind) world.blow = (body, dt) => drag(body, dt, strips, wind?.(world.t) ?? 0);
+  const soup = setup.rails.find((r) => r.wet);
+  if (setup.floats && soup) world.blow = (body, dt) => body.kind === 'line' && float(body, dt, feel.gravity, body.mass / feel.weight / body.size, surface(soup, null));
 
   let decided = -1;
   let ok = false;
@@ -143,7 +171,7 @@ export function* playOut(setup: Setup, lines: readonly Line[], feel: Feel): Gene
     while (hail.length && hail[0]!.at <= frame * FRAME) {
       const h = hail.shift()!;
       const body = new Body('hail', [{ x: h.x, y: h.y, r: h.r }], HAIL_WEIGHT * Math.PI * h.r * h.r, 0.6, 0.25);
-      body.vy = 4;
+      if (h.at) body.vy = 4;
       put(body, frame, h.r);
     }
     // Rails on a mount that is waiting for its time stand still.

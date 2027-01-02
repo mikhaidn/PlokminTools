@@ -11,6 +11,12 @@ export const JOB_TEXT: Readonly<globalThis.Record<JobId, { name: string; brief: 
   stand: { name: 'Soup’s up', brief: 'The soup rises to the dashes. Hold the egg higher than that.', short: 'Hold it above the dashes.' },
   hill: { name: 'Buttered stairs', brief: 'There is no staying up here. Wrap it up well.', short: 'Wrap it up well.' },
   fall: { name: 'A long way down', brief: 'There is nothing to stand on. Slow it down, and keep it in.', short: 'Slow it down, keep it in.' },
+  twins: { name: 'Two at once', brief: 'Both shelves are on their way out. Hold both eggs.', short: 'Hold both of them.' },
+  half: { name: 'Half a dozen', brief: 'Six eggs, off the top shelf. One may break.', short: 'Catch five of the six.' },
+  belt: { name: 'Last orders', brief: 'It goes wherever the belt goes, and the belt goes off the end.', short: 'Mind the end of the belt.' },
+  melon: { name: 'Mind the melon', brief: 'The melon was on the top shelf. Keep the egg on the lower one.', short: 'Don’t let it be knocked off.' },
+  draught: { name: 'Who left that open?', brief: 'There is a gust coming, and the shelf is narrow. Tie it down.', short: 'Tie it down.' },
+  boat: { name: 'Gravy boat', brief: 'Eggs can’t swim. Lines can.', short: 'Build it a boat.' },
 };
 
 const SAVED = ['Held!', 'Not a crack', 'That’ll hold', 'Solid', 'As planned', 'Obviously', 'Look at that'];
@@ -23,7 +29,7 @@ const pick = (from: readonly string[], n: number) => from[((n % from.length) + f
 export function verdict(shift: Shift): string {
   const take = shift.take!;
   const n = take.setup.seed + shift.turn;
-  if (!take.ok) return take.setup.id === 'stand' || take.setup.id === 'hook' ? pick(['Poached', 'Soft-boiled', 'Three minutes, please'], n) : pick(take.decided < 110 ? LOST_SOON : LOST, n);
+  if (!take.ok) return take.setup.rails.some((r) => r.wet) ? pick(['Poached', 'Soft-boiled', 'Three minutes, please'], n) : pick(take.decided < 110 ? LOST_SOON : LOST, n);
   // Something broke, or came down, and it still worked.
   return pick(take.happened.some((h) => h.kind === 'fried') || take.happened.filter((h) => h.kind === 'bump').length > 24 ? SAVED_LUCKY : SAVED, n);
 }

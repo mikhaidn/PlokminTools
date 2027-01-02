@@ -15,7 +15,10 @@ export const TRIES = 3;
 
 /** In ms. */
 export const LOOK = { first: 4200, again: 1900 };
+/** At least, for the glue. */
 export const SET = 750;
+/** For each number of the countdown. */
+export const COUNT = 700;
 export const TALLY = { ok: 2600, lost: 2300 };
 /** Everybody has lifted their finger for this long, so they mean it. */
 export const SURE = 1100;
@@ -25,9 +28,9 @@ export const GRACE = 350;
 const BEFORE = 16;
 const HOLD = 170;
 
-const EASY: readonly JobId[] = ['bridge', 'roof', 'table', 'catch'];
-const HARDER: readonly JobId[] = ['hill', 'stand'];
-const LAST: readonly JobId[] = ['hook', 'fall'];
+const EASY: readonly JobId[] = ['bridge', 'roof', 'table', 'catch', 'half', 'belt'];
+const HARDER: readonly JobId[] = ['hill', 'stand', 'twins', 'melon'];
+const LAST: readonly JobId[] = ['hook', 'fall', 'draught', 'boat'];
 function shuffled<T>(from: readonly T[], roll: () => number): T[] {
   const list = [...from];
   for (let i = list.length - 1; i > 0; i--) {
@@ -37,7 +40,14 @@ function shuffled<T>(from: readonly T[], roll: () => number): T[] {
   return list;
 }
 /** Three that explain themselves, two that don't, and one to finish on. */
-export const agenda = (roll: () => number): JobId[] => [...shuffled(EASY, roll).slice(0, 3), ...shuffled(HARDER, roll), shuffled(LAST, roll)[0]!];
+export function agenda(roll: () => number, seen: readonly JobId[] = []): JobId[] {
+  // Whatever they haven't had, or else had longest ago.
+  const some = (from: readonly JobId[], many: number) => shuffled(from, roll).sort((a, b) => seen.lastIndexOf(a) - seen.lastIndexOf(b)).slice(0, many);
+  return [...shuffled(some(EASY, 3), roll), ...shuffled(some(HARDER, 2), roll), ...some(LAST, 1)];
+}
+
+/** Which number it is, `at` ms after everybody has let go. 0 when there is none. */
+export const countAt = (at: number, from: number): number => Math.max(0, from - Math.floor(at / COUNT));
 
 export interface Drawn {
   line: Line;
@@ -71,11 +81,15 @@ export interface ShiftSettings {
   practice?: JobId;
   /** How rough it is then, from 1 to 6. */
   level?: number;
+  /** What these people have had lately, the last one last. */
+  seen?: readonly JobId[];
 }
 export interface Watcher {
   began?(phase: Phase): void;
   /** Something happens on the screen, now. */
   cue?(what: Happening): void;
+  /** 3, 2, 1. */
+  counted?(n: number): void;
 }
 
 export class Shift {
@@ -113,7 +127,7 @@ export class Shift {
   private seed: number;
 
   constructor(readonly settings: ShiftSettings, private readonly on: Watcher = {}, private readonly roll: () => number = Math.random) {
-    this.jobs = settings.practice ? [settings.practice] : agenda(roll);
+    this.jobs = settings.practice ? [settings.practice] : agenda(roll, settings.seen);
     this.seed = Math.floor(roll() * 1e9);
     this.setup = this.make();
   }
@@ -167,6 +181,10 @@ export class Shift {
   get left(): number {
     return this.phase === 'draw' ? Math.max(0, 1 - this.at / (this.settings.feel.seconds * 1000)) : 1;
   }
+  /** What the countdown is at, or 0. */
+  get count(): number {
+    return this.phase === 'set' ? countAt(this.at, this.settings.feel.count) : 0;
+  }
   get holding(): boolean {
     return this.phase === 'draw' && !this.drawn.size && this.waits();
   }
@@ -197,7 +215,9 @@ export class Shift {
   step(ms: number): void {
     const { feel } = this.settings;
     if (this.phase === 'over' || this.holding) return;
+    const before = this.at ? this.count : 0;
     this.at += ms;
+    if (this.count && this.count !== before) this.on.counted?.(this.count);
     switch (this.phase) {
       case 'look':
         if (this.at >= (this.go > 1 || this.turn > 1 && this.practice ? LOOK.again : LOOK.first) && this.here.size) this.enterPhase('draw');
@@ -219,7 +239,7 @@ export class Shift {
           const next = this.making.next();
           if (next.done) [this.take, this.making] = [next.value, null];
         }
-        if (this.at < SET || !this.take) break;
+        if (this.at < Math.max(SET, feel.count * COUNT) || !this.take) break;
         this.frame = this.told = this.held = 0;
         this.enterPhase('roll');
         break;

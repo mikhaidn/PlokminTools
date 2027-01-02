@@ -53,6 +53,8 @@ export interface Rail {
   wet?: boolean;
   mount?: Mount;
   grip?: number;
+  /** It runs like a belt, this fast: on the top from a to b, and back below. */
+  belt?: number;
 }
 
 export type Kind = 'line' | 'egg' | 'hail';
@@ -143,6 +145,8 @@ interface Contact {
   bx: number;
   by: number;
   grip: number;
+  /** How fast what it touches runs along under it. */
+  belt: number;
   /** How fast they should be going apart. */
   aim: number;
   kn: number;
@@ -181,7 +185,7 @@ export class World {
   readonly mounts: Mount[] = [];
   t = 0;
   /** Wind and the like. Called for every body, every step, and changes its speed. */
-  blow: ((body: Body, dt: number) => void) | null = null;
+  blow: ((body: Body, dt: number) => unknown) | null = null;
   /** Every time two things meet faster than `SOFT`. */
   hit: ((hit: Hit) => void) | null = null;
   /** An egg touches something hot. */
@@ -240,6 +244,7 @@ export class World {
     c.bx = px - (b ?? m?.pose ?? { x: 0 }).x;
     c.by = py - (b ?? m?.pose ?? { y: 0 }).y;
     c.grip = grip * this.grip;
+    c.belt = (on as Rail).belt ?? 0;
     c.pn = c.pt = 0;
     const an = c.ax * ny - c.ay * nx;
     const at = c.ax * nx + c.ay * ny;
@@ -267,7 +272,7 @@ export class World {
     vx = a.vx - a.w * c.ay - (o ? o.vx - o.w * c.by : 0);
     vy = a.vy + a.w * c.ax - (o ? o.vy + o.w * c.bx : 0);
     const most = c.grip * c.pn;
-    const pt = Math.max(-most, Math.min(most, c.pt - (-vx * ny + vy * nx) * c.kt));
+    const pt = Math.max(-most, Math.min(most, c.pt - (-vx * ny + vy * nx - c.belt) * c.kt));
     this.push(c, -ny, nx, pt - c.pt);
     c.pt = pt;
   }
