@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#1f6a68" />
+    <meta name="description" content="One egg, one hot stove, one line each. Everybody draws at once, and what you draw together has to hold. A five-minute drawing game for one screen, or a TV and eight phones." />
+    <title>Hold Everything · Plokmin Tools</title>
+    <link rel="icon" href="/icons/hold-everything.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/hold-everything-192.png" />
+    <link rel="manifest" href="/tools/hold-everything/manifest.webmanifest" />
+  </head>
+  <body>
+    <!-- Everything that is played on this screen, and the big screen of the Game Lobby. Shown unless the link carries a player's code. -->
+    <div id="screen" class="app" hidden>
+      <main class="app-main stage" data-view="cover">
+        <canvas id="kitchen" aria-label="The kitchen. Draw on it."></canvas>
+        <p id="news" class="sr-only" role="status"></p>
+        <button id="pause" class="round-button" type="button" data-cmd="pause" aria-label="Pause">❚❚</button>
+
+        <section id="cover" class="cover" aria-labelledby="cover-title">
+          <a class="cover-back" href="../../">‹ All tools</a>
+          <div class="cover-head">
+            <h1 id="cover-title" class="title">Hold<br />Every&shy;thing</h1>
+            <p class="tagline">One egg. One hot stove. One line each, all at once. What you draw together has to hold.</p>
+            <svg class="cover-art" viewBox="0 0 420 300" aria-hidden="true">
+              <path d="M0 262h420v38H0z" fill="#241a19" />
+              <path d="M0 262h420" stroke="#ff5a1f" stroke-width="7" />
+              <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <g stroke="#1c1412" stroke-width="24"><path d="M72 250C92 190 120 150 168 128" /><path d="M348 250c-14-62-42-100-96-122" /><path d="M150 92c10 44 32 52 60 52s52-10 62-56" /><path d="M104 206c60-14 150-12 222 4" /></g>
+                <path stroke="#ff6a2b" stroke-width="17" d="M72 250C92 190 120 150 168 128" />
+                <path stroke="#2fc4e0" stroke-width="17" d="M348 250c-14-62-42-100-96-122" />
+                <path stroke="#62cf6a" stroke-width="17" d="M150 92c10 44 32 52 60 52s52-10 62-56" />
+                <path stroke="#f06ab8" stroke-width="17" d="M104 206c60-14 150-12 222 4" />
+              </g>
+              <path d="M211 34c16 0 30 28 30 46 0 20-13 31-30 31s-30-11-30-31c0-18 14-46 30-46z" fill="#fff6e4" stroke="#1c1412" stroke-width="5" />
+              <g fill="#fff" stroke="#1c1412" stroke-width="2.5"><circle cx="201" cy="74" r="7" /><circle cx="221" cy="74" r="7" /></g>
+              <g fill="#1c1412"><circle cx="201" cy="77" r="3" /><circle cx="221" cy="77" r="3" /></g>
+              <path d="M207 92q4-4 8 0M195 63l9 3M227 63l-9 3" fill="none" stroke="#1c1412" stroke-width="3" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div class="cover-body">
+            <div class="card">
+              <h2>Six jobs, six eggs</h2>
+              <p class="card-text">About five minutes. Lines that touch stick together, and nothing goes through anything. If the egg fries, you try that job again, with one egg less.</p>
+              <fieldset><legend>People at this screen</legend><div id="people" class="picks"></div></fieldset>
+              <p id="people-text" class="card-text card-small"></p>
+              <button class="go" type="button" data-cmd="start">Start</button>
+              <p id="best" class="card-text card-small"></p>
+            </div>
+            <div class="card">
+              <h2>Practise one</h2>
+              <div id="job" class="jobs" role="group" aria-label="Job"></div>
+              <p id="job-text" class="card-text card-small"></p>
+              <fieldset><legend>How rough</legend><div id="level" class="picks"></div></fieldset>
+              <button class="go go-2" type="button" data-cmd="practise">Practise</button>
+            </div>
+            <div class="cover-foot">
+              <a class="link-button" href="../lobby/">Up to eight phones and a TV: Game Lobby</a>
+              <button class="link-button" type="button" data-cmd="tune">Tune the feel</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="hold" class="sheet" aria-labelledby="hold-title" hidden>
+          <h2 id="hold-title" class="title">Holding</h2>
+          <button class="go" type="button" data-cmd="pause">Go on</button>
+          <button id="show-me" class="link-button" type="button" data-cmd="show-me">Show me one way</button>
+          <button class="link-button" type="button" data-cmd="tune">Tune the feel</button>
+          <button class="link-button" type="button" data-cmd="again">Start over</button>
+          <button class="link-button" type="button" data-cmd="quit">Back to the cover</button>
+        </section>
+
+        <section id="end" class="end" aria-labelledby="end-title" hidden>
+          <div id="fridge" class="fridge"></div>
+          <div class="end-says">
+            <h2 id="end-title" class="title"></h2>
+            <p id="end-text"></p>
+            <ul id="awards" class="awards"></ul>
+            <div class="end-buttons">
+              <button class="go" type="button" data-cmd="again">Once more</button>
+              <button class="link-button" type="button" data-cmd="keep">Keep the picture</button>
+              <button class="link-button" type="button" data-cmd="quit">Back to the cover</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="tune" class="tune" aria-labelledby="tune-title" hidden>
+          <header>
+            <h2 id="tune-title">Tune the feel</h2>
+            <button class="btn btn-sm" type="button" data-cmd="tune">Done</button>
+          </header>
+          <p class="muted">Everything goes for the next line, and stays in this browser, also for the Game Lobby.</p>
+          <div id="dials" class="dials"></div>
+          <form class="row" data-cmd="feel">
+            <input id="feel-text" class="input" type="text" aria-label="Feel as text" placeholder="ink=1.2 glue=0.8" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            <button class="btn" type="submit">Use</button>
+          </form>
+          <div class="row">
+            <button class="btn" type="button" data-cmd="copy-feel">Copy as text</button>
+            <button class="btn" type="button" data-cmd="usual">Back to usual</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- A player's phone in the Game Lobby. -->
+    <main id="player" class="phone" data-step="join" hidden>
+      <p id="player-link" class="phone-link" role="status">Not joined yet</p>
+      <section class="phone-step" data-for="join">
+        <h1>Hold Everything</h1>
+        <p>One line each, all at once.</p>
+        <form class="stack" data-cmd="join">
+          <label for="player-name">Your name</label>
+          <input id="player-name" class="input input-lg" type="text" autocomplete="given-name" autocapitalize="words" enterkeyhint="go" />
+          <button class="btn btn-primary phone-main" type="submit">Join</button>
+        </form>
+        <button id="player-back" class="btn" type="button" data-cmd="rejoin" hidden></button>
+      </section>
+      <section class="phone-step" data-for="full">
+        <h1>All eight places are taken</h1>
+        <p>You’re in as soon as somebody leaves. Keep this page open.</p>
+      </section>
+      <section class="phone-step" data-for="moved">
+        <h1>You’re playing in another tab</h1>
+        <p>This one has let go of your place.</p>
+        <button class="btn btn-primary phone-main" type="button" data-cmd="play-here">Play here instead</button>
+      </section>
+      <section class="phone-step pad" data-for="play">
+        <div class="pad-says">
+          <h1 id="pad-title"></h1>
+          <p id="pad-text" role="status"></p>
+        </div>
+        <div class="pad-time" aria-hidden="true"><div id="pad-time"></div></div>
+        <canvas id="pad" aria-label="The job. Draw on it."></canvas>
+        <div id="pad-picture" class="fridge" hidden></div>
+        <button id="pad-keep" class="go" type="button" data-cmd="keep" hidden>Keep the picture</button>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
