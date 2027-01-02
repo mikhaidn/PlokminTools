@@ -13,6 +13,15 @@ const WAYS: Readonly<Record<string, readonly [number, number]>> = {
 /** The engine closes this much of the way to the mouse in a tick. */
 const CHASE = 0.42;
 
+/** A button that works as soon as it is touched. The click that follows is the same touch, so only one from the keyboard goes on to its command. */
+export function atOnce(button: HTMLButtonElement, run: () => void): void {
+  button.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    run();
+  });
+  button.addEventListener('click', (e) => e.detail > 0 && e.stopPropagation());
+}
+
 /** Counts how far fingers go, whichever they are and wherever they started. A second finger opens. */
 export class Drags {
   x = 0;

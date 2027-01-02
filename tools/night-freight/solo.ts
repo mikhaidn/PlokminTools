@@ -5,7 +5,7 @@ import { toggleMute, unlockSound } from '../../src/motion/synth.ts';
 import { handheld } from '../../src/motion/touch.ts';
 import { $, h } from '../../src/shared/dom.ts';
 import { installPalette } from '../../src/shared/palette.ts';
-import { SoloHand } from './hand.ts';
+import { atOnce, SoloHand } from './hand.ts';
 import { TUNE } from './music.ts';
 import { pilot } from './pilot.ts';
 import { KEPT_KEY, LEAST, MOST, reached, read, scored, type Kept } from './progress.ts';
@@ -89,7 +89,7 @@ export function startSolo(): void {
         if (n > kept.open[kept.level]) throw new Error(`You haven’t been to ${STAGES[n - 1]!.name} yet`);
         start(n - 1);
       } },
-      { id: 'open', title: 'Open your parcels', enabled: () => mode === 'play', run: () => hand.open() },
+      { id: 'unpack', title: 'Open your parcels', enabled: () => mode === 'play', run: () => hand.open() },
       { id: 'pause', title: 'Pause', enabled: () => mode === 'play', run: hold },
       { id: 'leave', title: 'Give up this run', enabled: () => mode === 'held', run: leave },
       { id: 'timetable', title: 'How hard it is', args: `<${LEVEL_IDS.join(' | ')}>`, run: (a) => {
@@ -114,7 +114,7 @@ export function startSolo(): void {
       when: (c) => (c === 'playing') === (mode === 'play'),
       keymap: [
         { key: 'escape', run: 'pause', when: 'playing' },
-        { key: 'space', run: 'open', when: 'playing' },
+        { key: 'space', run: 'unpack', when: 'playing' },
         { key: 'enter', run: 'start', when: 'idle' },
       ],
     },
@@ -129,12 +129,7 @@ export function startSolo(): void {
     },
     gone: () => hold(),
   });
-  // At once, and without a click that waits for the finger to lift.
-  openButton.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    hand.open();
-  });
-  openButton.addEventListener('click', (e) => e.detail === 0 && hand.open());
+  atOnce(openButton, () => hand.open());
 
   // ---------- Words and numbers ----------
 

@@ -31,7 +31,7 @@ Held upright, a phone has the picture at the top and the rest is for the thumb. 
 
 **Together.** Spare engines are shared. When there are none left, whoever is off the rails comes back after ten seconds, as long as somebody is still flying. Whoever comes in late flies at once.
 
-`stop <1-4>` starts from a stop, `timetable <milk | mail | redeye>` changes how hard it is, `reach <0.6-2.4>` how far a finger goes, and `unlock` opens every stop.
+`unpack` opens your parcels, `stop <1-4>` starts from a stop, `timetable <milk | mail | redeye>` changes how hard it is, `reach <0.6-2.4>` how far a finger goes, and `unlock` opens every stop.
 
 ## How it fits together
 

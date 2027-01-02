@@ -1,7 +1,7 @@
 /** A phone in the lobby: all of it is a trackpad for an engine on the big screen, apart from one button. */
 import { startPlayer } from '../../src/motion/player.ts';
 import { $, h } from '../../src/shared/dom.ts';
-import { Drags } from './hand.ts';
+import { atOnce, Drags } from './hand.ts';
 import { KEPT_KEY, LEAST, MOST, read } from './progress.ts';
 import { giftFor, MOST_PARCELS, MS_PER_TICK, STICK_SPEED, TICKS } from './rules.ts';
 import { GIFTS, openText, spareText } from './text.ts';
@@ -45,7 +45,7 @@ export function startPhone(secret: string): void {
       if (m.pressed('a') || m.pressed('x') || m.pressed('rb')) open();
       return true;
     },
-    commands: [{ id: 'open', title: 'Open your parcels', run: open }],
+    commands: [{ id: 'unpack', title: 'Open your parcels', run: open }],
     linked: (seat) => {
       seated = seat !== null;
       sent = '';
@@ -59,11 +59,7 @@ export function startPhone(secret: string): void {
     },
   });
 
-  button.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    open();
-  });
-  button.addEventListener('click', (e) => e.detail === 0 && open());
+  atOnce(button, open);
   $('#own-pips').append(...Array.from({ length: MOST_PARCELS }, () => h('i')));
   Object.assign(slider, { min: LEAST, max: MOST, step: 0.1, value: reach });
   slider.addEventListener('input', () => {
