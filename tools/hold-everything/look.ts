@@ -34,5 +34,6 @@ export function lookAt(shift: Shift, who: Who, time: number): Look {
       ...(decided ? { verdict: { title: verdict(shift), text: tallyText(shift), ok: take.ok } } : {}),
     },
     ...(phase === 'draw' && !shift.waits() ? { shout: 'Draw!' } : {}),
+    count: shift.count,
   };
 }

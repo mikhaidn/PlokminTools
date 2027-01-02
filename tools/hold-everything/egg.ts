@@ -114,6 +114,40 @@ export function drawEgg(ctx: Ctx, x: number, y: number, a: number, mood: Mood): 
   ctx.restore();
 }
 
+export function drawMelon(ctx: Ctx, x: number, y: number, a: number, r: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, TAU);
+  ctx.fillStyle = '#4f9a4a';
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.rotate(a);
+  ctx.strokeStyle = '#2b6634';
+  ctx.lineWidth = r * 0.2;
+  for (const bend of [-0.85, -0.4, 0.05, 0.5, 0.95]) {
+    ctx.beginPath();
+    ctx.ellipse(0, 0, Math.abs(bend) * r, r, 0, bend < 0 ? Math.PI / 2 : -Math.PI / 2, bend < 0 ? Math.PI * 1.5 : Math.PI / 2);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#c9b06a';
+  ctx.beginPath();
+  ctx.arc(0, -r * 0.92, r * 0.16, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = 'rgb(255 255 255 / 0.35)';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.4, -r * 0.5, r * 0.24, r * 0.13, -0.7, 0, TAU);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, TAU);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.09;
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** What is left of it. `t` is how long ago, in seconds. On its back, seen a little from above. */
 export function drawFried(ctx: Ctx, x: number, y: number, a: number, t: number, time: number, wet = false): void {
   const open = Math.min(1, t / 0.16);

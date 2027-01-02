@@ -14,6 +14,8 @@ export interface Kept {
   level: number;
   /** The most jobs anybody got done here, and with how many eggs left. */
   best: { jobs: number; eggs: number } | null;
+  /** The jobs they had lately, the last one last. */
+  seen: JobId[];
 }
 
 /** Takes whatever was kept, in whatever state. */
@@ -32,6 +34,7 @@ export function readKept(text: string | null): Kept {
     job: JOBS.find((j) => j === k.job) ?? 'bridge',
     level: count(k.level, 1, 6, 2),
     best: best && best.jobs >= 0 && best.eggs >= 0 ? best : null,
+    seen: Array.isArray(k.seen) ? JOBS.filter((j) => k.seen!.includes(j)).sort((a, b) => k.seen!.lastIndexOf(a) - k.seen!.lastIndexOf(b)) : [],
   };
 }
 /** A page in a frame may not be allowed to keep anything. Then it forgets. */
@@ -49,5 +52,6 @@ export function keep(kept: Kept): void {
     // It still goes for as long as the page is open.
   }
 }
+export const withSeen = (kept: Kept, job: JobId): Kept => ({ ...kept, seen: [...kept.seen.filter((j) => j !== job), job] });
 export const feelOf = (kept: Kept): Feel => readFeel(kept.feel);
 export const withFeel = (kept: Kept, feel: Feel): Kept => ({ ...kept, feel: feelText(feel) });

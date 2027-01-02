@@ -4,6 +4,7 @@ import { $ } from '../../src/shared/dom.ts';
 import { setUp, type Setup } from './jobs.ts';
 import { keepPicture } from './keep.ts';
 import { Pen, tidy, Walls, type Line } from './line.ts';
+import { countAt } from './shift.ts';
 import { say, squeak } from './sound.ts';
 import { View, type Drawing } from './view.ts';
 import { isPicture, readToPad, type PadView } from './wire.ts';
@@ -25,6 +26,7 @@ export function startPhone(secret: string): void {
   let walls: Walls | null = null;
   /** When the clock started, by this phone. Nobody loses time to a slow connection. */
   let began = 0;
+  let counted = 0;
   let pen: Pen | null = null;
   let finger: number | null = null;
   let n = 0;
@@ -57,8 +59,9 @@ export function startPhone(secret: string): void {
       pen = null;
       others.clear();
     }
+    began = performance.now() - next.at;
+    counted = 0;
     if (next.phase === 'draw') {
-      began = performance.now() - next.at;
       n = 0;
       if (next.on) {
         say('draw');
@@ -119,8 +122,12 @@ export function startPhone(secret: string): void {
     const lines: Drawing[] = [...others].filter(([s]) => s !== seat).map(([s, line]) => ({ line, colour: colour(s) }));
     if (pen) lines.push({ line: pen.line, colour: colour(seat), ink: finger === null ? null : pen.left });
     // What it comes to is on the big screen, so here it stays as it was drawn.
+    const since = performance.now() - began;
+    const count = now.phase === 'set' ? countAt(since, now.feel.count) : 0;
+    if (count && count !== counted) navigator.vibrate?.(25);
+    counted = count;
     const phase = now.phase === 'roll' || now.phase === 'tally' ? 'set' : now.phase;
-    view.draw({ setup, phase, at: phase === 'draw' ? performance.now() - began : 0, left: left(), take: null, frame: 0, lines, ghosts: now.ghosts, gravity: now.feel.gravity, hud: null, time, ...(phase === 'draw' && now.on ? { shout: 'Draw!' } : {}) });
+    view.draw({ setup, phase, at: phase === 'draw' || count ? since : 0, count, left: left(), take: null, frame: 0, lines, ghosts: now.ghosts, gravity: now.feel.gravity, hud: null, time, ...(phase === 'draw' && now.on ? { shout: 'Draw!' } : {}) });
     const bar = $('#pad-time');
     bar.style.transform = `scaleX(${left()})`;
     bar.classList.toggle('is-late', left() < 0.25);

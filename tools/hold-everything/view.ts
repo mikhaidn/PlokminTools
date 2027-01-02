@@ -1,10 +1,10 @@
 /** Draws a job: the kitchen, what people draw in it, and what came of it. For the big screen, for a phone, and for one screen that does both. */
 import { Sharpness } from '../../src/shared/sharpness.ts';
-import { CREAM, drawEgg, drawFried, drawPipe, drawShine, FONT, HOT, INK, IRON, letter, SHELL, SOUP, wrap, YOLK, type Mood } from './egg.ts';
-import { LINE, ZONE, type JobId, type Setup } from './jobs.ts';
+import { CREAM, drawEgg, drawFried, drawMelon, drawPipe, drawShine, FONT, HOT, INK, IRON, letter, SHELL, SOUP, wrap, YOLK, type Mood } from './egg.ts';
+import { LINE, MELON, ZONE, type JobId, type Setup } from './jobs.ts';
 import type { Line } from './line.ts';
-import type { Phase } from './shift.ts';
-import { poseAt, type Take } from './trial.ts';
+import { COUNT, type Phase } from './shift.ts';
+import { poseAt, surface, type Take } from './trial.ts';
 import type { Spot } from './world.ts';
 
 /** One colour a room, and its tiles. Nothing in a room is yellow until an egg breaks. */
@@ -17,6 +17,12 @@ const ROOMS: Readonly<Record<JobId, readonly [wall: string, band: string, band2:
   stand: ['#215a75', '#2e7391', '#18465c'],
   hill: ['#73503a', '#8d654b', '#5b3e2c'],
   fall: ['#4d5b9e', '#6373bb', '#3d4982'],
+  twins: ['#7a3b4a', '#934c5d', '#62303c'],
+  half: ['#2f5d8a', '#3f73a5', '#254b70'],
+  belt: ['#4a4f58', '#5d636e', '#3b3f47'],
+  melon: ['#7c4a72', '#95608a', '#643b5c'],
+  draught: ['#3f6e73', '#528389', '#33595d'],
+  boat: ['#5b6b3a', '#71834b', '#49562e'],
 };
 export const wallOf = (id: JobId): string => ROOMS[id][0];
 
@@ -58,6 +64,8 @@ export interface Look {
   time: number;
   /** Says this across the picture. */
   shout?: string;
+  /** What the countdown is at, or 0. */
+  count: number;
 }
 
 const TAU = Math.PI * 2;
@@ -154,6 +162,7 @@ export class View {
     if (!rolling) this.hints(look);
     this.things(look, t, rolling);
     this.water(look, see, t);
+    if (setup.wind) this.gust(look, see, t, rolling);
     if (rolling) this.aftermath(look, t);
     if (phase === 'draw') this.tips(look);
     ctx.restore();
@@ -162,6 +171,14 @@ export class View {
       const size = Math.min(box.w * 0.16, 110) * (this.calm ? 1 : 0.7 + 0.3 * pop(look.at / 200));
       ctx.globalAlpha = clamp((480 - look.at) / 160);
       letter(ctx, look.shout, box.x + box.w / 2, box.y + box.h * 0.2, size, { most: box.w * 0.9 });
+      ctx.globalAlpha = 1;
+    }
+    if (look.count) {
+      // Large, and gone again before anybody misses what is behind it.
+      const at = look.at % COUNT;
+      const size = Math.min(box.w * 0.3, box.h * 0.27, 260) * (this.calm ? 1 : 1.5 - 0.5 * pop(at / 170));
+      ctx.globalAlpha = clamp((COUNT - at) / 380);
+      letter(ctx, String(look.count), box.x + box.w / 2, box.y + box.h * 0.17 + size * 0.34, size, { fill: look.count === 1 ? HOT : CREAM });
       ctx.globalAlpha = 1;
     }
     void time;
@@ -285,19 +302,57 @@ export class View {
         ctx.stroke();
         ctx.restore();
       }
+    for (const r of cool) {
+      if (!r.belt) continue;
+      const on = look.take && (look.phase === 'roll' || look.phase === 'tally') ? t : time / 1000;
+      ctx.strokeStyle = IRON;
+      ctx.lineWidth = r.r * 1.3;
+      ctx.lineCap = 'butt';
+      ctx.setLineDash([0.16, 0.44]);
+      ctx.lineDashOffset = -(this.calm ? 0 : (on * r.belt) % 0.6);
+      ctx.beginPath();
+      ctx.moveTo(r.a.x, r.a.y);
+      ctx.lineTo(r.b.x, r.b.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  /** The air, where it goes somewhere. */
+  private gust({ setup, time }: Look, see: { x: number; y: number; w: number; h: number }, t: number, rolling: boolean): void {
+    const blows = rolling ? setup.wind!(t) : Math.sign(setup.wind!(3)) * 1.6;
+    const hard = clamp(Math.abs(blows) / 8);
+    if (hard < 0.05 || this.calm) return;
+    const { ctx } = this;
+    ctx.strokeStyle = CREAM;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 14; i++) {
+      const way = Math.sign(blows);
+      const along = (((time / (rolling ? 620 : 2400)) * (0.8 + ((i * 0.37) % 1) * 0.5) + i * 0.618) % 1) * (see.w + 4) - 2;
+      const x = way > 0 ? see.x + along : see.x + see.w - along;
+      const y = -9.8 + ((i * 0.73) % 1) * 9;
+      const long = 0.6 + 2 * hard;
+      ctx.globalAlpha = 0.12 + 0.3 * hard;
+      ctx.lineWidth = 0.07;
+      ctx.beginPath();
+      ctx.moveTo(x - way * long, y);
+      ctx.quadraticCurveTo(x - way * long * 0.4, y - 0.16, x, y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
   }
 
   /** Soup, where there is some, in front of whatever stands in it. */
   private water({ setup, time }: Look, see: { x: number; y: number; w: number; h: number }, t: number): void {
-    const surface = setup.rails.find((r) => r.wet);
-    if (!surface) return;
+    const soup = setup.rails.find((r) => r.wet);
+    if (!soup) return;
     const { ctx } = this;
-    const y = surface.a.y + (surface.mount?.look(t).y ?? 0);
-    if (y > see.y + see.h) return;
+    const level = surface(soup, t);
+    if (Math.min(level(see.x), level(see.x + see.w)) > see.y + see.h) return;
     const wave = (x: number) => (this.calm ? 0 : 0.06 * Math.sin(x * 1.3 + time / 300) + 0.04 * Math.sin(x * 2.9 - time / 210));
     ctx.beginPath();
     ctx.moveTo(see.x, see.y + see.h);
-    for (let x = see.x; x <= see.x + see.w + 0.3; x += 0.3) ctx.lineTo(x, y + wave(x));
+    for (let x = see.x; x <= see.x + see.w + 0.3; x += 0.3) ctx.lineTo(x, level(x) + wave(x));
     ctx.lineTo(see.x + see.w, see.y + see.h);
     ctx.closePath();
     ctx.globalAlpha = 0.86;
@@ -313,7 +368,7 @@ export class View {
       const x = see.x + ((i * 0.618) % 1) * see.w;
       const up = (time / 1500 + i * 0.37) % 1;
       ctx.beginPath();
-      ctx.arc(x, y + 1.6 * (1 - up) + 0.1, 0.06 + 0.1 * up * ((i % 3) / 2 + 0.4), 0, TAU);
+      ctx.arc(x, level(x) + 1.6 * (1 - up) + 0.1, 0.06 + 0.1 * up * ((i % 3) / 2 + 0.4), 0, TAU);
       ctx.fill();
     }
   }
@@ -349,7 +404,7 @@ export class View {
       ctx.stroke();
     }
     ctx.setLineDash([]);
-    if (setup.hail.length)
+    if (setup.hail.some((h) => h.at))
       for (let i = 0; i < 7; i++) {
         const x = -3.3 + i * 1.1;
         const y = -9.9 + (this.calm ? 0 : 0.5 * ((time / 700 + i * 0.37) % 1));
@@ -363,15 +418,16 @@ export class View {
       }
     // Which way the table and the rail are going to give.
     for (const m of setup.mounts) {
-      if (m === setup.tide) continue;
       const r = setup.rails.find((q) => q.mount === m)!;
-      const sway = setup.id === 'table' ? Math.sin(time / 420) * 0.24 : Math.abs(Math.sin(time / 900)) * (m.look(9).a || 0.3);
+      if (r.wet) continue;
+      const out = Math.sin(time / 420) ** 2 * 1.3 * Math.sign(m.look(9).x - m.look(0).x);
+      const sway = setup.id === 'twins' ? 0 : setup.id === 'table' ? Math.sin(time / 420) * 0.24 : Math.abs(Math.sin(time / 900)) * (m.look(9).a || 0.3);
       if (this.calm) continue;
       const at = m.look(0);
       ctx.globalAlpha = 0.28;
       ctx.lineWidth = r.r * 2;
       ctx.save();
-      ctx.translate(at.x, at.y);
+      ctx.translate(at.x + out, at.y);
       ctx.rotate(sway);
       ctx.beginPath();
       ctx.moveTo(r.a.x, r.a.y);
@@ -417,6 +473,7 @@ export class View {
     const { setup, take, frame, lines, time, phase, at } = look;
     const thick = LINE * 2;
     if (!rolling) {
+      for (const h of setup.hail) if (!h.at) drawMelon(ctx, h.x, h.y, 0, h.r);
       const order = lines.filter((l) => l.line.length > 1);
       for (const l of order) drawPipe(ctx, l.line, l.colour, thick);
       for (const l of order) drawShine(ctx, l.line, thick);
@@ -434,7 +491,8 @@ export class View {
     for (const a of take!.actors) {
       const q = poseAt(a, frame);
       if (!q) continue;
-      if (a.kind === 'hail') {
+      if (a.kind === 'hail' && a.r > MELON) drawMelon(ctx, q.x, q.y, q.a, a.r);
+      else if (a.kind === 'hail') {
         ctx.save();
         ctx.translate(q.x, q.y);
         ctx.rotate(q.a + a.x0);
@@ -513,7 +571,7 @@ export class View {
       const rail = setup.rails[h.rail]!;
       const s = ago / 60;
       const wet = rail.wet === true;
-      const level = wet ? rail.a.y + (rail.mount?.look(t).y ?? 0) : h.y;
+      const level = wet ? surface(rail, t)(h.x) : h.y;
       drawFried(ctx, h.x, level, wet ? 0 : Math.atan2(rail.b.y - rail.a.y, rail.b.x - rail.a.x), s, time, wet);
       // Two halves of a shell, and some of what was in it.
       for (let i = 0; i < 9 && !this.calm && s < 0.9; i++) {

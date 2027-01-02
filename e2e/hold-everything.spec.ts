@@ -6,6 +6,8 @@ const KEY = 'plokmin:hold-everything';
 /** Little time to draw, so that a whole session fits in a test. */
 const QUICK = 'seconds=5';
 const remember = (page: Page, kept: object) => page.addInitScript(([key, text]) => localStorage.setItem(key!, text!), [KEY, JSON.stringify(kept)]);
+/** The same jobs every time, and none of them lets a scribble get away with it. */
+const sameJobs = (to: Page | BrowserContext) => to.addInitScript(() => location.pathname.includes('hold-everything') && (Math.random = () => 0.37));
 const news = (page: Page) => page.locator('#news');
 
 /** On with it, whatever it is. */
@@ -49,6 +51,7 @@ test('two people draw on one tablet at the same time, until the eggs are gone, a
   test.setTimeout(75_000);
   await page.setViewportSize({ width: 820, height: 1100 });
   await remember(page, { people: 2, feel: QUICK });
+  await sameJobs(page);
   await page.goto(PAGE);
   await expect(page.getByText('Two fingers at once')).toBeVisible();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
@@ -131,6 +134,7 @@ test.describe('in the lobby', () => {
 
   test('two people lose every egg together, and both get the picture', async ({ page, context }) => {
     test.setTimeout(120_000);
+    await sameJobs(context);
     await page.goto('./tools/lobby/');
     await page.evaluate(([key, text]) => localStorage.setItem(key!, text!), [KEY, JSON.stringify({ feel: QUICK })]);
     await expect(page.locator('#code span')).toHaveCount(4);

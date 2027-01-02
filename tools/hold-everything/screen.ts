@@ -8,9 +8,9 @@ import { installPalette } from '../../src/shared/palette.ts';
 import { paintFridge } from './fridge.ts';
 import { lookAt } from './look.ts';
 import { TUNE } from './music.ts';
-import { feelOf, load } from './settings.ts';
+import { feelOf, keep, load, withSeen } from './settings.ts';
 import { JOBS_A_DAY, Shift } from './shift.ts';
-import { say, sayCue } from './sound.ts';
+import { say, sayCount, sayCue } from './sound.ts';
 import { awards, ending, JOB_TEXT, tallyText, verdict } from './text.ts';
 import { View } from './view.ts';
 import { pieces, readFromPad, type PadView } from './wire.ts';
@@ -123,11 +123,12 @@ export function startScreen(): void {
     root.dataset.view = 'play';
     colours = Array.from({ length: MOST_SEATS }, (_, i) => css().getPropertyValue(`--player-${i + 1}`).trim());
     const feel = feelOf(load());
-    shift = new Shift({ feel: { ...feel, trouble: feel.trouble * (ROUGH[options.trouble ?? 'usual'] ?? 1) } }, {
+    shift = new Shift({ seen: load().seen, feel: { ...feel, trouble: feel.trouble * (ROUGH[options.trouble ?? 'usual'] ?? 1) } }, {
       began: (phase) => {
         const s = shift!;
         if (phase === 'look') {
           say('card');
+          keep(withSeen(load(), s.setup.id));
           news.textContent = `${JOB_TEXT[s.setup.id].name}. ${JOB_TEXT[s.setup.id].brief}`;
         } else if (phase === 'draw') {
           say('draw');
@@ -140,6 +141,7 @@ export function startScreen(): void {
         tellAll();
         report();
       },
+      counted: sayCount,
       cue: (what) => {
         sayCue(what);
         // All of them feel it. It was everybody's egg.

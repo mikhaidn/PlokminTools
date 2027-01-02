@@ -15,11 +15,13 @@ export interface Feel {
   trouble: number;
   /** How close two ends have to be to stick together, in units. A line is 0.3 thick. */
   glue: number;
+  /** What is counted down from before it falls. */
+  count: number;
   /** How slow the slowest moment is shown. 1 is not at all. */
   slow: number;
 }
 
-export const USUAL: Feel = { seconds: 14, ink: 1, more: 0.12, weight: 0.12, grip: 0.7, gravity: 14, trouble: 1, glue: 0.5, slow: 0.25 };
+export const USUAL: Feel = { seconds: 14, ink: 1, more: 0.12, weight: 0.12, grip: 0.7, gravity: 14, trouble: 1, glue: 0.5, slow: 0.25, count: 3 };
 
 export interface Dial {
   id: keyof Feel;
@@ -33,6 +35,7 @@ export interface Dial {
 
 export const DIALS: readonly Dial[] = [
   { id: 'seconds', name: 'Seconds to draw', more: 'More time to agree on something', from: 5, to: 30, step: 1 },
+  { id: 'count', name: 'Countdown', more: 'Longer to hold your breath, once everybody has drawn', from: 0, to: 5, step: 1 },
   { id: 'ink', name: 'Ink', more: 'Everybody’s line is longer', from: 0.5, to: 2, step: 0.05 },
   { id: 'more', name: 'Ink for company', more: 'Many people get more ink in all than one', from: 0, to: 0.5, step: 0.02 },
   { id: 'trouble', name: 'Trouble', more: 'More wind, more hail, more shaking', from: 0.4, to: 2, step: 0.05 },
